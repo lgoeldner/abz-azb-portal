@@ -167,7 +167,7 @@
     return `Aufgabe von ${first(e.who)}`;
   }
   function stepHTML(t, e, clamp) {
-    const when = (w) => `<span class="tl-when">${esc(w)}</span>`;
+    const when = (w) => `<span class="tl-when">${esc(w)}</span>`; // trailing, like a list's detail
     let mark = '<span class="tl-dot"></span>';
     let title = '';
     let body = '';
@@ -182,29 +182,45 @@
     } else if (e.type === 'approved' || e.type === 'finished') {
       return `<div class="tl-step tl-yes"><span class="tl-mark"><span class="tl-badge">${I.markYes}</span></span><div class="tl-body"><div class="tl-head"><span class="tl-title">${e.type === 'approved' ? 'Passt' : 'Erledigt'}</span>${when(`${first(e.who)} · ${e.when}`)}</div></div></div>`;
     } else if (e.type === 'changes') {
-      return `<div class="tl-step tl-no"><span class="tl-mark"><span class="tl-badge">${I.markNo}</span></span><div class="tl-body"><div class="tl-head"><span class="tl-title">Änderungen gewünscht</span>${when(`${first(e.who)} · ${e.when}`)}</div><p class="tl-text${clamp ? ' clamp' : ''}">${esc(e.text)}</p></div></div>`;
+      return `<div class="tl-step tl-no"><span class="tl-mark"><span class="tl-badge">${I.markNo}</span></span><div class="tl-body"><div class="tl-head"><span class="tl-title">Änderungen</span>${when(`${first(e.who)} · ${e.when}`)}</div><p class="tl-text${clamp ? ' clamp' : ''}">${esc(e.text)}</p></div></div>`;
     } else if (e.type === 'comment') {
       return `<div class="tl-step tl-comment"><span class="tl-mark"><span class="tl-dot small"></span></span><div class="tl-body"><div class="tl-head"><span class="tl-title">${esc(first(e.who))}</span>${when(e.when)}</div><p class="tl-text">${esc(e.text)}</p></div></div>`;
     }
     return `<div class="tl-step"><span class="tl-mark">${mark}</span><div class="tl-body"><div class="tl-head"><span class="tl-title">${title}</span>${when(e.when)}</div>${body}</div></div>`;
   }
-  function pendingHTML(t, actions) {
+  // The open step. Yours: a blue "you are here" ring, what to do, and what happens after. Theirs: quiet.
+  function pendingHTML(t) {
     const mine = turn(t);
-    let title;
-    let act = '';
-    if (mine === 'do') {
-      title = t.review ? 'Abgeben' : 'Erledigen';
-      if (actions) act = `<div class="tl-actions"><button type="button" class="tl-btn tl-done" data-act="done">${I.yes}<span>Erledigt</span></button></div>`;
-    } else if (mine === 'review') {
-      title = 'Prüfen';
-      if (actions) act = `<div class="tl-actions"><button type="button" class="tl-btn tl-pick tl-pick-no" data-act="no" aria-label="Ändern lassen">${I.no}</button><button type="button" class="tl-btn tl-pick tl-pick-yes" data-act="yes" aria-label="Passt">${I.yes}</button></div>`;
-    } else title = waitingText(t);
-    return `<div class="tl-step tl-pending${mine ? '' : ' tl-theirs'}"><span class="tl-mark"><span class="tl-ring"></span></span><div class="tl-body"><div class="tl-head"><span class="tl-title">${esc(title)}</span></div>${act}</div></div>`;
+    if (!mine) {
+      return `<div class="tl-step tl-pending tl-theirs"><span class="tl-mark"><span class="tl-ring"></span></span><div class="tl-body"><div class="tl-head"><span class="tl-title">${esc(waitingText(t))}</span></div></div></div>`;
+    }
+    const back = lastStep(t).type === 'changes';
+    const [title, hint] = mine === 'review'
+      ? ['Prüfen', `${names(t.to)} ${plural(t.to, 'wartet', 'warten')} auf dich`]
+      : !t.review ? ['Erledigen', 'Ohne Prüfung']
+        : back ? ['Überarbeiten', `${first(t.from)} prüft danach erneut`]
+          : ['Abgeben', `${first(t.from)} prüft danach`];
+    return `<div class="tl-step tl-pending tl-mine"><span class="tl-mark"><span class="tl-here"></span></span><div class="tl-body"><div class="tl-head"><span class="tl-title">${title}</span></div><p class="tl-hint">${esc(hint)}</p></div></div>`;
   }
-  function timelineHTML(t, { actions = true, comments = false, clamp = false } = {}) {
+  function timelineHTML(t, { comments = false, clamp = false } = {}) {
     const steps = t.events.filter((e) => comments || e.type !== 'comment').map((e) => stepHTML(t, e, clamp));
-    if (stage(t) !== 'done') steps.push(pendingHTML(t, actions));
+    if (stage(t) !== 'done') steps.push(pendingHTML(t));
     return `<div class="tl">${steps.join('')}</div>`;
+  }
+
+  // The card's footer: the action for your step, as full-width capsules like a poll's "Abgeben".
+  function footHTML(t) {
+    const mine = turn(t);
+    if (mine === 'review') {
+      return `<footer class="q-foot tl-foot tl-pair"><span class="q-due-foot">Ticket #${t.no}</span>
+        <button type="button" class="card-cta tl-cta-no" data-act="no" aria-label="Ändern lassen">${I.no}</button>
+        <button type="button" class="card-cta tl-cta-yes" data-act="yes" aria-label="Passt">${I.yes}</button></footer>`;
+    }
+    if (mine === 'do') {
+      return `<footer class="q-foot tl-foot"><span class="q-due-foot">Ticket #${t.no}</span>
+        <button type="button" class="card-cta tl-cta-done" data-act="done">${I.yes}<span>Erledigt</span></button></footer>`;
+    }
+    return '';
   }
 
   function metaParts(t) {
@@ -227,12 +243,16 @@
         <h3 class="q-title">${esc(t.title)}</h3>
         <p class="q-meta">${metaParts(t)}</p>
       </header>
-      <div class="q-body"><div class="scroll-fade tl-scroll">${timelineHTML(t, { clamp: true })}</div></div>`;
+      <div class="q-body"><div class="grp tl-box"><div class="scroll-fade tl-scroll">${timelineHTML(t, { clamp: true })}</div></div></div>
+      ${footHTML(t)}`;
     wireFiles(root);
     const sf = root.querySelector('.tl-scroll');
     const fade = window.P.scrollFade(sf);
     // The open step is what matters: keep the end of the line in view.
-    requestAnimationFrame(() => { sf.scrollTop = sf.scrollHeight; fade(); });
+    const toEnd = () => { sf.scrollTop = sf.scrollHeight; fade(); };
+    requestAnimationFrame(toEnd);
+    setTimeout(toEnd, 160);
+    if (document.fonts) document.fonts.ready.then(toEnd);
     return root;
   }
   function wireFiles(root) {
@@ -290,7 +310,7 @@
   }
 
   /* ─────────── Detail: the facts, the whole line with comments, a comment field ─────────── */
-  function openDetail(id, { onEdit, onAct } = {}) {
+  function openDetail(id, { onEdit } = {}) {
     const t = T[id];
     const root = document.createElement('div');
     root.className = 'card-content q tk tk-detail';
@@ -301,7 +321,7 @@
       <header class="q-head">
         <button type="button" class="q-close" data-modal-close aria-label="Schließen">${ICONS.xmark}</button>
         <h3 class="q-title">${esc(t.title)}</h3>
-        <p class="q-meta">Ticket #${t.no}<span class="q-sep tk-sep">·</span>${metaParts(t)}</p>
+        <p class="q-meta">Ticket #${t.no}<span class="q-sep tk-sep">·</span>${esc(t.area)}</p>
       </header>
       <div class="q-body">
         <div class="scroll-fade tk-scroll">
@@ -311,7 +331,7 @@
             ${fact('Prüft', t.review ? esc(me([t.from])) : 'Niemand')}
             ${editable ? '<button type="button" class="row tk-edit" data-edit>Ticket bearbeiten</button>' : ''}
           </div>
-          <div class="tk-tl">${timelineHTML(t, { comments: true, actions: !!onAct })}</div>
+          <div class="grp tl-box tk-tl"></div>
         </div>
       </div>
       <footer class="q-foot tk-compose">
@@ -323,9 +343,8 @@
     const sc = root.querySelector('.tk-scroll');
     const fade = window.P.scrollFade(sc);
     const paint = () => {
-      root.querySelector('.tk-tl').innerHTML = timelineHTML(t, { comments: true, actions: !!onAct });
+      root.querySelector('.tk-tl').innerHTML = timelineHTML(t, { comments: true });
       wireFiles(root.querySelector('.tk-tl'));
-      root.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => { UI.closeModal(); onAct(id, b.dataset.act); }));
     };
     paint();
     const input = root.querySelector('.tk-input');

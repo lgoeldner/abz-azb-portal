@@ -107,7 +107,7 @@
       const to = t.to.filter((k) => k !== 'me');
       UI.toast(to.length ? `An ${Tickets.names(to)} gesendet` : 'Ticket angelegt');
     }
-    const openTicket = (id) => Tickets.openDetail(id, { onEdit: written, onAct: Tickets.turn(id) && decks.redaktion.ids().includes(id) ? act : null });
+    const openTicket = (id) => Tickets.openDetail(id, { onEdit: written });
 
     // What you handed in can be taken back before it is checked; it returns to the front of the deck.
     function takeBack(id, row) {

@@ -41,9 +41,11 @@ implemented; it is the model the screens are drawn for.
 - **New in the backend would be:** a file or link on a hand-in, the required text on `changes`, and
   the writer as the one who checks.
 
-**The card is its timeline** (`tickets.js`): past steps are dots on a solid line, the next step is a
-dashed ring at the end, and if that step is yours its action sits right under it: **✓ Erledigt** to
-hand in, or **✕ / ✓** to check something (✕ asks what should change). Outcomes are the only colours:
-green ✓ Passt, red ✕ Änderungen gewünscht. Every ticket where it is your turn is in the one carousel;
+**The card is its timeline** (`tickets.js`), built like a poll card: header, one grey inset box with
+the timeline, the action as full-width capsules at the bottom. Past steps are quiet grey dots on a
+solid line; your open step is the loudest line in the box (blue "you are here" ring, what to do, what
+happens next). The footer is **✓ Erledigt** (blue) to hand in, or **✕** (grey) / **✓** (green) to check
+something; ✕ asks what should change. Colour only means something: blue your turn, green passt, red
+changes. Every ticket where it is your turn is in the one carousel;
 the rest (someone else's turn, finished) is in the bar's Erledigt list, whose rows open the same
 timeline with comments.

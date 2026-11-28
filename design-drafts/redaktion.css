@@ -2,91 +2,93 @@
    grouped-row and list pieces as the rest (ios.css). */
 
 /* ───────── Tickets (tickets.js) ─────────
-   A ticket card is its timeline. Past steps: grey dots on a solid line. The open step: a dashed ring at the
-   end of a dashed line, with its action right below its name. Outcomes: ✓ green (passt / erledigt) and
-   ✕ red (Änderungen gewünscht), the only colours on the card besides the blue button. */
+   Same anatomy as a poll card: header → one grey inset box (here: the timeline) → the action as
+   full-width capsules, concentric with the card corners.
+   Colour only where it means something: blue = your turn, green = passt, red = changes. All else grey.
+   Inside the box: history is quiet (15 pt, secondary), your open step is the loudest line (17 pt
+   semibold, blue "you are here" ring). */
 .tk .q-body { display: flex; flex-direction: column; }
+.tl-box { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .tl-scroll { flex: 1 1 auto; }
-.tl { display: flex; flex-direction: column; padding: 2px var(--text-inset) 4px calc(var(--text-inset) - 4px); }
+.tl { display: flex; flex-direction: column; padding: 14px calc(var(--inner-r) - 9px) 14px calc(var(--inner-r) - 13px); }
+
 .tl-step {
-  --line: var(--label-4);
   position: relative;
   display: grid;
-  grid-template-columns: 22px 1fr;
+  grid-template-columns: 20px 1fr;
   column-gap: 12px;
-  padding-bottom: 16px;
+  padding-bottom: 14px;
 }
-.tl-step:last-child { padding-bottom: 2px; }
-/* The line down to the next step: solid between things that happened, dashed into the open step */
+.tl-step:last-child { padding-bottom: 0; }
+/* Line to the next step: solid through what happened, dashed into the open step */
 .tl-step::before {
   content: "";
   position: absolute;
-  left: 10px;
-  top: 24px;
-  bottom: 2px;
-  width: 2px;
+  left: 9.25px;
+  top: 21px;
+  bottom: 1px;
+  width: 1.5px;
   border-radius: 1px;
-  background: var(--line);
+  background: var(--label-4);
 }
 .tl-step:last-child::before { display: none; }
-.tl-step:has(+ .tl-pending)::before, .tl-pending::before {
-  background: repeating-linear-gradient(to bottom, var(--label-3) 0 4px, transparent 4px 8px);
-}
-.tl-pending:last-child::before { display: block; top: 26px; bottom: -6px; }
-.tl-pending.tl-theirs:last-child::before { display: none; }
+.tl-step:has(+ .tl-pending)::before { background: repeating-linear-gradient(to bottom, var(--label-3) 0 3px, transparent 3px 7px); }
 
-.tl-mark { width: 22px; height: 22px; display: grid; place-items: center; }
-.tl-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--label-2); }
-.tl-dot.small { width: 8px; height: 8px; background: var(--label-3); }
-.tl-ring { width: 20px; height: 20px; border-radius: 50%; border: 2px dashed var(--label-2); }
-.tl-badge { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #fff; }
+.tl-mark { width: 20px; height: 20px; display: grid; place-items: center; }
+.tl-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--label-3); }
+.tl-dot.small { width: 6px; height: 6px; background: var(--label-4); }
+.tl-badge { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; color: #fff; }
+.tl-badge svg { width: 12px; height: 12px; }
 .tl-yes .tl-badge { background: var(--green); }
 .tl-no .tl-badge { background: var(--red); }
+.tl-ring { width: 18px; height: 18px; border-radius: 50%; border: 1.5px dashed var(--label-3); }
+/* You are here */
+.tl-here { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--blue); display: grid; place-items: center; }
+.tl-here::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--blue); }
 
 .tl-body { min-width: 0; }
-.tl-head { min-height: 22px; display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 8px; }
-.tl-title { font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: -0.02em; }
-.tl-when { font-size: 13px; line-height: 18px; color: var(--label-2); font-variant-numeric: tabular-nums; }
-.tl-yes .tl-title { color: #1E9E45; }
-.tl-no .tl-title { color: var(--red); }
-.tl-theirs .tl-title { font-weight: 500; color: var(--label-2); }
-.tl-comment .tl-title { font-size: 15px; line-height: 20px; }
-.tl-text { margin: 3px 0 0; font-size: 15px; line-height: 20px; letter-spacing: -0.01em; color: var(--label); }
-.tl-text.clamp, .tl-note.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.tl-head { min-height: 20px; display: flex; align-items: baseline; gap: 10px; }
+.tl-title { flex: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -0.01em; color: var(--label); }
+.tl-when { flex-shrink: 0; font-size: 13px; line-height: 18px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.tl-text { margin: 2px 0 0; font-size: 15px; line-height: 20px; letter-spacing: -0.01em; color: var(--label-2); }
+.tl-text.clamp, .tl-note.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tl-yes .tl-title { color: #248A3D; }
+.tl-no .tl-title { color: #D70015; }
+.tl-no .tl-text { color: var(--label); }
+.tl-comment .tl-title { font-weight: 500; }
 
-/* What someone handed in: their note, and the file if there is one */
-.tl-sub { margin-top: 6px; padding: 9px 12px 10px; border-radius: 16px; background: var(--fill-soft); display: flex; flex-direction: column; gap: 4px; }
-.tl-file { align-self: flex-start; max-width: 100%; display: inline-flex; align-items: center; gap: 6px; font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -0.01em; color: var(--blue); text-align: left; }
-.tl-file svg { flex-shrink: 0; }
+/* Your open step: the loudest line in the box */
+.tl-mine .tl-head { min-height: 20px; }
+.tl-mine .tl-title { font-size: 17px; line-height: 20px; letter-spacing: -0.02em; }
+.tl-hint { margin: 2px 0 0; font-size: 15px; line-height: 20px; letter-spacing: -0.01em; color: var(--label-2); }
+.tl-theirs .tl-title { font-weight: 400; color: var(--label-2); }
+
+/* What someone handed in: a white tile inside the grey box */
+.tl-sub { margin-top: 6px; padding: 8px 12px 9px; border-radius: 12px; background: var(--surface); display: flex; flex-direction: column; gap: 2px; }
+.tl-file { align-self: flex-start; max-width: 100%; display: inline-flex; align-items: center; gap: 5px; font-size: 15px; line-height: 20px; font-weight: 500; letter-spacing: -0.01em; color: var(--blue); text-align: left; }
+.tl-file svg { flex-shrink: 0; width: 16px; height: 16px; }
 .tl-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tl-note { margin: 0; font-size: 15px; line-height: 20px; letter-spacing: -0.01em; color: var(--label-2); }
 
-/* The open step's action */
-.tl-actions { margin-top: 8px; display: flex; gap: 8px; }
-.tl-btn {
-  height: 44px;
-  border-radius: 22px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  transition: transform 220ms var(--ease-out), background-color 140ms ease;
+/* The action: full width, concentric with the card's bottom corners */
+.tl-foot .card-cta { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.tl-foot .card-cta svg { width: 20px; height: 20px; flex-shrink: 0; }
+.tl-pair { gap: 10px; }
+.tl-pair .card-cta { flex: 1; min-width: 0; }
+.tl-cta-no { background: var(--fill); color: #D70015; }
+.tl-cta-no svg { stroke-width: 3; }
+.tl-cta-yes { background: var(--green); color: #fff; }
+.tl-cta-yes svg { stroke-width: 3.2; width: 22px; height: 22px; }
+.tl-cta-done svg { stroke-width: 3; }
+@media (min-width: 744px) {
+  .tl-pair .card-cta { flex: 0 0 auto; width: auto; min-width: 104px; }
 }
-.tl-btn:active { transform: scale(0.95); }
-.tl-done { padding: 0 22px 0 18px; background: var(--blue); color: #fff; }
-.tl-pick { width: 76px; background: var(--fill); }
-.tl-pick-no { color: var(--red); }
-.tl-pick-yes { color: #1E9E45; }
 .tk:not(.tk-detail):not(.tk-form) { cursor: pointer; }
 
 /* Detail: facts, then the same line with comments, then a comment field */
 .tk-detail .q-body { gap: 0; }
 .tk-scroll { display: flex; flex-direction: column; gap: 14px; }
 .tk-scroll > * { flex-shrink: 0; }
-.tk-tl .tl { padding-left: calc(var(--text-inset) - 4px); }
 .tk-fact { min-height: 44px; padding-top: 10px; padding-bottom: 10px; --sep-inset: calc(var(--inner-r) - 11px); }
 .tk-fact-k { flex: 1; }
 .tk-fact-v { color: var(--label-2); text-align: right; }
