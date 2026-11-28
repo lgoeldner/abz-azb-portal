@@ -1,17 +1,15 @@
 'use strict';
 /* Tickets in the Redaktion mode.
 
-   The model these drafts assume (simpler than today's backend, see README):
-   a ticket is written by one Redaktion member (from) for one or more members (to). The writer checks the
-   result unless they switch that off. So from your side a ticket is always one of three things:
+   Two kinds of things need you, and they look and live apart (like Asana approvals, Teams Approvals or
+   Linear's triage queue next to "my issues"):
 
-     do      someone gave you a task                         → "Fertig"
-     redo    you handed it in and got it back with a note    → "Fertig"
-     review  someone finished a task you wrote               → "Zurückgeben" / "Freigeben"
+     Zu prüfen       someone finished a ticket you wrote. The result is the main thing; you answer
+                     ✓ Passt or ✎ Ändern lassen… (with a note). A list at the top, only when something waits.
+     Deine Aufgaben  work someone gave you, in the carousel. One tick: Erledigt. If it came back, it is the
+                     same card with the note on top and an orange "Änderungen gewünscht".
 
-   Those three are the cards. Everything else (with someone else, finished) lives in the bar's list.
-   Each kind looks different: its own label above the title, its own message in the body (the task,
-   the note that sent it back, the hand-in with the result), and its own buttons. */
+   Everything else (with someone else, finished) lives in the bar's Erledigt list. */
 (function () {
   const { ICONS, UI } = window.P;
   const S = (inner, size = 20, extra = 'stroke-width="1.9"') =>
@@ -27,6 +25,8 @@
     chevs: S('<path d="m8 9.5 4-4 4 4M8 14.5l4 4 4-4"/>', 14, 'stroke-width="2.4"'),
     up: S('<path d="M12 18.5V6M6.5 11 12 5.5l5.5 5.5"/>', 18, 'stroke-width="2.6"'),
     check: S('<path d="M5.3 12.2 9.8 16.6 18.7 7"/>', 18, 'stroke-width="2.6"'),
+    pencil: S('<path d="M14.5 5.5 18.5 9.5M4.5 19.5l1-4.2L15.8 5a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L8.7 18.5z"/>', 18, 'stroke-width="2"'),
+    yes: S('<path d="M5 12.4 9.6 17 19 7.2"/>', 18, 'stroke-width="2.8"'),
     plus: S('<circle cx="12" cy="12" r="9.25" fill="currentColor" stroke="none"/><path d="M12 7.75v8.5M7.75 12h8.5" stroke="#fff" stroke-width="2.2"/>', 24, ''),
   };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -45,12 +45,12 @@
   const av = (k) => `<span class="av${k === 'me' ? ' me' : ''}">${initials(k)}</span>`;
 
   /* Placeholder tickets. log: the ticket's conversation, oldest first. A message has text; an event is a
-     short line ("Paul hat abgegeben"). The writer's description is simply the first message. */
+     short line ("Paul hat es erledigt"). The writer's description is simply the first message. */
   const T = {
     t21: {
       no: 21, title: 'Doppelseite Kursfahrten setzen', area: 'Layout', from: 'me', to: ['sophie'], review: true,
       state: 'review',
-      handin: { who: 'sophie', when: 'vor 1 Std.', text: 'Ist fertig, die Bildrechte sind geklärt. Schau dir vor allem die Bildunterschriften an.', file: { name: 'Kursfahrten.pdf', kind: '2 Seiten · 4,8 MB' } },
+      handin: { who: 'sophie', when: 'vor 1 Std.', text: 'Ist fertig, die Bildrechte sind geklärt. Schau dir vor allem die Bildunterschriften an.', file: { name: 'Kursfahrten.pdf', kind: '2 Seiten · 4,8 MB' }, preview: 'page', count: 2 },
       log: [
         { who: 'me', when: '18. Nov.', text: 'Seiten 12 und 13, Fotos aus dem Ordner Kursfahrten. Pro Kurs ein Bild mit Bildunterschrift.' },
         { who: 'sophie', when: '20. Nov.', text: 'Rom oder Barcelona zuerst?' },
@@ -60,7 +60,7 @@
     t30: {
       no: 30, title: 'Anzeigen für die letzten Seiten sammeln', area: 'Werbung', from: 'me', to: ['ben'], review: true,
       state: 'review',
-      handin: { who: 'ben', when: 'gestern', text: 'Alle zwölf Sponsoren haben zugesagt, die Logos liegen im Ordner.', file: { name: 'Anzeigen 2027', kind: 'Ordner · 12 Dateien' } },
+      handin: { who: 'ben', when: 'gestern', text: 'Alle zwölf Sponsoren haben zugesagt, die Logos liegen im Ordner.', file: { name: 'Anzeigen 2027', kind: 'Ordner · 12 Dateien' }, preview: 'grid', count: 12 },
       log: [{ who: 'me', when: '2. Nov.', text: 'Jeder Sponsor bekommt eine Viertelseite. Logos bitte als PDF oder SVG.' }],
     },
     t14: {
@@ -69,7 +69,7 @@
       back: { who: 'lena', when: 'vor 2 Std.', text: 'Die Einleitung bitte kürzen und die Zitate noch einmal mit Frau Albers abgleichen.' },
       log: [
         { who: 'lena', when: '12. Nov.', text: 'Etwa zwei Seiten. Die Fragen sind mit Frau Albers abgesprochen, Termin ist am 19.' },
-        { who: 'paul', when: '24. Nov.', event: 'Paul hat abgegeben' },
+        { who: 'paul', when: '24. Nov.', event: 'Paul hat es erledigt' },
       ],
     },
     t17: {
@@ -88,29 +88,29 @@
     // In the bar's list: with someone else, or finished.
     t23: {
       no: 23, title: 'Sponsoren anschreiben', area: 'Werbung', from: 'lena', to: ['me'], review: true, state: 'waiting', prev: 'do', handedIn: true,
-      log: [{ who: 'lena', when: '10. Nov.', text: 'Die Liste vom letzten Jahrgang liegt im Ordner.' }, { who: 'me', when: 'vor 2 Tagen', event: 'Du hast abgegeben' }],
+      log: [{ who: 'lena', when: '10. Nov.', text: 'Die Liste vom letzten Jahrgang liegt im Ordner.' }, { who: 'me', when: 'vor 2 Tagen', event: 'Du hast es erledigt' }],
     },
     t31: {
       no: 31, title: 'Umfrage zum Abibuch auswerten', area: 'Orga', from: 'me', to: ['jonas'], review: true, state: 'waiting',
       log: [{ who: 'me', when: '22. Nov.', text: 'Bitte als kurze Liste: was gewünscht wird und wie oft.' }],
     },
     t11: {
-      no: 11, title: 'Grußwort der Schulleitung einholen', area: 'Texte', from: 'lena', to: ['me'], review: true, state: 'done', doneText: 'Von Lena freigegeben · 21. Nov.',
-      log: [{ who: 'lena', when: '3. Nov.', text: 'Frau Albers weiß Bescheid.' }, { who: 'me', when: '20. Nov.', event: 'Du hast abgegeben' }, { who: 'lena', when: '21. Nov.', event: 'Lena hat freigegeben' }],
+      no: 11, title: 'Grußwort der Schulleitung einholen', area: 'Texte', from: 'lena', to: ['me'], review: true, state: 'done', doneText: 'Lena: passt · 21. Nov.',
+      log: [{ who: 'lena', when: '3. Nov.', text: 'Frau Albers weiß Bescheid.' }, { who: 'me', when: '20. Nov.', event: 'Du hast es erledigt' }, { who: 'lena', when: '21. Nov.', event: 'Lena hat geprüft: passt' }],
     },
     t6: {
-      no: 6, title: 'Klassenfotos benennen', area: 'Fotos', from: 'me', to: ['me'], review: false, state: 'done', doneText: 'Abgeschlossen · 14. Nov.',
-      log: [{ who: 'me', when: '14. Nov.', event: 'Du hast abgeschlossen' }],
+      no: 6, title: 'Klassenfotos benennen', area: 'Fotos', from: 'me', to: ['me'], review: false, state: 'done', doneText: 'Erledigt · 14. Nov.',
+      log: [{ who: 'me', when: '14. Nov.', event: 'Du hast es erledigt' }],
     },
   };
-  // Order of the deck: what others wait for first (reviews, then what came back), then your tasks.
-  const INITIAL = { open: ['t21', 't30', 't14', 't17', 't9', 't25'], done: ['t23', 't31', 't11', 't6'] };
+  // reviews: the "Zu prüfen" list. open: your tasks in the carousel (what came back first).
+  const INITIAL = { reviews: ['t21', 't30'], open: ['t14', 't17', 't9', 't25'], done: ['t23', 't31', 't11', 't6'] };
   let nextNo = 40;
 
   /* ─────────── What each kind is called and what happens next ─────────── */
   function kind(t) {
-    if (t.state === 'review') return { icon: I.review, text: 'Zu prüfen' };
-    if (t.state === 'redo') return { icon: I.redo, text: `Zurück von ${first(t.back.who)}` };
+    if (t.state === 'review') return { icon: I.review, text: 'Wartet auf deine Prüfung' };
+    if (t.state === 'redo') return { icon: I.redo, text: 'Änderungen gewünscht', flag: true };
     if (t.state === 'do') return { icon: I.task, text: t.from === 'me' ? 'Deine Aufgabe' : `Aufgabe von ${first(t.from)}` };
     if (t.state === 'waiting') return { icon: I.wait, text: waitText(t) };
     return { icon: I.done, text: 'Fertig' };
@@ -118,7 +118,7 @@
   // Who has the ticket now, from your side.
   function waitText(t) {
     if (t.handedIn) return `${first(t.from)} prüft`;
-    if (t.returned) return `${names(others(t))} ${others(t).length > 1 ? 'überarbeiten' : 'überarbeitet'}`;
+    if (t.returned) return `${names(others(t))} ${others(t).length > 1 ? 'ändern' : 'ändert'} es`;
     return `${names(others(t))} ${others(t).length > 1 ? 'arbeiten' : 'arbeitet'} daran`;
   }
   const reviewed = (t) => t.review && t.from !== 'me';
@@ -152,45 +152,63 @@
       ${I.chev}
     </button></div>`;
 
-  /* ─────────── The card ─────────── */
+  /* ─────────── Your task, in the carousel ─────────── */
   function render(id) {
     const t = T[id];
     const k = kind(t);
     const root = document.createElement('div');
     root.className = `card-content q tk tk-${t.state}`;
     root.dataset.id = id;
-    let body = '';
-    let foot = '';
-    if (t.state === 'review') {
-      body = msg(t.handin.who, t.handin.when, t.handin.text) + (t.handin.file ? fileRow(t.handin.file) : '');
-      foot = `
-        <button type="button" class="card-cta tk-second" data-return>Zurückgeben</button>
-        <button type="button" class="card-cta" data-primary>Freigeben</button>`;
-    } else {
-      const task = t.log.find((e) => e.text && e.who === t.from);
-      body = t.state === 'redo'
-        ? msg(t.back.who, t.back.when, t.back.text, ' tk-back')
-        : task ? msg(task.who, task.when, task.text) : '';
-      foot = '<button type="button" class="card-cta" data-primary>Fertig</button>';
-    }
-    const sub = t.state === 'review' ? 'Von dir geschrieben' : nextText(t);
+    const task = t.log.find((e) => e.text && e.who === t.from);
+    const body = t.state === 'redo'
+      ? msg(t.back.who, t.back.when, t.back.text, ' tk-back')
+      : task ? msg(task.who, task.when, task.text) : '';
     root.innerHTML = `
       <header class="q-head">
         <span class="q-count"></span>
-        <div class="tk-kind">${k.icon}<span>${esc(k.text)}</span></div>
+        ${k.flag ? `<div class="tk-flag">${k.icon}<span>${esc(k.text)}</span></div>` : ''}
         <h3 class="q-title">${esc(t.title)}</h3>
         <p class="q-meta">${metaParts(t)}</p>
       </header>
       <div class="q-body">
         <div class="tk-content">${body}</div>
-        <div class="tk-sub"><span class="tk-sub-text">${sub}</span><button type="button" class="tk-more no-drag" data-details>Details${I.chev}</button></div>
+        <div class="tk-sub"><span class="tk-sub-text">${nextText(t)}</span><button type="button" class="tk-more no-drag" data-details>Details${I.chev}</button></div>
       </div>
-      <footer class="q-foot${t.state === 'review' ? ' tk-two' : ''}">
+      <footer class="q-foot">
         <span class="q-due-foot">Ticket #${t.no}</span>
-        ${foot}
+        <button type="button" class="card-cta tk-done" data-primary><span class="tk-tick" aria-hidden="true"></span>Erledigt</button>
       </footer>`;
-    root.querySelector('[data-file]')?.addEventListener('click', (e) => { e.stopPropagation(); UI.toast(`Öffnet „${t.handin.file.name}“`); });
     return root;
+  }
+
+  /* ─────────── Zu prüfen: the result first, then two answers ─────────── */
+  function previewHTML(h) {
+    const inner = h.preview === 'grid'
+      ? '<span></span><span></span><span></span><span></span><span></span><span></span>'
+      : '<span class="pv-img"></span><span class="pv-l"></span><span class="pv-l"></span><span class="pv-l"></span><span class="pv-l s"></span>';
+    return `<button type="button" class="rv-prev pv-${h.preview}" data-file aria-label="${esc(h.file.name)} öffnen">${inner}<span class="pv-n">${h.count}</span></button>`;
+  }
+  function renderReview(id) {
+    const t = T[id];
+    const h = t.handin;
+    const el = document.createElement('article');
+    el.className = 'rv';
+    el.dataset.id = id;
+    el.innerHTML = `
+      <div class="rv-top">
+        ${previewHTML(h)}
+        <button type="button" class="rv-main" data-details>
+          <span class="rv-title">${esc(t.title)}</span>
+          <span class="rv-by">${av(h.who)}<span>${esc(first(h.who))} · ${esc(h.when)}</span></span>
+          <span class="rv-note">${esc(h.text)}</span>
+        </button>
+      </div>
+      <div class="rv-actions">
+        <button type="button" class="rv-btn rv-no" data-return>${I.pencil}<span>Ändern lassen…</span></button>
+        <button type="button" class="rv-btn rv-yes" data-primary>${I.yes}<span>Passt</span></button>
+      </div>`;
+    el.querySelector('[data-file]').addEventListener('click', () => UI.toast(`Öffnet „${h.file.name}“`));
+    return el;
   }
 
   /* ─────────── State changes (placeholders for the real actions) ─────────── */
@@ -199,7 +217,7 @@
   function restore(id) { if (snaps.has(id)) { T[id] = JSON.parse(snaps.get(id)); snaps.delete(id); } }
 
   // Once a hand-in is answered it becomes part of the conversation.
-  const logHandin = (t) => t.log.push({ who: t.handin.who, when: t.handin.when, text: t.handin.text, event: `${first(t.handin.who)} hat abgegeben`, file: t.handin.file });
+  const logHandin = (t) => t.log.push({ who: t.handin.who, when: t.handin.when, text: t.handin.text, event: `${first(t.handin.who)} hat es erledigt`, file: t.handin.file });
 
   // The card's main button. Returns the toast text.
   function primary(id) {
@@ -208,29 +226,29 @@
     if (t.state === 'review') {
       logHandin(t);
       t.state = 'done';
-      t.doneText = 'Von dir freigegeben · gerade eben';
-      t.log.push({ who: 'me', when: 'gerade eben', event: 'Du hast freigegeben' });
+      t.doneText = 'Du: passt · gerade eben';
+      t.log.push({ who: 'me', when: 'gerade eben', event: 'Du hast geprüft: passt' });
       return `„${t.title}“ ist fertig`;
     }
-    t.log.push({ who: 'me', when: 'gerade eben', event: 'Du hast abgegeben' });
+    t.log.push({ who: 'me', when: 'gerade eben', event: 'Du hast es erledigt' });
     if (!reviewed(t)) {
       t.state = 'done';
-      t.doneText = 'Von dir abgeschlossen · gerade eben';
-      return `„${t.title}“ ist abgeschlossen`;
+      t.doneText = 'Von dir erledigt · gerade eben';
+      return `„${t.title}“ ist erledigt`;
     }
     t.prev = t.state;
     t.state = 'waiting';
     t.handedIn = true;
-    return `An ${first(t.from)} zur Prüfung gegeben`;
+    return `${first(t.from)} prüft es jetzt`;
   }
   function giveBack(id, text) {
     const t = T[id];
     snapshot(id);
     logHandin(t);
-    t.log.push({ who: 'me', when: 'gerade eben', text, event: 'Du hast zurückgegeben' });
+    t.log.push({ who: 'me', when: 'gerade eben', text, event: 'Du möchtest Änderungen' });
     t.state = 'waiting';
     t.returned = true;
-    return `An ${names(others(t))} zurückgegeben`;
+    return `An ${names(others(t))} geschickt`;
   }
   // Take back something you handed in, before it was checked.
   function takeBack(id) {
@@ -255,8 +273,8 @@
   /* ─────────── Detail: who, what, and the whole conversation ─────────── */
   function logHTML(t) {
     const items = [...t.log];
-    if (t.state === 'redo') items.push({ who: t.back.who, when: t.back.when, text: t.back.text, event: `${first(t.back.who)} hat zurückgegeben` });
-    if (t.state === 'review') items.push({ who: t.handin.who, when: t.handin.when, text: t.handin.text, event: `${first(t.handin.who)} hat abgegeben`, file: t.handin.file });
+    if (t.state === 'redo') items.push({ who: t.back.who, when: t.back.when, text: t.back.text, event: `${first(t.back.who)} möchte Änderungen` });
+    if (t.state === 'review') items.push({ who: t.handin.who, when: t.handin.when, text: t.handin.text, event: `${first(t.handin.who)} hat es erledigt`, file: t.handin.file });
     return items.map((e) => {
       const ev = e.event ? `<div class="tk-ev">${esc(e.event)} · ${esc(e.when)}</div>` : '';
       const m = e.text ? msg(e.who, e.when, e.text, '', !e.event) : '';
@@ -275,7 +293,7 @@
     root.innerHTML = `
       <header class="q-head">
         <button type="button" class="q-close" data-modal-close aria-label="Schließen">${ICONS.xmark}</button>
-        <div class="tk-kind">${k.icon}<span>${esc(k.text)}</span></div>
+        <div class="${k.flag ? 'tk-flag' : 'tk-kind'}">${k.icon}<span>${esc(k.text)}</span></div>
         <h3 class="q-title">${esc(t.title)}</h3>
         <p class="q-meta">Ticket #${t.no}<span class="q-sep tk-sep">·</span>${esc(t.area)}</p>
       </header>
@@ -376,8 +394,8 @@
       $$('[data-review-note]').textContent = selfOnly
         ? 'Du schreibst das Ticket für dich selbst, deshalb gibt es keine Prüfung.'
         : f.review
-          ? `${to.length ? names(to.filter((k) => k !== 'me')) : 'Wer es bekommt,'} ${to.filter((k) => k !== 'me').length > 1 ? 'geben' : 'gibt'} das Ergebnis bei dir ab. Erst wenn du es freigibst, ist es fertig.`
-          : 'Ohne Prüfung ist das Ticket fertig, sobald es abgegeben wird.';
+          ? 'Wenn es erledigt ist, landet es bei dir unter „Zu prüfen“. Du sagst „Passt“ oder lässt es ändern.'
+          : 'Ohne Prüfung ist das Ticket fertig, sobald es erledigt ist.';
       const ok = $$('.tk-in-title').value.trim() && to.length;
       $$('[data-save]').classList.toggle('off', !ok);
       $$('[data-save]').textContent = t ? 'Sichern' : selfOnly ? 'Anlegen' : 'Senden';
@@ -428,22 +446,24 @@
     setTimeout(() => { if (!t) $$('.tk-in-title').focus(); }, 320);
   }
 
-  /* ─────────── Zurückgeben: say what is missing ─────────── */
+  /* ─────────── Ändern lassen: say what should change ─────────── */
   function openReturn(id, onDone) {
     const t = T[id];
+    const who = names(others(t));
+    const many = others(t).length > 1;
     const root = document.createElement('div');
     root.className = 'card-content q tk tk-form';
     root.innerHTML = `
       <header class="q-head">
         <button type="button" class="q-close" data-modal-close aria-label="Abbrechen">${ICONS.xmark}</button>
-        <h3 class="q-title">Zurück an ${esc(names(others(t)))}</h3>
+        <h3 class="q-title">Was soll ${esc(who)} ändern?</h3>
         <p class="q-meta">${esc(t.title)}</p>
       </header>
       <div class="q-body">
-        <div class="grp"><div class="row tk-field"><textarea class="tk-in" rows="5" placeholder="Was soll noch geändert werden?" aria-label="Was soll noch geändert werden?"></textarea></div></div>
-        <p class="tk-note">${esc(names(others(t)))} ${others(t).length > 1 ? 'sehen' : 'sieht'} deine Nachricht oben auf ${others(t).length > 1 ? 'ihrer' : 'der'} Karte und ${others(t).length > 1 ? 'geben' : 'gibt'} danach wieder bei dir ab.</p>
+        <div class="grp"><div class="row tk-field"><textarea class="tk-in" rows="5" placeholder="Zum Beispiel: Bildunterschrift Rom fehlt noch." aria-label="Was soll ${esc(who)} ändern?"></textarea></div></div>
+        <p class="tk-note">${esc(who)} ${many ? 'bekommen' : 'bekommt'} die Aufgabe mit deiner Nachricht zurück. Danach landet sie wieder bei dir unter „Zu prüfen“.</p>
       </div>
-      <footer class="q-foot"><button type="button" class="card-cta off" data-send>Zurückgeben</button></footer>`;
+      <footer class="q-foot"><button type="button" class="card-cta off" data-send>An ${esc(who)} schicken</button></footer>`;
     UI.showModal(root);
     const ta = root.querySelector('textarea');
     const btn = root.querySelector('[data-send]');
@@ -458,7 +478,7 @@
   }
 
   window.Tickets = {
-    T, INITIAL, ORDER: INITIAL.open, I, names, render, groups, label: (id) => T[id].title, kindOf: (id) => T[id].state,
+    T, INITIAL, ORDER: INITIAL.open, I, names, render, renderReview, groups, label: (id) => T[id].title, kindOf: (id) => T[id].state,
     primary, giveBack, takeBack, canTakeBack, restore, openDetail, openForm, openReturn,
   };
 })();

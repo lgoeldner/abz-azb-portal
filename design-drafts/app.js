@@ -15,11 +15,11 @@
     let mode = params.get('modus') === 'redaktion' ? 'redaktion' : 'schueler';
 
     const S = { done: [...Cards.INITIAL.done], closed: [...Cards.INITIAL.closed], steckbriefDone: false };
-    const R = { done: [...Tickets.INITIAL.done] };
+    const R = { done: [...Tickets.INITIAL.done], reviews: [...Tickets.INITIAL.reviews] };
     const decks = {};
 
     const snapS = () => ({ open: decks.schueler ? decks.schueler.ids().length : Cards.INITIAL.open.length, done: S.done.length, closed: S.closed.length, steckbriefDone: S.steckbriefDone });
-    const snapR = () => ({ open: decks.redaktion ? decks.redaktion.ids().length : Tickets.INITIAL.open.length, done: R.done.length, closed: 0, steckbriefDone: S.steckbriefDone });
+    const snapR = () => ({ open: (decks.redaktion ? decks.redaktion.ids().length : Tickets.INITIAL.open.length) + R.reviews.length, done: R.done.length, closed: 0, steckbriefDone: S.steckbriefDone });
 
     // A card was committed (button or pull): it is on its way into the capsule.
     function landed(m, id) {
@@ -33,7 +33,7 @@
       if (!deck || !id) return;
       if (kindOf(m) === 'stack') { deck.commit(id, fromSwipe); return; }
       if (m === 'redaktion') {
-        // The ticket's main action (Fertig / Freigeben). It reaches others, so it can be undone.
+        // A task card's tick (Erledigt). It reaches others, so it can be undone.
         const at = deck.ids().indexOf(id);
         const text = Tickets.primary(id);
         if (deck.leave(id, 'drop', fromSwipe)) { landed(m, id); UI.toast(text, 'Rückgängig', () => undo(id, at)); }
@@ -52,19 +52,43 @@
     function undo(id, at) {
       Tickets.restore(id);
       R.done = R.done.filter((x) => x !== id);
-      decks.redaktion.insert(id, Math.max(0, at));
+      if (Tickets.kindOf(id) === 'review') { R.reviews.splice(Math.max(0, at), 0, id); renderReviews(id); }
+      else decks.redaktion.insert(id, Math.max(0, at));
       UI.update(snapR());
       UI.refreshPanel();
     }
 
-    // Zurückgeben: write what is missing, then the ticket goes back to whoever did it.
-    function giveBack(id) {
-      Tickets.openReturn(id, (note) => {
-        const deck = decks.redaktion;
-        const at = deck.ids().indexOf(id);
-        const text = Tickets.giveBack(id, note);
-        if (deck.leave(id, 'drop')) { landed('redaktion', id); UI.toast(text, 'Rückgängig', () => undo(id, at)); }
+    /* Zu prüfen: a list above your tasks, only while something waits. */
+    function renderReviews(fresh) {
+      const host = $('reviewsR');
+      host.hidden = !R.reviews.length;
+      host.innerHTML = `<div class="rd-head"><h2 class="section-title">Zu prüfen</h2></div><div class="rv-list"></div>`;
+      const list = host.querySelector('.rv-list');
+      R.reviews.forEach((id) => {
+        const el = Tickets.renderReview(id);
+        el.querySelector('[data-primary]').addEventListener('click', () => answer(id, el, Tickets.primary(id)));
+        el.querySelector('[data-return]').addEventListener('click', () => Tickets.openReturn(id, (note) => answer(id, el, Tickets.giveBack(id, note))));
+        el.querySelector('[data-details]').addEventListener('click', () => openTicket(id));
+        list.append(el);
+        if (id === fresh) el.animate([{ opacity: 0, transform: 'scale(0.96)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
       });
+    }
+    // Passt / Ändern lassen: the item folds away into the bar's list.
+    function answer(id, el, text) {
+      const at = R.reviews.indexOf(id);
+      R.reviews = R.reviews.filter((x) => x !== id);
+      R.done.unshift(id);
+      const h = el.offsetHeight;
+      const anim = el.animate([
+        { height: h + 'px', opacity: 1, transform: 'none' },
+        { height: h + 'px', opacity: 0, transform: 'translateY(16px) scale(0.96)', offset: 0.45 },
+        { height: '0px', opacity: 0, transform: 'translateY(16px) scale(0.96)', marginTop: '0px' },
+      ], { duration: 520, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+      anim.onfinish = () => { renderReviews(); };
+      UI.update(snapR());
+      UI.bounce();
+      UI.refreshPanel();
+      UI.toast(text, 'Rückgängig', () => undo(id, at));
     }
 
     // A ticket was written or edited.
@@ -99,7 +123,6 @@
         const on = (sel, fn) => { const b = root.querySelector(sel); if (b) b.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); };
         if (isS) { on('.card-cta', () => commit(m, id)); return root; }
         on('[data-primary]', () => commit(m, id));
-        on('[data-return]', () => giveBack(id));
         on('[data-details]', () => openTicket(id));
         // A tap anywhere else on the card opens it, too.
         root.addEventListener('click', (e) => { if (!e.target.closest('button, a, input') && !P.gesture.moved) openTicket(id); });
@@ -168,7 +191,11 @@
         <div class="page"><section class="section" id="sammeln"></section></div>
       </div>
       <div class="mode-pane" id="modeR" hidden>
-        <div class="deck" id="deckR"></div>
+        <div class="page rd rd-lead">
+          <section class="rv-sec" id="reviewsR" hidden></section>
+          <div class="rd-head tasks-head"><h2 class="section-title">Deine Aufgaben</h2></div>
+        </div>
+        <div class="deck deck-r" id="deckR"></div>
         <div class="page rd">${Redaktion.sectionsHTML('./entwuerfe.html')}</div>
       </div>`;
 
@@ -182,6 +209,7 @@
       onSteckbrief: () => { S.steckbriefDone = !S.steckbriefDone; UI.update(mode === 'schueler' ? snapS() : snapR()); },
     });
     Redaktion.wire(null);
+    renderReviews();
     document.addEventListener('click', (e) => { if (e.target.closest('[data-new-ticket]')) Tickets.openForm(null, written); });
     show(mode, false);
 

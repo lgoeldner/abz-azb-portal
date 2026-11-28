@@ -67,11 +67,104 @@
 .tk-more svg { width: 11px; height: 11px; }
 .tk:not(.tk-detail):not(.tk-form) { cursor: pointer; }
 
-/* Review: two answers of equal size, the safe one tinted, the final one filled */
-.tk-two .card-cta { flex: 1; min-width: 0; }
-.card-cta.tk-second { background: var(--blue-soft); color: var(--blue); }
+/* Came back with changes: the same task, flagged in orange above the title */
+.tk-flag {
+  height: 27px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--orange);
+}
+.tk-flag svg { width: 17px; height: 17px; flex-shrink: 0; }
+.tk-back .tk-bubble { background: rgba(255, 141, 40, 0.13); }
+
+/* Erledigt: the to-do circle in the button says "tick this off" */
+.tk-done { display: inline-flex; align-items: center; justify-content: center; gap: 9px; }
+.tk-tick { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.95); flex-shrink: 0; }
+
+/* ───────── Zu prüfen: one item per result, above your tasks ─────────
+   Concentric: radius 32 = padding 12 + button radius 20. */
+.rd-lead { margin-top: calc(66px + env(safe-area-inset-top)); }
+@media (min-width: 744px) { .rd-lead { margin-top: calc(74px + env(safe-area-inset-top)); } }
+.rd-lead + .deck-r { margin-top: 0; }
+.rv-sec { margin-bottom: 30px; }
+.rv-sec[hidden] { display: none; }
+.rv-list { display: flex; flex-direction: column; gap: 10px; }
+.rv {
+  padding: 12px;
+  border-radius: 32px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 10px 28px -16px rgba(0, 0, 0, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+}
+.rv-top { display: flex; gap: 14px; align-items: flex-start; }
+.rv-main { flex: 1; min-width: 0; padding-top: 2px; display: flex; flex-direction: column; gap: 4px; text-align: left; color: inherit; }
+.rv-title { font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: -0.02em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rv-by { display: flex; align-items: center; gap: 6px; font-size: 14px; line-height: 18px; color: var(--label-2); }
+.rv-by .av { width: 20px; height: 20px; font-size: 8px; }
+.rv-note { font-size: 15px; line-height: 20px; color: var(--label-2); letter-spacing: -0.01em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rv-actions { display: flex; gap: 8px; }
+.rv-btn {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  border-radius: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.016em;
+  transition: transform 220ms var(--ease-out);
+}
+.rv-btn:active { transform: scale(0.96); }
+.rv-no { background: var(--fill); color: var(--label); }
+.rv-yes { background: var(--green); color: #fff; }
 @media (min-width: 744px) {
-  .tk-two .card-cta { flex: 0 0 auto; }
+  .rv { flex-direction: row; align-items: flex-end; }
+  .rv-top { flex: 1; min-width: 0; }
+  .rv-actions { flex-shrink: 0; }
+  .rv-btn { flex: 0 0 auto; padding: 0 18px; min-width: 116px; }
+}
+
+/* The result as a thumbnail: a page, or a folder of files */
+.rv-prev {
+  position: relative;
+  width: 78px;
+  height: 104px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--fill-soft);
+  box-shadow: inset 0 0 0 0.5px var(--sep);
+}
+.pv-page { padding: 9px 9px 0; display: flex; flex-direction: column; gap: 5px; background: #fff; }
+.pv-page .pv-img { height: 38px; border-radius: 4px; background: linear-gradient(160deg, #9DB8CF, #6F8FA8 55%, #C7B79A); }
+.pv-page .pv-l { height: 4px; border-radius: 2px; background: rgba(60, 60, 67, 0.16); }
+.pv-page .pv-l.s { width: 60%; }
+.pv-grid { padding: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; align-content: start; }
+.pv-grid span:not(.pv-n) { height: 22px; border-radius: 5px; background: #fff; box-shadow: inset 0 0 0 0.5px var(--sep); }
+.pv-n {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 12px;
+  line-height: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Detail: facts, then the conversation, then a comment field */
