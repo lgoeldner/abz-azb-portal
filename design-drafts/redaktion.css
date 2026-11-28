@@ -2,182 +2,95 @@
    grouped-row and list pieces as the rest (ios.css). */
 
 /* ───────── Tickets (tickets.js) ─────────
-   Hierarchy on every card: what kind it is (small label) → the task (title) → where/when (meta) →
-   the one message that matters now (bubble) → what happens next (caption) → the action (button). */
-.tk-kind {
-  height: 27px; /* takes the first-line slot, so it sits on the centre of the count pill */
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--label-2);
+   A ticket card is its timeline. Past steps: grey dots on a solid line. The open step: a dashed ring at the
+   end of a dashed line, with its action right below its name. Outcomes: ✓ green (passt / erledigt) and
+   ✕ red (Änderungen gewünscht), the only colours on the card besides the blue button. */
+.tk .q-body { display: flex; flex-direction: column; }
+.tl-scroll { flex: 1 1 auto; }
+.tl { display: flex; flex-direction: column; padding: 2px var(--text-inset) 4px calc(var(--text-inset) - 4px); }
+.tl-step {
+  --line: var(--label-4);
+  position: relative;
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  column-gap: 12px;
+  padding-bottom: 16px;
 }
-.tk-kind svg { width: 17px; height: 17px; flex-shrink: 0; }
-.tk .q-head .q-title { margin-top: 1px; }
-.tk .q-body { display: flex; flex-direction: column; gap: 10px; }
-.tk-content { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
-
-/* A message from a person: avatar at the bubble's foot, name and time above it */
-.tk-msg { display: flex; align-items: flex-end; gap: 8px; }
-.tk-msg > .av { width: 28px; height: 28px; font-size: 11px; }
-.av.me { background: linear-gradient(180deg, #5EB0FF, #2F8CFF); }
-.tk-msg-main { flex: 1; min-width: 0; }
-.tk-msg-by { margin: 0 0 3px 14px; font-size: 13px; line-height: 16px; color: var(--label-2); letter-spacing: -0.004em; }
-.tk-bubble {
-  display: -webkit-box;
-  -webkit-line-clamp: 5;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  padding: 9px 14px 10px;
-  border-radius: 20px;
-  border-bottom-left-radius: 6px;
-  background: var(--fill-soft);
-  font-size: 17px;
-  line-height: 22px;
-  letter-spacing: -0.02em;
+.tl-step:last-child { padding-bottom: 2px; }
+/* The line down to the next step: solid between things that happened, dashed into the open step */
+.tl-step::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 24px;
+  bottom: 2px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--line);
 }
-.tk-detail .tk-bubble { display: block; }
-
-/* An attachment under a hand-in, aligned with the bubble */
-.tk-file-grp { margin-left: 36px; border-radius: 16px; }
-.tk-file { min-height: 56px; padding: 8px 12px 8px 8px; gap: 10px; }
-.tk-file-ic { width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0; display: grid; place-items: center; background: var(--surface); color: var(--blue); box-shadow: 0 0 0 0.5px var(--sep); }
-.tk-file-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.tk-file-name { font-size: 16px; line-height: 21px; font-weight: 500; letter-spacing: -0.016em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tk-file-kind { font-size: 13px; line-height: 17px; color: var(--label-2); }
-.tk-file > svg:last-child { flex-shrink: 0; color: var(--label-3); }
-
-/* What happens next, and the way into the details */
-.tk-sub {
-  margin-top: auto;
-  padding: 0 0 0 var(--text-inset);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 15px;
-  line-height: 20px;
-  color: var(--label-2);
-  letter-spacing: -0.01em;
+.tl-step:last-child::before { display: none; }
+.tl-step:has(+ .tl-pending)::before, .tl-pending::before {
+  background: repeating-linear-gradient(to bottom, var(--label-3) 0 4px, transparent 4px 8px);
 }
-.tk-sub-text { min-width: 0; }
-.tk-more { flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px; height: 32px; padding: 0 var(--text-inset) 0 8px; font-size: 15px; letter-spacing: -0.01em; color: var(--blue); }
-.tk-more svg { width: 11px; height: 11px; }
-.tk:not(.tk-detail):not(.tk-form) { cursor: pointer; }
+.tl-pending:last-child::before { display: block; top: 26px; bottom: -6px; }
+.tl-pending.tl-theirs:last-child::before { display: none; }
 
-/* Came back with changes: the same task, flagged in orange above the title */
-.tk-flag {
-  height: 27px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--orange);
-}
-.tk-flag svg { width: 17px; height: 17px; flex-shrink: 0; }
-.tk-back .tk-bubble { background: rgba(255, 141, 40, 0.13); }
+.tl-mark { width: 22px; height: 22px; display: grid; place-items: center; }
+.tl-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--label-2); }
+.tl-dot.small { width: 8px; height: 8px; background: var(--label-3); }
+.tl-ring { width: 20px; height: 20px; border-radius: 50%; border: 2px dashed var(--label-2); }
+.tl-badge { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #fff; }
+.tl-yes .tl-badge { background: var(--green); }
+.tl-no .tl-badge { background: var(--red); }
 
-/* Erledigt: the to-do circle in the button says "tick this off" */
-.tk-done { display: inline-flex; align-items: center; justify-content: center; gap: 9px; }
-.tk-tick { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.95); flex-shrink: 0; }
+.tl-body { min-width: 0; }
+.tl-head { min-height: 22px; display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 8px; }
+.tl-title { font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: -0.02em; }
+.tl-when { font-size: 13px; line-height: 18px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.tl-yes .tl-title { color: #1E9E45; }
+.tl-no .tl-title { color: var(--red); }
+.tl-theirs .tl-title { font-weight: 500; color: var(--label-2); }
+.tl-comment .tl-title { font-size: 15px; line-height: 20px; }
+.tl-text { margin: 3px 0 0; font-size: 15px; line-height: 20px; letter-spacing: -0.01em; color: var(--label); }
+.tl-text.clamp, .tl-note.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
-/* ───────── Zu prüfen: one item per result, above your tasks ─────────
-   Concentric: radius 32 = padding 12 + button radius 20. */
-.rd-lead { margin-top: calc(66px + env(safe-area-inset-top)); }
-@media (min-width: 744px) { .rd-lead { margin-top: calc(74px + env(safe-area-inset-top)); } }
-.rd-lead + .deck-r { margin-top: 0; }
-.rv-sec { margin-bottom: 30px; }
-.rv-sec[hidden] { display: none; }
-.rv-list { display: flex; flex-direction: column; gap: 10px; }
-.rv {
-  padding: 12px;
-  border-radius: 32px;
-  background: var(--surface);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 10px 28px -16px rgba(0, 0, 0, 0.14);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  overflow: hidden;
-}
-.rv-top { display: flex; gap: 14px; align-items: flex-start; }
-.rv-main { flex: 1; min-width: 0; padding-top: 2px; display: flex; flex-direction: column; gap: 4px; text-align: left; color: inherit; }
-.rv-title { font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: -0.02em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.rv-by { display: flex; align-items: center; gap: 6px; font-size: 14px; line-height: 18px; color: var(--label-2); }
-.rv-by .av { width: 20px; height: 20px; font-size: 8px; }
-.rv-note { font-size: 15px; line-height: 20px; color: var(--label-2); letter-spacing: -0.01em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.rv-actions { display: flex; gap: 8px; }
-.rv-btn {
-  flex: 1;
-  min-width: 0;
-  height: 40px;
-  border-radius: 20px;
+/* What someone handed in: their note, and the file if there is one */
+.tl-sub { margin-top: 6px; padding: 9px 12px 10px; border-radius: 16px; background: var(--fill-soft); display: flex; flex-direction: column; gap: 4px; }
+.tl-file { align-self: flex-start; max-width: 100%; display: inline-flex; align-items: center; gap: 6px; font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -0.01em; color: var(--blue); text-align: left; }
+.tl-file svg { flex-shrink: 0; }
+.tl-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-note { margin: 0; font-size: 15px; line-height: 20px; letter-spacing: -0.01em; color: var(--label-2); }
+
+/* The open step's action */
+.tl-actions { margin-top: 8px; display: flex; gap: 8px; }
+.tl-btn {
+  height: 44px;
+  border-radius: 22px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
-  letter-spacing: -0.016em;
-  transition: transform 220ms var(--ease-out);
+  letter-spacing: -0.02em;
+  transition: transform 220ms var(--ease-out), background-color 140ms ease;
 }
-.rv-btn:active { transform: scale(0.96); }
-.rv-no { background: var(--fill); color: var(--label); }
-.rv-yes { background: var(--green); color: #fff; }
-@media (min-width: 744px) {
-  .rv { flex-direction: row; align-items: flex-end; }
-  .rv-top { flex: 1; min-width: 0; }
-  .rv-actions { flex-shrink: 0; }
-  .rv-btn { flex: 0 0 auto; padding: 0 18px; min-width: 116px; }
-}
+.tl-btn:active { transform: scale(0.95); }
+.tl-done { padding: 0 22px 0 18px; background: var(--blue); color: #fff; }
+.tl-pick { width: 76px; background: var(--fill); }
+.tl-pick-no { color: var(--red); }
+.tl-pick-yes { color: #1E9E45; }
+.tk:not(.tk-detail):not(.tk-form) { cursor: pointer; }
 
-/* The result as a thumbnail: a page, or a folder of files */
-.rv-prev {
-  position: relative;
-  width: 78px;
-  height: 104px;
-  flex-shrink: 0;
-  border-radius: 14px;
-  overflow: hidden;
-  background: var(--fill-soft);
-  box-shadow: inset 0 0 0 0.5px var(--sep);
-}
-.pv-page { padding: 9px 9px 0; display: flex; flex-direction: column; gap: 5px; background: #fff; }
-.pv-page .pv-img { height: 38px; border-radius: 4px; background: linear-gradient(160deg, #9DB8CF, #6F8FA8 55%, #C7B79A); }
-.pv-page .pv-l { height: 4px; border-radius: 2px; background: rgba(60, 60, 67, 0.16); }
-.pv-page .pv-l.s { width: 60%; }
-.pv-grid { padding: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; align-content: start; }
-.pv-grid span:not(.pv-n) { height: 22px; border-radius: 5px; background: #fff; box-shadow: inset 0 0 0 0.5px var(--sep); }
-.pv-n {
-  position: absolute;
-  right: 5px;
-  bottom: 5px;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
-  font-size: 12px;
-  line-height: 20px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Detail: facts, then the conversation, then a comment field */
+/* Detail: facts, then the same line with comments, then a comment field */
 .tk-detail .q-body { gap: 0; }
-.tk-scroll { display: flex; flex-direction: column; gap: 10px; }
+.tk-scroll { display: flex; flex-direction: column; gap: 14px; }
 .tk-scroll > * { flex-shrink: 0; }
+.tk-tl .tl { padding-left: calc(var(--text-inset) - 4px); }
 .tk-fact { min-height: 44px; padding-top: 10px; padding-bottom: 10px; --sep-inset: calc(var(--inner-r) - 11px); }
 .tk-fact-k { flex: 1; }
 .tk-fact-v { color: var(--label-2); text-align: right; }
 .tk-edit { min-height: 44px; color: var(--blue); --sep-inset: calc(var(--inner-r) - 11px); }
-.tk-h { margin-top: 8px; padding: 0 var(--text-inset); font-size: 15px; line-height: 20px; font-weight: 600; color: var(--label-2); letter-spacing: -0.01em; }
-.tk-log { display: flex; flex-direction: column; gap: 10px; padding-bottom: 4px; }
-.tk-ev { margin: 4px 0 -2px; text-align: center; font-size: 13px; line-height: 16px; color: var(--label-2); }
 .tk-compose { gap: 8px; }
 .tk-input {
   flex: 1;
@@ -198,9 +111,9 @@
 .tk-send:disabled { background: var(--fill); color: var(--label-3); }
 .tk-send:not(:disabled):active { transform: scale(0.92); }
 
-/* Forms (Neues Ticket, Zurückgeben) */
+/* Sheets (Abgeben, Ändern lassen, Neues Ticket) */
 .edit-card.tall > .card-content { max-height: min(640px, calc(100svh - 96px)); }
-.tk-form .q-body { flex: 0 1 auto; display: flex; flex-direction: column; gap: 10px; }
+.tk-form .q-body { flex: 0 1 auto; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .tk-field { padding: 0; --sep-inset: calc(var(--inner-r) - 11px); }
 .tk-in {
   width: 100%;
@@ -217,6 +130,11 @@
 }
 .tk-in::placeholder { color: var(--label-3); }
 .tk-in-title { font-weight: 600; }
+.tk-attach { min-height: 48px; gap: 8px; color: var(--blue); --sep-inset: calc(var(--inner-r) - 11px); }
+.tk-attach svg { flex-shrink: 0; }
+.tk-attach-l { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-attach.has .tk-attach-l { color: var(--label); font-weight: 500; }
+.tk-attach-x { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--fill); color: var(--label-2); }
 .tk-set { min-height: 48px; padding-top: 8px; padding-bottom: 8px; --sep-inset: calc(var(--inner-r) - 11px); }
 .tk-set-k { flex: 1 1 auto; min-width: 0; }
 .tk-set-v { flex: 0 1 auto; color: var(--label-2); text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -231,6 +149,7 @@
 .tk-people[hidden] { display: none; }
 .tk-person { min-height: 46px; padding-top: 8px; padding-bottom: 8px; }
 .tk-person .av { width: 26px; height: 26px; font-size: 10px; }
+.av.me { background: linear-gradient(180deg, #5EB0FF, #2F8CFF); }
 .tk-person-n { flex: 1; min-width: 0; }
 .tk-check { display: grid; color: var(--blue); opacity: 0; transform: scale(0.6); transition: opacity 120ms ease, transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1); }
 .tk-person.sel .tk-check { opacity: 1; transform: none; }

@@ -17,7 +17,7 @@ mechanics and visual directions before anything is built in the real portal.
 | `app.html` | The app: Schüler mode with polls as a stack (swipe either way to skip, pull down to submit), Redaktion mode with tickets as a carousel |
 | `carousel.js`, `stack.js` | The two card decks (carousel, swipe-away stack) as shared components |
 | `app.js` | Home screen with the Schüler / Redaktion mode switch, used by app.html |
-| `tickets.js`, `redaktion.js`, `redaktion.css` | Redaktion mode: "Zu prüfen" list, task cards, ticket detail, "Neues Ticket" and "Ändern lassen" sheets, poll list, contributions, admin rows |
+| `tickets.js`, `redaktion.js`, `redaktion.css` | Redaktion mode: ticket timeline cards, ticket detail, "Abgeben", "Ändern lassen" and "Neues Ticket" sheets, poll list, contributions, admin rows |
 | `entwuerfe.html` | Poll drafts page, pushed from the Redaktion mode |
 | `ios.css`, `chrome.js`, `cards.js` | Shared look, floating bars/menus and placeholder poll cards |
 | `themes.css`, `themes.js` | Style variants: Basis, Jahrbuch, Abiball, Knast (only via `?v=` links on the index page) |
@@ -30,25 +30,20 @@ Simpler than the current backend (`docs/implementation-contract.md`, Tickets). N
 implemented; it is the model the screens are drawn for.
 
 - **Who:** any Redaktion member writes a ticket for one or more members (`from`, `to`). The writer
-  checks the result (`review`, on by default; off means handing in finishes it). Writing a ticket
-  only for yourself has no review. No area reviewers, no binding/advisory votes.
-- **States:** `in_arbeit` → `pruefung` (handed in) → `fertig`. From `pruefung` the writer either
-  says it fits (`fertig`) or asks for changes with a required note (`in_arbeit`, next round).
-  Whoever handed it in can take it back until it is checked.
-- **Fields:** title (what to do), optional description (shown as the writer's first message),
-  Bereich (a label), optional due date, `review`. Hand-ins can carry a note and an attachment or
-  link. Dropped: size, page estimate, type.
-- **Conversation:** one log per ticket: comments, hand-ins (with note), give-backs (with note),
-  approvals, edits.
+  checks the result (`review`, on by default; off means "Erledigt" finishes it). A ticket only for
+  yourself has no check. No area reviewers, no binding/advisory votes.
+- **Fields:** title, optional description, Bereich (a label), optional due date, `review`.
+  Dropped: size, page estimate, type.
+- **History (`events`, oldest first):** `created` (with the description), `submitted` (optional note
+  and file), `approved`, `changes` (required text), `finished` (no review), `comment`. The current
+  stage follows from the last non-comment event: work → check → done, and `changes` sends it back
+  to work on the same ticket.
+- **New in the backend would be:** a file or link on a hand-in, the required text on `changes`, and
+  the writer as the one who checks.
 
-From the viewer's side two things need you, and they look and live apart (the pattern of Asana
-approvals, Teams Approvals and Linear's triage queue):
-
-- **Zu prüfen** (top of Redaktion, only when something waits): someone finished a ticket you wrote.
-  The result is the main thing (thumbnail of the page or folder), with two answers: **✓ Passt** and
-  **✎ Ändern lassen…** (asks what should change, then it goes back with that note).
-- **Deine Aufgaben** (the carousel): work someone gave you, with one tick button, **Erledigt**. A task
-  that came back is the same card with the note on top and an orange "Änderungen gewünscht".
-
-Everything else (with someone else, finished) is in the bar's Erledigt list, where rows open the
-ticket and hand-ins can be taken back.
+**The card is its timeline** (`tickets.js`): past steps are dots on a solid line, the next step is a
+dashed ring at the end, and if that step is yours its action sits right under it: **✓ Erledigt** to
+hand in, or **✕ / ✓** to check something (✕ asks what should change). Outcomes are the only colours:
+green ✓ Passt, red ✕ Änderungen gewünscht. Every ticket where it is your turn is in the one carousel;
+the rest (someone else's turn, finished) is in the bar's Erledigt list, whose rows open the same
+timeline with comments.
