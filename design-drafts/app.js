@@ -67,29 +67,15 @@
       return finish(id, Tickets.submit(id));
     }
 
-    // The card first shows its new step, then drops into the bar. Undo brings it back as it was.
-    const leaving = new Map();
+    // Once nothing is left for you to do, the card drops straight into the bar. Undo brings it back as it was.
     function finish(id, text) {
       const deck = decks.redaktion;
       const at = deck.ids().indexOf(id);
-      repaint(id);
-      leaving.set(id, setTimeout(() => {
-        leaving.delete(id);
-        if (deck.leave(id, 'drop')) { landed('redaktion', id); numberCards(); }
-      }, 700));
+      if (deck.leave(id, 'drop')) { landed('redaktion', id); numberCards(); }
       UI.toast(text, 'Rückgängig', () => undo(id, at));
-    }
-    function repaint(id) {
-      const el = decks.redaktion.cardEl(id);
-      if (!el) return;
-      const card = el.querySelector('.card');
-      card.replaceChildren(ticketCard(id));
-      const step = card.querySelector('.tl-step:last-child');
-      if (step) step.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
     }
     function undo(id, at) {
       Tickets.restore(id);
-      if (leaving.has(id)) { clearTimeout(leaving.get(id)); leaving.delete(id); repaint(id); return; }
       R.done = R.done.filter((x) => x !== id);
       decks.redaktion.insert(id, Math.max(0, at));
       numberCards();
