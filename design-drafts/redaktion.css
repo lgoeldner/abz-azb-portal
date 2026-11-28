@@ -1,21 +1,162 @@
 /* Redaktion mode (app.js, tickets.js, redaktion.js) and the drafts page. Built from the same card,
    grouped-row and list pieces as the rest (ios.css). */
 
-/* ───────── Ticket card: facts as grouped rows, like the poll options ───────── */
-.tq .q-body { display: flex; flex-direction: column; }
-.tq-list { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.tq-row { align-items: center; padding-top: 9px; padding-bottom: 9px; }
-.tq-ic { width: 22px; height: 22px; flex-shrink: 0; display: grid; place-items: center; color: var(--label-2); }
-.tq-ic svg { width: 20px; height: 20px; }
-.tq-ic .av { width: 22px; height: 22px; font-size: 9px; }
-.tq-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.tq-label { font-size: 13px; line-height: 18px; color: var(--label-2); letter-spacing: -0.004em; }
-.tq-val { font-size: 17px; line-height: 22px; letter-spacing: -0.02em; }
-.tq-said .tq-val { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.tq-link { min-height: 46px; }
-.tq-one { font-size: 17px; line-height: 22px; letter-spacing: -0.02em; }
-.tq-n { flex-shrink: 0; font-size: 17px; color: var(--label-2); font-variant-numeric: tabular-nums; }
-.tq-link > svg:last-child { flex-shrink: 0; color: var(--label-3); }
+/* ───────── Tickets (tickets.js) ─────────
+   Hierarchy on every card: what kind it is (small label) → the task (title) → where/when (meta) →
+   the one message that matters now (bubble) → what happens next (caption) → the action (button). */
+.tk-kind {
+  height: 27px; /* takes the first-line slot, so it sits on the centre of the count pill */
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--label-2);
+}
+.tk-kind svg { width: 17px; height: 17px; flex-shrink: 0; }
+.tk .q-head .q-title { margin-top: 1px; }
+.tk .q-body { display: flex; flex-direction: column; gap: 10px; }
+.tk-content { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+
+/* A message from a person: avatar at the bubble's foot, name and time above it */
+.tk-msg { display: flex; align-items: flex-end; gap: 8px; }
+.tk-msg > .av { width: 28px; height: 28px; font-size: 11px; }
+.av.me { background: linear-gradient(180deg, #5EB0FF, #2F8CFF); }
+.tk-msg-main { flex: 1; min-width: 0; }
+.tk-msg-by { margin: 0 0 3px 14px; font-size: 13px; line-height: 16px; color: var(--label-2); letter-spacing: -0.004em; }
+.tk-bubble {
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  padding: 9px 14px 10px;
+  border-radius: 20px;
+  border-bottom-left-radius: 6px;
+  background: var(--fill-soft);
+  font-size: 17px;
+  line-height: 22px;
+  letter-spacing: -0.02em;
+}
+.tk-detail .tk-bubble { display: block; }
+
+/* An attachment under a hand-in, aligned with the bubble */
+.tk-file-grp { margin-left: 36px; border-radius: 16px; }
+.tk-file { min-height: 56px; padding: 8px 12px 8px 8px; gap: 10px; }
+.tk-file-ic { width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0; display: grid; place-items: center; background: var(--surface); color: var(--blue); box-shadow: 0 0 0 0.5px var(--sep); }
+.tk-file-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tk-file-name { font-size: 16px; line-height: 21px; font-weight: 500; letter-spacing: -0.016em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tk-file-kind { font-size: 13px; line-height: 17px; color: var(--label-2); }
+.tk-file > svg:last-child { flex-shrink: 0; color: var(--label-3); }
+
+/* What happens next, and the way into the details */
+.tk-sub {
+  margin-top: auto;
+  padding: 0 0 0 var(--text-inset);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--label-2);
+  letter-spacing: -0.01em;
+}
+.tk-sub-text { min-width: 0; }
+.tk-more { flex-shrink: 0; display: inline-flex; align-items: center; gap: 3px; height: 32px; padding: 0 var(--text-inset) 0 8px; font-size: 15px; letter-spacing: -0.01em; color: var(--blue); }
+.tk-more svg { width: 11px; height: 11px; }
+.tk:not(.tk-detail):not(.tk-form) { cursor: pointer; }
+
+/* Review: two answers of equal size, the safe one tinted, the final one filled */
+.tk-two .card-cta { flex: 1; min-width: 0; }
+.card-cta.tk-second { background: var(--blue-soft); color: var(--blue); }
+@media (min-width: 744px) {
+  .tk-two .card-cta { flex: 0 0 auto; }
+}
+
+/* Detail: facts, then the conversation, then a comment field */
+.tk-detail .q-body { gap: 0; }
+.tk-scroll { display: flex; flex-direction: column; gap: 10px; }
+.tk-scroll > * { flex-shrink: 0; }
+.tk-fact { min-height: 44px; padding-top: 10px; padding-bottom: 10px; --sep-inset: calc(var(--inner-r) - 11px); }
+.tk-fact-k { flex: 1; }
+.tk-fact-v { color: var(--label-2); text-align: right; }
+.tk-edit { min-height: 44px; color: var(--blue); --sep-inset: calc(var(--inner-r) - 11px); }
+.tk-h { margin-top: 8px; padding: 0 var(--text-inset); font-size: 15px; line-height: 20px; font-weight: 600; color: var(--label-2); letter-spacing: -0.01em; }
+.tk-log { display: flex; flex-direction: column; gap: 10px; padding-bottom: 4px; }
+.tk-ev { margin: 4px 0 -2px; text-align: center; font-size: 13px; line-height: 16px; color: var(--label-2); }
+.tk-compose { gap: 8px; }
+.tk-input {
+  flex: 1;
+  min-width: 0;
+  height: var(--cta-h);
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill-soft);
+  font: inherit;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  color: var(--label);
+  outline: none;
+}
+.tk-input::placeholder { color: var(--label-2); }
+.tk-send { width: var(--cta-h); height: var(--cta-h); flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: var(--blue); color: #fff; transition: background-color 140ms ease, transform 220ms var(--ease-out); }
+.tk-send:disabled { background: var(--fill); color: var(--label-3); }
+.tk-send:not(:disabled):active { transform: scale(0.92); }
+
+/* Forms (Neues Ticket, Zurückgeben) */
+.edit-card.tall > .card-content { max-height: min(640px, calc(100svh - 96px)); }
+.tk-form .q-body { flex: 0 1 auto; display: flex; flex-direction: column; gap: 10px; }
+.tk-field { padding: 0; --sep-inset: calc(var(--inner-r) - 11px); }
+.tk-in {
+  width: 100%;
+  padding: 12px calc(var(--inner-r) - 11px);
+  border: 0;
+  background: transparent;
+  resize: none;
+  font: inherit;
+  font-size: 17px;
+  line-height: 22px;
+  letter-spacing: -0.02em;
+  color: var(--label);
+  outline: none;
+}
+.tk-in::placeholder { color: var(--label-3); }
+.tk-in-title { font-weight: 600; }
+.tk-set { min-height: 48px; padding-top: 8px; padding-bottom: 8px; --sep-inset: calc(var(--inner-r) - 11px); }
+.tk-set-k { flex: 1 1 auto; min-width: 0; }
+.tk-set-v { flex: 0 1 auto; color: var(--label-2); text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-set-v.none { color: var(--blue); }
+.tk-set > svg { flex-shrink: 0; color: var(--label-3); }
+.tk-select-wrap { position: relative; display: inline-flex; align-items: center; gap: 4px; color: var(--label-2); }
+.tk-select-wrap svg { color: var(--label-3); }
+.tk-select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; font: inherit; font-size: 17px; color: var(--label-2); text-align: right; text-align-last: right; outline: none; cursor: pointer; }
+.tk-date { height: 34px; padding: 0 10px; border: 0; border-radius: 9px; background: var(--fill); font: inherit; font-size: 17px; color: var(--blue); outline: none; }
+.tk-date[hidden] { display: none; }
+.tk-people { --sep-inset: calc(var(--inner-r) + 25px); }
+.tk-people[hidden] { display: none; }
+.tk-person { min-height: 46px; padding-top: 8px; padding-bottom: 8px; }
+.tk-person .av { width: 26px; height: 26px; font-size: 10px; }
+.tk-person-n { flex: 1; min-width: 0; }
+.tk-check { display: grid; color: var(--blue); opacity: 0; transform: scale(0.6); transition: opacity 120ms ease, transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.tk-person.sel .tk-check { opacity: 1; transform: none; }
+.tk-note { margin: 0; padding: 0 var(--text-inset); font-size: 13px; line-height: 18px; color: var(--label-2); }
+
+/* iOS switch */
+.sw { width: 51px; height: 31px; flex-shrink: 0; position: relative; border-radius: 16px; background: var(--fill-strong); transition: background-color 220ms ease; }
+.sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16), 0 0 0 0.5px rgba(0, 0, 0, 0.04); transition: transform 300ms var(--ease-ios); }
+.sw[aria-checked="true"] { background: var(--green); }
+.sw[aria-checked="true"]::after { transform: translateX(20px); }
+.sw:disabled { opacity: 0.45; }
+
+/* The way in: first thing under the deck */
+.tk-new { margin-top: 18px; }
+.tk-new .picon, .tk-new .v-label { color: var(--blue); }
+
+/* Rows in the bar's list that open a ticket */
+.lrow.tappable { cursor: pointer; }
+.lrow.tappable:active { background: rgba(116, 116, 128, 0.1); }
 
 /* ───────── Below the deck ───────── */
 .rd-sec { margin-top: 30px; }
@@ -80,6 +221,12 @@
 .res-n { flex-shrink: 0; font-variant-numeric: tabular-nums; color: var(--label-2); }
 .res-note { margin: 10px 0 0; padding: 0 var(--text-inset); font-size: 13px; line-height: 18px; color: var(--label-2); }
 .edit-card .q-body:has(.res) { flex: 0 1 auto; display: flex; flex-direction: column; }
+
+@media (hover: hover) and (pointer: fine) {
+  button.irow:hover, a.irow:hover { background: rgba(120, 120, 128, 0.06); }
+}
+
+/* Draft preview: "Bearbeiten" as a text button next to the main one */
 .tq-alt {
   flex: 1;
   min-width: 0;
@@ -92,6 +239,5 @@
 }
 .q-foot:has(.tq-alt) .card-cta { width: auto; min-width: 136px; padding: 0 22px; }
 
-@media (hover: hover) and (pointer: fine) {
-  button.irow:hover, a.irow:hover { background: rgba(120, 120, 128, 0.06); }
-}
+/* Polls hide the meta separators on wide screens (their date moves to the footer); tickets keep theirs. */
+.tk .q-meta .tk-sep { display: inline; }

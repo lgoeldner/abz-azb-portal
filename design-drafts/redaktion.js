@@ -124,6 +124,7 @@
   // Everything below the deck. draftsHref: the drafts page (with a way back to this mode).
   function sectionsHTML(draftsHref) {
     return `
+      <div class="ig tk-new"><button class="irow vrow" type="button" data-new-ticket><span class="picon">${window.Tickets.I.plus}</span><span class="v-label">Neues Ticket</span></button></div>
       <section class="rd-sec">
         <div class="rd-head"><h2 class="section-title">Umfragen</h2>
           <button class="small-btn head-btn" type="button" data-new>${I.plus}Neue Umfrage</button></div>
@@ -164,7 +165,6 @@
       const dr = e.target.closest('[data-draft]');
       if (dr) { const i = Number(dr.dataset.draft); UI.showModal(draftModal(DRAFTS[i], i, () => renderDrafts(draftsHost))); return; }
       if (e.target.closest('[data-new]')) { UI.toast('Hier öffnet sich eine neue, leere Umfrage.'); return; }
-      if (e.target.closest('[data-ticket-more]')) { UI.toast('Hier öffnet sich das Ticket mit Kommentaren und Verlauf.'); return; }
       if (e.target.closest('[data-dead]')) e.preventDefault();
     });
   }

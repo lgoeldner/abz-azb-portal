@@ -33,7 +33,7 @@
     P.UI.configure({
       capTitle: 'Erledigt', panelTitle: 'Erledigt', themed: false, panelEmpty: 'Noch nichts erledigt.',
       getLists: () => ({ done: R.done, closed: [] }),
-      panelGroups: () => Tickets.groups(R.done, null),
+      panelGroups: () => Tickets.groups(R.done, {}),
     });
     P.UI.update({ open: Tickets.INITIAL.open.length, done: R.done.length, closed: 0, steckbriefDone: false });
     const host = document.getElementById('drafts');

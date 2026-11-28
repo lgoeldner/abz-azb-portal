@@ -5,7 +5,8 @@
    work that takes days stays put while you can still read one ticket at a glance.
    App.start({ schueler: 'stack', redaktion: 'carousel' }). ?modus=redaktion opens the Redaktion mode. */
 (function () {
-  const { $, UI, ICONS, Carousel, Stack } = window.P;
+  const P = window.P;
+  const { $, UI, ICONS, Carousel, Stack } = P;
   const check30 = ICONS.check.replace('width="24" height="24"', 'width="30" height="30"');
 
   function start(kinds) {
@@ -31,6 +32,14 @@
       const deck = decks[m];
       if (!deck || !id) return;
       if (kindOf(m) === 'stack') { deck.commit(id, fromSwipe); return; }
+      if (m === 'redaktion') {
+        // The ticket's main action (Fertig / Freigeben). It reaches others, so it can be undone.
+        const at = deck.ids().indexOf(id);
+        const text = Tickets.primary(id);
+        if (deck.leave(id, 'drop', fromSwipe)) { landed(m, id); UI.toast(text, 'Rückgängig', () => undo(id, at)); }
+        else Tickets.restore(id);
+        return;
+      }
       const el = deck.cardEl(id);
       if (m === 'schueler') {
         if (!Cards.isValid(id)) { Cards.shake(el); return; }
@@ -39,8 +48,41 @@
       if (deck.leave(id, 'drop', fromSwipe)) landed(m, id);
     }
 
-    // Tickets you handed on can be taken back; they return to the top of the deck.
+    // Undo a ticket action: the ticket goes back to where it was in the deck.
+    function undo(id, at) {
+      Tickets.restore(id);
+      R.done = R.done.filter((x) => x !== id);
+      decks.redaktion.insert(id, Math.max(0, at));
+      UI.update(snapR());
+      UI.refreshPanel();
+    }
+
+    // Zurückgeben: write what is missing, then the ticket goes back to whoever did it.
+    function giveBack(id) {
+      Tickets.openReturn(id, (note) => {
+        const deck = decks.redaktion;
+        const at = deck.ids().indexOf(id);
+        const text = Tickets.giveBack(id, note);
+        if (deck.leave(id, 'drop')) { landed('redaktion', id); UI.toast(text, 'Rückgängig', () => undo(id, at)); }
+      });
+    }
+
+    // A ticket was written or edited.
+    function written(id, isNew) {
+      const t = Tickets.T[id];
+      if (!isNew) { UI.refreshPanel(); UI.toast('Änderungen gesichert'); return; }
+      if (t.state === 'do') decks.redaktion.insert(id, 0);
+      else R.done.unshift(id);
+      UI.update(snapR());
+      UI.refreshPanel();
+      const to = t.to.filter((k) => k !== 'me');
+      UI.toast(to.length ? `An ${Tickets.names(to)} gesendet` : 'Ticket angelegt');
+    }
+    const openTicket = (id) => Tickets.openDetail(id, written);
+
+    // Tickets you handed in can be taken back before they are checked; they return to the top of the deck.
     function takeBack(id, row) {
+      Tickets.takeBack(id);
       R.done = R.done.filter((x) => x !== id);
       row.classList.add('leaving');
       setTimeout(() => UI.refreshPanel(), 280);
@@ -54,12 +96,18 @@
       const src = isS ? Cards : Tickets;
       const render = (id) => {
         const root = src.render(id);
-        root.querySelector('.card-cta').addEventListener('click', (e) => { e.stopPropagation(); commit(m, id); });
+        const on = (sel, fn) => { const b = root.querySelector(sel); if (b) b.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); };
+        if (isS) { on('.card-cta', () => commit(m, id)); return root; }
+        on('[data-primary]', () => commit(m, id));
+        on('[data-return]', () => giveBack(id));
+        on('[data-details]', () => openTicket(id));
+        // A tap anywhere else on the card opens it, too.
+        root.addEventListener('click', (e) => { if (!e.target.closest('button, a, input') && !P.gesture.moved) openTicket(id); });
         return root;
       };
       const empty = isS
         ? () => (window.Theme && Theme.emptyHTML && Theme.emptyHTML()) || `<div class="empty-icon">${check30}</div><div class="empty-title">Alles abgegeben</div><div class="empty-sub">Du kannst Antworten ändern, solange die Umfrage läuft.</div>`
-        : () => `<div class="empty-icon">${check30}</div><div class="empty-title">Nichts zu tun</div><div class="empty-sub">Sobald dir jemand etwas zuweist oder um Freigabe bittet, steht es hier.</div>`;
+        : () => `<div class="empty-icon">${check30}</div><div class="empty-title">Nichts zu tun</div><div class="empty-sub">Wenn dir jemand ein Ticket schreibt oder etwas für dich fertig ist, steht es hier.</div>`;
       const canCommit = isS ? Cards.isValid : () => true;
       const onRefuse = (id, el) => Cards.shake(el);
       if (kindOf(m) === 'stack') {
@@ -89,7 +137,7 @@
         UI.configure({
           capTitle: 'Erledigt', panelTitle: 'Erledigt', themed: false, panelEmpty: 'Noch nichts erledigt.',
           getLists: () => ({ done: R.done, closed: [] }),
-          panelGroups: () => Tickets.groups(R.done, takeBack),
+          panelGroups: () => Tickets.groups(R.done, { takeBack, open: openTicket }),
         });
         UI.update(snapR());
       }
@@ -134,6 +182,7 @@
       onSteckbrief: () => { S.steckbriefDone = !S.steckbriefDone; UI.update(mode === 'schueler' ? snapS() : snapR()); },
     });
     Redaktion.wire(null);
+    document.addEventListener('click', (e) => { if (e.target.closest('[data-new-ticket]')) Tickets.openForm(null, written); });
     show(mode, false);
 
     document.addEventListener('keydown', (e) => {

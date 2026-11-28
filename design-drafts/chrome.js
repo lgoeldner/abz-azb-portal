@@ -522,6 +522,10 @@
         row.innerHTML = `<span class="lrow-icon${r.icon === 'check' ? '' : ' ' + (r.icon === 'lock' ? 'closed' : 'wait')}">${ICON[r.icon]}</span><span class="lrow-text"><span class="lrow-title"></span><span class="lrow-sub"></span></span>${r.action ? '<button class="small-btn" type="button"></button>' : ''}`;
         row.querySelector('.lrow-title').textContent = r.title;
         row.querySelector('.lrow-sub').textContent = r.detail;
+        if (r.open) {
+          row.classList.add('tappable');
+          row.addEventListener('click', () => r.open(r.id));
+        }
         if (r.action) {
           const b = row.querySelector('button');
           b.textContent = r.action.label;
@@ -619,6 +623,8 @@
   function showModal(content) {
     const host = $('editHost');
     closeMenu();
+    const tst = $('toast');
+    if (tst) { clearTimeout(toastTimer); tst.classList.remove('shown'); }
     host.innerHTML = '';
     const card = document.createElement('div');
     card.className = 'card edit-card';
