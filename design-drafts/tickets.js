@@ -225,7 +225,7 @@
 
   function metaParts(t) {
     const p = [esc(t.area)];
-    if (t.due) p.push(`<span class="${t.due.soon ? 'soon' : ''}">${esc(t.due.label)}</span>`);
+    if (t.due) p.push(esc(t.due.label));
     const mates = t.to.includes('me') ? t.to.filter((k) => k !== 'me' && k !== t.from) : [];
     if (mates.length) p.push(`mit ${esc(names(mates))}`);
     return p.join('<span class="q-sep tk-sep">·</span>');
