@@ -1,14 +1,15 @@
 'use strict';
 /* The home screen with its two equally weighted modes, Schüler and Redaktion, switched at the top.
-   Both modes mirror each other: a deck of cards that need you (polls / tickets) in the page's concept
-   (carousel or stack), and a bar capsule that collects what you have handled (Abgegeben / Erledigt).
-   App.start('carousel' | 'stack'). ?modus=redaktion opens the Redaktion mode. */
+   Both modes mirror each other: a deck of cards that need you, and a bar capsule that collects what you have
+   handled (Abgegeben / Erledigt). Polls are a stack (answer, swipe, gone); tickets are a carousel, because
+   work that takes days stays put while you can still read one ticket at a glance.
+   App.start({ schueler: 'stack', redaktion: 'carousel' }). ?modus=redaktion opens the Redaktion mode. */
 (function () {
   const { $, UI, ICONS, Carousel, Stack } = window.P;
   const check30 = ICONS.check.replace('width="24" height="24"', 'width="30" height="30"');
 
-  function start(kind) {
-    const file = kind === 'stack' ? '02-swipe-stack.html' : '01-carousel.html';
+  function start(kinds) {
+    const kindOf = (m) => kinds[m];
     const params = new URLSearchParams(location.search);
     let mode = params.get('modus') === 'redaktion' ? 'redaktion' : 'schueler';
 
@@ -29,7 +30,7 @@
     function commit(m, id, fromSwipe = false) {
       const deck = decks[m];
       if (!deck || !id) return;
-      if (kind === 'stack') { deck.commit(id, fromSwipe); return; }
+      if (kindOf(m) === 'stack') { deck.commit(id, fromSwipe); return; }
       const el = deck.cardEl(id);
       if (m === 'schueler') {
         if (!Cards.isValid(id)) { Cards.shake(el); return; }
@@ -61,7 +62,7 @@
         : () => `<div class="empty-icon">${check30}</div><div class="empty-title">Nichts zu tun</div><div class="empty-sub">Sobald dir jemand etwas zuweist oder um Freigabe bittet, steht es hier.</div>`;
       const canCommit = isS ? Cards.isValid : () => true;
       const onRefuse = (id, el) => Cards.shake(el);
-      if (kind === 'stack') {
+      if (kindOf(m) === 'stack') {
         decks[m] = Stack(host, {
           ids: src.INITIAL.open,
           order: isS ? Object.keys(Cards.POLLS) : Tickets.ORDER,
@@ -120,7 +121,7 @@
       </div>
       <div class="mode-pane" id="modeR" hidden>
         <div class="deck" id="deckR"></div>
-        <div class="page rd">${Redaktion.sectionsHTML(`./entwuerfe.html?von=${file.slice(0, 2)}`)}</div>
+        <div class="page rd">${Redaktion.sectionsHTML('./entwuerfe.html')}</div>
       </div>`;
 
     UI.mount({
@@ -139,6 +140,7 @@
       if (UI.overlayOpen() || e.key === 'Escape') return;
       const deck = decks[mode];
       if (!deck || e.target.closest('input, textarea')) return;
+      const kind = kindOf(mode);
       const id = kind === 'stack' ? deck.topId() : deck.currentId();
       if (!id) return;
       if (mode === 'schueler' && /^[1-9]$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {

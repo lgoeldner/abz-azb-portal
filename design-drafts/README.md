@@ -14,10 +14,9 @@ mechanics and visual directions before anything is built in the real portal.
 | File | What it is |
 | --- | --- |
 | `index.html` | Entry page linking the drafts and visual styles |
-| `01-carousel.html` | Card carousel (swipe/scrub/arrows, pull down to submit) |
-| `02-swipe-stack.html` | Card stack (swipe either way to skip, pull down to submit) |
+| `app.html` | The app: Schüler mode with polls as a stack (swipe either way to skip, pull down to submit), Redaktion mode with tickets as a carousel |
 | `carousel.js`, `stack.js` | The two card decks (carousel, swipe-away stack) as shared components |
-| `app.js` | Home screen with the Schüler / Redaktion mode switch, used by 01 and 02 |
+| `app.js` | Home screen with the Schüler / Redaktion mode switch, used by app.html |
 | `tickets.js`, `redaktion.js`, `redaktion.css` | Redaktion mode: ticket cards, poll list, contributions, admin rows |
 | `entwuerfe.html` | Poll drafts page, pushed from the Redaktion mode |
 | `ios.css`, `chrome.js`, `cards.js` | Shared look, floating bars/menus and placeholder poll cards |

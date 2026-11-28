@@ -15,7 +15,6 @@
     mail: S('<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m4.5 7.5 7.5 5.5 7.5-5.5"/>', 22, 'stroke-width="1.8"'),
     log: S('<circle cx="12" cy="12" r="8.25"/><path d="M12 7.5V12l3 1.8"/>', 22, 'stroke-width="1.8"'),
     draft: S('<path d="M14.5 5.5 18.5 9.5M4.5 19.5l1-4.2L15.8 5a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L8.7 18.5z"/>', 22, 'stroke-width="1.8"'),
-    board: S('<rect x="3.75" y="4.75" width="16.5" height="14.5" rx="2.5"/><path d="M9.25 4.75v14.5M14.75 4.75v14.5"/>', 22, 'stroke-width="1.8"'),
     plus: S('<path d="M12 5.5v13M5.5 12h13"/>', 15, 'stroke-width="2.4"'),
   };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -125,7 +124,6 @@
   // Everything below the deck. draftsHref: the drafts page (with a way back to this mode).
   function sectionsHTML(draftsHref) {
     return `
-      <div class="ig after-deck">${navRow(I.board, 'Alle Tickets', '<span class="nav-val">23</span>')}</div>
       <section class="rd-sec">
         <div class="rd-head"><h2 class="section-title">Umfragen</h2>
           <button class="small-btn head-btn" type="button" data-new>${I.plus}Neue Umfrage</button></div>

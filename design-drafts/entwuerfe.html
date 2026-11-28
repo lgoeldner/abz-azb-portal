@@ -23,11 +23,10 @@
   <script src="./redaktion.js"></script>
   <script>
     // A page pushed from the Redaktion mode: back returns there.
-    const from = new URLSearchParams(location.search).get('von') === '01' ? '01-carousel.html' : '02-swipe-stack.html';
     const R = { done: [...Tickets.INITIAL.done] };
     P.UI.mount({
       title: 'Entwürfe',
-      backHref: `./${from}?modus=redaktion`,
+      backHref: './app.html?modus=redaktion',
       getLists: () => ({ done: R.done, closed: [] }),
       describe: Cards.describe,
     });

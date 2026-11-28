@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#F2F2F7" />
-  <title>Konzepte · AbiZeitBetrug</title>
+  <title>Übersicht · AbiZeitBetrug</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap" />
@@ -62,68 +62,53 @@
 <body>
   <main class="page index">
     <header class="hero">
-      <h1 class="large-title">Konzepte</h1>
-      <p class="hero-sub">Zwei Varianten für die Umfragekarten</p>
+      <h1 class="large-title">Übersicht</h1>
+      <p class="hero-sub">Die App mit beiden Modi</p>
       <p class="ix-draft">Nur Design-Entwürfe: nicht funktionsfähig, keine echten Daten, nichts wird gespeichert.</p>
     </header>
 
     <nav class="ix-group">
-      <a class="ix-row" href="./01-carousel.html">
-        <span class="ix-icon" style="--c: var(--blue)">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="5" width="10" height="14" rx="2.5" fill="currentColor" stroke="none"/><path d="M3.25 8v8M20.75 8v8"/></svg>
-        </span>
-        <span class="ix-text">
-          <span class="ix-title">Karussell</span>
-          <span class="ix-desc">Endlos blättern, Nachbarn blenden mit der Position aus.</span>
-        </span>
-        <svg class="ix-chev" width="9" height="15" viewBox="0 0 9 15" fill="none"><path d="M1.5 1.5 7.5 7.5l-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </a>
-      <a class="ix-row" href="./02-swipe-stack.html">
+      <a class="ix-row" href="./app.html">
         <span class="ix-icon" style="--c: var(--indigo)">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4.5" y="9" width="15" height="11" rx="2.5" fill="currentColor" stroke="none"/><path d="M6.5 6h11M8.5 3h7"/></svg>
         </span>
         <span class="ix-text">
-          <span class="ix-title">Stapel</span>
-          <span class="ix-desc">In beide Richtungen wischen überspringt, nach unten ziehen gibt ab.</span>
+          <span class="ix-title">Schüler</span>
+          <span class="ix-desc">Umfragen als Stapel: in beide Richtungen wischen überspringt, nach unten ziehen gibt ab.</span>
+        </span>
+        <svg class="ix-chev" width="9" height="15" viewBox="0 0 9 15" fill="none"><path d="M1.5 1.5 7.5 7.5l-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+      <a class="ix-row" href="./app.html?modus=redaktion">
+        <span class="ix-icon" style="--c: var(--blue)">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="5" width="10" height="14" rx="2.5" fill="currentColor" stroke="none"/><path d="M3.25 8v8M20.75 8v8"/></svg>
+        </span>
+        <span class="ix-text">
+          <span class="ix-title">Redaktion</span>
+          <span class="ix-desc">Tickets als Karussell: Karten bleiben liegen, bis sie erledigt sind.</span>
         </span>
         <svg class="ix-chev" width="9" height="15" viewBox="0 0 9 15" fill="none"><path d="M1.5 1.5 7.5 7.5l-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </a>
     </nav>
-    <p class="ix-foot">Die Seiten zeigen nur die echte Oberfläche, ohne Zurück-Knopf: hierher kommst du mit „Zurück“ im Browser. Beide unterstützen Ziehen, Tippen auf Nachbarkarten, Trackpad, Pfeiltasten, Enter und ⌘Z.</p>
-
-    <h2 class="ix-label">Redaktion</h2>
-    <nav class="ix-group">
-      <a class="ix-row" href="./01-carousel.html?modus=redaktion">
-        <span class="ix-icon" style="--c: #8E8E93"><b class="ix-letter">K</b></span>
-        <span class="ix-text"><span class="ix-title">Redaktion im Karussell</span><span class="ix-desc">Tickets als Karten, gleiche Mechanik wie die Umfragen.</span></span>
-        <svg class="ix-chev" width="9" height="15" viewBox="0 0 9 15" fill="none"><path d="M1.5 1.5 7.5 7.5l-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </a>
-      <a class="ix-row" href="./02-swipe-stack.html?modus=redaktion">
-        <span class="ix-icon" style="--c: #8E8E93"><b class="ix-letter">S</b></span>
-        <span class="ix-text"><span class="ix-title">Redaktion im Stapel</span><span class="ix-desc">Tickets wegwischen, nach unten ziehen erledigt.</span></span>
-        <svg class="ix-chev" width="9" height="15" viewBox="0 0 9 15" fill="none"><path d="M1.5 1.5 7.5 7.5l-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </a>
-    </nav>
-    <p class="ix-foot">Beide Konzepte haben oben den Umschalter Schüler / Redaktion. In der Redaktion zeigt die Leiste unten „Erledigt“: alle Tickets, die du schon bearbeitet hast.</p>
+    <p class="ix-foot">Beides ist dieselbe Seite: oben schaltest du zwischen Schüler und Redaktion um. Die Leiste unten sammelt, was du schon erledigt hast. Ohne Zurück-Knopf: hierher kommst du mit „Zurück“ im Browser. Ziehen, Tippen auf Nachbarkarten, Trackpad, Pfeiltasten und Enter funktionieren in beiden Modi.</p>
 
     <h2 class="ix-label">Stile</h2>
     <nav class="ix-group">
-      <a class="ix-row" href="./02-swipe-stack.html">
+      <a class="ix-row" href="./app.html">
         <span class="ix-icon" style="--c: #8E8E93"><b class="ix-letter">B</b></span>
         <span class="ix-text"><span class="ix-title">Basis</span><span class="ix-desc">Neutral und systemnah: die Grundlage.</span></span>
         <svg class="ix-chev" width="9" height="15" viewBox="0 0 9 15" fill="none"><path d="M1.5 1.5 7.5 7.5l-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </a>
-      <a class="ix-row" href="./02-swipe-stack.html?v=jahrbuch">
+      <a class="ix-row" href="./app.html?v=jahrbuch">
         <span class="ix-icon" style="--c: #D7432C"><b class="ix-letter">J</b></span>
         <span class="ix-text"><span class="ix-title">Jahrbuch</span><span class="ix-desc">Papier, Serifen, Kuli-Haken, roter Stempel.</span></span>
         <svg class="ix-chev" width="9" height="15" viewBox="0 0 9 15" fill="none"><path d="M1.5 1.5 7.5 7.5l-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </a>
-      <a class="ix-row" href="./02-swipe-stack.html?v=abiball">
+      <a class="ix-row" href="./app.html?v=abiball">
         <span class="ix-icon" style="--c: #7A5AF8"><b class="ix-letter">A</b></span>
         <span class="ix-text"><span class="ix-title">Abiball</span><span class="ix-desc">Jede Frage in eigener Farbe, Konfetti, Sticker.</span></span>
         <svg class="ix-chev" width="9" height="15" viewBox="0 0 9 15" fill="none"><path d="M1.5 1.5 7.5 7.5l-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </a>
-      <a class="ix-row" href="./02-swipe-stack.html?v=knast">
+      <a class="ix-row" href="./app.html?v=knast">
         <span class="ix-icon" style="--c: #FF5A1F"><b class="ix-letter">K</b></span>
         <span class="ix-text"><span class="ix-title">Knast</span><span class="ix-desc">13 Jahre abgesessen: Akten, Strichliste, Freigang.</span></span>
         <svg class="ix-chev" width="9" height="15" viewBox="0 0 9 15" fill="none"><path d="M1.5 1.5 7.5 7.5l-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
