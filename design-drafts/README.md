@@ -46,6 +46,6 @@ the timeline, the action as full-width capsules at the bottom. Past steps are qu
 solid line; your open step is the loudest line in the box (blue "you are here" ring, what to do, what
 happens next). The footer is **✓ Erledigt** (blue) to hand in, or **✕** (grey) / **✓** (blue) to check
 something; ✕ asks what should change. One accent: blue for your turn and your action; green and red
-changes. Every ticket where it is your turn is in the one carousel;
+only as the small outcome badges. Every ticket where it is your turn is in the one carousel;
 the rest (someone else's turn, finished) is in the bar's Erledigt list, whose rows open the same
 timeline with comments.
