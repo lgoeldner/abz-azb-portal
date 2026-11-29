@@ -113,7 +113,7 @@ export function PeoplePicker({
                 type="button"
                 className={
                   chips
-                    ? `inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border-2 px-4 py-2 text-left text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${isSelected ? 'border-ink bg-ink text-white' : unavailable ? 'cursor-not-allowed border-transparent bg-pill text-muted' : 'border-transparent bg-white text-ink hover:border-ink'}`
+                    ? `inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border-2 px-4 py-2 text-left text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${isSelected ? 'border-ink bg-ink text-white' : unavailable ? 'cursor-not-allowed border-transparent bg-pill text-muted' : 'border-line bg-white text-ink hover:border-ink'}`
                     : `flex min-h-11 w-full items-center justify-between gap-3 rounded-ui px-3 text-left text-[15px] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ink ${unavailable ? 'cursor-not-allowed text-muted' : 'hover:bg-soft'}`
                 }
                 aria-pressed={isSelected}
