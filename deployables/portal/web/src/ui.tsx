@@ -59,7 +59,7 @@ export function Mark({ className = 'size-8', workspace }: { className?: string; 
         <path d="M5 4h30a2 2 0 0 1 2 2v28a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" className="fill-ink" />
         <path d="M37 6v11H26a2 2 0 0 1-2-2V4h11a2 2 0 0 1 2 2z" className="fill-accent" />
         <path d="M24 4v11a2 2 0 0 0 2 2h11" fill="none" strokeWidth="1.5" className="stroke-paper" />
-        <text x="4.5" y="31" fontSize="21" fontWeight="700" letterSpacing="-1.5" className="fill-pop font-display">
+        <text x="4.5" y="31" fontSize="21" fontWeight="800" letterSpacing="-1.5" className="fill-pop font-display">
           27
         </text>
         <rect x="6" y="9" width="13" height="2.4" rx="1.2" className="fill-paper" />

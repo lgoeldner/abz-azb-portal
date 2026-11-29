@@ -247,7 +247,7 @@ function Brand({ large = false }: { large?: boolean }) {
       <span
         className={`font-serif tracking-tighter ${large ? 'text-[2.35rem] leading-9' : 'text-[1.575rem] leading-7'}`}
       >
-        AbiZeit<span className="text-accent">Betrug</span>.
+        abizeitbetrug.de
       </span>
     </span>
   );
