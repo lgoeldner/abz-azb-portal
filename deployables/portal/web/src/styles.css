@@ -5,7 +5,7 @@
 @theme {
   --font-sans: 'Figtree Variable', 'Avenir Next', 'Segoe UI', sans-serif;
   --font-serif: 'Instrument Serif', Georgia, serif;
-  --font-display: 'Poppins', 'Avenir Next', 'Segoe UI', sans-serif;
+  --font-display: var(--font-sans);
   --font-body: 'Merriweather Variable', Georgia, serif;
   --color-paper: #fff;
   --color-ink: #141413;
