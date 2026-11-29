@@ -31,7 +31,7 @@ export function ConsentStep({
     <main className="grid min-h-screen place-items-center p-6">
       <section className="flex w-full max-w-xl flex-col items-start gap-5 rounded-ui border border-line bg-white p-6 sm:p-8">
         {brand}
-        <h1 className="text-3xl">Bevor es losgeht</h1>
+        <h1 className="text-4xl leading-[1.05] sm:text-5xl">Bevor es losgeht</h1>
         {consent.isPending ? (
           <Loading />
         ) : consent.error ? (

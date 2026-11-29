@@ -64,7 +64,7 @@ function DocTile({ doc }: { doc: Document }) {
           </span>
         )}
       </span>
-      <span className="mt-3 break-words text-base font-bold leading-snug">{doc.title}</span>
+      <span className="font-display mt-3 break-words text-base font-bold leading-snug">{doc.title}</span>
       <span className="mt-1.5 line-clamp-3 break-words text-sm text-muted">{excerpt(doc.body)}</span>
       <span className="mt-auto pt-3 text-[13px] text-muted">
         {doc.updated_by.name} · {ago(doc.updated_at)}
@@ -409,7 +409,7 @@ export function DocumentPage() {
       ) : (
         <>
           <KindTag kind={d.kind} />
-          <h1 className="mt-3 break-words text-3xl leading-tight sm:text-4xl">{d.title}</h1>
+          <h1 className="mt-3 break-words text-4xl leading-[1.05] sm:text-5xl">{d.title}</h1>
           <p className="mt-2 text-sm text-muted">
             Zuletzt geändert von {d.updated_by.name} · {ago(d.updated_at)}
           </p>

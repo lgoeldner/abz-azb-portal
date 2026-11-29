@@ -41,8 +41,8 @@
   --crepe-color-selected: var(--color-pill);
   --crepe-color-inline-area: var(--color-pill);
   --crepe-base-font-size: 15px;
-  --crepe-font-title: var(--font-sans);
-  --crepe-font-default: var(--font-sans);
+  --crepe-font-title: var(--font-display);
+  --crepe-font-default: var(--font-body);
   --crepe-font-code: ui-monospace, Menlo, Monaco, 'Courier New', monospace;
   --crepe-shadow-1: 0 6px 24px rgb(21 24 31 / 0.16), 0 1px 3px rgb(21 24 31 / 0.2);
   --crepe-shadow-2: 0 8px 28px rgb(21 24 31 / 0.2), 0 1px 3px rgb(21 24 31 / 0.2);

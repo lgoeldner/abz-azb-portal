@@ -227,7 +227,7 @@ function Cards({ items }: { items: Category[] }) {
           >
             <KindIcon icon={kindIcon[c.kind]} className="size-4 text-muted" />
             <span className="min-w-0 flex-1">
-              <strong className="line-clamp-2 break-words text-[15px] font-semibold">{c.name}</strong>
+              <strong className="font-display line-clamp-2 break-words text-[15px] font-semibold">{c.name}</strong>
               <span className="line-clamp-2 break-words text-sm text-muted">{c.description || kindLabel[c.kind]}</span>
             </span>
             <CollectionBadge collection={c} />
@@ -970,7 +970,9 @@ function StudentCollection({ sammlung }: { sammlung: Category }) {
                       className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4 last:border-b-0"
                     >
                       <Link className="min-w-0 flex-1" to={`/beitraege/${entry.id}`}>
-                        <strong className="block break-words text-[15px] font-semibold">{entry.title}</strong>
+                        <strong className="font-display block break-words text-[15px] font-semibold">
+                          {entry.title}
+                        </strong>
                         <span className="mt-1 block text-sm text-muted">
                           {entry.status === 'pending' ? 'Noch ohne Foto' : 'Älterer Eintrag ohne Foto'}
                         </span>

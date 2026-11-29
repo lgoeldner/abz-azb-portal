@@ -10,10 +10,10 @@ The portal follows the look of the Abizeitung article pages. Font sizes of the p
 
 | Token | Font or value | Use |
 |---|---|---|
-| `font-serif` | Instrument Serif 400 | `h1` (the base style sets it; add no weight class), drop cap |
-| `font-sans` | Figtree | everything else; `h2`/`h3` bold 700, `h3` in ink, not in accent |
-| `font-display` | Poppins 600 / 800 | quotes (600), big numbers (800) |
-| `font-body` | Merriweather 300 | contribution text as it will be printed (`.reading`) |
+| `font-serif` | Instrument Serif 400 | `h1`, always `text-4xl leading-[1.05] sm:text-5xl` (only the login headline is larger: `text-5xl sm:text-7xl`; the base style sets the font; add no weight class), drop cap |
+| `font-sans` | Figtree | quote attribution, Steckbrief answers, environment chip |
+| `font-display` | Poppins 600 / 700 / 800 | quotes (600), subheadings `h2`–`h4` and editor headings (700, `h3` in ink, not in accent), titles of tickets, documents, polls and contributions in cards and rows (add `font-display`), big numbers (800) |
+| `font-body` | Merriweather 300 | everything else (the `body` default, editor text, toasts); weight 300 for contribution text as it will be printed (`.reading`) |
 | `paper` / `ink` | `#fff` / `#141413` | page (pure white) and text |
 | `ink-soft` / `muted` | `#2b2926` / `#5c5750` | subheadings / bylines, captions, placeholder text |
 | `photo` | `#e4e0d6` | flat photo placeholder, no pattern |

@@ -722,7 +722,7 @@ function TicketCard({
           {/* The link stretches over the whole card; the status button sits above it. */}
           <Link
             to={'/tickets/' + t.id}
-            className="min-w-0 flex-1 text-[17px] font-bold leading-snug after:absolute after:inset-0"
+            className="font-display min-w-0 flex-1 text-[17px] font-bold leading-snug after:absolute after:inset-0"
           >
             <span className="line-clamp-3 break-words">{t.title}</span>
           </Link>
@@ -1235,7 +1235,7 @@ function TicketView({ detail, areas }: { detail: TicketDetail; areas: Area[] }) 
       </div>
       <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-3xl leading-tight sm:text-4xl">
+          <h1 className="text-4xl leading-[1.05] sm:text-5xl">
             {ticket.title} <span className="font-semibold text-muted">#{ticket.number}</span>
           </h1>
           <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">

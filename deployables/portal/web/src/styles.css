@@ -41,7 +41,7 @@
   body {
     background: var(--color-paper);
     color: var(--color-ink);
-    font-family: var(--font-sans);
+    font-family: var(--font-body);
     line-height: 1.5;
   }
   h1 {
@@ -52,7 +52,9 @@
     text-wrap: balance;
   }
   h2,
-  h3 {
+  h3,
+  h4 {
+    font-family: var(--font-display);
     font-weight: 700;
     letter-spacing: -0.01em;
   }
@@ -107,10 +109,6 @@
   --editorial-data: #1d5fbf;
   font-weight: 400;
 }
-[data-workspace='redaktion'] h1 {
-  font-size: 28px;
-  line-height: 1.2;
-}
 [data-workspace='redaktion'] h2,
 [data-workspace='redaktion'] h3 {
   font-size: 18px;
@@ -163,12 +161,6 @@
 [data-workspace='redaktion'] [data-editorial-row] > span:last-child {
   font-weight: 500;
 }
-@media (max-width: 650px) {
-  [data-workspace='redaktion'] h1 {
-    font-size: 24px;
-  }
-}
-
 [data-workspace='redaktion'] [data-ballot-result] {
   background: var(--editorial-data);
 }
