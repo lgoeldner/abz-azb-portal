@@ -80,7 +80,7 @@ export function App() {
       <main className="grid min-h-screen place-items-center p-6">
         <section className="flex w-full max-w-md flex-col items-start gap-5 rounded-ui border border-line bg-white p-6 sm:p-8">
           <Brand />
-          <h1 className="text-3xl">Dein Platz ist reserviert.</h1>
+          <h1 className="text-4xl leading-[1.05] sm:text-5xl">Dein Platz ist reserviert.</h1>
           <p className="text-[15px] text-muted">
             Die Administration muss deinen Zugang noch freigeben. Melde dich beim Abizeitungsteam.
           </p>

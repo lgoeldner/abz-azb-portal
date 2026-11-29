@@ -294,7 +294,9 @@ function Bento() {
         {changed && (
           <Tile to={`/dokumente/${changed.id}`} className={wide}>
             <span className="text-[13px] leading-tight text-muted">Zuletzt geändert</span>{' '}
-            <span className="line-clamp-2 break-words text-[15px] font-bold leading-tight">{changed.title}</span>
+            <span className="font-display line-clamp-2 break-words text-[15px] font-bold leading-tight">
+              {changed.title}
+            </span>
           </Tile>
         )}
         <Tile to="/sammlungen" className="col-span-4 min-[651px]:col-span-2">
@@ -419,7 +421,9 @@ function Tasks({ tickets, areas, failed }: { tickets?: Ticket[]; areas?: Area[];
                 <StatusPill status={ticket.status} />
                 <AreaTag name={ticket.area_name} position={positions.get(ticket.area_id) ?? 1} />
               </span>{' '}
-              <span className="truncate text-[19px] font-extrabold leading-tight tracking-tight">{ticket.title}</span>{' '}
+              <span className="font-display truncate text-[19px] font-extrabold leading-tight tracking-tight">
+                {ticket.title}
+              </span>{' '}
               {ticket.goal && (
                 <span className="line-clamp-2 break-words text-[13px] leading-snug text-muted">
                   <b>Ziel:</b> {ticket.goal}

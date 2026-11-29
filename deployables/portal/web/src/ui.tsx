@@ -294,7 +294,9 @@ export function SubmissionList({
                 to={`/sammlungen/${row.category.id}`}
               >
                 <span className="min-w-0">
-                  <strong className="block break-words text-[15px] font-semibold">{row.category.name}</strong>
+                  <strong className="font-display block break-words text-[15px] font-semibold">
+                    {row.category.name}
+                  </strong>
                   <small className="text-muted">
                     {row.count} {row.count === 1 ? 'Foto' : 'Fotos'}
                   </small>
@@ -308,7 +310,9 @@ export function SubmissionList({
           const content = (
             <span className="flex items-center justify-between gap-4 rounded-ui px-4 py-3.5">
               <span className="min-w-0 flex-1">
-                <strong className="block truncate text-[15px] font-semibold">{row.item.category_name}</strong>
+                <strong className="font-display block truncate text-[15px] font-semibold">
+                  {row.item.category_name}
+                </strong>
                 <small className="mt-0.5 block text-[13px] text-muted">
                   <span className="flex flex-wrap gap-x-2">
                     <span>{kindLabel[row.item.category_kind]}</span>
@@ -345,7 +349,7 @@ export function SubmissionList({
               className="flex items-center gap-4 rounded-ui px-4 py-3.5 transition-colors hover:bg-pop/30"
             >
               <span className="min-w-0 flex-1">
-                <strong className="block truncate text-[15px] font-semibold">{s.title}</strong>
+                <strong className="font-display block truncate text-[15px] font-semibold">{s.title}</strong>
                 <small className="mt-0.5 block text-[13px] text-muted">
                   <span className="flex flex-wrap gap-x-2">
                     <span>{categories.find((c) => c.id === s.category_id)?.name ?? 'Beitrag'}</span>
