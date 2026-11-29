@@ -187,9 +187,18 @@ describe('Redaktionsmenü', () => {
     expect(link).toHaveAttribute('href', '/tickets/older');
   });
 
-  it('says when nothing is assigned', async () => {
-    mount(manager);
-    expect(await within(await openMenu()).findByText('Dir ist gerade nichts zugewiesen')).toBeInTheDocument();
+  it('says when nothing is assigned and counts the open tasks without an owner', async () => {
+    mount(manager, {
+      tickets: [
+        ticket('unowned', { assignees: [] }),
+        ticket('finished', { assignees: [], status: 'done', approved: true }),
+        ticket('foreign', { assignees: [other] }),
+      ],
+    });
+    const link = await within(await openMenu()).findByRole('link', {
+      name: /Dir ist gerade nichts zugewiesen\s*1\s*Aufgabe ohne Wer/,
+    });
+    expect(link).toHaveAttribute('href', '/tickets');
   });
 
   it('has no ticket or document tiles or requests without project management', async () => {

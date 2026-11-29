@@ -42,7 +42,7 @@ Phone 4 columns, 84px rows; desktop 6 columns, 88px rows. `grid-auto-flow: dense
 
 Scoping matches today's `EditorialHome`: `canEdit` for managers, everything for admins.
 
-**Carousel card**: status and Bereich badges (`StatusPill`, `AreaTag`, area position from `/areas`), title (one line, ~19px), "Ziel:" with `ticket.goal` clamped to two lines (omitted when empty). Cards are 88% wide so the next one peeks in. Native scroll snap for touch, drag with the mouse, dot buttons with accessible names, label "Meine Aufgaben · N offen" under the cards. At most 6 cards, then a "Zum Board" card. Empty state: "Dir ist gerade nichts zugewiesen" linking to the board.
+**Carousel card**: status and Bereich badges (`StatusPill`, `AreaTag`, area position from `/areas`), title (one line, ~19px), "Ziel:" with `ticket.goal` clamped to two lines (omitted when empty). Cards are 88% wide so the next one peeks in. Native scroll snap for touch, drag with the mouse, dot buttons with accessible names, label "Meine Aufgaben · N offen" under the cards. At most 6 cards, then a "Zum Board" card. Empty state: the whole block is one link to the board, showing "Dir ist gerade nichts zugewiesen" and the number of unfinished tickets with an empty "Wer".
 
 **Loading and errors**: queries run only while the menu is open (`useData(path, open)`), except `/documents` for the Grip dot. A failed query shows "–" in its tile with a retry on the sheet; one failure never blanks the grid.
 

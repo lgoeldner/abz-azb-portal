@@ -4,7 +4,7 @@ import { useRef, useState, useSyncExternalStore, type ReactNode, type PointerEve
 import { Link } from 'react-router-dom';
 import type { components } from './generated/api';
 import { canEdit, type Area, type Category, type Document, type Submission, type Ticket, type User } from './api';
-import { summarizeTickets } from './TicketCards';
+import { isFinishedTicket, summarizeTickets } from './TicketCards';
 import {
   AreaTag,
   Failure,
@@ -224,7 +224,12 @@ function Bento() {
       <div className={grid}>
         {projects && (
           <>
-            <Tasks tickets={mine?.mine} areas={areas.data} failed={!!(tickets.error || areas.error)} />
+            <Tasks
+              tickets={mine?.mine}
+              unowned={tickets.data?.filter((t) => !t.assignees.length && !isFinishedTicket(t)).length}
+              areas={areas.data}
+              failed={!!(tickets.error || areas.error)}
+            />
             <Tile to="/tickets" className={small}>
               <SquareKanban aria-hidden="true" className="size-7" />
               <span className={caption}>Aufgaben</span>
@@ -356,7 +361,17 @@ function Bento() {
 }
 
 // Own open tickets as a swipeable row: touch scrolls and snaps natively, the mouse drags, the dots jump.
-function Tasks({ tickets, areas, failed }: { tickets?: Ticket[]; areas?: Area[]; failed: boolean }) {
+function Tasks({
+  tickets,
+  unowned,
+  areas,
+  failed,
+}: {
+  tickets?: Ticket[];
+  unowned?: number;
+  areas?: Area[];
+  failed: boolean;
+}) {
   const track = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; left: number; from: number; moved: boolean } | null>(null);
   const dragged = useRef(false);
@@ -378,6 +393,27 @@ function Tasks({ tickets, areas, failed }: { tickets?: Ticket[]; areas?: Area[];
     setTimeout(() => (node.style.scrollSnapType = ''), 400);
   };
   const card = 'flex min-w-0 flex-[0_0_88%] snap-start flex-col rounded-[18px] bg-soft px-3.5 py-3';
+  // Empty, loading or failed: the whole block is one link.
+  if (!shown.length)
+    return (
+      <Link
+        to="/tickets"
+        className={`col-span-full row-span-2 flex min-w-0 flex-col justify-center gap-0.5 rounded-[18px] bg-soft px-4 ${lift}`}
+      >
+        <span className="text-base font-bold">
+          {tickets ? 'Dir ist gerade nichts zugewiesen' : failed ? '–' : 'Wird geladen …'}
+        </span>{' '}
+        {tickets && (
+          <>
+            <span className="flex items-baseline gap-1.5">
+              <span className={figure}>{unowned}</span>{' '}
+              <span className={caption}>{unowned === 1 ? 'Aufgabe' : 'Aufgaben'} ohne Wer</span>
+            </span>{' '}
+          </>
+        )}
+        <span className="text-[13px] font-semibold underline">Zu den Aufgaben</span>
+      </Link>
+    );
   return (
     <div
       role="group"
@@ -385,65 +421,53 @@ function Tasks({ tickets, areas, failed }: { tickets?: Ticket[]; areas?: Area[];
       aria-label="Meine Aufgaben"
       className="col-span-full row-span-2 flex min-w-0 flex-col"
     >
-      {!shown.length ? (
-        <Link
-          to="/tickets"
-          className={`flex min-h-0 flex-1 flex-col justify-center rounded-[18px] bg-soft px-4 ${lift}`}
-        >
-          <span className="text-base font-bold">
-            {tickets ? 'Dir ist gerade nichts zugewiesen' : failed ? '–' : 'Wird geladen …'}
-          </span>{' '}
-          <span className="text-[13px] font-semibold underline">Zum Board</span>
-        </Link>
-      ) : (
-        <div
-          ref={track}
-          className="-mx-3 flex min-h-0 flex-1 cursor-grab snap-x snap-mandatory scroll-px-3 gap-2 overflow-x-auto px-3 select-none [scrollbar-width:none] min-[651px]:mx-0 min-[651px]:scroll-px-0 min-[651px]:px-0"
-          onScroll={() => setCurrent(nearest())}
-          onPointerDown={(e) => {
-            dragged.current = false;
-            if (e.pointerType !== 'mouse' || e.button !== 0) return;
-            drag.current = { x: e.clientX, left: e.currentTarget.scrollLeft, from: nearest(), moved: false };
-          }}
-          onPointerMove={(e) => {
-            const start = drag.current;
-            if (!start || (!start.moved && Math.abs(e.clientX - start.x) < 5)) return;
-            start.moved = dragged.current = true;
-            e.currentTarget.style.scrollSnapType = 'none';
-            e.currentTarget.scrollLeft = start.left - (e.clientX - start.x);
-          }}
-          onPointerUp={release}
-          onPointerLeave={release}
-          // A drag ends in a click on a card; that must neither navigate nor close the menu.
-          onClickCapture={(e) => {
-            // detail 0 is a keyboard activation: never part of a drag, even if the last one ended outside the row.
-            if (!dragged.current || e.detail === 0) return;
-            dragged.current = false;
-            e.preventDefault();
-            e.stopPropagation();
-          }}
-        >
-          {shown.map((ticket) => (
-            <Link key={ticket.id} to={`/tickets/${ticket.id}`} draggable={false} className={`gap-1.5 ${card}`}>
-              <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
-                <StatusPill status={ticket.status} />
-                <AreaTag name={ticket.area_name} position={positions.get(ticket.area_id) ?? 1} />
-              </span>{' '}
-              <span className="truncate text-[19px] font-extrabold leading-tight tracking-tight">{ticket.title}</span>{' '}
-              {ticket.goal && (
-                <span className="line-clamp-2 break-words text-[13px] leading-snug text-muted">
-                  <b>Ziel:</b> {ticket.goal}
-                </span>
-              )}
-            </Link>
-          ))}
-          {names.length > shown.length && (
-            <Link to="/tickets" draggable={false} className={`items-center justify-center text-base font-bold ${card}`}>
-              Zum Board
-            </Link>
-          )}
-        </div>
-      )}
+      <div
+        ref={track}
+        className="-mx-3 flex min-h-0 flex-1 cursor-grab snap-x snap-mandatory scroll-px-3 gap-2 overflow-x-auto px-3 select-none [scrollbar-width:none] min-[651px]:mx-0 min-[651px]:scroll-px-0 min-[651px]:px-0"
+        onScroll={() => setCurrent(nearest())}
+        onPointerDown={(e) => {
+          dragged.current = false;
+          if (e.pointerType !== 'mouse' || e.button !== 0) return;
+          drag.current = { x: e.clientX, left: e.currentTarget.scrollLeft, from: nearest(), moved: false };
+        }}
+        onPointerMove={(e) => {
+          const start = drag.current;
+          if (!start || (!start.moved && Math.abs(e.clientX - start.x) < 5)) return;
+          start.moved = dragged.current = true;
+          e.currentTarget.style.scrollSnapType = 'none';
+          e.currentTarget.scrollLeft = start.left - (e.clientX - start.x);
+        }}
+        onPointerUp={release}
+        onPointerLeave={release}
+        // A drag ends in a click on a card; that must neither navigate nor close the menu.
+        onClickCapture={(e) => {
+          // detail 0 is a keyboard activation: never part of a drag, even if the last one ended outside the row.
+          if (!dragged.current || e.detail === 0) return;
+          dragged.current = false;
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+      >
+        {shown.map((ticket) => (
+          <Link key={ticket.id} to={`/tickets/${ticket.id}`} draggable={false} className={`gap-1.5 ${card}`}>
+            <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">
+              <StatusPill status={ticket.status} />
+              <AreaTag name={ticket.area_name} position={positions.get(ticket.area_id) ?? 1} />
+            </span>{' '}
+            <span className="truncate text-[19px] font-extrabold leading-tight tracking-tight">{ticket.title}</span>{' '}
+            {ticket.goal && (
+              <span className="line-clamp-2 break-words text-[13px] leading-snug text-muted">
+                <b>Ziel:</b> {ticket.goal}
+              </span>
+            )}
+          </Link>
+        ))}
+        {names.length > shown.length && (
+          <Link to="/tickets" draggable={false} className={`items-center justify-center text-base font-bold ${card}`}>
+            Zum Board
+          </Link>
+        )}
+      </div>
       <div className="flex h-7 flex-none items-center justify-between gap-2 px-1">
         <span className="truncate text-[13px] font-bold">
           {/* Narrow phones: the dots need the room. */}
