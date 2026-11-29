@@ -196,7 +196,7 @@ describe('Redaktionsmenü', () => {
       ],
     });
     const link = await within(await openMenu()).findByRole('link', {
-      name: /Dir ist gerade nichts zugewiesen\s*1\s*Aufgabe ohne Wer/,
+      name: /Dir ist gerade nichts zugewiesen\s*1\s*offene Aufgabe/,
     });
     expect(link).toHaveAttribute('href', '/tickets');
   });

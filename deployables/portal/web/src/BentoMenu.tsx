@@ -407,7 +407,7 @@ function Tasks({
           <>
             <span className="flex items-baseline gap-1.5">
               <span className={figure}>{unowned}</span>{' '}
-              <span className={caption}>{unowned === 1 ? 'Aufgabe' : 'Aufgaben'} ohne Wer</span>
+              <span className={caption}>{unowned === 1 ? 'offene Aufgabe' : 'offene Aufgaben'}</span>
             </span>{' '}
           </>
         )}
