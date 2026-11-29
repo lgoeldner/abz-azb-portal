@@ -244,7 +244,9 @@ function Brand({ large = false }: { large?: boolean }) {
   return (
     <span className="inline-flex items-center gap-2.5">
       <Mark className={large ? 'size-12' : 'size-8'} />
-      <span className={`font-extrabold tracking-tighter ${large ? 'text-3xl' : 'text-xl'}`}>
+      <span
+        className={`font-serif tracking-tighter ${large ? 'text-[2.35rem] leading-9' : 'text-[1.575rem] leading-7'}`}
+      >
         AbiZeit<span className="text-accent">Betrug</span>.
       </span>
     </span>
