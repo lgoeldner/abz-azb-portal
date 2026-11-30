@@ -1,3 +1,4 @@
+import { Bell, BellOff } from 'lucide-react';
 import { api, json } from './api';
 import { btn, Failure, Loading, useAction, useData } from './ui';
 
@@ -11,7 +12,7 @@ export function Preference() {
       <p>Erinnerungen an offene Abgaben: {preference.data.enabled ? 'aktiv' : 'ausgeschaltet'}.</p>
       <button
         type="button"
-        className={btn.text}
+        className={btn.secondary}
         disabled={action.busy}
         onClick={() =>
           action.run(async () => {
@@ -20,6 +21,11 @@ export function Preference() {
           })
         }
       >
+        {preference.data.enabled ? (
+          <BellOff aria-hidden="true" className="size-4" />
+        ) : (
+          <Bell aria-hidden="true" className="size-4" />
+        )}
         {preference.data.enabled ? 'Erinnerungen ausschalten' : 'Erinnerungen aktivieren'}
       </button>
       <p className="text-xs text-muted">Anmelde-E-Mails bleiben verfügbar.</p>

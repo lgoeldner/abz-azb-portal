@@ -1,7 +1,7 @@
-import { KeyRound } from 'lucide-react';
+import { KeyRound, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { api, ApiError, json } from './api';
-import { btn, Failure, Loading, notice, panel, useAction, useData } from './ui';
+import { btn, Failure, Loading, notice, panel, row, rows, useAction, useData } from './ui';
 
 type Passkey = { id: string; name: string | null; created_at: string };
 const base = '/api/auth/passkey';
@@ -108,15 +108,22 @@ export function Passkeys() {
         ) : passkeys.data.length === 0 ? (
           <p>Du hast noch keinen Passkey.</p>
         ) : (
-          <ul className="space-y-3">
+          <ul className={rows}>
             {passkeys.data.map((key) => (
-              <li key={key.id} className="flex items-center justify-between gap-3">
+              <li key={key.id} className={row}>
                 <span className="flex items-center gap-2.5">
-                  <KeyRound aria-hidden="true" className="size-4" />
+                  <KeyRound aria-hidden="true" className="size-4 shrink-0" />
                   Passkey vom {day(key.created_at)}
                 </span>
-                <button type="button" className={btn.danger} disabled={action.busy} onClick={() => remove(key)}>
-                  Entfernen<span className="sr-only">: Passkey vom {day(key.created_at)}</span>
+                <button
+                  type="button"
+                  className={btn.iconDanger}
+                  aria-label={`Entfernen: Passkey vom ${day(key.created_at)}`}
+                  title="Entfernen"
+                  disabled={action.busy}
+                  onClick={() => remove(key)}
+                >
+                  <Trash2 aria-hidden="true" className="size-5" />
                 </button>
               </li>
             ))}
@@ -124,6 +131,7 @@ export function Passkeys() {
         )}
         {supported() ? (
           <button type="button" className={btn.secondary} disabled={action.busy} onClick={add}>
+            <Plus aria-hidden="true" className="size-4" />
             Passkey hinzufügen
           </button>
         ) : (

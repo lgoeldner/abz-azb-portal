@@ -29,6 +29,10 @@ The portal follows the look of the Abizeitung article pages. Font sizes of the p
 
 - Prefer Base UI components (`@base-ui/react`) over self-built widgets where they bring accessibility or behaviour for free (dialogs, popovers, menus, switches, tabs, selects). Use native elements when they already do the job.
 - Prefer switches, pills and segmented controls to plain text links or bare text options. A choice should look tappable.
+- Never use a link style (underlined text) for a button. The only exception is a button that should not be visible as such. Real navigation stays a link.
+- Prefer an icon-only button (`btn.iconDanger` for delete) when the function is fully obvious, such as delete, edit or close. It needs an `aria-label`, a `title` and a tap target of at least 44px.
+- Larger buttons with a text label get a leading icon when there is space.
+- Lists of items with their own actions are real rows (`rows` and `row` in `ui.tsx`).
 
 ## Structure
 

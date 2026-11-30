@@ -1,7 +1,8 @@
+import { Link2, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api, ApiError, json } from './api';
-import { btn, Failure, Loading, notice, panel, useAction, useData } from './ui';
+import { btn, Failure, Loading, notice, panel, row, rows, useAction, useData } from './ui';
 
 type Account = { id: string; created_at: string };
 const day = (value: string) => new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' }).format(new Date(value));
@@ -51,15 +52,26 @@ export function GoogleAccount() {
         <Failure error={accounts.error} retry={() => accounts.refetch()} />
       ) : accounts.data.length === 0 ? (
         <button type="button" className={btn.secondary} disabled={action.busy} onClick={link}>
+          <Link2 aria-hidden="true" className="size-4" />
           Google verknüpfen
         </button>
       ) : (
-        <ul className="space-y-3">
+        <ul className={rows}>
           {accounts.data.map((account) => (
-            <li key={account.id} className="flex items-center justify-between gap-3">
-              <span>Verknüpft seit {day(account.created_at)}</span>
-              <button type="button" className={btn.danger} disabled={action.busy} onClick={() => unlink(account)}>
-                Entfernen<span className="sr-only">: Google-Verknüpfung</span>
+            <li key={account.id} className={row}>
+              <span className="flex items-center gap-2.5">
+                <Link2 aria-hidden="true" className="size-4 shrink-0" />
+                Verknüpft seit {day(account.created_at)}
+              </span>
+              <button
+                type="button"
+                className={btn.iconDanger}
+                aria-label="Entfernen: Google-Verknüpfung"
+                title="Entfernen"
+                disabled={action.busy}
+                onClick={() => unlink(account)}
+              >
+                <Trash2 aria-hidden="true" className="size-5" />
               </button>
             </li>
           ))}
