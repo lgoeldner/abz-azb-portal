@@ -14,8 +14,7 @@ async function signInAs(page: Page, role: 'Jahrgang' | 'Redaktion' | 'Administra
   const access = page.locator(`[data-user-id="${id}"]`);
   await expect(access, `Development login for ${role} is available (start a seeded development server)`).toBeVisible();
   await access.click();
-  // Editors land on /redaktion on a fresh visit.
-  await page.waitForURL((url) => url.pathname === '/' || url.pathname === '/redaktion');
+  await page.waitForURL((url) => url.pathname === '/');
   await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
 }
 
@@ -34,28 +33,22 @@ test('student signs in, submits a contribution, and returns to the open ballots'
   await expect(page.getByRole('region', { name: 'Jetzt dran' })).toBeVisible();
 });
 
-test('back navigation restores the Schüler or Redaktion view of each page', async ({ page }) => {
+test('each page has its own style, and the settings look the same for everyone', async ({ page }) => {
   await signInAs(page, 'Redaktion');
+  const editorialStyle = page.locator('[data-workspace="redaktion"]');
+  await expect(editorialStyle).toHaveCount(0);
+  await page.getByRole('link', { name: 'Zum Redaktionsbereich' }).click();
   await expect(page).toHaveURL(/\/redaktion$/);
-  await page
-    .getByRole('region', { name: 'Meine Abstimmungen' })
-    .getByRole('link', { name: 'Alle', exact: true })
-    .click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Abstimmungen' })).toBeVisible();
-  const account = page.getByRole('region', { name: 'Konto' });
-  await account.getByRole('button', { name: 'Schüler' }).click();
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('heading', { level: 1, name: /^Hey / })).toBeVisible();
+  await expect(editorialStyle).toHaveCount(1);
+  await page.getByRole('region', { name: 'Konto' }).getByRole('link', { name: 'Einstellungen' }).click();
+  await expect(page).toHaveURL(/\/einstellungen$/);
+  await expect(editorialStyle).toHaveCount(0);
   await page.goBack();
-  await expect(page).toHaveURL(/\/sammlungen$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Abstimmungen' })).toBeVisible();
-  await expect(account.getByRole('button', { name: 'Redaktion' })).toHaveAttribute('aria-pressed', 'true');
-  await page.goBack();
-  await expect(page.getByRole('heading', { level: 1, name: 'Redaktion' })).toBeVisible();
-  await page.goForward();
-  await page.goForward();
+  await expect(editorialStyle).toHaveCount(1);
+  await page.getByRole('button', { name: 'Redaktionsmenü' }).click();
+  await page.getByRole('navigation', { name: 'Redaktionsmenü' }).getByRole('link', { name: 'Startseite' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /^Hey / })).toBeVisible();
-  await expect(account.getByRole('button', { name: 'Schüler' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(editorialStyle).toHaveCount(0);
 });
 
 test('student casts a ballot in the seeded open poll', async ({ page }) => {
@@ -87,6 +80,7 @@ test('editor reads and annotates an original, exports without approval, and sees
 
   await page.context().clearCookies();
   await signInAs(page, 'Redaktion');
+  await page.getByRole('link', { name: 'Zum Redaktionsbereich' }).click();
   await page.getByRole('link', { name: 'Alle Beiträge' }).click();
   await expect(page).toHaveURL(/\/redaktion\/beitraege$/);
   await page.getByPlaceholder('Titel, Text, Name …').fill(title);

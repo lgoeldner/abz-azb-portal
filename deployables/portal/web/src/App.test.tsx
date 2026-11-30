@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, useNavigate } from 'react-router-dom';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { kindLabel } from './ui';
@@ -42,15 +42,6 @@ const sammlung = (id: string, name: string, kind: string, extra: Record<string, 
   ...extra,
 });
 const category = sammlung('memory', 'Erinnerungen', 'memory', { description: 'Was bleibt' });
-// Stands in for the browser back button.
-function Back() {
-  const navigate = useNavigate();
-  return (
-    <button type="button" onClick={() => navigate(-1)}>
-      Zurück (Test)
-    </button>
-  );
-}
 
 it('starts provider login without fetching identities from the portal', async () => {
   const fetchMock = vi.fn(async (_input: RequestInfo | URL) =>
@@ -429,20 +420,44 @@ describe('verwaltung', () => {
     expect(screen.queryByText(/Richte unter Einstellungen/)).toBeNull();
   });
 
-  it('offers the Redaktion menu to editors in the Schüler view too, but never to students', async () => {
+  it('offers the Redaktion menu to editors on every page, but never to students', async () => {
     mount('/', guest);
     await screen.findByRole('region', { name: 'Konto' });
     expect(screen.queryByRole('button', { name: 'Redaktionsmenü' })).toBeNull();
     cleanup();
-    localStorage.setItem('view', 'schueler');
     mount('/', editor);
-    fireEvent.click(await screen.findByRole('button', { name: 'Redaktionsmenü' }));
-    const menu = await screen.findByRole('navigation', { name: 'Redaktionsmenü' });
-    fireEvent.click(within(menu).getByRole('link', { name: 'Alle Abstimmungen' }));
-    // The Schüler view would redirect /sammlungen to /, so the menu must switch to Redaktion first.
+    const go = async (name: string) => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Redaktionsmenü' }));
+      const menu = await screen.findByRole('navigation', { name: 'Redaktionsmenü' });
+      fireEvent.click(within(menu).getByRole('link', { name }));
+      await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Redaktionsmenü' })).toBeNull());
+    };
+    await go('Alle Abstimmungen');
     expect(await screen.findByRole('heading', { level: 1, name: 'Abstimmungen' })).toBeInTheDocument();
     expect(document.querySelector('[data-workspace="redaktion"]')).toBeInTheDocument();
+    await go('Startseite');
+    expect(await screen.findByRole('heading', { level: 1, name: /^Hey / })).toBeInTheDocument();
+    expect(document.querySelector('[data-workspace]')).toBeNull();
   });
+
+  it.each([
+    ['student', guest],
+    ['manager', editor],
+    ['admin', admin],
+  ])('shows the settings in the same default style to everyone (%s)', async (_role, me) => {
+    mount('/einstellungen', me);
+    await screen.findByRole('region', { name: 'Konto' });
+    expect(document.querySelector('[data-workspace]')).toBeNull();
+  });
+
+  it.each(['/redaktion', '/sammlungen', '/redaktion/sammlungen/memory'])(
+    'redirects students from the editorial page %s to the start page',
+    async (path) => {
+      mount(path, guest);
+      expect(await screen.findByRole('heading', { level: 1, name: /^Hey / })).toBeInTheDocument();
+      expect(document.querySelector('[data-workspace]')).toBeNull();
+    },
+  );
 
   it('promotes a guest by changing only cohort_member', async () => {
     const calls = mount('/verwaltung/personen');
@@ -611,13 +626,13 @@ describe('verwaltung', () => {
   it('does not carry unsaved grant changes over to another Abstimmung', async () => {
     const quotes = sammlung('quotes', 'Zitate', 'quote');
     const photos = sammlung('photos', 'Fotos', 'photo');
-    const calls = mount('/sammlungen/quotes', admin, undefined, undefined, [category, quotes, photos]);
+    const calls = mount('/redaktion/sammlungen/quotes', admin, undefined, undefined, [category, quotes, photos]);
     fireEvent.click(await screen.findByRole('button', { name: 'Abstimmung bearbeiten' }));
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Sam Redaktion' }));
     expect(screen.getByRole('checkbox', { name: 'Sam Redaktion' })).toBeChecked();
     fireEvent.click(screen.getByRole('link', { name: '← Abstimmungen' }));
     const photoLinks = await within(screen.getByRole('main')).findAllByRole('link', { name: /Fotos/ });
-    fireEvent.click(photoLinks.find((a) => a.getAttribute('href') === '/sammlungen/photos')!);
+    fireEvent.click(photoLinks.find((a) => a.getAttribute('href') === '/redaktion/sammlungen/photos')!);
     fireEvent.click(await screen.findByRole('button', { name: 'Abstimmung bearbeiten' }));
     await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue('Fotos'));
     expect(screen.getByRole('checkbox', { name: 'Sam Redaktion' })).not.toBeChecked();
@@ -664,7 +679,7 @@ describe('verwaltung', () => {
     'lets admins change grants on a %s ballot without changing its definition',
     async (status) => {
       const ballot = sammlung('ballot', 'Motto', 'proposal', { status });
-      const calls = mount('/sammlungen/ballot', admin, undefined, undefined, [ballot]);
+      const calls = mount('/redaktion/sammlungen/ballot', admin, undefined, undefined, [ballot]);
       fireEvent.click(await screen.findByRole('button', { name: 'Berechtigungen bearbeiten' }));
       expect(screen.queryByLabelText('Name')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Definition bearbeiten' })).toBeNull();
@@ -680,7 +695,7 @@ describe('verwaltung', () => {
   );
 });
 
-describe('navigation by view', () => {
+describe('student start page', () => {
   const now = Date.now();
   const iso = (daysAgo: number) => new Date(now - daysAgo * 86_400_000).toISOString();
   const fixed = [category, sammlung('quotes', 'Zitate', 'quote', { description: 'Sprüche' })];
@@ -740,7 +755,6 @@ describe('navigation by view', () => {
       <QueryClientProvider client={client}>
         <MemoryRouter>
           <App />
-          <Back />
         </MemoryRouter>
       </QueryClientProvider>,
     );
@@ -773,26 +787,6 @@ describe('navigation by view', () => {
     const main = screen.getByRole('main');
     expect(within(main).queryByRole('heading', { name: 'Mehrfachwahl' })).toBeNull();
     expect(within(main).queryByRole('heading', { name: 'Wortwolke' })).toBeNull();
-  });
-
-  it('restores the view of a shared page on back navigation', async () => {
-    const who = {
-      id: 'manager-1',
-      name: 'Sam Redaktion',
-      role: 'manager',
-      status: 'active' as const,
-      cohort_member: false,
-    };
-    mount({ ...who, category_ids: ['memory'] }, { polls: [], submissions: [] });
-    const assigned = await screen.findByRole('region', { name: 'Meine Abstimmungen' });
-    fireEvent.click(within(assigned).getByRole('link', { name: 'Alle' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Abstimmungen' })).toBeInTheDocument();
-    fireEvent.click(within(screen.getByRole('region', { name: 'Konto' })).getByRole('button', { name: 'Schüler' }));
-    expect(await screen.findByRole('heading', { level: 1, name: /^Hey / })).toBeInTheDocument();
-    // /sammlungen redirects the Schüler view home, so this only holds if back restores the Redaktion view.
-    fireEvent.click(screen.getByRole('button', { name: 'Zurück (Test)' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Abstimmungen' })).toBeInTheDocument();
-    expect(document.querySelector('[data-workspace="redaktion"]')).toBeInTheDocument();
   });
 });
 
@@ -833,9 +827,8 @@ describe('sammlungen', () => {
   const quotes = sammlung('quotes', 'Zitate', 'quote', { description: 'Sprüche' });
   const all = [category, quotes, motto, old, draft];
   type Call = { url: string; method: string; body: Record<string, unknown> | undefined };
-  function mount(path: string, me: Record<string, unknown> = user, list: unknown[] = all, initialView?: string) {
+  function mount(path: string, me: Record<string, unknown> = user, list: unknown[] = all) {
     localStorage.clear();
-    if (initialView) localStorage.setItem('view', initialView);
     const calls: Call[] = [];
     vi.stubGlobal(
       'fetch',
@@ -906,7 +899,7 @@ describe('sammlungen', () => {
   });
 
   it('opens a draft with the current version', async () => {
-    const calls = mount('/sammlungen/entwurf', { ...manager, category_ids: ['entwurf'] });
+    const calls = mount('/redaktion/sammlungen/entwurf', { ...manager, category_ids: ['entwurf'] });
     fireEvent.click(await screen.findByRole('button', { name: 'Abstimmung öffnen' }));
     await waitFor(() =>
       expect(calls).toEqual([

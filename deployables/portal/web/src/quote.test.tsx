@@ -4,7 +4,7 @@ import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Category, Me, Submission } from './api';
 import { ContributionDetail, NewContribution } from './pages';
-import { Session, WorkspaceView, type View } from './ui';
+import { Session } from './ui';
 
 const student: Me['user'] = {
   id: 'student-quote',
@@ -43,30 +43,27 @@ function category(id: string, kind: Category['kind'], name: string): Category {
 function renderNewContribution(path: string, withNavigation = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const me: Me = { user: student, consent_required: false, contact_email: 'test@abizeitbetrug.de', csrf_token: 'csrf' };
-  const workspaceView: [View, (next: View) => void] = ['schueler', vi.fn()];
   return render(
     <QueryClientProvider client={client}>
       <Session.Provider value={me}>
-        <WorkspaceView.Provider value={workspaceView}>
-          <MemoryRouter initialEntries={[path]}>
-            <Routes>
-              <Route
-                path="/beitraege/neu"
-                element={
-                  withNavigation ? (
-                    <>
-                      <Link to="/beitraege/neu?kategorie=memories">Zur Textsammlung</Link>
-                      <NewContribution />
-                    </>
-                  ) : (
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route
+              path="/beitraege/neu"
+              element={
+                withNavigation ? (
+                  <>
+                    <Link to="/beitraege/neu?kategorie=memories">Zur Textsammlung</Link>
                     <NewContribution />
-                  )
-                }
-              />
-              <Route path="/beitraege/:id" element={<p>Beitrag gespeichert</p>} />
-            </Routes>
-          </MemoryRouter>
-        </WorkspaceView.Provider>
+                  </>
+                ) : (
+                  <NewContribution />
+                )
+              }
+            />
+            <Route path="/beitraege/:id" element={<p>Beitrag gespeichert</p>} />
+          </Routes>
+        </MemoryRouter>
       </Session.Provider>
     </QueryClientProvider>,
   );
@@ -265,13 +262,11 @@ function renderDetail() {
       <Session.Provider
         value={{ user: student, consent_required: false, contact_email: 'test@abizeitbetrug.de', csrf_token: 'csrf' }}
       >
-        <WorkspaceView.Provider value={['schueler', vi.fn()]}>
-          <MemoryRouter initialEntries={['/beitraege/q1']}>
-            <Routes>
-              <Route path="/beitraege/:id" element={<ContributionDetail />} />
-            </Routes>
-          </MemoryRouter>
-        </WorkspaceView.Provider>
+        <MemoryRouter initialEntries={['/beitraege/q1']}>
+          <Routes>
+            <Route path="/beitraege/:id" element={<ContributionDetail />} />
+          </Routes>
+        </MemoryRouter>
       </Session.Provider>
     </QueryClientProvider>,
   );

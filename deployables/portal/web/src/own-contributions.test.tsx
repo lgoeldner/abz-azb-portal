@@ -154,8 +154,7 @@ function mount(
 }
 
 describe('student contributions and ballot history', () => {
-  it('keeps editors in Schüler view restricted to their own contributions', async () => {
-    localStorage.setItem('view', 'schueler');
+  it('restricts editors to their own contributions on Meine Beiträge', async () => {
     const manager = { ...student, id: 'manager-1', role: 'manager' };
     mount('/beitraege', {
       user: manager,

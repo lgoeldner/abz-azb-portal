@@ -23,7 +23,7 @@ function clearPendingBallot(userId: string, pollId: string, id: string) {
   if (pendingBallots.get(key)?.id === id) pendingBallots.delete(key);
 }
 
-// Shown in the Redaktion view only; students are not burdened with it.
+// Shown on Redaktion pages only; students are not burdened with it.
 export function BallotPrivacyNotice() {
   return (
     <p className="text-sm text-muted">

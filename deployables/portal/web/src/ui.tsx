@@ -10,14 +10,13 @@ import {
   UserRound,
   type LucideIcon,
 } from 'lucide-react';
-import { createContext, useCallback, useContext, useState, type ReactNode, type ComponentProps } from 'react';
+import { createContext, useContext, useState, type ReactNode, type ComponentProps } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   api,
   ApiError,
   date,
-  editorial,
   statusLabels,
   type Category,
   type Me,
@@ -78,30 +77,6 @@ export function useAction() {
     }
   }
   return { busy, error, run, feedback: error && <Failure error={error} /> };
-}
-
-// View mode is a per-browser preference; only editors can leave the student view.
-export type View = 'schueler' | 'redaktion';
-export const WorkspaceView = createContext<[View, (view: View) => void]>(['schueler', () => {}]);
-export const useWorkspaceView = () => useContext(WorkspaceView);
-export function useView(): [View, (v: View) => void] {
-  const { user } = useSession();
-  const [view, setView] = useState<View>(() => {
-    try {
-      return localStorage.getItem('view') === 'schueler' ? 'schueler' : 'redaktion';
-    } catch {
-      return 'redaktion';
-    }
-  });
-  const set = useCallback((v: View) => {
-    setView(v);
-    try {
-      localStorage.setItem('view', v);
-    } catch {
-      /* private mode */
-    }
-  }, []);
-  return [editorial(user) ? view : 'schueler', set];
 }
 
 export const roleName = (role: User['role']) =>

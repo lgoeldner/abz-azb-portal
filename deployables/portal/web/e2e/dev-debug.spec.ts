@@ -106,7 +106,7 @@ test('production builds omit debug controls for every role and view', async ({ p
       '/beitraege/debug-submission',
       '/sammlungen',
       '/sammlungen/debug-poll',
-      ...(role === 'admin' ? [`/sammlungen/${category.id}`] : []),
+      ...(role === 'admin' ? [`/redaktion/sammlungen/${category.id}`] : []),
     ];
     for (const path of paths) {
       await page.goto(`${path}?debug=true`, { waitUntil: 'domcontentloaded' });
@@ -114,7 +114,7 @@ test('production builds omit debug controls for every role and view', async ({ p
       await expect(debugMenus(page)).toHaveCount(0);
       await expect(page.getByText('Debug', { exact: true })).toHaveCount(0);
       await expect(page.locator('[data-dev-debug]')).toHaveCount(0);
-      if (path === `/sammlungen/${category.id}`) {
+      if (path === `/redaktion/sammlungen/${category.id}`) {
         await expect(page.getByRole('button', { name: 'Abstimmung bearbeiten' })).toBeVisible();
         await expect(debugMenus(page)).toHaveCount(0);
       }

@@ -1,4 +1,4 @@
-/* Crepe adapted to the workspace tokens (schueler and redaktion set them on [data-workspace]). */
+/* Crepe adapted to the workspace tokens (Redaktion pages override them via [data-workspace]). */
 .md-editor {
   min-width: 0;
   border: 2px solid var(--color-line);

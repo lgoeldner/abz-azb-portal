@@ -4,7 +4,7 @@ import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { Category, Me, WordEntry } from './api';
 import { Sammlungen, SammlungDetail } from './sammlungen';
-import { Session, WorkspaceView, kindLabel, type Kind, type View } from './ui';
+import { Session, kindLabel, type Kind } from './ui';
 
 const student: Me['user'] = {
   id: 'student-1',
@@ -177,27 +177,20 @@ function installApi(
   return { fetchMock, writes };
 }
 
-function renderPortal(
-  path: string,
-  user: Me['user'],
-  _categories: Category[] = [],
-  view: View = user.role === 'student' ? 'schueler' : 'redaktion',
-) {
+function renderPortal(path: string, user: Me['user'], _categories: Category[] = []) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const me: Me = { user, consent_required: false, contact_email: 'test@abizeitbetrug.de', csrf_token: 'csrf' };
-  const workspaceView: [View, (next: View) => void] = [view, vi.fn()];
   return render(
     <QueryClientProvider client={client}>
       <Session.Provider value={me}>
-        <WorkspaceView.Provider value={workspaceView}>
-          <MemoryRouter initialEntries={[path]}>
-            <Routes>
-              <Route path="/" element={<Link to={path}>Abimotto-Team</Link>} />
-              <Route path="/sammlungen" element={<Sammlungen />} />
-              <Route path="/sammlungen/:id" element={<SammlungDetail />} />
-            </Routes>
-          </MemoryRouter>
-        </WorkspaceView.Provider>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/" element={<Link to={path}>Abimotto-Team</Link>} />
+            <Route path="/sammlungen" element={<Sammlungen />} />
+            <Route path="/sammlungen/:id" element={<SammlungDetail />} />
+            <Route path="/redaktion/sammlungen/:id" element={<SammlungDetail />} />
+          </Routes>
+        </MemoryRouter>
       </Session.Provider>
     </QueryClientProvider>,
   );
@@ -262,7 +255,7 @@ describe('words polls', () => {
     ];
     const manager = { ...assignedManager, category_ids: [poll.id] };
     const { writes } = installApi([poll], [], { wordEntries: rows });
-    renderPortal(`/sammlungen/${poll.id}`, manager);
+    renderPortal(`/redaktion/sammlungen/${poll.id}`, manager);
     await screen.findByRole('heading', { name: 'Abstimmung verwalten' });
     const aside = screen.getByRole('complementary');
     expect(aside).toContainElement(screen.getByRole('heading', { name: 'Abstimmung verwalten' }));
@@ -312,7 +305,7 @@ describe('Abstimmungen person polls', () => {
     const poll = personPoll();
     const { fetchMock, writes } = installApi([poll]);
     const manager = { ...student, id: 'manager-1', role: 'manager' as const, category_ids: [poll.id] };
-    renderPortal(`/sammlungen/${poll.id}`, manager);
+    renderPortal(`/redaktion/sammlungen/${poll.id}`, manager);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Abstimmung verbergen' }));
 
@@ -329,7 +322,7 @@ describe('Abstimmungen person polls', () => {
     const poll = personPoll({ status: 'draft' });
     const manager = { ...student, id: 'manager-1', role: 'manager' as const, category_ids: [poll.id] };
     installApi([poll]);
-    renderPortal(`/sammlungen/${poll.id}`, manager);
+    renderPortal(`/redaktion/sammlungen/${poll.id}`, manager);
 
     expect(await screen.findByText('Verborgen')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Definition bearbeiten' })).not.toBeInTheDocument();
@@ -341,7 +334,7 @@ describe('Abstimmungen person polls', () => {
     async (status) => {
       const poll = personPoll({ status, ongoing: false, closes_at: '2099-06-01T10:00:42.123Z' });
       const { writes } = installApi([poll]);
-      renderPortal(`/sammlungen/${poll.id}`, assignedManager);
+      renderPortal(`/redaktion/sammlungen/${poll.id}`, assignedManager);
 
       fireEvent.click(await screen.findByRole('button', { name: 'Enddatum bearbeiten' }));
       expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
@@ -368,7 +361,7 @@ describe('Abstimmungen person polls', () => {
   it('does not round or rewrite an unchanged published deadline', async () => {
     const poll = personPoll({ ongoing: false, closes_at: '2099-06-01T10:00:42.123Z' });
     const { writes } = installApi([poll]);
-    renderPortal(`/sammlungen/${poll.id}`, assignedManager);
+    renderPortal(`/redaktion/sammlungen/${poll.id}`, assignedManager);
     fireEvent.click(await screen.findByRole('button', { name: 'Enddatum bearbeiten' }));
     fireEvent.click(screen.getByRole('button', { name: 'Abstimmung speichern' }));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Abstimmung speichern' })).not.toBeInTheDocument());
@@ -393,7 +386,7 @@ describe('Abstimmungen person polls', () => {
       }
       return fetchMock(input, init);
     });
-    renderPortal(`/sammlungen/${poll.id}`, admin);
+    renderPortal(`/redaktion/sammlungen/${poll.id}`, admin);
     fireEvent.click(await screen.findByRole('button', { name: 'Enddatum bearbeiten' }));
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Redaktion Test' }));
     fireEvent.click(screen.getByRole('button', { name: '1w' }));
@@ -413,7 +406,7 @@ describe('Abstimmungen person polls', () => {
       'confirm',
       vi.fn(() => false),
     );
-    renderPortal(`/sammlungen/${poll.id}`, admin);
+    renderPortal(`/redaktion/sammlungen/${poll.id}`, admin);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Abstimmung endgültig löschen' }));
 
@@ -429,7 +422,7 @@ describe('Abstimmungen person polls', () => {
       'confirm',
       vi.fn(() => true),
     );
-    renderPortal(`/sammlungen/${poll.id}`, admin);
+    renderPortal(`/redaktion/sammlungen/${poll.id}`, admin);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Abstimmung endgültig löschen' }));
 
@@ -445,7 +438,7 @@ describe('Abstimmungen person polls', () => {
   it('preserves the exact stored deadline when editing an unrelated photo definition', async () => {
     const photo = personPoll({ kind: 'photo', options: [], ongoing: false, closes_at: '2099-06-01T10:00:42.123Z' });
     const { writes } = installApi([photo]);
-    renderPortal(`/sammlungen/${photo.id}`, admin);
+    renderPortal(`/redaktion/sammlungen/${photo.id}`, admin);
     fireEvent.click(await screen.findByRole('button', { name: 'Abstimmung bearbeiten' }));
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Unser Foto' } });
     fireEvent.click(screen.getByRole('button', { name: 'Abstimmung speichern' }));

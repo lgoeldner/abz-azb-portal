@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Attachment, Category, Me, Revision, Submission } from './api';
 import { ContributionDetail, NewContribution } from './pages';
 import { Sammlungen, SammlungDetail } from './sammlungen';
-import { Session, WorkspaceView, type View } from './ui';
+import { Session } from './ui';
 
 const student: Me['user'] = {
   id: 'student-photo',
@@ -89,16 +89,13 @@ function revision(overrides: Partial<Revision> = {}): Revision {
   };
 }
 
-function renderRoutes(path: string, user: Me['user'], view: View, routes: ReactNode) {
+function renderRoutes(path: string, user: Me['user'], routes: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const me: Me = { user, consent_required: false, contact_email: 'test@abizeitbetrug.de', csrf_token: 'csrf' };
-  const workspaceView: [View, (next: View) => void] = [view, vi.fn()];
   return render(
     <QueryClientProvider client={client}>
       <Session.Provider value={me}>
-        <WorkspaceView.Provider value={workspaceView}>
-          <MemoryRouter initialEntries={[path]}>{routes}</MemoryRouter>
-        </WorkspaceView.Provider>
+        <MemoryRouter initialEntries={[path]}>{routes}</MemoryRouter>
       </Session.Provider>
     </QueryClientProvider>,
   );
@@ -158,7 +155,6 @@ describe('photo contributions', () => {
     renderRoutes(
       '/beitraege/neu?kategorie=photos',
       student,
-      'schueler',
       <Routes>
         <Route path="/beitraege/neu" element={<NewContribution />} />
         <Route path="/sammlungen/:id" element={<SammlungDetail />} />
@@ -245,7 +241,6 @@ describe('photo contributions', () => {
     renderRoutes(
       `/sammlungen/${photo.id}`,
       student,
-      'schueler',
       <Routes>
         <Route path="/beitraege/neu" element={<NewContribution />} />
         <Route path="/sammlungen/:id" element={<SammlungDetail />} />
@@ -316,7 +311,6 @@ describe('photo contributions', () => {
       renderRoutes(
         `/beitraege/${initial.id}`,
         student,
-        'schueler',
         <Routes>
           <Route path="/beitraege/:id" element={<ContributionDetail />} />
         </Routes>,
@@ -431,7 +425,6 @@ describe('photo contributions', () => {
     renderRoutes(
       `/sammlungen/${photo.id}`,
       student,
-      'schueler',
       <Routes>
         <Route path="/sammlungen/:id" element={<SammlungDetail />} />
       </Routes>,
@@ -540,7 +533,6 @@ describe('photo contributions', () => {
     renderRoutes(
       `/sammlungen/${photo.id}`,
       student,
-      'schueler',
       <Routes>
         <Route path="/sammlungen" element={<Sammlungen />} />
         <Route path="/sammlungen/:id" element={<SammlungDetail />} />
@@ -563,12 +555,11 @@ describe('photo contributions', () => {
     cleanup();
 
     renderRoutes(
-      `/sammlungen/${photo.id}`,
+      `/redaktion/sammlungen/${photo.id}`,
       manager,
-      'redaktion',
       <Routes>
         <Route path="/sammlungen" element={<Sammlungen />} />
-        <Route path="/sammlungen/:id" element={<SammlungDetail />} />
+        <Route path="/redaktion/sammlungen/:id" element={<SammlungDetail />} />
       </Routes>,
     );
     expect(await screen.findByRole('img', { name: 'Mias Moment' })).toBeInTheDocument();

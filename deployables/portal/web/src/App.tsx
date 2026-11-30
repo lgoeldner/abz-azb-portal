@@ -15,13 +15,14 @@ import {
   Settings,
   SquareKanban,
   UserCheck,
+  UserRound,
   Users,
   Vote,
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import {
   api,
   ApiError,
@@ -63,10 +64,6 @@ import {
   useAction,
   useData,
   useSession,
-  useView,
-  WorkspaceView,
-  useWorkspaceView,
-  type View,
 } from './ui';
 import { ActivityLog, People } from './admin';
 import { AreasAdmin } from './AreasAdmin';
@@ -130,7 +127,14 @@ export function App() {
           <Route path="beitraege" element={<Contributions />} />
           <Route path="beitraege/neu" element={<NewContribution />} />
           <Route path="beitraege/:id" element={<ContributionDetail />} />
-          <Route path="sammlungen" element={<Sammlungen />} />
+          <Route
+            path="sammlungen"
+            element={
+              <RoleGuard>
+                <Sammlungen />
+              </RoleGuard>
+            }
+          />
           <Route path="sammlungen/:id" element={<SammlungDetail />} />
           <Route path="abstimmungen" element={<RedirectKeepSearch to="/sammlungen" />} />
           <Route path="abstimmungen/:id" element={<RedirectToSammlung />} />
@@ -139,6 +143,14 @@ export function App() {
             element={
               <RoleGuard>
                 <EditorialHome />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path="redaktion/sammlungen/:id"
+            element={
+              <RoleGuard>
+                <SammlungDetail />
               </RoleGuard>
             }
           />
@@ -268,8 +280,8 @@ function RedirectToSammlung() {
 const time = (value: string | null | undefined) => (value ? new Date(value).getTime() : 0);
 const statusOrder = { open: 0, draft: 1, closed: 2 } as const;
 
-// Colours follow the surrounding workspace; `workspace` pins one palette (corner, 27, ink, paper) regardless of the view.
-function Mark({ className = 'size-8', workspace }: { className?: string; workspace?: View }) {
+// Colours follow the surrounding page; `workspace` pins the Redaktion palette (corner, 27, ink, paper) on any page.
+function Mark({ className = 'size-8', workspace }: { className?: string; workspace?: 'redaktion' }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 40 40" className={`flex-none ${className}`} data-workspace={workspace}>
       <g transform="rotate(-7 20 20)">
@@ -346,64 +358,37 @@ const floatBottom = 'bottom-[max(1rem,env(safe-area-inset-bottom))]';
 
 function Layout() {
   const { user } = useSession();
-  // History entry key → the view it was shown in, so back/forward also restores the mode on shared pages.
-  // ponytail: in memory only; after a reload, older entries fall back to the stored preference.
-  const [viewByEntry] = useState(() => new Map<string, View>());
-  const [preferredView, setView] = useView();
-  const location = useLocation();
-  const editorialRoute =
-    (editorial(user) && ['/redaktion', '/tickets', '/dokumente'].some((p) => location.pathname.startsWith(p))) ||
-    (user.role === 'admin' && location.pathname.startsWith('/verwaltung/'));
-  // Each home owns its view; other pages keep the view of the history entry, else the preference.
-  // Read during render: child redirects (e.g. Sammlungen for students) run their effects before ours.
-  const view: View =
-    location.pathname === '/'
-      ? 'schueler'
-      : editorialRoute
-        ? 'redaktion'
-        : (viewByEntry.get(location.key) ?? preferredView);
-  // Editors opening the site fresh land in Redaktion: decided once at mount and only for the initial entry,
-  // so back never bounces and switching to Schüler on / does not redirect.
-  const [freshEditor] = useState(() => editorial(user) && preferredView === 'redaktion');
-  const landing = freshEditor && location.key === 'default' && location.pathname === '/';
-  useEffect(() => {
-    if (landing) return;
-    if (!viewByEntry.has(location.key)) viewByEntry.set(location.key, view);
-    // Only editors have a view to remember; a student must not reset it for an editor on the same browser.
-    if (editorial(user)) setView(view);
-  }, [landing, location.key, view, setView, viewByEntry, user]);
+  const { pathname } = useLocation();
+  // Styling belongs to the page: editorial pages get the Redaktion theme, all others the default one.
+  const redaktion =
+    editorial(user) &&
+    (pathname === '/sammlungen' ||
+      ['/redaktion', '/tickets', '/dokumente', '/verwaltung/'].some((p) => pathname.startsWith(p)));
   const [root, setRoot] = useState<HTMLElement | null>(null); // portal target keeps the workspace theme variables
-  if (landing) return <Navigate to="/redaktion" replace />;
   return (
-    <WorkspaceView.Provider value={[view, setView]}>
-      <div data-workspace={view} ref={setRoot}>
+    <>
+      <div data-workspace={redaktion ? 'redaktion' : undefined} ref={setRoot}>
         <a
           className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-full focus:bg-white focus:px-3 focus:py-2 focus:text-sm"
           href="#inhalt"
         >
           Zum Inhalt
         </a>
-        {/* Phones: account left, menu and mode right in one row; below 360px the menu sits above the mode pill.
-            From 651px: the menu button sits above the account card's left edge. */}
+        {/* Phones: account left, menu right. From 651px: the menu button sits above the account card's left edge. */}
         <div
-          className={`pointer-events-none fixed ${floatBottom} inset-x-4 z-40 flex items-end justify-between gap-1.5 *:pointer-events-auto min-[651px]:bottom-6 min-[651px]:left-6 min-[651px]:right-auto min-[651px]:w-[320px] min-[651px]:flex-col-reverse min-[651px]:items-stretch min-[651px]:gap-3`}
+          className={`pointer-events-none fixed ${floatBottom} inset-x-4 z-40 flex items-end justify-between gap-1.5 *:pointer-events-auto min-[651px]:bottom-6 min-[651px]:left-6 min-[651px]:right-auto min-[651px]:w-[320px] min-[651px]:flex-col-reverse min-[651px]:items-start min-[651px]:gap-3`}
         >
           <Dock />
-          {editorial(user) && (
-            <div className="pointer-events-none flex items-end gap-1.5 *:pointer-events-auto max-[360px]:flex-col min-[651px]:flex-col min-[651px]:items-start">
-              <NavDrawer container={root} />
-              <ModeFab />
-            </div>
-          )}
+          {editorial(user) && <NavDrawer container={root} />}
         </div>
         <div className="flex min-h-screen flex-col bg-paper pb-24 min-[651px]:pb-36">
           {/* The one page width: 85ch of content, wider for pages with a data-wide grid; the ticket board is widest. */}
           <main
             id="inhalt"
-            className={`mx-auto w-full flex-1 px-6 py-6 sm:px-8 sm:py-8 ${location.pathname === '/tickets' ? 'max-w-[96rem]' : 'max-w-[calc(85ch+4rem)] has-[[data-wide]]:max-w-5xl'}`}
+            className={`mx-auto w-full flex-1 px-6 py-6 sm:px-8 sm:py-8 ${pathname === '/tickets' ? 'max-w-[96rem]' : 'max-w-[calc(85ch+4rem)] has-[[data-wide]]:max-w-5xl'}`}
           >
             <Link
-              to={view === 'redaktion' ? '/redaktion' : '/'}
+              to={redaktion ? '/redaktion' : '/'}
               aria-label="AbiZeitBetrug Startseite"
               className="mb-8 inline-flex rounded-full"
             >
@@ -416,7 +401,6 @@ function Layout() {
                   label="Sitzung"
                   data={{
                     role: user.role,
-                    view,
                     status: user.status,
                     cohort: user.cohort_member,
                     grants: user.category_ids.length,
@@ -432,7 +416,7 @@ function Layout() {
           </footer>
         </div>
       </div>
-    </WorkspaceView.Provider>
+    </>
   );
 }
 
@@ -441,35 +425,24 @@ function Layout() {
 const settingsHintKey = 'abizeit-settings-hint';
 
 // Account controls, rendered once and restyled by breakpoint: a bottom-left pill on phones
-// (avatar, settings, logout), a floating card on wider screens (mode switch and logout above, avatar, name, settings below).
+// (avatar, settings, logout), a floating card on wider screens (avatar, name, settings, logout).
 function Dock() {
   const { user } = useSession();
   const location = useLocation();
-  const editor = editorial(user);
   const [hint, setHint] = useState(() => Boolean(localStorage.getItem(settingsHintKey)));
   const closeHint = () => {
     localStorage.removeItem(settingsHintKey);
     setHint(false);
   };
   return (
-    // Pinned to the neutral Redaktion grey, so the olive Schüler pill never tints the floating controls.
+    // Pinned to a neutral grey, so the floating controls look the same on every page.
     <section
       aria-label="Konto"
-      className={`flex items-center gap-1.5 rounded-[30px] bg-white p-1.5 shadow-lg ring-1 ring-black/5 [--color-pill:#e4e6e9] min-[651px]:grid min-[651px]:w-[320px] ${
-        editor
-          ? "min-[651px]:grid-cols-[auto_minmax(0,1fr)_auto] min-[651px]:[grid-template-areas:'switch_switch_logout'_'avatar_name_settings']"
-          : "min-[651px]:grid-cols-[auto_minmax(0,1fr)_auto_auto] min-[651px]:[grid-template-areas:'avatar_name_settings_logout']"
-      }`}
+      className="flex items-center gap-1.5 rounded-[30px] bg-white p-1.5 shadow-lg ring-1 ring-black/5 [--color-pill:#e4e6e9] min-[651px]:grid min-[651px]:w-[320px] min-[651px]:grid-cols-[auto_minmax(0,1fr)_auto_auto] min-[651px]:[grid-template-areas:'avatar_name_settings_logout']"
     >
-      {editor && (
-        <div className="[grid-area:switch] max-[651px]:hidden">
-          <ViewSwitch />
-        </div>
-      )}
-      {/* Decorative; dropped on narrow phones so account pill, menu button and mode pill fit in one row. */}
       <Avatar
         user={user}
-        className={`size-12 border-[3px] border-white text-lg ring-1 ring-black/10 [grid-area:avatar] max-[360px]:hidden ${editor ? 'max-[398px]:hidden' : ''}`}
+        className="size-12 border-[3px] border-white text-lg ring-1 ring-black/10 [grid-area:avatar]"
       />
       <strong className="line-clamp-2 min-w-0 break-words px-1 text-[15px] font-semibold leading-tight [grid-area:name] max-[651px]:sr-only">
         {user.name}
@@ -507,30 +480,11 @@ function Dock() {
   );
 }
 
-function useSwitchView() {
-  const [, setView] = useWorkspaceView();
-  const navigate = useNavigate();
-  return (next: View) => {
-    setView(next);
-    navigate(next === 'redaktion' ? '/redaktion' : '/');
-  };
-}
-
-// Fixed colors per mode, so the selected pill previews the workspace it stands for.
-const modes = {
-  schueler: { label: 'Schüler', active: 'bg-[#141413] text-[#f8dbdd]' },
-  redaktion: { label: 'Redaktion', active: 'bg-[#1d5fbf] text-white' },
-};
-const motion = 'duration-200 ease-out motion-reduce:transition-none';
-// Text pill, 48px tall and as wide as the longer label, so the whole pill is the tap target.
-const modePill = 'flex h-12 w-full items-center justify-center rounded-full px-3 text-lg font-bold active:scale-95';
-
-// Redaktionsmenü for editors in both views, blue like the Redaktion mode: a bottom sheet on phones; from 651px a floating card as wide as the account card, opening over its trigger.
+// Redaktionsmenü for editors on every page, in Redaktion blue: a bottom sheet on phones; from 651px a floating card as wide as the account card, opening over its trigger.
 // Static links only; individual Abstimmungen and Beiträge stay on their list pages.
 function NavDrawer({ container }: { container: HTMLElement | null }) {
   const session = useSession();
   const projects = projectsEnabled(session);
-  const [, setView] = useWorkspaceView();
   const [open, setOpen] = useState(false);
   // Subheading with a hairline filling the rest of the row.
   const label =
@@ -548,9 +502,9 @@ function NavDrawer({ container }: { container: HTMLElement | null }) {
       <Drawer.Portal container={container}>
         <Drawer.Backdrop className="fixed inset-0 z-50 bg-black/40 transition-opacity duration-300 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none min-[651px]:bg-transparent" />
         <Drawer.Viewport className="fixed inset-0 z-50">
-          {/* ponytail: bottom-[150px] = 24px offset + 114px editor account card + 12px gap, so the card opens over the menu pill; follow the Dock if it changes.
+          {/* ponytail: bottom-[96px] = 24px offset + 60px account card + 12px gap, so the card opens over the menu pill; follow the Dock if it changes.
               Phones: the ::after block continues the sheet below its edge, so the upward rubber band never shows the page. */}
-          <Drawer.Popup className="absolute inset-x-0 bottom-0 flex max-h-[85dvh] flex-col rounded-t-[30px] bg-white text-ink shadow-lg outline-none [--color-pill:#e4e6e9] transition-[transform,opacity] duration-300 ease-out [transform:translateY(var(--drawer-swipe-movement-y,0px))] data-[swiping]:transition-none motion-reduce:transition-none max-[651px]:pb-[env(safe-area-inset-bottom)] max-[651px]:after:absolute max-[651px]:after:inset-x-0 max-[651px]:after:top-full max-[651px]:after:h-[50dvh] max-[651px]:after:bg-white max-[651px]:data-[ending-style]:[transform:translateY(100%)] max-[651px]:data-[starting-style]:[transform:translateY(100%)] min-[651px]:bottom-[150px] min-[651px]:left-6 min-[651px]:right-auto min-[651px]:max-h-[calc(100dvh-174px)] min-[651px]:w-[320px] min-[651px]:rounded-[30px] min-[651px]:data-[ending-style]:opacity-0 min-[651px]:data-[starting-style]:opacity-0 min-[651px]:data-[ending-style]:[transform:translateY(1rem)] min-[651px]:data-[starting-style]:[transform:translateY(1rem)]">
+          <Drawer.Popup className="absolute inset-x-0 bottom-0 flex max-h-[85dvh] flex-col rounded-t-[30px] bg-white text-ink shadow-lg outline-none [--color-pill:#e4e6e9] transition-[transform,opacity] duration-300 ease-out [transform:translateY(var(--drawer-swipe-movement-y,0px))] data-[swiping]:transition-none motion-reduce:transition-none max-[651px]:pb-[env(safe-area-inset-bottom)] max-[651px]:after:absolute max-[651px]:after:inset-x-0 max-[651px]:after:top-full max-[651px]:after:h-[50dvh] max-[651px]:after:bg-white max-[651px]:data-[ending-style]:[transform:translateY(100%)] max-[651px]:data-[starting-style]:[transform:translateY(100%)] min-[651px]:bottom-[96px] min-[651px]:left-6 min-[651px]:right-auto min-[651px]:max-h-[calc(100dvh-120px)] min-[651px]:w-[320px] min-[651px]:rounded-[30px] min-[651px]:data-[ending-style]:opacity-0 min-[651px]:data-[starting-style]:opacity-0 min-[651px]:data-[ending-style]:[transform:translateY(1rem)] min-[651px]:data-[starting-style]:[transform:translateY(1rem)]">
             <span
               aria-hidden="true"
               className="mx-auto mt-2.5 h-1.5 w-10 flex-none rounded-full bg-pill min-[651px]:hidden"
@@ -571,12 +525,12 @@ function NavDrawer({ container }: { container: HTMLElement | null }) {
               render={<nav aria-label="Redaktionsmenü" />}
               className="flex flex-col overflow-y-auto px-1.5 pb-1.5 min-[651px]:pb-[60px]"
               onClick={(e) => {
-                if (!(e.target as Element).closest('a')) return;
-                // Also opened from the Schüler view; Abstimmungen pages would redirect students away.
-                setView('redaktion');
-                setOpen(false);
+                if ((e.target as Element).closest('a')) setOpen(false);
               }}
             >
+              <DrawerLink to="/" icon={UserRound}>
+                Startseite
+              </DrawerLink>
               <DrawerLink to="/redaktion" icon={House}>
                 Überblick
               </DrawerLink>
@@ -665,97 +619,6 @@ function DrawerLink({ to, icon: Icon, children }: { to: string; icon: LucideIcon
   );
 }
 
-// Phone mode switch: a pill naming the current mode that grows upward to offer the other one.
-function ModeFab() {
-  const [view] = useWorkspaceView();
-  const switchView = useSwitchView();
-  const [open, setOpen] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const other: View = view === 'redaktion' ? 'schueler' : 'redaktion';
-  // Document listeners, because iOS Safari does not focus tapped buttons, so blur alone would never close it.
-  useEffect(() => {
-    if (!open) return;
-    const outside = (e: PointerEvent) => {
-      if (!trigger.current?.parentElement?.contains(e.target as Node)) setOpen(false);
-    };
-    const escape = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      setOpen(false);
-      trigger.current?.focus();
-    };
-    document.addEventListener('pointerdown', outside);
-    document.addEventListener('keydown', escape);
-    return () => {
-      document.removeEventListener('pointerdown', outside);
-      document.removeEventListener('keydown', escape);
-    };
-  }, [open]);
-  return (
-    <div
-      className="grid rounded-[30px] bg-white p-1.5 text-[#15181f] shadow-lg min-[651px]:hidden"
-      onBlur={(e) => {
-        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
-      }}
-    >
-      <div
-        inert={!open}
-        className={`grid transition-[grid-template-rows,opacity] ${motion} ${open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr] opacity-0'}`}
-      >
-        <div className="min-h-0 overflow-hidden">
-          <button
-            key={other}
-            type="button"
-            aria-label={`Zu ${modes[other].label} wechseln`}
-            className={`${modePill} mb-1.5 transition-[translate,scale] ${motion} hover:bg-[#15181f]/5 focus-visible:-outline-offset-2 ${open ? '' : 'translate-y-3'}`}
-            onClick={() => {
-              setOpen(false);
-              trigger.current?.focus();
-              switchView(other);
-            }}
-          >
-            {modes[other].label}
-          </button>
-        </div>
-      </div>
-      <button
-        ref={trigger}
-        type="button"
-        aria-label={`Ansicht: ${modes[view].label}`}
-        aria-expanded={open}
-        className={`${modePill} ${modes[view].active} transition-[scale,background-color,color] ${motion}`}
-        onClick={() => setOpen(!open)}
-      >
-        <span key={view} className={`transition-opacity ${motion} starting:opacity-0`}>
-          {modes[view].label}
-        </span>
-      </button>
-    </div>
-  );
-}
-
-// Wider-screen mode switch; 48px track with 4px padding, so the 40px segments stay concentric.
-function ViewSwitch() {
-  const [view] = useWorkspaceView();
-  const switchView = useSwitchView();
-  const seg = (mode: View) =>
-    `min-h-10 flex-1 rounded-full px-3 text-[17px] font-bold transition-[scale,background-color,color] ${motion} active:scale-95 ${view === mode ? modes[mode].active : 'text-ink hover:bg-white/60'}`;
-  return (
-    <div className="flex gap-0.5 rounded-full bg-pill p-1">
-      {(['schueler', 'redaktion'] as const).map((mode) => (
-        <button
-          key={mode}
-          type="button"
-          className={seg(mode)}
-          aria-pressed={view === mode}
-          onClick={() => switchView(mode)}
-        >
-          {modes[mode].label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 const hasVoted = (c: Category) => Boolean(c.my_words?.length || c.my_option_ids?.length || c.my_option_id);
 const participationColor = (percent: number) => {
   const from = [209, 213, 219];
@@ -783,13 +646,6 @@ function RoleGuard({
 
 function StudentHome() {
   const { user } = useSession();
-  const [, setView] = useWorkspaceView();
-  const navigate = useNavigate();
-  // /sammlungen redirects students home, so switch the view first.
-  const toRedaktion = (to: string) => {
-    setView('redaktion');
-    navigate(to);
-  };
   const categories = useData<Category[]>('/categories');
   const submissions = useData<Submission[]>('/submissions');
   const myBallots = useData<MyBallot[]>('/me/ballots');
@@ -819,9 +675,9 @@ function StudentHome() {
         title={title}
         action={
           editorial(user) && (
-            <button type="button" className={btn.redaktion} onClick={() => toRedaktion('/redaktion')}>
+            <Link to="/redaktion" className={btn.redaktion}>
               Zum Redaktionsbereich <Arrow />
-            </button>
+            </Link>
           )
         }
       >
@@ -853,9 +709,9 @@ function StudentHome() {
             Wiederholbar
           </h2>
           {editorial(user) && (
-            <button type="button" className={`${btn.redaktion} ml-auto`} onClick={() => toRedaktion('/sammlungen?neu')}>
+            <Link to="/sammlungen?neu" className={`${btn.redaktion} ml-auto`}>
               <Plus aria-hidden="true" className="size-4 shrink-0" /> Neue Abstimmung
-            </button>
+            </Link>
           )}
         </div>
         <div className="mt-4">
@@ -1030,7 +886,7 @@ function EditorialHome() {
               return (
                 <li key={c.id} className="min-w-0">
                   <Link
-                    to={`/sammlungen/${c.id}`}
+                    to={`/redaktion/sammlungen/${c.id}`}
                     className={`-mx-2 flex gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-pop/30 ${showParticipation ? 'items-start' : 'items-center'}`}
                   >
                     <KindIcon

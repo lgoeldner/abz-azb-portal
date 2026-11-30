@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Minus, Plus } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   api,
   canEdit,
@@ -43,7 +43,6 @@ import {
   useAction,
   useData,
   useSession,
-  useWorkspaceView,
   type Kind,
   switchTrack,
 } from './ui';
@@ -81,7 +80,6 @@ const chip = (active: boolean) =>
 export function Sammlungen() {
   const { user } = useSession();
   const [params, setParams] = useSearchParams();
-  const [view] = useWorkspaceView();
   const categories = useData<Category[]>('/categories');
   const klasse = isKind(params.get('klasse')) ? (params.get('klasse') as Kind) : null;
   const creating = editorial(user) && params.has('neu');
@@ -101,8 +99,6 @@ export function Sammlungen() {
   const once = shown.filter((c) => !c.repeatable && !endedPoll(c)).sort(byDeadline);
   const repeatable = shown.filter((c) => c.repeatable && !endedPoll(c));
   const ended = shown.filter(endedPoll).sort(byDeadline);
-  // Students find every collection on the dashboard; the list is the editorial overview.
-  if (view !== 'redaktion') return <Navigate to="/" replace />;
   if (creating)
     return (
       <>
@@ -223,7 +219,7 @@ function Cards({ items }: { items: Category[] }) {
       {items.map((c) => (
         <li key={c.id}>
           <Link
-            to={`/sammlungen/${c.id}`}
+            to={`/redaktion/sammlungen/${c.id}`}
             className="flex min-h-20 items-center gap-4 rounded-ui px-5 py-4 transition-colors hover:bg-soft"
           >
             <KindIcon icon={kindIcon[c.kind]} className="size-4 text-muted" />
@@ -686,14 +682,17 @@ export function SammlungDetail() {
   );
 }
 
+// /redaktion/sammlungen/:id is the editorial reader, /sammlungen/:id the page for taking part.
+const useRedaktion = () => useLocation().pathname.startsWith('/redaktion/');
+
 function BackLink() {
-  const [view] = useWorkspaceView();
+  const redaktion = useRedaktion();
   return (
     <Link
       className="mb-4 inline-flex text-sm font-semibold text-muted hover:text-ink"
-      to={view === 'redaktion' ? '/sammlungen' : '/'}
+      to={redaktion ? '/sammlungen' : '/'}
     >
-      ← {view === 'redaktion' ? 'Abstimmungen' : 'Übersicht'}
+      ← {redaktion ? 'Abstimmungen' : 'Übersicht'}
     </Link>
   );
 }
@@ -712,8 +711,7 @@ function ClassLine({ sammlung }: { sammlung: Category }) {
 }
 
 function Fortlaufend({ sammlung }: { sammlung: Category }) {
-  const [view] = useWorkspaceView();
-  return view === 'redaktion' ? <CollectionReader sammlung={sammlung} /> : <StudentCollection sammlung={sammlung} />;
+  return useRedaktion() ? <CollectionReader sammlung={sammlung} /> : <StudentCollection sammlung={sammlung} />;
 }
 
 function CollectionReader({ sammlung }: { sammlung: Category }) {
@@ -1001,8 +999,7 @@ function StudentCollection({ sammlung }: { sammlung: Category }) {
 }
 
 function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories: Category[] }) {
-  const [view] = useWorkspaceView();
-  const redaktion = view === 'redaktion';
+  const redaktion = useRedaktion();
   const { user } = useSession();
   const navigate = useNavigate();
   const id = poll.id;

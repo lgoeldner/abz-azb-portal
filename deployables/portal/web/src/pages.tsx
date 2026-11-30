@@ -32,7 +32,6 @@ import {
   useAction,
   useData,
   useSession,
-  useWorkspaceView,
 } from './ui';
 import { DevDebug } from './DevDebug';
 import { LocalThumb, PhotoGallery, captionHint, captionPlaceholder } from './PhotoGallery';
@@ -206,7 +205,6 @@ export function Contributions() {
   );
 }
 export function NewContribution() {
-  const [view] = useWorkspaceView();
   const { user } = useSession();
   const categories = useData<Category[]>('/categories');
   const submissions = useData<Submission[]>('/submissions');
@@ -281,8 +279,6 @@ export function NewContribution() {
       if (current) navigate(isPhoto ? `/sammlungen/${current.category_id}` : `/beitraege/${current.id}`);
     });
   }
-
-  if (view === 'redaktion') return <Navigate to="/redaktion" replace />;
 
   return (
     <>
@@ -526,8 +522,7 @@ export function ContributionDetail() {
   const { id } = useParams();
   const location = useLocation();
   const { user } = useSession();
-  const [view] = useWorkspaceView();
-  const isRedaktion = view === 'redaktion' || location.pathname.startsWith('/redaktion');
+  const isRedaktion = location.pathname.startsWith('/redaktion');
   const item = useData<Submission>(`/submissions/${id}`);
   const categories = useData<Category[]>('/categories');
   const submissions = useData<Submission[]>('/submissions', !isRedaktion);
@@ -730,7 +725,7 @@ export function ContributionDetail() {
     <>
       <Link
         className="mb-4 inline-flex text-sm font-semibold text-muted hover:text-ink"
-        to={isRedaktion ? `/sammlungen/${s.category_id}` : own ? '/beitraege' : '/redaktion/beitraege'}
+        to={isRedaktion ? `/redaktion/sammlungen/${s.category_id}` : own ? '/beitraege' : '/redaktion/beitraege'}
       >
         ← {isRedaktion ? 'Zur Abstimmung' : own ? 'Meine Beiträge' : 'Redaktion'}
       </Link>

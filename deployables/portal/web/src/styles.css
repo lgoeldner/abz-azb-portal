@@ -20,7 +20,7 @@
   --color-accent: #d41f2b;
   --color-accent-dark: color-mix(in srgb, var(--color-accent) 80%, black);
   --color-pop: color-mix(in srgb, var(--color-accent) 16%, white);
-  /* Actions that lead into the Redaktion are blue in both views. */
+  /* Actions that lead into the Redaktion are blue on every page. */
   --color-redaktion: #1d5fbf;
   --color-redaktion-dark: #16488e;
   --color-ok: #1f6b3a;
