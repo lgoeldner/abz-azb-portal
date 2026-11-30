@@ -90,8 +90,8 @@
         <div class="grp res">${d.options.map((o) => `<div class="row res-row"><span class="res-label">${esc(o)}</span></div>`).join('')}</div>
         <p class="res-note">So sieht die Frage für den Jahrgang aus. Nach dem Veröffentlichen lässt sie sich nicht mehr ändern, nur noch das Enddatum.</p>
       </div>
-      <footer class="q-foot">
-        <button type="button" class="tq-alt" data-edit>Bearbeiten</button>
+      <footer class="q-foot pair">
+        <button type="button" class="card-cta secondary" data-edit>Bearbeiten</button>
         <button type="button" class="card-cta" data-publish>Veröffentlichen</button>
       </footer>`;
     root.querySelector('[data-edit]').addEventListener('click', () => UI.toast('Hier öffnet sich der Editor für die Frage.'));
@@ -124,7 +124,6 @@
   // Everything below the deck. draftsHref: the drafts page (with a way back to this mode).
   function sectionsHTML(draftsHref) {
     return `
-      <div class="ig tk-new"><button class="irow vrow" type="button" data-new-ticket><span class="picon">${window.Tickets.I.plus}</span><span class="v-label">Neues Ticket</span></button></div>
       <section class="rd-sec">
         <div class="rd-head"><h2 class="section-title">Umfragen</h2>
           <button class="small-btn head-btn" type="button" data-new>${I.plus}Neue Umfrage</button></div>
@@ -169,5 +168,5 @@
     });
   }
 
-  window.Redaktion = { sectionsHTML, renderDrafts, wire };
+  window.Redaktion = { sectionsHTML, renderDrafts, wire, I };
 })();

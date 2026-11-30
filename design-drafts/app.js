@@ -55,15 +55,14 @@
       root.querySelector('.q-count').textContent = `${ids.indexOf(id) + 1}/${ids.length}`;
       root.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); act(id, b.dataset.act); }));
       // A tap anywhere else on the card opens it with its comments.
-      root.addEventListener('click', (e) => { if (!e.target.closest('button, a, input') && !P.gesture.moved) openTicket(id); });
+      root.addEventListener('click', (e) => { if (!e.target.closest('button, a, input, textarea, .no-drag') && !P.gesture.moved) openTicket(id); });
       return root;
     }
 
-    // The open step's buttons: ✓ Erledigt, or ✕ / ✓ when you check something.
+    // The card's footer: ✕ / ✓ when you check something, ↑ to hand in your task (with your note and text).
     function act(id, kind) {
       if (kind === 'yes') return finish(id, Tickets.approve(id));
       if (kind === 'no') return Tickets.openChanges(id, (text) => finish(id, Tickets.requestChanges(id, text)));
-      if (Tickets.T[id].review) return Tickets.openSubmit(id, (payload) => finish(id, Tickets.submit(id, payload)));
       return finish(id, Tickets.submit(id));
     }
 
@@ -176,10 +175,13 @@
 
     document.querySelector('main').innerHTML = `
       <div class="mode-pane" id="modeS" hidden>
+        <div class="page deck-head"><div class="rd-head"><h2 class="section-title">Umfragen</h2></div></div>
         <div class="deck" id="deckS"></div>
         <div class="page"><section class="section" id="sammeln"></section></div>
       </div>
       <div class="mode-pane" id="modeR" hidden>
+        <div class="page deck-head"><div class="rd-head"><h2 class="section-title">Tickets</h2>
+          <button class="small-btn head-btn" type="button" data-new-ticket>${Redaktion.I.plus}Neues Ticket</button></div></div>
         <div class="deck" id="deckR"></div>
         <div class="page rd">${Redaktion.sectionsHTML('./entwuerfe.html')}</div>
       </div>`;

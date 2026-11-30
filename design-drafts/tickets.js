@@ -23,6 +23,10 @@
     no: S('<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>', 20, 'stroke-width="2.8"'),
     markYes: S('<path d="M7 12.3 10.4 15.6 17 8.6"/>', 14, 'stroke-width="3.2"'),
     markNo: S('<path d="M8 8l8 8M16 8l-8 8"/>', 14, 'stroke-width="3.2"'),
+    doc: S('<path d="M13.6 3.75H7.75a2 2 0 0 0-2 2v12.5a2 2 0 0 0 2 2h8.5a2 2 0 0 0 2-2V8.4z"/><path d="M13.5 3.9v3.6a1 1 0 0 0 1 1h3.6"/>', 22, 'stroke-width="1.7"'),
+    plus2: S('<path d="M12 5.75v12.5M5.75 12h12.5"/>', 22, 'stroke-width="2.2"'),
+    chevR: S('<path d="m9.5 6 6 6-6 6"/>', 14, 'stroke-width="2.6"'),
+    bullets: S('<path d="M9.5 7h10M9.5 12h10M9.5 17h10"/><circle cx="5" cy="7" r="1" fill="currentColor"/><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="5" cy="17" r="1" fill="currentColor"/>', 20, 'stroke-width="1.9"'),
     clip: S('<path d="m19.5 11.4-7.6 7.6a4.6 4.6 0 0 1-6.5-6.5l8.1-8.1a3.1 3.1 0 0 1 4.4 4.4l-8 8a1.5 1.5 0 0 1-2.2-2.2l7.4-7.4"/>', 18, 'stroke-width="1.9"'),
     chevs: S('<path d="m8 9.5 4-4 4 4M8 14.5l4 4 4-4"/>', 14, 'stroke-width="2.4"'),
     up: S('<path d="M12 18.5V6M6.5 11 12 5.5l5.5 5.5"/>', 18, 'stroke-width="2.6"'),
@@ -48,26 +52,47 @@
 
   /* Placeholder tickets. events, oldest first:
        created   { who, when, text }        the description
-       submitted { who, when, note, file }  handed in, optionally with a note and a file
+       submitted { who, when, note, doc }   handed in, optionally with a note and a text { title, body }
        approved  { who, when }              ✓ passt
        changes   { who, when, text }        ✕ what should change
-       finished  { who, when }              done without review
+       finished  { who, when, note, doc }   done without review
        comment   { who, when, text }        only in the detail */
+  const para = (...ps) => ps.map((p) => (p.startsWith('<') ? p : `<p>${p}</p>`)).join('');
   const T = {
+    t33: {
+      no: 33, title: 'Text über die Theater-AG', area: 'Texte', from: 'me', to: ['mia'], review: true,
+      events: [
+        { type: 'created', who: 'me', when: '21. Nov.', text: 'Eine Seite über das Stück im Frühjahr. Gern mit zwei, drei Stimmen aus der AG.' },
+        {
+          type: 'submitted', who: 'mia', when: 'vor 20 Min.',
+          note: 'Die Zitate hab ich mir von allen schriftlich bestätigen lassen. Das Ende ist noch etwas lang, vielleicht kürzen wir da zusammen. Fotos von der Premiere hat Sophie.',
+          doc: {
+            title: 'Vorhang auf für die Theater-AG',
+            body: para(
+              'Wer im März durch die Aula gelaufen ist, hat es gehört: Hämmern, Lachen und ab und zu ein sehr lauter Satz, der noch nicht ganz saß. Die Theater-AG hat in diesem Jahr „Der Besuch der alten Dame“ auf die Bühne gebracht, mit zwölf Leuten aus unserem Jahrgang und einem Bühnenbild, das fast komplett aus alten Schulmöbeln bestand.',
+              '„Am Anfang dachten wir, das schaffen wir nie“, sagt Jonas, der den Bürgermeister gespielt hat. „Zwei Wochen vor der Premiere konnte noch niemand seinen Text.“ Geklappt hat es trotzdem: Alle drei Vorstellungen waren ausverkauft.',
+              '<h3>Abschied von Frau Kunz</h3>',
+              'Für Frau Kunz war es die letzte Inszenierung vor ihrer Pensionierung. Nach der letzten Vorstellung gab es Blumen, eine Rede und sehr viele Tränen, auch bei denen, die das niemals zugeben würden.',
+              'Was bleibt, sind ein paar hundert Fotos, ein Bühnenbild im Keller und die Erkenntnis, dass man mit genug Kaffee auch donnerstags um zehn noch proben kann. Wer nächstes Jahr mitmachen will: Die AG sucht Nachwuchs, vor allem hinter der Bühne.',
+            ),
+          },
+        },
+      ],
+    },
     t21: {
       no: 21, title: 'Doppelseite Kursfahrten setzen', area: 'Layout', from: 'me', to: ['sophie'], review: true,
       events: [
         { type: 'created', who: 'me', when: '18. Nov.', text: 'Seiten 12 und 13, Fotos aus dem Ordner Kursfahrten. Pro Kurs ein Bild mit Bildunterschrift.' },
         { type: 'comment', who: 'sophie', when: '20. Nov.', text: 'Rom oder Barcelona zuerst?' },
         { type: 'comment', who: 'me', when: '20. Nov.', text: 'Nach Datum, also Barcelona.' },
-        { type: 'submitted', who: 'sophie', when: 'vor 1 Std.', note: 'Bildrechte sind geklärt. Schau dir vor allem die Bildunterschriften an.', file: 'Kursfahrten.pdf' },
+        { type: 'submitted', who: 'sophie', when: 'vor 1 Std.', note: 'Liegt im Ordner Layout. Bildrechte sind geklärt. Schau dir vor allem die Bildunterschriften an, bei Rom bin ich mir mit dem Datum nicht sicher.' },
       ],
     },
     t30: {
       no: 30, title: 'Anzeigen für die letzten Seiten sammeln', area: 'Werbung', from: 'me', to: ['ben'], review: true,
       events: [
         { type: 'created', who: 'me', when: '2. Nov.', text: 'Jeder Sponsor bekommt eine Viertelseite. Logos bitte als PDF oder SVG.' },
-        { type: 'submitted', who: 'ben', when: 'gestern', note: 'Alle zwölf haben zugesagt.', file: 'Anzeigen 2027.zip' },
+        { type: 'submitted', who: 'ben', when: 'gestern', note: 'Alle zwölf haben zugesagt. Die Logos liegen im Ordner Werbung.' },
       ],
     },
     t14: {
@@ -75,7 +100,21 @@
       due: { label: 'bis Freitag', soon: true },
       events: [
         { type: 'created', who: 'lena', when: '12. Nov.', text: 'Etwa zwei Seiten. Die Fragen sind mit Frau Albers abgesprochen.' },
-        { type: 'submitted', who: 'paul', when: '24. Nov.', file: 'Interview Schulleitung.docx' },
+        {
+          type: 'submitted', who: 'paul', when: '24. Nov.',
+          doc: {
+            title: 'Acht Jahre mit uns',
+            body: para(
+              'Frau Albers leitet unsere Schule seit 2019. Wir haben mit ihr über acht Jahre mit unserem Jahrgang gesprochen, über das Handyverbot und darüber, was sie uns für die Zeit nach dem Abi mitgeben will. Das Gespräch fand im Oktober in ihrem Büro statt, bei Keksen, die angeblich vom Kollegium übrig waren.',
+              '<h3>Wie würden Sie unseren Jahrgang beschreiben?</h3>',
+              'Laut, aber herzlich. Sie haben sich immer eingemischt, wenn Ihnen etwas wichtig war, und das meine ich als Kompliment.',
+              '<h3>Gab es einen Moment, den Sie nie vergessen werden?</h3>',
+              'Die Mottowoche im letzten Jahr. Ich bin morgens ins Gebäude gekommen und wurde von dreißig Dinosauriern begrüßt. Da wusste ich, dass der Tag anders wird.',
+              '<h3>Was geben Sie uns mit?</h3>',
+              'Bleiben Sie neugierig. Und melden Sie sich ab und zu bei Ihren Lehrerinnen und Lehrern, die freuen sich mehr, als Sie denken.',
+            ),
+          },
+        },
         { type: 'changes', who: 'lena', when: 'vor 2 Std.', text: 'Die Einleitung bitte kürzen und die Zitate noch einmal mit Frau Albers abgleichen.' },
       ],
     },
@@ -108,7 +147,18 @@
       no: 11, title: 'Grußwort der Schulleitung einholen', area: 'Texte', from: 'lena', to: ['me'], review: true,
       events: [
         { type: 'created', who: 'lena', when: '3. Nov.', text: 'Frau Albers weiß Bescheid.' },
-        { type: 'submitted', who: 'me', when: '20. Nov.', file: 'Grußwort.docx' },
+        {
+          type: 'submitted', who: 'me', when: '20. Nov.',
+          doc: {
+            title: 'Grußwort',
+            body: para(
+              'Liebe Abiturientinnen und Abiturienten,',
+              'acht Jahre sind eine lange Zeit, und doch kommt es mir vor, als hätten Sie erst gestern zum ersten Mal unser Gebäude betreten. Seitdem haben Sie diese Schule lauter, bunter und manchmal auch anstrengender gemacht. Dafür danke ich Ihnen.',
+              'Für alles, was jetzt kommt, wünsche ich Ihnen Mut, Neugier und Menschen, die Sie so gut kennen wie Ihr Jahrgang.',
+              'Ihre Katrin Albers',
+            ),
+          },
+        },
         { type: 'approved', who: 'lena', when: '21. Nov.' },
       ],
     },
@@ -161,11 +211,29 @@
     done: all.filter((id) => !turn(T[id])),
   };
 
+  /* ─────────── Your draft: a note and a text, until you hand it in ─────────── */
+  const DR = {};
+  const words = (html) => (String(html).replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').match(/[^\s]+/g) || []).length;
+  const wordsLabel = (n) => `${n} ${n === 1 ? 'Wort' : 'Wörter'}`;
+  // A revision starts from the text that came back (a copy; what was handed in stays as it was).
+  function draft(id) {
+    if (!DR[id]) {
+      const t = T[id];
+      const prev = lastStep(t).type === 'changes' ? [...t.events].reverse().find((e) => e.type === 'submitted' && e.doc) : null;
+      DR[id] = { note: '', doc: prev ? { ...prev.doc } : null };
+    }
+    return DR[id];
+  }
+
   /* ─────────── The timeline ─────────── */
   function createdTitle(t, e) {
     if (e.who === 'me') return t.to.length === 1 && t.to[0] === 'me' ? 'Notiz für dich' : `Aufgabe an ${names(t.to)}`;
     return `Aufgabe von ${first(e.who)}`;
   }
+  // A text someone wrote: its own white tile. In your draft it can be removed (✕), in the history it opens (›).
+  const docTile = (doc, key, removable) => `<div class="tl-file no-drag" role="button" tabindex="0" data-doc="${key}" aria-label="${esc(doc.title)} öffnen">${I.doc}<span class="tl-file-m"><span class="tl-file-t">${esc(doc.title)}</span><span class="tl-file-n">Text · ${wordsLabel(words(doc.body))}</span></span>${removable ? `<button type="button" class="tl-file-x" data-doc-x aria-label="Text entfernen">${I.xs}</button>` : `<span class="tl-file-chev">${I.chevR}</span>`}</div>`;
+  const handedIn = (t, e, clamp) => (e.doc ? docTile(e.doc, `ev:${t.events.indexOf(e)}`) : '')
+    + (e.note ? `<p class="tl-text tl-said${clamp ? ' clamp' : ''}">${esc(e.note)}</p>` : '');
   function stepHTML(t, e, clamp) {
     const when = (w) => `<span class="tl-when">${esc(w)}</span>`; // trailing, like a list's detail
     let mark = '<span class="tl-dot"></span>';
@@ -176,11 +244,9 @@
       if (e.text) body = `<p class="tl-text${clamp ? ' clamp' : ''}">${esc(e.text)}</p>`;
     } else if (e.type === 'submitted') {
       title = e.who === 'me' ? 'Du hast abgegeben' : `${first(e.who)} hat abgegeben`;
-      if (e.note || e.file) {
-        body = `<div class="tl-sub">${e.file ? `<button type="button" class="tl-file no-drag" data-file="${esc(e.file)}">${I.clip}<span>${esc(e.file)}</span></button>` : ''}${e.note ? `<p class="tl-note${clamp ? ' clamp' : ''}">${esc(e.note)}</p>` : ''}</div>`;
-      }
+      body = handedIn(t, e, clamp);
     } else if (e.type === 'approved' || e.type === 'finished') {
-      return `<div class="tl-step tl-yes"><span class="tl-mark"><span class="tl-badge">${I.markYes}</span></span><div class="tl-body"><div class="tl-head"><span class="tl-title">${e.type === 'approved' ? 'Passt' : 'Erledigt'}</span>${when(`${first(e.who)} · ${e.when}`)}</div></div></div>`;
+      return `<div class="tl-step tl-yes"><span class="tl-mark"><span class="tl-badge">${I.markYes}</span></span><div class="tl-body"><div class="tl-head"><span class="tl-title">${e.type === 'approved' ? 'Passt' : 'Erledigt'}</span>${when(`${first(e.who)} · ${e.when}`)}</div>${handedIn(t, e, clamp)}</div></div>`;
     } else if (e.type === 'changes') {
       return `<div class="tl-step tl-no"><span class="tl-mark"><span class="tl-badge">${I.markNo}</span></span><div class="tl-body"><div class="tl-head"><span class="tl-title">Änderungen</span>${when(`${first(e.who)} · ${e.when}`)}</div><p class="tl-text${clamp ? ' clamp' : ''}">${esc(e.text)}</p></div></div>`;
     } else if (e.type === 'comment') {
@@ -208,27 +274,35 @@
     return `<div class="tl">${steps.join('')}</div>`;
   }
 
-  // The card's footer: the action for your step, as full-width capsules like a poll's "Abgeben".
+  // The card's footer, across the whole bottom edge. Checking: ✕ (secondary) and ✓ (primary).
+  // Your task: a note field like a message bar, + for a text, ↑ hands it in.
   function footHTML(t) {
     const mine = turn(t);
     if (mine === 'review') {
-      return `<footer class="q-foot tl-foot tl-pair"><span class="q-due-foot">Ticket #${t.no}</span>
-        <button type="button" class="card-cta tl-cta-no" data-act="no" aria-label="Ändern lassen">${I.no}</button>
-        <button type="button" class="card-cta tl-cta-yes" data-act="yes" aria-label="Passt">${I.yes}</button></footer>`;
+      return `<footer class="q-foot tl-foot pair">
+        <button type="button" class="card-cta secondary" data-act="no" aria-label="Ändern lassen">${I.no}</button>
+        <button type="button" class="card-cta" data-act="yes" aria-label="Passt">${I.yes}</button></footer>`;
     }
     if (mine === 'do') {
-      return `<footer class="q-foot tl-foot"><span class="q-due-foot">Ticket #${t.no}</span>
-        <button type="button" class="card-cta tl-cta-done" data-act="done">${I.yes}<span>Erledigt</span></button></footer>`;
+      return `<footer class="q-foot tl-foot tk-bar">
+        <div class="tk-bar-field no-drag">
+          <div class="tk-bar-doc"></div>
+          <div class="tk-bar-row">
+            <button type="button" class="tk-plus" data-write aria-label="Text schreiben">${I.plus2}</button>
+            <textarea class="tk-bar-in no-drag" rows="1" placeholder="Notiz hinzufügen" aria-label="Notiz"></textarea>
+          </div>
+        </div>
+        <button type="button" class="tk-send" data-act="done" aria-label="${t.review ? `An ${esc(first(t.from))} geben` : 'Erledigt'}">${I.up}</button></footer>`;
     }
     return '';
   }
 
   function metaParts(t) {
     const p = [esc(t.area)];
-    if (t.due) p.push(esc(t.due.label));
+    if (t.due) p.push(`<span class="q-due${t.due.soon ? ' soon' : ''}">${esc(t.due.label)}</span>`);
     const mates = t.to.includes('me') ? t.to.filter((k) => k !== 'me' && k !== t.from) : [];
     if (mates.length) p.push(`mit ${esc(names(mates))}`);
-    return p.join('<span class="q-sep tk-sep">·</span>');
+    return p.join('<span class="q-sep">·</span>');
   }
 
   /* ─────────── The card ─────────── */
@@ -245,34 +319,97 @@
       </header>
       <div class="q-body"><div class="grp tl-box"><div class="scroll-fade tl-scroll">${timelineHTML(t, { clamp: true })}</div></div></div>
       ${footHTML(t)}`;
-    wireFiles(root);
+    wireDocs(root.querySelector('.tl-box'), id);
+    wireBar(root, id);
     const sf = root.querySelector('.tl-scroll');
     const fade = window.P.scrollFade(sf);
-    // The open step is what matters: keep the end of the line in view.
-    const toEnd = () => { sf.scrollTop = sf.scrollHeight; fade(); };
+    // The open step is what matters: keep the end of the line in view. Long text stops after two lines with "mehr".
+    const toEnd = () => { cutLong(root, fade); sf.scrollTop = sf.scrollHeight; fade(); };
     requestAnimationFrame(toEnd);
     setTimeout(toEnd, 160);
     if (document.fonts) document.fonts.ready.then(toEnd);
     return root;
   }
-  function wireFiles(root) {
-    root.querySelectorAll('[data-file]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); UI.toast(`Öffnet „${b.dataset.file}“`); }));
+  function cutLong(root, fade) {
+    root.querySelectorAll('.tl-text.clamp:not(.cut)').forEach((p) => {
+      if (p.scrollHeight - p.clientHeight < 2) return;
+      p.classList.add('cut');
+      p.insertAdjacentHTML('beforeend', '<button type="button" class="tl-more no-drag">mehr</button>');
+      p.lastChild.addEventListener('click', (e) => {
+        e.stopPropagation();
+        p.classList.remove('clamp', 'cut');
+        e.currentTarget.remove();
+        fade();
+      });
+    });
+  }
+  // Texts open on a tap anywhere on their tile: handed-in ones to read, your draft to edit.
+  function wireDocs(scope, id, repaint) {
+    scope.querySelectorAll('[data-doc]').forEach((el) => {
+      const open = (e) => {
+        e.stopPropagation();
+        const key = el.dataset.doc;
+        if (key === 'draft') { openEditor(id, repaint); return; }
+        const ev = T[id].events[Number(key.slice(3))];
+        openReader(ev.doc, `${first(ev.who)} · ${ev.when}`);
+      };
+      el.addEventListener('click', open);
+      el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); } });
+      const x = el.querySelector('[data-doc-x]');
+      if (x) {
+        x.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const dr = draft(id);
+          const gone = dr.doc;
+          dr.doc = null;
+          repaint();
+          UI.toast('Text entfernt', 'Rückgängig', () => { dr.doc = gone; repaint(); });
+        });
+      }
+    });
+  }
+  function wireBar(root, id) {
+    const bar = root.querySelector('.tk-bar');
+    if (!bar) return;
+    const dr = draft(id);
+    const ta = bar.querySelector('textarea');
+    const grow = () => { ta.style.height = 'auto'; ta.style.height = `${ta.scrollHeight}px`; };
+    ta.value = dr.note;
+    ta.addEventListener('input', () => { dr.note = ta.value; grow(); });
+    const paint = () => {
+      bar.querySelector('.tk-bar-doc').innerHTML = dr.doc ? docTile(dr.doc, 'draft', true) : '';
+      bar.classList.toggle('has-doc', !!dr.doc);
+      wireDocs(bar, id, paint);
+    };
+    paint();
+    bar.querySelector('[data-write]').addEventListener('click', (e) => { e.stopPropagation(); openEditor(id, paint); });
+    requestAnimationFrame(grow);
   }
 
   /* ─────────── Actions (placeholders for the real ones) ─────────── */
   const snaps = new Map();
-  const snapshot = (id) => snaps.set(id, JSON.stringify(T[id]));
-  function restore(id) { if (snaps.has(id)) { T[id] = JSON.parse(snaps.get(id)); snaps.delete(id); } }
+  const snapshot = (id) => snaps.set(id, JSON.stringify({ t: T[id], d: DR[id] || null }));
+  function restore(id) {
+    if (!snaps.has(id)) return;
+    const { t, d: dr } = JSON.parse(snaps.get(id));
+    T[id] = t;
+    if (dr) DR[id] = dr; else delete DR[id];
+    snaps.delete(id);
+  }
 
-  // ✓ Erledigt. Returns the toast text.
-  function submit(id, { note = '', file = '' } = {}) {
+  // ↑ Hand in your draft (note and/or text, both optional). Returns the toast text.
+  function submit(id) {
     const t = T[id];
     snapshot(id);
+    const dr = DR[id] || {};
+    const note = (dr.note || '').trim();
+    const doc = dr.doc || null;
+    delete DR[id];
     if (!t.review) {
-      t.events.push({ type: 'finished', who: 'me', when: 'gerade eben' });
+      t.events.push({ type: 'finished', who: 'me', when: 'gerade eben', note, doc });
       return `„${t.title}“ ist erledigt`;
     }
-    t.events.push({ type: 'submitted', who: 'me', when: 'gerade eben', note, file });
+    t.events.push({ type: 'submitted', who: 'me', when: 'gerade eben', note, doc });
     return `${first(t.from)} prüft es jetzt`;
   }
   // ✓ Passt
@@ -293,8 +430,9 @@
   const canTakeBack = (id) => stage(T[id]) === 'check' && lastStep(T[id]).who === 'me' && T[id].from !== 'me';
   function takeBack(id) {
     const t = T[id];
-    const i = t.events.lastIndexOf(lastStep(t));
-    t.events.splice(i, 1);
+    const e = lastStep(t);
+    t.events.splice(t.events.lastIndexOf(e), 1);
+    DR[id] = { note: e.note || '', doc: e.doc || null };
   }
 
   /* ─────────── The bar's list: someone else's turn, finished ─────────── */
@@ -321,7 +459,7 @@
       <header class="q-head">
         <button type="button" class="q-close" data-modal-close aria-label="Schließen">${ICONS.xmark}</button>
         <h3 class="q-title">${esc(t.title)}</h3>
-        <p class="q-meta">Ticket #${t.no}<span class="q-sep tk-sep">·</span>${esc(t.area)}</p>
+        <p class="q-meta">${esc(t.area)}</p>
       </header>
       <div class="q-body">
         <div class="scroll-fade tk-scroll">
@@ -344,7 +482,7 @@
     const fade = window.P.scrollFade(sc);
     const paint = () => {
       root.querySelector('.tk-tl').innerHTML = timelineHTML(t, { comments: true });
-      wireFiles(root.querySelector('.tk-tl'));
+      wireDocs(root.querySelector('.tk-tl'), id);
     };
     paint();
     const input = root.querySelector('.tk-input');
@@ -383,37 +521,84 @@
     return root;
   }
 
-  // ✓ Erledigt on a reviewed task: hand it in, optionally with a note and a file.
-  function openSubmit(id, onDone) {
+  // A text that was handed in: read only. It is a copy frozen at hand-in.
+  function openReader(doc, by) {
+    const root = document.createElement('div');
+    root.className = 'card-content q tk tk-read';
+    root.innerHTML = `
+      <header class="q-head">
+        <button type="button" class="q-close" data-modal-close aria-label="Schließen">${ICONS.xmark}</button>
+        <h3 class="q-title">${esc(doc.title)}</h3>
+        <p class="q-meta">${esc(by)}<span class="q-sep">·</span>${wordsLabel(words(doc.body))}</p>
+      </header>
+      <div class="q-body"><div class="scroll-fade tk-scroll"><div class="tk-doc">${doc.body}</div></div></div>`;
+    UI.showModal(root);
+    root.parentElement.classList.add('tall');
+    window.P.scrollFade(root.querySelector('.tk-scroll'));
+  }
+
+  // Your text for a ticket: title, a few formats (bold, italic, heading, list, quote), word count. Markdown underneath.
+  function openEditor(id, onSave) {
     const t = T[id];
-    const file = `${t.title}.pdf`;
+    const dr = draft(id);
+    const had = !!dr.doc;
+    let ed = null;
     const root = sheet({
-      title: 'Abgeben',
+      title: had ? 'Text bearbeiten' : 'Text schreiben',
       meta: esc(t.title),
-      cta: `An ${esc(first(t.from))} geben`,
-      ready: true,
+      cta: had ? 'Sichern' : 'Anhängen',
+      ready: had,
+      tall: true,
       body: `
-        <div class="grp">
-          <div class="row tk-field"><textarea class="tk-in" rows="3" placeholder="Notiz für ${esc(first(t.from))} (optional)" aria-label="Notiz"></textarea></div>
-          <button type="button" class="row tk-attach" data-attach>${I.clip}<span class="tk-attach-l">Datei anhängen</span></button>
-        </div>
-        <p class="tk-note">${esc(first(t.from))} prüft es danach: ✓ passt oder ✕ ändern lassen.</p>`,
+        <div class="grp tk-ed">
+          <div class="row tk-field"><input class="tk-in tk-in-title" type="text" placeholder="Titel" aria-label="Titel" value="${esc(had ? dr.doc.title : t.title)}" /></div>
+          <div class="tk-ed-bar" role="toolbar" aria-label="Format">
+            <button type="button" data-cmd="bold" aria-label="Fett"><b>B</b></button>
+            <button type="button" data-cmd="italic" aria-label="Kursiv"><i>I</i></button>
+            <button type="button" data-cmd="h3" aria-label="Zwischenüberschrift"><b>H</b></button>
+            <button type="button" data-cmd="insertUnorderedList" aria-label="Liste">${I.bullets}</button>
+            <button type="button" data-cmd="blockquote" aria-label="Zitat"><span class="qg">“</span></button>
+            <span class="tk-ed-n"></span>
+          </div>
+          <div class="tk-ed-body tk-doc" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Text" data-ph="Schreib hier deinen Text …"></div>
+        </div>`,
       onOk: (r) => {
-        const note = r.querySelector('textarea').value.trim();
-        const att = r.querySelector('[data-attach]').classList.contains('has') ? file : '';
+        if (!words(ed.innerHTML)) { ed.focus(); return; }
+        dr.doc = { title: r.querySelector('.tk-in-title').value.trim() || t.title, body: ed.innerHTML.trim() };
         UI.closeModal();
-        onDone({ note, file: att });
+        if (onSave) onSave();
       },
     });
-    const a = root.querySelector('[data-attach]');
-    a.addEventListener('click', () => {
-      const on = !a.classList.contains('has');
-      a.classList.toggle('has', on);
-      a.querySelector('.tk-attach-l').textContent = on ? file : 'Datei anhängen';
-      const x = a.querySelector('.tk-attach-x');
-      if (on && !x) a.insertAdjacentHTML('beforeend', `<span class="tk-attach-x" aria-label="Entfernen">${I.xs}</span>`);
-      if (!on && x) x.remove();
+    root.classList.add('tk-editor');
+    ed = root.querySelector('.tk-ed-body');
+    ed.innerHTML = had ? dr.doc.body : '';
+    const block = () => String(document.queryCommandValue('formatBlock') || '').toLowerCase();
+    const sync = () => {
+      const n = words(ed.innerHTML);
+      root.querySelector('.tk-ed-n').textContent = n ? wordsLabel(n) : '';
+      root.querySelector('[data-ok]').classList.toggle('off', !n);
+      if (!ed.textContent.trim() && !ed.querySelector('li')) ed.innerHTML = '';
+      const inside = document.activeElement === ed;
+      root.querySelectorAll('[data-cmd]').forEach((b) => {
+        const c = b.dataset.cmd;
+        b.classList.toggle('on', inside && (c === 'h3' || c === 'blockquote' ? block() === c : document.queryCommandState(c)));
+      });
+    };
+    root.querySelectorAll('[data-cmd]').forEach((b) => {
+      b.addEventListener('mousedown', (e) => e.preventDefault()); // keep the selection
+      b.addEventListener('click', () => {
+        ed.focus();
+        document.execCommand('defaultParagraphSeparator', false, 'p');
+        const c = b.dataset.cmd;
+        if (c === 'h3' || c === 'blockquote') document.execCommand('formatBlock', false, block() === c ? 'p' : c);
+        else document.execCommand(c);
+        sync();
+      });
     });
+    ed.addEventListener('focus', () => document.execCommand('defaultParagraphSeparator', false, 'p'));
+    ['input', 'keyup', 'mouseup', 'blur'].forEach((ev) => ed.addEventListener(ev, sync));
+    sync();
+    if (!had) setTimeout(() => ed.focus(), 320);
   }
 
   // ✕ on a check: say what should change (required).
@@ -541,7 +726,7 @@
 
   window.Tickets = {
     T, INITIAL, ORDER: INITIAL.open, I, names, render, groups, turn: (id) => turn(T[id]), label: (id) => T[id].title,
-    submit, approve, requestChanges, takeBack, canTakeBack, restore, openDetail, openForm, openSubmit, openChanges,
+    submit, approve, requestChanges, takeBack, canTakeBack, restore, openDetail, openForm, openChanges, openReader,
     timelineHTML: (id, o) => timelineHTML(T[id], o),
   };
 })();

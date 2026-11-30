@@ -136,7 +136,6 @@
       </header>
       <div class="q-body">${bodyHtml(p)}</div>
       <footer class="q-foot">
-        <span class="q-due-foot${soon}">${ICONS.clock}${dueText(p)}</span>
         <button type="button" class="card-cta">${opts.edit ? 'Sichern' : 'Abgeben'}</button>
       </footer>`;
     if (window.Theme && Theme.decorateCard) Theme.decorateCard(root, id, p);

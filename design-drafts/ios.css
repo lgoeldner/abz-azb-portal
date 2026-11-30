@@ -150,41 +150,62 @@ input:focus-visible { outline: none; }
 }
 .top-chrome.collapsed .inline-title { opacity: 1; transform: translate(-50%, -50%); }
 
-/* Two equally weighted modes (Schüler / Redaktion): the name moves left, the switch sits right. */
+/* Two modes (Schüler / Redaktion): the name moves left, a switch sits right with the current mode next to it. */
 .top-row.has-modes .brand { position: static; transform: none; pointer-events: none; }
 .top-row.has-modes { width: var(--col); margin-left: auto; margin-right: auto; padding: 0; } /* aligned with the cards below */
-.mode-seg {
-  position: relative;
+.mode-sw {
   margin-left: auto;
-  height: 40px;
-  padding: 3px;
-  border-radius: 20px;
+  height: 44px;
   display: flex;
+  align-items: center;
+  gap: 10px;
   pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.mode-seg > button {
-  position: relative;
-  z-index: 1;
-  min-width: 92px;
-  padding: 0 14px;
-  border-radius: 17px; /* 20 − 3 */
+.mode-name {
   font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.012em;
-  color: var(--label-2);
-  transition: color 200ms ease;
+  color: var(--label);
+  white-space: nowrap;
 }
-.mode-seg > button[aria-selected="true"] { color: var(--label); }
-.mode-thumb {
+
+/* The switch (iOS 26+ proportions: a wide track with a capsule knob). Off: grey. On: black, not green. */
+.sw {
+  position: relative;
+  flex-shrink: 0;
+  width: 64px;
+  height: 28px;
+  border-radius: 14px;
+  background: var(--fill-strong);
+  transition: background-color 260ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.sw::after {
+  content: "";
   position: absolute;
-  top: 3px; bottom: 3px; left: 3px;
-  width: calc(50% - 3px);
-  border-radius: 17px;
-  background: var(--fill);
-  transition: transform 380ms var(--ease-ios);
+  top: 2px;
+  left: 2px;
+  width: 38px;
+  height: 24px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+  transition: transform 340ms var(--ease-ios), background-color 200ms ease, box-shadow 200ms ease;
 }
-.mode-seg.second .mode-thumb { transform: translateX(100%); }
-@media (max-width: 380px) { .mode-seg > button { min-width: 0; padding: 0 11px; } }
+.sw[aria-checked="true"] { background: #000; }
+.sw[aria-checked="true"]::after { transform: translateX(22px); }
+/* Pressed: the knob lifts and swells like a lens, then settles. */
+.sw:active::after { transform: scale(1.18, 1.3); background: rgba(255, 255, 255, 0.86); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2), 0 0 0 0.5px rgba(0, 0, 0, 0.06); }
+.sw[aria-checked="true"]:active::after { transform: translateX(22px) scale(1.18, 1.3); }
+.sw:disabled { opacity: 0.45; }
+
+/* Buttons: primary (blue) and secondary (grey) capsules; side by side they share the width. */
+.card-cta.secondary { background: var(--fill); color: var(--label); }
+.q-foot.pair { gap: 10px; }
+.q-foot.pair .card-cta { flex: 1; min-width: 0; }
+
 
 /* Home: the app's name lives in the bar (there is nothing else up there). */
 .brand {
@@ -965,24 +986,8 @@ main {
 .soon { color: var(--orange) !important; }
 .q-body { flex: 1; min-height: 0; overflow: hidden; }
 
+/* The footer's buttons run along the whole bottom edge, on every width. */
 .q-foot { flex-shrink: 0; display: flex; align-items: center; gap: 12px; }
-.q-due-foot { display: none; }
-@media (min-width: 744px) {
-  .q-meta .q-sep, .q-meta .q-due { display: none; }
-  .q-due-foot {
-    flex: 1;
-    padding-left: var(--text-inset);
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 15px;
-    line-height: 20px;
-    color: var(--label-2);
-    letter-spacing: -0.01em;
-  }
-  .q-due-foot svg { width: 15px; height: 15px; }
-  .q .card-cta { width: auto; min-width: 128px; padding: 0 22px; }
-}
 
 /* Grouped list inside a card (options, people, words) */
 .grp {
@@ -1166,6 +1171,7 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 /* Hover feedback only where a real pointer hovers (no sticky highlights after taps). */
 @media (hover: hover) and (pointer: fine) {
   .card-cta:hover { background: var(--blue-press); }
+  .card-cta.secondary:hover { background: var(--fill-strong); }
   .card-cta.off:hover { background: var(--fill); }
   .tile:hover { background: #FBFBFD; }
   .menu-item:hover { background: rgba(120, 120, 128, 0.1); }

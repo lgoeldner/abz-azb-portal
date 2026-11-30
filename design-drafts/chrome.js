@@ -192,10 +192,10 @@
         ${o.brand
           ? `<span class="brand">${ICONS.mark}<span class="brand-word">AbiZeit<span>Betrug</span></span></span>`
           : `<span class="inline-title">${o.title}</span>`}
-        ${o.modes ? `<div class="mode-seg glass" role="tablist" aria-label="Bereich" id="modeSeg">
-          <span class="mode-thumb"></span>
-          ${o.modes.map((m) => `<button type="button" role="tab" data-mode="${m.id}" aria-selected="${m.id === o.mode}">${m.label}</button>`).join('')}
-        </div>` : ''}
+        ${o.modes ? `<label class="mode-sw" id="modeSw">
+          <span class="mode-name" id="modeName" aria-hidden="true"></span>
+          <button type="button" class="sw" role="switch" id="modeSwitch" aria-label="${o.modes[1].label}" aria-checked="${o.mode === o.modes[1].id}"></button>
+        </label>` : ''}
       </div>`;
     document.body.prepend(top);
     const tint = document.createElement('div');
@@ -303,17 +303,21 @@
     }
 
     if (o.modes) {
-      const seg = $('modeSeg');
-      const mark = (id) => {
-        seg.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === id)));
-        seg.classList.toggle('second', id === o.modes[1].id);
+      // Off = the first mode (Schüler), on = the second (Redaktion). The current one is written next to it.
+      const sw = $('modeSwitch');
+      const name = $('modeName');
+      let current = o.mode;
+      const mark = (id, animate) => {
+        current = id;
+        sw.setAttribute('aria-checked', String(id === o.modes[1].id));
+        name.textContent = o.modes.find((m) => m.id === id).label;
+        if (animate) name.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
       };
-      mark(o.mode);
-      seg.addEventListener('click', (e) => {
-        const b = e.target.closest('[data-mode]');
-        if (!b || b.getAttribute('aria-selected') === 'true') return;
-        mark(b.dataset.mode);
-        o.onMode(b.dataset.mode);
+      mark(o.mode, false);
+      sw.addEventListener('click', () => {
+        const next = current === o.modes[1].id ? o.modes[0].id : o.modes[1].id;
+        mark(next, true);
+        o.onMode(next);
       });
     }
     if (window.Theme && Theme.mount) Theme.mount();
