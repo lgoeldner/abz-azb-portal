@@ -99,7 +99,7 @@ it('renames a passkey and shows the chosen name', async () => {
   const { fetcher } = setup();
   await screen.findByText('Passkey vom 03.11.2026');
   fireEvent.click(screen.getByRole('button', { name: /Umbenennen/ }));
-  fireEvent.change(screen.getByLabelText(/Name für/), { target: { value: '  Mein iPhone ' } });
+  fireEvent.change(screen.getByLabelText(/^Umbenennen:/), { target: { value: '  Mein iPhone ' } });
   fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
   expect(await screen.findByText('Mein iPhone')).toBeInTheDocument();
   const update = fetcher.mock.calls.find(([u]) => String(u).endsWith('update-passkey'))!;

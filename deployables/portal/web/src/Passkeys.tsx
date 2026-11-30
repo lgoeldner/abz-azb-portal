@@ -85,7 +85,7 @@ export function Passkeys() {
                 <li key={key.id} className="p-4">
                   <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => rename(e, key)}>
                     <label className="w-full min-w-0 text-sm font-bold sm:w-auto sm:flex-1">
-                      Name für {label(key)}
+                      Umbenennen: {label(key)}
                       <input
                         name="name"
                         className={field}
@@ -116,7 +116,7 @@ export function Passkeys() {
                     <Fingerprint aria-hidden="true" className="size-4 shrink-0" />
                     <span className="min-w-0 break-words">
                       {label(key)}
-                      {key.name && <span className="text-sm text-muted"> · seit {day(key.created_at)}</span>}
+                      {key.name && <span className="block text-sm text-muted">seit {day(key.created_at)}</span>}
                     </span>
                   </span>
                   <span className="flex shrink-0">

@@ -88,7 +88,7 @@ export function GoogleAccount() {
                 <Link2 aria-hidden="true" className="size-4 shrink-0" />
                 <span className="min-w-0 break-words">
                   <span className="font-bold">{account.email ?? 'Google-Konto'}</span>
-                  <span className="text-sm text-muted"> · verknüpft seit {day(account.created_at)}</span>
+                  <span className="block text-sm text-muted">verknüpft seit {day(account.created_at)}</span>
                 </span>
               </span>
               <button
