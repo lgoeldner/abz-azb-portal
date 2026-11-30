@@ -83,7 +83,7 @@ export function Passkeys() {
               editing === key.id ? (
                 <li key={key.id} className="p-4">
                   <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => rename(e, key)}>
-                    <label className="min-w-0 flex-1 text-sm font-bold">
+                    <label className="w-full min-w-0 text-sm font-bold sm:w-auto sm:flex-1">
                       Name für {label(key)}
                       <input
                         name="name"
