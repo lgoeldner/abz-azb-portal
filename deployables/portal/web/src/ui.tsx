@@ -46,8 +46,8 @@ export const field =
   'mt-1.5 block font-normal min-h-12 w-full rounded-ui border-2 border-line bg-white px-4 py-2 text-[15px] text-ink placeholder:text-muted focus:border-ink';
 export const label = 'block text-sm font-bold';
 export const panel = 'rounded-ui bg-soft p-5 sm:p-6';
-// Settings sections: the grey of the Schüler/Redaktion switch.
-export const settingsCard = 'rounded-ui bg-pill p-5 sm:p-6';
+// Settings sections: --color-pill as the Dock sets it around the Schüler/Redaktion switch, in both views.
+export const settingsCard = 'rounded-ui bg-pill p-5 [--color-pill:#e4e6e9] sm:p-6';
 export const heading = 'text-xl font-bold tracking-tight';
 export const card = 'flex min-w-0 flex-col rounded-ui border border-line bg-white p-5 sm:p-6';
 export const rows = 'divide-y divide-line overflow-hidden rounded-ui border border-line bg-white';
