@@ -49,6 +49,9 @@ export const heading = 'text-xl font-bold tracking-tight';
 export const card = 'flex min-w-0 flex-col rounded-ui border border-line bg-white p-5 sm:p-6';
 export const rows = 'divide-y divide-line overflow-hidden rounded-ui border border-line bg-white';
 export const row = 'flex min-h-14 items-center justify-between gap-3 py-1.5 pl-4 pr-2';
+// The visible track after a `peer sr-only` checkbox with role="switch".
+export const switchTrack =
+  'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full bg-pill transition-colors after:absolute after:left-1 after:size-5 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-ink peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink peer-disabled:cursor-not-allowed peer-disabled:opacity-60';
 export const notice = 'rounded-ui bg-soft px-4 py-3 text-sm';
 
 export const Session = createContext<Me>(null!);

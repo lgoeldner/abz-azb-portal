@@ -14,12 +14,14 @@ it('changes only reminder delivery', async () => {
       <Preference />
     </QueryClientProvider>,
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Erinnerungen ausschalten' }));
+  const reminders = await screen.findByRole('switch', { name: 'Erinnerungen an offene Abgaben' });
+  expect(reminders).toBeChecked();
+  fireEvent.click(reminders);
   await waitFor(() =>
     expect(fetcher).toHaveBeenCalledWith(
       '/api/v1/me/email-reminders',
       expect.objectContaining({ method: 'PATCH', body: '{"enabled":false}' }),
     ),
   );
-  expect(await screen.findByRole('button', { name: 'Erinnerungen aktivieren' })).toBeInTheDocument();
+  await waitFor(() => expect(reminders).not.toBeChecked());
 });

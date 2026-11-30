@@ -45,6 +45,7 @@ import {
   useSession,
   useWorkspaceView,
   type Kind,
+  switchTrack,
 } from './ui';
 import { PeoplePicker } from './PeoplePicker';
 import { EndDatePicker } from './EndDatePicker';
@@ -452,7 +453,7 @@ export function SammlungForm({
                 disabled={!!sammlung || action.busy || kind === 'steckbrief'}
                 onChange={(event) => setRepeatable(event.target.checked)}
               />
-              <span className="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full bg-pill transition-colors after:absolute after:left-1 after:size-5 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-ink peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink peer-disabled:cursor-not-allowed peer-disabled:opacity-60"></span>
+              <span className={switchTrack}></span>
             </label>
             <p className="text-sm text-muted">
               {kind === 'steckbrief'
@@ -533,7 +534,7 @@ export function SammlungForm({
                     checked={allPeople}
                     onChange={(event) => setAllPeople(event.target.checked)}
                   />
-                  <span className="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full bg-pill transition-colors after:absolute after:left-1 after:size-5 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-ink peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink"></span>
+                  <span className={switchTrack}></span>
                 </label>
                 {allPeople ? (
                   <p className="text-sm text-muted">
@@ -611,7 +612,7 @@ export function SammlungForm({
                     disabled={action.busy}
                     onChange={(event) => setAllowSelfVote(event.target.checked)}
                   />
-                  <span className="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full bg-pill transition-colors after:absolute after:left-1 after:size-5 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-ink peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink"></span>
+                  <span className={switchTrack}></span>
                 </label>
               )}
               <p className="text-sm text-muted">

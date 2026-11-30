@@ -35,18 +35,18 @@ test('admin manages quota and student controls own reminders', async ({ page }, 
   await login(page, '3');
   expect((await page.request.get('/api/v1/admin/email/status')).status()).toBe(403);
   await page.getByRole('link', { name: 'Einstellungen' }).click();
-  await expect(page.getByText(/Erinnerungen an offene Abgaben:/)).toBeVisible();
-  const activate = page.getByRole('button', { name: 'Erinnerungen aktivieren' });
-  if (await activate.isVisible()) {
-    await activate.click();
-    await expect(page.getByRole('button', { name: 'Erinnerungen ausschalten' })).toBeVisible();
-  }
+  const reminders = page.getByRole('switch', { name: 'Erinnerungen an offene Abgaben' });
+  const toggle = async (checked: boolean) => {
+    await expect(reminders).toBeEnabled();
+    await reminders.press('Space');
+    await expect(reminders).toBeChecked({ checked });
+  };
+  await expect(reminders).toBeEnabled();
+  if (!(await reminders.isChecked())) await toggle(true);
   const optout = page.waitForResponse(
     (r) => r.url().endsWith('/me/email-reminders') && r.request().method() === 'PATCH',
   );
-  await page.getByRole('button', { name: 'Erinnerungen ausschalten' }).click();
+  await toggle(false);
   expect((await optout).status()).toBe(200);
-  await expect(page.getByRole('button', { name: 'Erinnerungen aktivieren' })).toBeVisible();
-  await page.getByRole('button', { name: 'Erinnerungen aktivieren' }).click();
-  await expect(page.getByRole('button', { name: 'Erinnerungen ausschalten' })).toBeVisible();
+  await toggle(true);
 });

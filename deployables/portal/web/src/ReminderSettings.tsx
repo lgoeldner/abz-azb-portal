@@ -1,33 +1,38 @@
 import { Bell, BellOff } from 'lucide-react';
 import { api, json } from './api';
-import { btn, Failure, Loading, useAction, useData } from './ui';
+import { Failure, Loading, row, rows, switchTrack, useAction, useData } from './ui';
 
 export function Preference() {
   const preference = useData<{ enabled: boolean }>('/me/email-reminders');
   const action = useAction();
   if (preference.isPending) return <Loading />;
   if (preference.error) return <Failure error={preference.error} retry={() => preference.refetch()} />;
+  const Icon = preference.data.enabled ? Bell : BellOff;
   return (
     <div className="mt-2 space-y-2">
-      <p>Erinnerungen an offene Abgaben: {preference.data.enabled ? 'aktiv' : 'ausgeschaltet'}.</p>
-      <button
-        type="button"
-        className={btn.secondary}
-        disabled={action.busy}
-        onClick={() =>
-          action.run(async () => {
-            await api('/me/email-reminders', json('PATCH', { enabled: !preference.data.enabled }));
-            await preference.refetch();
-          })
-        }
-      >
-        {preference.data.enabled ? (
-          <BellOff aria-hidden="true" className="size-4" />
-        ) : (
-          <Bell aria-hidden="true" className="size-4" />
-        )}
-        {preference.data.enabled ? 'Erinnerungen ausschalten' : 'Erinnerungen aktivieren'}
-      </button>
+      <div className={rows}>
+        <label className={`${row} cursor-pointer pr-4`}>
+          <span className="flex items-center gap-2.5">
+            <Icon aria-hidden="true" className="size-4 shrink-0" />
+            Erinnerungen an offene Abgaben
+          </span>
+          <input
+            className="peer sr-only"
+            type="checkbox"
+            role="switch"
+            checked={preference.data.enabled}
+            disabled={action.busy}
+            onChange={(event) => {
+              const enabled = event.target.checked;
+              action.run(async () => {
+                await api('/me/email-reminders', json('PATCH', { enabled }));
+                await preference.refetch();
+              });
+            }}
+          />
+          <span className={switchTrack}></span>
+        </label>
+      </div>
       <p className="text-xs text-muted">Anmelde-E-Mails bleiben verfügbar.</p>
       {action.feedback}
     </div>
