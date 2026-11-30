@@ -115,6 +115,69 @@
     { id: 'b20', cat: 'c7', author: 'greta', status: 'pending', when: '20. Nov.', title: 'Rätselseite', body: 'Ein Kreuzworträtsel nur mit Insidern aus unserer Stufe.', context: '' },
     { id: 'b21', cat: 'c7', author: 'theo', status: 'pending', when: '23. Nov.', title: 'Prognosen', body: 'Wer wird was? Jede Person bekommt eine Vorhersage, die Stufe stimmt ab.', context: '' },
     { id: 'b22', cat: 'c8', author: 'moritz', status: 'pending', when: '27. Nov.', title: 'Schulhof als Strand', body: 'Sand, Liegestühle, Eiswagen. Die Lehrkräfte bekommen Sonnencreme.', context: '' },
+    // Steckbriefe (kind steckbrief): answers by template key, photos by slot.
+    { id: 'sb1', cat: 's1', author: 'lena', status: 'pending', when: '20. Nov.', title: 'Steckbrief', body: '', context: '', photos: { foto: ph(21, 0.8), kinderfoto: ph(22, 0.8) },
+      answers: { name: 'Lena Fischer', spitzname: 'Leni', geburtstag: '04.03.', fehltage: 'zwölf, alle berechtigt', lieblingsfach: 'Deutsch', hassfach: 'Physik', lieblingsessen: 'Lasagne', pausensnack: 'Bäcker', lieblingsort: 'Bank vor der Bibliothek', song: 'Mr. Brightside – The Killers', typ_morgen: 'körperlich anwesend', typ_reihe: 'erste Reihe', typ_hausaufgaben: 'gemacht', in_zehn_jahren: 'Journalistin in Hamburg', ohne: 'Kaffee und Sophie', letzte_worte: 'Danke für alles, ihr Chaoten.', unterschrift: 'Lena' } },
+    { id: 'sb2', cat: 's1', author: 'paul', status: 'pending', when: '22. Nov.', title: 'Steckbrief', body: '', context: '', photos: { foto: ph(23, 0.8) },
+      answers: { name: 'Paul Meyer', spitzname: 'Paule', lieblingsfach: 'Sport', hassfach: 'Latein', typ_morgen: 'noch im Bett', typ_reihe: 'letzte Reihe', typ_hausaufgaben: 'im Bus gemacht', ausrede: 'Mein Hund hat das WLAN gefressen.' } },
+    { id: 'sb3', cat: 's1', author: 'carla', status: 'pending', when: '25. Nov.', title: 'Steckbrief', body: '', context: '', photos: { foto: ph(24, 0.8), kinderfoto: ph(25, 0.8) },
+      answers: { name: 'Carla Schulz', spitzname: 'Caro', geburtstag: '19.11.', lieblingsfach: 'Kunst', lieblingsessen: 'Sushi', song: 'Dancing Queen – ABBA', typ_morgen: 'hellwach', typ_reihe: 'goldene Mitte', in_zehn_jahren: 'Mit eigenem Atelier', vermissen: 'Die Pausen auf dem Dach', nicht_vermissen: 'Mathe in der siebten Stunde' } },
+  ];
+
+  /* Administration. Every account (the year group above, plus people waiting for approval and guests who
+     are not part of the year group), the activity log, the mail status and log, ticket areas, documents. */
+  const ACCOUNTS = [
+    ...PEOPLE.map((p, i) => ({ id: p.id, name: p.name, role: p.role, admitted: true, cohort: true,
+      email: `${p.name.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(' ', '.')}@lmgu.de`,
+      content: i < 22, grants: p.id === 'lena' ? ['c1', 'c2', 'p7'] : p.id === 'paul' ? ['c3'] : [] })),
+    { id: 'nina', name: 'Nina Vogel', role: 'student', admitted: false, cohort: true, email: 'nina.vogel@lmgu.de', content: false, grants: [] },
+    { id: 'tom', name: 'Tom Berger', role: 'student', admitted: false, cohort: true, email: 'tom.berger@lmgu.de', content: false, grants: [] },
+    { id: 'albers', name: 'Katrin Albers', role: 'student', admitted: true, cohort: false, email: 'k.albers@lmgu.de', content: true, grants: [] },
+  ];
+
+  // GET /admin/audit (recent first) and GET /admin/status
+  const AUDIT = [
+    { action: 'submission.created', actor: 'Moritz Schmid', entity: 'Abistreich', day: 'Heute', time: '09:41' },
+    { action: 'user.updated', actor: 'Alex Kaiser', entity: 'Mia Weber', day: 'Heute', time: '08:15' },
+    { action: 'poll.status', actor: 'Lena Fischer', entity: 'Unser Abimotto', day: 'Heute', time: '07:58' },
+    { action: 'correction.created', actor: 'Alex Kaiser', entity: 'Lehrer-Steckbriefe', day: 'Gestern', time: '21:03' },
+    { action: 'ticket.reviewed', actor: 'Lena Fischer', entity: 'Grußwort der Schulleitung einholen', day: 'Gestern', time: '18:22' },
+    { action: 'attachment.created', actor: 'Sophie Schmitt', entity: 'Bootstour', day: 'Gestern', time: '16:47' },
+    { action: 'category.created', actor: 'Paul Meyer', entity: 'Fotos vom Sportfest', day: 'Gestern', time: '12:10' },
+    { action: 'document.updated', actor: 'Jonas Hartmann', entity: 'Sitzung 27. November', day: '27. Nov.', time: '19:30' },
+    { action: 'user.deleted', actor: 'Alex Kaiser', entity: 'Testkonto', day: '27. Nov.', time: '10:02' },
+    { action: 'submission.status', actor: 'Finn Wagner', entity: 'Herr Brandt', day: '26. Nov.', time: '14:18' },
+  ];
+  const SYSTEM = { backupStale: false, backupLast: 'heute, 04:12', uploadMB: 1236.4 };
+
+  // GET /admin/email/status, settings and messages (destinations are masked, never full addresses)
+  const EMAIL = {
+    provider: 'Brevo', configured: true, day: '30. Nov.',
+    used: 34, reserved: 2, limit: 300, login: 20, reminder: 14, pending: 0, failed: 1, credits: 266,
+    settings: { daily: 300, reminders: 150, loginReserve: 150, pauseReminders: false, pauseAll: false },
+    messages: [
+      { id: 'm1', to: 'n•••@lmgu.de', kind: 'login', status: 'delivered', when: 'Heute, 09:12', attempts: [['Angenommen', '09:12'], ['Zugestellt', '09:12']] },
+      { id: 'm2', to: 'c•••@lmgu.de', kind: 'reminder', status: 'delivered', when: 'Heute, 08:00', attempts: [['Angenommen', '08:00'], ['Zugestellt', '08:01']] },
+      { id: 'm3', to: 'f•••@lmgu.de', kind: 'reminder', status: 'failed', when: 'Heute, 08:00', attempts: [['Angenommen', '08:00'], ['Fehlgeschlagen: Postfach voll', '08:03']] },
+      { id: 'm4', to: 'a•••@lmgu.de', kind: 'login', status: 'accepted', when: 'Heute, 07:55', attempts: [['Angenommen', '07:55']] },
+      { id: 'm5', to: 'l•••@lmgu.de', kind: 'login', status: 'delivered', when: 'Gestern, 22:40', attempts: [['Angenommen', '22:40'], ['Zugestellt', '22:40']] },
+      { id: 'm6', to: 'e•••@lmgu.de', kind: 'reminder', status: 'delivered', when: 'Gestern, 08:00', attempts: [['Angenommen', '08:00'], ['Zugestellt', '08:00']] },
+    ],
+  };
+
+  // Ticket areas (Bereiche): labels only.
+  const AREAS = ['Texte', 'Zitate', 'Fotos', 'Layout', 'Werbung', 'Druck', 'Orga'];
+
+  // Shared Redaktion documents (kind meeting | note, markdown body). unread: changed by someone else since you looked.
+  const DOCUMENTS = [
+    { id: 'd1', title: 'Sitzung 27. November', kind: 'meeting', by: 'jonas', edited: '27. Nov.', unread: true,
+      body: '<h3>Anwesend</h3><p>Lena, Paul, Jonas, Sophie, Ben, Alex</p><h3>Beschlüsse</h3><ul><li>Abgabe aller Texte bis 15. Januar</li><li>Druckerei: Angebot von Druckhaus Weber annehmen</li><li>Fotos der Mottowoche: Sophie sortiert vor</li></ul><h3>Offen</h3><p>Wer übernimmt das Layout der Lehrerseiten?</p>' },
+    { id: 'd2', title: 'Seitenplan', kind: 'note', by: 'lena', edited: '25. Nov.', unread: false,
+      body: '<p>Gesamt 96 Seiten.</p><ul><li>1–4: Grußworte</li><li>5–60: Steckbriefe</li><li>61–72: Fahrten und Feste</li><li>73–88: Zitate und Rubriken</li><li>89–96: Sponsoren</li></ul>' },
+    { id: 'd3', title: 'Sitzung 13. November', kind: 'meeting', by: 'me', edited: '13. Nov.', unread: false,
+      body: '<h3>Beschlüsse</h3><ul><li>Neues Ticketsystem ausprobieren</li><li>Motto-Umfrage startet am 20. November</li></ul>' },
+    { id: 'd4', title: 'Kontakte Sponsoren', kind: 'note', by: 'ben', edited: '2. Nov.', unread: true,
+      body: '<p>Alle zwölf haben zugesagt. Rechnungen gehen an den Förderverein.</p>' },
   ];
 
   // The viewer's own account (GET /me, passkeys, reminder preference, accepted consent).
@@ -125,5 +188,5 @@
     consented: '2026-09-14',
   };
 
-  window.D = { ACCOUNT, COLLECTIONS, SUBMISSIONS, PEOPLE, byId, TEAM, ELIGIBLE, POLLS, first: (id) => byId[id].name.split(' ')[0] };
+  window.D = { ACCOUNTS, AUDIT, SYSTEM, EMAIL, AREAS, DOCUMENTS, ACCOUNT, COLLECTIONS, SUBMISSIONS, PEOPLE, byId, TEAM, ELIGIBLE, POLLS, first: (id) => byId[id].name.split(' ')[0] };
 })();

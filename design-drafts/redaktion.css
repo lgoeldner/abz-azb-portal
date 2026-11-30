@@ -319,3 +319,26 @@
 .note-who { font-size: 13px; line-height: 17px; color: var(--label-2); }
 .note-text { font-size: 17px; line-height: 22px; letter-spacing: -0.02em; }
 .note.done .note-text { color: var(--label-2); }
+/* Steckbrief */
+.sb-photos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
+.sheet-scroll .sb-photos { margin-top: 0; }
+.sb-slot { position: relative; display: block; cursor: pointer; }
+div.sb-slot { cursor: default; }
+.sb-slot .ph, .sb-empty { aspect-ratio: 0.8; border-radius: var(--inner-r); }
+.sb-empty { display: grid; place-items: center; background: var(--surface); color: var(--blue); }
+.sheet-scroll .sb-empty { background: var(--fill-soft); color: var(--label-3); }
+.sb-slot-l { position: absolute; left: 10px; bottom: 10px; padding: 3px 10px; border-radius: 999px; background: rgba(0, 0, 0, 0.5); color: #fff; font-size: 13px; font-weight: 600; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.sb-slot:not(.has) .sb-slot-l { background: var(--fill); color: var(--label-2); }
+.sb-group .sb-row { flex-direction: column; align-items: stretch; gap: 2px; padding-top: 10px; padding-bottom: 10px; --sep-l: 16px; }
+.ig .sb-row { padding-left: 16px; padding-right: 16px; }
+.ig .sb-row + .sb-row::before { content: ""; position: absolute; top: 0; right: 0; left: 16px; height: 0.5px; background: var(--sep); }
+.sb-k { font-size: 13px; line-height: 17px; font-weight: 600; color: var(--label-2); }
+.sb-in.f-in { padding: 2px 0 0; }
+.sb-v { font-size: 17px; line-height: 22px; letter-spacing: -0.02em; }
+/* Choice chips (one of a few): wrap, the chosen one filled */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
+.chip-btn { position: relative; height: 34px; padding: 0 14px; border-radius: 999px; background: var(--fill); font-size: 15px; color: var(--label); transition: background-color 150ms ease, color 150ms ease; }
+.chip-btn[aria-checked="true"] { background: var(--blue); color: #fff; font-weight: 600; }
+.chip-btn:disabled { cursor: default; }
+.chip-btn:disabled:not([aria-checked="true"]) { display: none; }
+.chip-btn::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }

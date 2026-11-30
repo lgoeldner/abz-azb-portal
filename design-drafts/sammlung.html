@@ -30,7 +30,7 @@
       const c = Beitraege.cat(Page.params.get('id')) || D.COLLECTIONS[0];
       const set = (name) => { document.title = name; document.getElementById('title').textContent = name; };
       set(c.name);
-      Page.mount({ title: c.name, mode: 'redaktion', back: Page.link(`./beitraege.html?art=${c.kind}`) });
+      Page.mount({ title: c.name, mode: 'redaktion', back: c.kind === 'steckbrief' ? Page.home('redaktion') : Page.link(`./beitraege.html?art=${c.kind}`) });
       Beitraege.renderCollection(document.getElementById('host'), c.id, set);
     })();
   </script>

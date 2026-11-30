@@ -14,6 +14,8 @@
     log: S('<circle cx="12" cy="12" r="8.25"/><path d="M12 7.5V12l3 1.8"/>', 22, 'stroke-width="1.8"'),
     draft: S('<path d="M14.5 5.5 18.5 9.5M4.5 19.5l1-4.2L15.8 5a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L8.7 18.5z"/>', 22, 'stroke-width="1.8"'),
     plus: S('<path d="M12 5.5v13M5.5 12h13"/>', 15, 'stroke-width="2.4"'),
+    card: ICONS.steckbrief,
+    tag: S('<path d="M4 12.6V5.5A1.5 1.5 0 0 1 5.5 4h7.1a1.5 1.5 0 0 1 1.06.44l6 6a1.5 1.5 0 0 1 0 2.12l-7.1 7.1a1.5 1.5 0 0 1-2.12 0l-6-6A1.5 1.5 0 0 1 4 12.6z"/><circle cx="8.5" cy="8.5" r="1.4"/>', 22, 'stroke-width="1.8"'),
   };
 
   const navRow = (icon, label, value, href = '#') => `
@@ -36,13 +38,15 @@
       <section class="sec">
         <div class="sec-head"><h2 class="section-title">Beiträge</h2></div>
         ${window.Beitraege.tilesHTML('redaktion')}
+        ${window.Beitraege.steckbriefRowHTML('redaktion')}
       </section>
       <section class="sec">
         <div class="sec-head"><h2 class="section-title">Verwaltung</h2></div>
         <div class="ig">
-          ${navRow(I.people, 'Personen', '<span class="nav-val">2 warten auf Freigabe</span>')}
-          ${navRow(I.mail, 'E-Mail', '<span class="nav-val">34 von 100 heute</span>')}
-          ${navRow(I.log, 'Protokoll', '')}
+          ${navRow(I.people, 'Personen', window.D.ACCOUNTS.some((x) => !x.admitted) ? `<span class="nav-val badge-val">${window.D.ACCOUNTS.filter((x) => !x.admitted).length} warten</span>` : '', window.Page.link('./personen.html'))}
+          ${navRow(I.mail, 'E-Mail', `<span class="nav-val">${window.D.EMAIL.used + window.D.EMAIL.reserved} von ${window.D.EMAIL.settings.daily} heute</span>`, window.Page.link('./email.html'))}
+          ${navRow(I.log, 'Protokoll', window.D.SYSTEM.backupStale ? '<span class="nav-val badge-val">Sicherung prüfen</span>' : '', window.Page.link('./protokoll.html'))}
+          ${navRow(I.tag, 'Bereiche', `<span class="nav-val">${window.D.AREAS.length}</span>`, window.Page.link('./bereiche.html'))}
         </div>
       </section>`;
   }

@@ -56,9 +56,10 @@
   // One row of a text contribution: the text itself first; quotes are set as quotes.
   function row(s, { author = false } = {}) {
     const k = cat(s.cat).kind;
-    const main = k === 'quote' ? `„${esc(s.body)}“` : esc(s.title);
-    const sub = k === 'quote' ? esc(s.title) : esc(s.body);
-    const who = author ? `${esc(D.byId[s.author].name)} · ` : '';
+    const sb = k === 'steckbrief';
+    const main = k === 'quote' ? `„${esc(s.body)}“` : sb ? esc(D.byId[s.author].name) : esc(s.title);
+    const sub = k === 'quote' ? esc(s.title) : sb ? `${filled(s.answers || {})} von ${totalFields} ausgefüllt` : esc(s.body);
+    const who = author && !sb ? `${esc(D.byId[s.author].name)} · ` : '';
     return `<button type="button" class="irow brow${s.status === 'withdrawn' ? ' muted' : ''}" data-sub="${s.id}">
       <span class="p-main"><span class="b-text">${main}</span><span class="p-sub">${who}${sub ? `${sub} · ` : ''}${esc(s.when)}</span></span>
       ${statusChip(s)}${I.chevR}</button>`;
@@ -169,6 +170,7 @@
   /* ─────────── Reading a contribution (yours, or as Redaktion) ─────────── */
   function contentHTML(s) {
     const k = cat(s.cat).kind;
+    if (k === 'steckbrief') return steckbriefHTML(s.answers || {}, s.photos || {}, false);
     const photos = (s.photos || []).map((p) => `<figure class="read-ph">${photo(p)}${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ''}</figure>`).join('');
     const text = k === 'quote'
       ? `<blockquote class="read-quote">„${esc(s.body)}“</blockquote><p class="read-by">${esc(s.title)}</p>`
@@ -274,7 +276,7 @@
     root.innerHTML = `
       <header class="q-head">
         <button type="button" class="q-close" data-modal-close aria-label="Schließen">${ICONS.xmark}</button>
-        <h3 class="q-title">${c.kind === 'quote' ? 'Zitat' : esc(s.title)}</h3>
+        <h3 class="q-title">${c.kind === 'quote' ? 'Zitat' : c.kind === 'steckbrief' ? esc(D.byId[s.author].name) : esc(s.title)}</h3>
       </header>
       <div class="q-body"><div class="scroll-fade sheet-scroll"></div></div>
       <footer class="q-foot tk-compose">
@@ -344,7 +346,7 @@
     let q = '';
     const again = () => renderCollection(host, id, onTitle);
     const draw = () => {
-      const list = subsOf(id).filter((s) => !q || `${s.title} ${s.body} ${D.byId[s.author].name} ${(s.photos || []).map((p) => p.caption).join(' ')}`.toLowerCase().includes(q));
+      const list = subsOf(id).filter((s) => !q || `${s.title} ${s.body} ${D.byId[s.author].name} ${Array.isArray(s.photos) ? s.photos.map((p) => p.caption).join(' ') : ''}`.toLowerCase().includes(q));
       const live = list.filter((s) => s.status !== 'withdrawn');
       const gone = list.filter((s) => s.status === 'withdrawn');
       const res = host.querySelector('[data-list]');
@@ -359,8 +361,8 @@
     const n = subsOf(id).filter((s) => s.status !== 'withdrawn');
     const people = new Set(n.map((s) => s.author)).size;
     host.innerHTML = `
-      <p class="hero-sub page-sub">${deadline(c)} · ${c.kind === 'photo' ? `${n.reduce((a, s) => a + (s.photos || []).length, 0)} Fotos` : `${n.length} Beiträge`} von ${people} ${people === 1 ? 'Person' : 'Personen'}</p>
-      <label class="f-search page-search">${Pl.I.search}<input type="search" placeholder="${c.kind === 'photo' ? 'Bildtext, Name …' : 'Text, Name …'}" aria-label="Suchen" autocomplete="off" /></label>
+      <p class="hero-sub page-sub">${deadline(c)} · ${c.kind === 'steckbrief' ? `${people} von ${D.ELIGIBLE} abgegeben` : `${c.kind === 'photo' ? `${n.reduce((a, s) => a + (s.photos || []).length, 0)} Fotos` : `${n.length} Beiträge`} von ${people} ${people === 1 ? 'Person' : 'Personen'}`}</p>
+      <label class="f-search page-search">${Pl.I.search}<input type="search" placeholder="${c.kind === 'photo' ? 'Bildtext, Name …' : c.kind === 'steckbrief' ? 'Name …' : 'Text, Name …'}" aria-label="Suchen" autocomplete="off" /></label>
       <section class="sec" data-list></section>
       <section class="sec"><div data-acts></div></section>`;
     host.querySelector('.page-search input').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); draw(); });
@@ -376,6 +378,111 @@
     Pl.actionRows(host.querySelector('[data-acts]'), [acts, state]);
   }
 
+  /* ─────────── Steckbrief: the "standard" template (questions live in code, answers are a key → text
+     object; two photo slots, foto and kinderfoto). Same template for filling in and for reading. ─────────── */
+  const TEMPLATE = [
+    { title: 'Das bin ich', fields: [
+      { k: 'name', label: 'Name', ph: 'Wie du in der Zeitung stehen willst' },
+      { k: 'spitzname', label: 'Spitzname', ph: 'So nennt mich jeder' },
+      { k: 'geburtstag', label: 'Geburtstag', ph: 'TT.MM.', max: 20 },
+      { k: 'fehltage', label: 'Fehltage (geschätzt)', ph: 'Ehrlich bleiben', max: 40 },
+      { k: 'verspaetungen', label: 'Davon verschlafen', ph: 'Ungefähr …', max: 40 },
+    ] },
+    { title: 'Lieblingsdinge', fields: [
+      { k: 'lieblingsfach', label: 'Lieblingsfach', ph: 'Pause zählt nicht' },
+      { k: 'hassfach', label: 'Hassfach', ph: 'Nie wieder' },
+      { k: 'lieblingsessen', label: 'Lieblingsessen', ph: 'Am liebsten jeden Tag' },
+      { k: 'pausensnack', label: 'Pausensnack', ph: 'Bäcker oder Brotdose?' },
+      { k: 'lieblingsort', label: 'Lieblingsort in der Schule', ph: 'Wo man mich findet' },
+      { k: 'song', label: 'Soundtrack meiner Schulzeit', ph: 'Song und Interpret' },
+      { k: 'typ_morgen', label: 'Morgens bin ich', pick: ['hellwach', 'körperlich anwesend', 'noch im Bett'] },
+      { k: 'typ_reihe', label: 'Mein Platz', pick: ['erste Reihe', 'goldene Mitte', 'letzte Reihe'] },
+      { k: 'typ_hausaufgaben', label: 'Hausaufgaben', pick: ['gemacht', 'im Bus gemacht', 'welche Hausaufgaben?'] },
+    ] },
+    { title: 'Und sonst so?', fields: [
+      { k: 'in_zehn_jahren', label: 'In zehn Jahren bin ich …', ph: 'Träum ruhig groß', long: true },
+      { k: 'ohne', label: 'Ohne … hätte ich das Abi nie geschafft', ph: 'Person, Getränk, App …', long: true },
+      { k: 'ausrede', label: 'Meine beste Ausrede', ph: 'Der Bus war es natürlich nie', long: true },
+      { k: 'vermissen', label: 'Das werde ich vermissen', ph: '', long: true },
+      { k: 'nicht_vermissen', label: 'Das garantiert nicht', ph: '', long: true },
+      { k: 'letzte_worte', label: 'Letzte Worte an den Jahrgang', ph: '', long: true, max: 400 },
+      { k: 'unterschrift', label: 'Unterschrift', ph: 'Hier unterschreiben', max: 60 },
+    ] },
+  ];
+  const SLOTS = [{ k: 'foto', label: 'Heute' }, { k: 'kinderfoto', label: 'Damals' }];
+  const filled = (a) => TEMPLATE.flatMap((s) => s.fields).filter((x) => (a[x.k] || '').trim()).length;
+  const totalFields = TEMPLATE.flatMap((s) => s.fields).length;
+
+  // Fill in (edit = true) or read. answers: { key: text }; photos: { slot: photo }.
+  function steckbriefHTML(answers, photos, edit) {
+    const slot = (sl) => {
+      const p = photos[sl.k];
+      return `<${edit ? 'label' : 'div'} class="sb-slot${p ? ' has' : ''}">${p ? photo(Object.assign({ ratio: 0.8 }, p)) : `<span class="sb-empty">${I.camera}</span>`}
+        <span class="sb-slot-l">${sl.label}</span>${edit ? `<input type="file" accept="image/jpeg,image/png,image/webp" data-slot="${sl.k}" hidden />` : ''}</${edit ? 'label' : 'div'}>`;
+    };
+    const field = (x) => {
+      const v = answers[x.k] || '';
+      if (x.pick) {
+        return `<div class="row sb-row"><span class="sb-k">${esc(x.label)}</span><span class="chips" role="radiogroup" aria-label="${esc(x.label)}">${x.pick.map((o) => `
+          <button type="button" class="chip-btn" role="radio" aria-checked="${v === o}" data-pick="${x.k}" data-v="${esc(o)}"${edit ? '' : ' disabled'}>${esc(o)}</button>`).join('')}</span></div>`;
+      }
+      if (!edit) return v ? `<div class="row sb-row"><span class="sb-k">${esc(x.label)}</span><span class="sb-v">${esc(v)}</span></div>` : '';
+      return `<label class="row sb-row"><span class="sb-k">${esc(x.label)}</span>${x.long
+        ? `<textarea class="f-in sb-in" rows="1" data-k="${x.k}" placeholder="${esc(x.ph)}" maxlength="${x.max || 2000}">${esc(v)}</textarea>`
+        : `<input class="f-in sb-in" type="text" data-k="${x.k}" placeholder="${esc(x.ph)}" maxlength="${x.max || 2000}" value="${esc(v)}" />`}</label>`;
+    };
+    if (!edit) {
+      return `<div class="sb-photos">${SLOTS.map(slot).join('')}</div>${TEMPLATE.map((s) => {
+        const rows = s.fields.map(field).join('');
+        return rows ? `<h4 class="sub-head">${esc(s.title)}</h4><div class="grp sb-group">${rows}</div>` : '';
+      }).join('')}`;
+    }
+    return `<div class="sb-photos">${SLOTS.map(slot).join('')}</div>
+      ${TEMPLATE.map((s) => `<section class="sec"><div class="sec-head"><h2 class="section-title">${esc(s.title)}</h2></div>
+        <div class="ig sb-group">${s.fields.map(field).join('')}</div></section>`).join('')}`;
+  }
+
+  // Schüler: fill in your Steckbrief. One per person; changeable until the Sammlung ends.
+  function renderSteckbrief(host, sub) {
+    const c = cat('s1');
+    let own = mine('s1')[0];
+    const a = Object.assign({}, own ? own.answers : {});
+    const pics = Object.assign({}, own ? own.photos : {});
+    const status = () => `${deadline(c)} · ${filled(a)} von ${totalFields} ausgefüllt${own ? ` · abgegeben ${own.when}` : ''}`;
+    host.innerHTML = `${steckbriefHTML(a, pics, true)}
+      <section class="sec"><button type="button" class="card-cta" data-save>${own ? 'Änderungen sichern' : 'Steckbrief abgeben'}</button>
+        <p class="sec-foot">Alles ist freiwillig. Bis die Sammlung endet, kannst du deinen Steckbrief ändern.</p></section>`;
+    sub.textContent = status();
+    const grow = (t) => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; };
+    host.querySelectorAll('[data-k]').forEach((el) => {
+      if (el.tagName === 'TEXTAREA') grow(el);
+      el.addEventListener('input', () => { a[el.dataset.k] = el.value; if (el.tagName === 'TEXTAREA') grow(el); sub.textContent = status(); });
+    });
+    host.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
+      const k = b.dataset.pick;
+      a[k] = a[k] === b.dataset.v ? '' : b.dataset.v;
+      host.querySelectorAll(`[data-pick="${k}"]`).forEach((x) => x.setAttribute('aria-checked', String(x.dataset.v === a[k])));
+      sub.textContent = status();
+    }));
+    host.querySelectorAll('[data-slot]').forEach((inp) => inp.addEventListener('change', () => {
+      const f = inp.files[0];
+      if (!f) return;
+      pics[inp.dataset.slot] = { seed: 3, ratio: 0.8, url: URL.createObjectURL(f) };
+      const lab = inp.closest('.sb-slot');
+      lab.classList.add('has');
+      lab.querySelector('.sb-empty, .ph').outerHTML = photo(Object.assign({ ratio: 0.8 }, pics[inp.dataset.slot]));
+    }));
+    host.querySelector('[data-save]').addEventListener('click', () => {
+      if (own) Object.assign(own, { answers: { ...a }, photos: { ...pics }, when: 'gerade eben' });
+      else { own = { id: `sb${Date.now()}`, cat: 's1', author: 'me', status: 'pending', when: 'gerade eben', title: 'Steckbrief', body: '', context: '', answers: { ...a }, photos: { ...pics } }; D.SUBMISSIONS.push(own); }
+      if (window.Page) window.Page.store.set('abz-steckbrief', 'done');
+      ['badgeDot', 'steckbriefBadge'].forEach((id) => { const el = document.getElementById(id); if (el) el.classList.add('hidden'); });
+      host.querySelector('[data-save]').textContent = 'Änderungen sichern';
+      sub.textContent = status();
+      UI.toast('Steckbrief gesichert');
+    });
+  }
+
   // The four kinds as tiles: your own count (Schüler) or everything handed in (Redaktion).
   function tilesHTML(mode) {
     return `<div class="tiles">${Object.entries(KINDS).map(([k, v]) => `
@@ -387,5 +494,14 @@
     </div>`;
   }
 
-  window.Beitraege = { tilesHTML,  KINDS, STATUS, counts, allCount, renderMine, renderKind, renderCollection, openComposer, openOwn, openReader, cat, deadline };
+  // The Steckbrief row under the tiles: yours (Schüler) or how many are in (Redaktion).
+  function steckbriefRowHTML(mode) {
+    const red = mode === 'redaktion';
+    const done = window.Page && window.Page.store.get('abz-steckbrief') === 'done';
+    const val = red ? `<span class="nav-val">${subsOf('s1').length} von ${D.ELIGIBLE}</span>` : done ? '<span class="nav-val">Abgegeben</span>' : '<span class="nav-val badge-val">Offen</span>';
+    const href = window.Page ? window.Page.link(red ? './sammlung.html?id=s1' : './steckbrief.html') : '#';
+    return `<div class="ig after-list"><a class="irow vrow" href="${href}"><span class="picon">${ICONS.steckbrief}</span><span class="v-label">${red ? 'Steckbriefe' : 'Steckbrief'}</span>${val}${I.chevR}</a></div>`;
+  }
+
+  window.Beitraege = { steckbriefRowHTML, tilesHTML, renderSteckbrief, steckbriefCount: () => subsOf('s1').length,  KINDS, STATUS, counts, allCount, renderMine, renderKind, renderCollection, openComposer, openOwn, openReader, cat, deadline };
 })();

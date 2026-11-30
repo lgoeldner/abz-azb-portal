@@ -1429,3 +1429,27 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .sec .acts + .acts { margin-top: 14px; }
 .acts .act[disabled] { cursor: default; }
 .acts .act[disabled] .f-v { color: var(--label-2); }
+/* "Offen": the same red dot as on the account button */
+.badge-val { display: inline-flex; align-items: center; gap: 6px; color: var(--red); }
+.badge-val::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
+/* Avatars in page lists, status dots, numbers in rows */
+.irow .av { width: 30px; height: 30px; font-size: 11px; }
+.prow:has(.av) { --sep-l: 58px; }
+.sdot { width: 26px; flex-shrink: 0; display: grid; place-items: center; }
+.sdot::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--label-3); }
+.sdot.ok::before { background: var(--green); }
+.sdot.warn::before { background: var(--orange); }
+.sdot.none::before { background: transparent; }
+.vrow:has(.sdot) { --sep-l: 54px; }
+.num-in { width: 72px; height: 34px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--fill); font: inherit; font-size: 17px; text-align: right; color: var(--label); font-variant-numeric: tabular-nums; outline: none; -moz-appearance: textfield; }
+.num-in::-webkit-inner-spin-button { -webkit-appearance: none; }
+.num-in:focus { box-shadow: 0 0 0 2px var(--blue); }
+.page-seg { background: var(--fill); }
+.page-seg > button[aria-checked="true"] { background: var(--surface); }
+/* Mail budget */
+.quota { padding: 14px 16px 14px; }
+.quota-top { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.quota-n { font-size: 34px; line-height: 38px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.quota-of { color: var(--label-2); }
+.quota-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: 13px; color: var(--label-2); }
+.quota + .irow::before { content: ""; position: absolute; top: 0; right: 0; left: 16px; height: 0.5px; background: var(--sep); }

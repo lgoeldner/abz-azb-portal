@@ -36,10 +36,10 @@
   };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-  // Redaktion members. 'me' is the viewer.
-  const PEOPLE = { me: 'Du', lena: 'Lena Fischer', paul: 'Paul Meyer', jonas: 'Jonas Hartmann', sophie: 'Sophie Schmitt', ben: 'Ben Hoffmann', mia: 'Mia Weber' };
+  // Redaktion members (data.js). 'me' is the viewer.
+  const PEOPLE = Object.fromEntries(window.D.TEAM.map((p) => [p.id, p.id === 'me' ? 'Du' : p.name]));
   const PICK_ORDER = ['me', 'ben', 'jonas', 'lena', 'mia', 'paul', 'sophie'];
-  const AREAS = ['Texte', 'Zitate', 'Fotos', 'Layout', 'Werbung', 'Druck', 'Orga'];
+  const AREAS = window.D.AREAS;
   const first = (k) => (k === 'me' ? 'Du' : PEOPLE[k].split(' ')[0]);
   const initials = (k) => (k === 'me' ? 'Du' : PEOPLE[k].split(' ').map((w) => w[0]).join(''));
   const names = (ks) => {
