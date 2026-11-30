@@ -76,7 +76,7 @@ func (a *App) dependencyProtected(next http.Handler) http.Handler {
 			respondError(w, err)
 			return
 		}
-		if !user.Admitted && r.URL.Path != "/api/v1/me" && r.URL.Path != "/auth/logout" {
+		if !user.Active() && r.URL.Path != "/api/v1/me" && r.URL.Path != "/auth/logout" {
 			respondError(w, forbidden())
 			return
 		}

@@ -39,14 +39,12 @@ describe('API client', () => {
   it('surfaces structured conflict errors without discarding their message', async () => {
     vi.stubGlobal(
       'fetch',
-      vi
-        .fn()
-        .mockResolvedValue(
-          new Response(JSON.stringify({ error: { code: 'stale_version', message: 'Version ist veraltet.' } }), {
-            status: 409,
-            headers: { 'Content-Type': 'application/json' },
-          }),
-        ),
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ error: { code: 'stale_version', message: 'Version ist veraltet.' } }), {
+          status: 409,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
     );
 
     await expect(api('/submissions/one')).rejects.toMatchObject({
@@ -61,7 +59,7 @@ describe('API client', () => {
       id: 'm',
       name: 'Redaktion',
       role: 'manager' as const,
-      admitted: true,
+      status: 'active' as const,
       cohort_member: true,
       category_ids: ['a'],
       created_at: '2026-10-01T00:00:00Z',

@@ -18,7 +18,7 @@ dev\:auth:
 	DEV_AUTH=real bash scripts/dev.sh
 
 # Allowlist: add or update logins from a private CSV (default roster.csv, gitignored). Dry run unless APPLY=1.
-# Columns: id,email,name,role,admitted,cohort_member,login_enabled. See docs/auth-email-operations.md.
+# Columns: id,email,name,role,status,cohort_member. See docs/auth-email-operations.md.
 allowlist:
 	MAIL_FROM=$${MAIL_FROM:-unused@example.test} BREVO_TRACKING_DISABLED=true $(DEV_COMPOSE) -f compose.dev.real-auth.yaml run --rm --no-deps -v "$(abspath $(or $(FILE),roster.csv))":/run/roster.csv:ro portal users import --file /run/roster.csv --allow-elevated $(if $(APPLY),--apply,--dry-run)
 

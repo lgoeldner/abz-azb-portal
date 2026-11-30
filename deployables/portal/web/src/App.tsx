@@ -100,19 +100,20 @@ export function App() {
         <Failure error={me.error} retry={() => me.refetch()} />
       </main>
     );
-  if (!me.data.user.admitted)
+  if (me.data.user.status !== 'active')
     return (
       <main className="grid min-h-screen place-items-center p-6">
         <section className="flex w-full max-w-md flex-col items-start gap-5 rounded-ui border border-line bg-white p-6 sm:p-8">
           <Brand />
-          <h1 className="text-4xl leading-[1.05] sm:text-5xl">Dein Platz ist reserviert.</h1>
+          <h1 className="text-4xl leading-[1.05] sm:text-5xl">Dein Zugang ist gesperrt.</h1>
           <p className="text-[15px] text-muted">
-            Die Administration muss deinen Zugang noch freigeben. Melde dich beim Abizeitungsteam.
+            Du kannst keine Beiträge mehr sehen oder hinzufügen. Wenn du das für einen Fehler hältst, schreib an die
+            Administration:{' '}
+            <a className="font-semibold text-ink underline" href={`mailto:${me.data.contact_email}`}>
+              {me.data.contact_email}
+            </a>
           </p>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <button type="button" className={btn.secondary} onClick={() => me.refetch()}>
-              Freigabe prüfen
-            </button>
             <Logout />
           </div>
         </section>
@@ -415,7 +416,7 @@ function Layout() {
                   data={{
                     role: user.role,
                     view,
-                    admitted: user.admitted,
+                    status: user.status,
                     cohort: user.cohort_member,
                     grants: user.category_ids.length,
                     route: location.pathname,
@@ -950,7 +951,9 @@ function EditorialHome() {
   const users = useData<User[]>('/admin/users', isAdmin);
   const categories = useData<Category[]>('/categories');
   const submissions = useData<Submission[]>('/submissions');
-  const waiting = (users.data ?? []).filter((u) => !u.admitted).sort((a, b) => time(b.created_at) - time(a.created_at));
+  const waiting = (users.data ?? [])
+    .filter((u) => u.status === 'commissioned')
+    .sort((a, b) => time(b.created_at) - time(a.created_at));
   const latest = isAdmin
     ? (categories.data ?? []).toSorted(newestOpened).slice(0, 4)
     : (categories.data ?? [])
@@ -1209,21 +1212,21 @@ function EditorialHome() {
                 <p>
                   <strong className={`${figure} ${waiting.length ? 'text-wait' : ''}`}>{waiting.length}</strong>
                   <span className="mt-1.5 block text-[13px] text-muted">
-                    {waiting.length === 1 ? 'wartet' : 'warten'} auf Freigabe
+                    {waiting.length === 1 ? 'ist' : 'sind'} vorbereitet
                   </span>
                 </p>
               </div>
               <h3 className="mt-7 flex items-center gap-2 text-sm font-bold">
                 <Hourglass aria-hidden="true" strokeWidth={1.75} className="size-4 shrink-0 text-muted" />
-                Zuletzt angemeldet, noch nicht freigegeben
+                Vorbereitet, noch nicht freigeschaltet
               </h3>
               {waiting.length === 0 ? (
                 <p className="mt-2 flex items-center gap-2 text-[15px] text-muted">
                   <UserCheck aria-hidden="true" strokeWidth={1.75} className="size-4 shrink-0" />
-                  Alle sind freigegeben.
+                  Alle sind freigeschaltet.
                 </p>
               ) : (
-                <ul aria-label="Warten auf Freigabe" className="mt-2 divide-y divide-line">
+                <ul aria-label="Noch nicht freigeschaltet" className="mt-2 divide-y divide-line">
                   {waiting.slice(0, 3).map((u) => (
                     <li key={u.id}>
                       <Link

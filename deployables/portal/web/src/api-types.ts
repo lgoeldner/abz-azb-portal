@@ -1,6 +1,8 @@
 import type { components } from './generated/api';
 
 export type User = components['schemas']['User'];
+export type UserEdit = components['schemas']['UserEdit'];
+export type UserDeletionPreview = components['schemas']['UserDeletionPreview'];
 export type Me = components['schemas']['Me'];
 export type Consent = components['schemas']['Consent'];
 export type Category = components['schemas']['Category'];

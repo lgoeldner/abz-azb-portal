@@ -14,7 +14,7 @@ The server performs migrations before serving. For an existing OIDC deployment, 
 
 `make dev:auth` layers `compose.dev.real-auth.yaml` over the dev stack. The same `auth` service runs the production image in `better_auth` mode instead of the mock picker, and the portal sends through Brevo. Plain `make dev` returns to the mock. Either switch is an auth-mode cutover: it revokes existing sessions and verifications but keeps passkeys, because the mock has none. Never change `AUTH_MODE` on a production deployment. Put these in `.env.dev` first: `BREVO_API_KEY`, `MAIL_FROM` (a sender verified in Brevo; without a domain use a single verified sender address, which may land in spam), `BREVO_TRACKING_DISABLED=true` after disabling tracking in Brevo. `MAIL_FROM` needs a display name (`AbiZeitBetrug <you@example.org>`); Brevo rejects an empty sender name.
 
-**Allowlist:** only provisioned users with `login_enabled` and `admitted` can request a link; unlisted addresses get the same response and no mail. Edit the list with `make allowlist FILE=roster.csv` (dry run; add `APPLY=1` to write), with the CLI/SQL below, or in the admin UI. `roster*.csv` is gitignored; never commit a real roster. Seeded dev users have synthetic addresses.
+**Allowlist:** only provisioned users with `login_enabled` (status active or disabled) can request a link; a disabled user then sees only the appeal screen; unlisted addresses get the same response and no mail. Edit the list with `make allowlist FILE=roster.csv` (dry run; add `APPLY=1` to write), with the CLI/SQL below, or in the admin UI. `roster*.csv` is gitignored; never commit a real roster. Seeded dev users have synthetic addresses.
 
 ## Provision users without a GUI
 
@@ -23,8 +23,8 @@ The existing portal image contains the CLI. It requires DATABASE_URL; maintenanc
 CSV example (private file, never commit a real roster):
 
 ```csv
-id,email,name,role,admitted,cohort_member,login_enabled
-,student@example.org,Example Student,student,true,true,true
+id,email,name,role,status,cohort_member
+,student@example.org,Example Student,student,active,true
 ```
 
 For an existing person, put their existing UUID in `id`. An omitted UUID matches an existing normalized email or creates a new person. Never infer an existing identity from a display name. Keep an explicit reviewed UUID mapping during migration.
@@ -34,7 +34,7 @@ docker compose run --rm --no-deps -v /absolute/private/roster.csv:/run/roster.cs
 docker compose run --rm --no-deps -v /absolute/private/roster.csv:/run/roster.csv:ro portal users import --file /run/roster.csv --apply
 ```
 
-Imports are transactional and idempotent. A committed `--apply` also emails an invite to each user who newly has access (admitted and login enabled); dry runs, re-imports and plain role changes send nothing. This needs working mail credentials; invite failures are logged and do not undo the import. Direct psql (`portal_provision_user`) sends no mail. Missing people are not deleted. Empty optional role/flag cells preserve existing permissions; new records default to student, unadmitted and login disabled. Add `--allow-elevated` for explicitly assigned manager/admin roles. The first admin needs role=admin, admitted=true and login_enabled=true with an address they control. Imports do not send invitations. Output contains only counts and UUIDs.
+Imports are transactional and idempotent. A committed `--apply` also emails an invite to each user who newly becomes active from commissioned or new; dry runs, re-imports, disabled users released again and plain role changes send nothing. This needs working mail credentials; invite failures are logged and do not undo the import. Direct psql (`portal_provision_user`) sends no mail. Missing people are not deleted. Empty optional role/status/cohort_member cells preserve existing values; new records default to student, status `commissioned` (provisioned silently, no login, already a person-poll candidate if cohort_member) and not a cohort member. `status` is `commissioned`, `active` or `disabled`; the lifecycle trigger rejects other changes (for example active back to commissioned) and the whole import rolls back. Deleting is not a CSV status. Add `--allow-elevated` for explicitly assigned manager/admin roles. The first admin needs role=admin and status=active with an address they control. Imports do not send invitations. Output contains only counts and UUIDs.
 
 ```sh
 portal users set-email --id USER_UUID --email corrected@example.org --dry-run
@@ -43,14 +43,14 @@ portal users disable --id USER_UUID --apply
 portal users revoke-sessions --id USER_UUID --apply
 ```
 
-Without `--apply`, these commands roll back. Supported changes preserve the last usable admitted admin. An email change clears mailbox verification, revokes sessions/old links, and quarantines the retired address for 20 minutes before another UUID may use it. Magic links expire after 15 minutes. Confirmation and supported identity mutations share a database lock, so a completed email change cannot leave a concurrent old-proof session active.
+Without `--apply`, these commands roll back. Supported changes preserve the last usable (active) admin. `users disable` sets status disabled (from active only). An email change clears mailbox verification, revokes sessions/old links, and quarantines the retired address for 20 minutes before another UUID may use it. Magic links expire after 15 minutes. Confirmation and supported identity mutations share a database lock, so a completed email change cannot leave a concurrent old-proof session active.
 
 From a trusted psql connection (local socket or SSH tunnel), use the same functions:
 
 ```sql
-SELECT portal_provision_user(NULL, 'student@example.org', 'Example Student', 'student', true, true, true);
+SELECT portal_provision_user(NULL, 'student@example.org', 'Example Student', 'student', 'active', true);  -- arguments: id, email, name, role, status (commissioned|active|disabled; NULL keeps or defaults to commissioned), cohort_member
 SELECT portal_set_user_email('USER_UUID'::uuid, 'corrected@example.org');
-SELECT portal_disable_user('USER_UUID'::uuid);
+SELECT portal_disable_user('USER_UUID'::uuid);  -- status disabled; the person can still sign in but sees only the appeal screen
 ```
 
 Use BEGIN/ROLLBACK for a SQL dry-run and COMMIT only after reviewing the result. The database owner can bypass supported management safeguards with raw writes; use the functions for normal administration. Operator actions have an ID-only audit ledger separate from student activity.

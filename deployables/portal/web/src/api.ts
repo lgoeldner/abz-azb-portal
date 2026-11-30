@@ -1,4 +1,4 @@
-import type { User } from './api-types';
+import type { User, UserEdit } from './api-types';
 export type * from './api-types';
 export class ApiError extends Error {
   constructor(
@@ -38,13 +38,13 @@ export const json = (method: string, value?: unknown): RequestInit => ({
   method,
   ...(value === undefined ? {} : { body: JSON.stringify(value) }),
 });
-export const patchUser = (u: User, change: Partial<User>) =>
+export const patchUser = (u: User, change: Partial<Omit<User, 'status'>> & { status?: UserEdit['status'] }) =>
   api(
     `/admin/users/${u.id}`,
     json('PATCH', {
       name: u.name,
       role: u.role,
-      admitted: u.admitted,
+      status: u.status as UserEdit['status'],
       cohort_member: u.cohort_member,
       category_ids: u.category_ids,
       ...change,

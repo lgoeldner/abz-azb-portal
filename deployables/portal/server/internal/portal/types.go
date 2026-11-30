@@ -6,11 +6,15 @@ type User struct {
 	ID           string    `json:"id"`
 	Name         string    `json:"name"`
 	Role         string    `json:"role" enum:"student,manager,admin"`
-	Admitted     bool      `json:"admitted"`
+	Status       string    `json:"status" enum:"commissioned,active,disabled,deleted" description:"Lifecycle state: commissioned (provisioned, no access yet), active, disabled (login shows the appeal screen only), deleted (tombstone, never listed)."`
 	CohortMember bool      `json:"cohort_member"`
 	CategoryIDs  []string  `json:"category_ids"`
 	CreatedAt    time.Time `json:"created_at"`
 }
+
+// Active reports the "admitted" state: only status active may use the portal API.
+func (u User) Active() bool { return u.Status == "active" }
+
 type Category struct {
 	ID            string               `json:"id"`
 	Name          string               `json:"name"`

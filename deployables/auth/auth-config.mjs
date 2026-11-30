@@ -41,7 +41,6 @@ export async function createAuth({
                 WHERE u.id = $1
                   AND lower(u.login_email) = $2
                   AND u.login_enabled = true
-                  AND u.admitted = true
                   AND state.mode = $3`,
               [message.user_id, message.email, mode],
             );
@@ -54,6 +53,9 @@ export async function createAuth({
       })
     : null;
 
+  // Login needs login_enabled only: commissioned users (login_enabled = false) are refused, disabled users may sign in
+  // so the portal can show them the appeal screen. The portal itself limits non-admitted users to /me and logout.
+  // Enrolling new credentials (Google binding, passkey) still requires admitted.
   async function hasLoginAccess(email) {
     const normalized = normalizeEmail(email);
     if (!normalized) return null;
@@ -62,23 +64,22 @@ export async function createAuth({
          FROM users
         WHERE lower(login_email) = $1
           AND login_enabled = true
-          AND ($2::boolean OR admitted = true)
         LIMIT 1`,
-      [normalized, mode === "mock"],
+      [normalized],
     );
     return result.rows[0] ?? null;
   }
 
   async function hasSessionAccess(userId) {
     const result = await pool.query(
-      `SELECT u.login_enabled, u.admitted, state.mode
+      `SELECT u.login_enabled, state.mode
          FROM users u
          JOIN auth_runtime_state state ON state.singleton = true
         WHERE u.id = $1`,
       [userId],
     );
     const row = result.rows[0];
-    return Boolean(row?.login_enabled && row.mode === mode && (mode === "mock" || row.admitted));
+    return Boolean(row?.login_enabled && row.mode === mode);
   }
 
   const plugin = magicLink({

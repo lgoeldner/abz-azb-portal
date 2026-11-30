@@ -11,7 +11,7 @@ const student: Me['user'] = {
   id: 'student-1',
   name: 'Mia Beispiel',
   role: 'student',
-  admitted: true,
+  status: 'active' as const,
   cohort_member: true,
   category_ids: [],
   created_at: '2026-09-01T00:00:00Z',
@@ -75,7 +75,9 @@ function renderForm({
   }
   const view = render(
     <QueryClientProvider client={client}>
-      <Session.Provider value={{ user, consent_required: false, csrf_token: 'csrf' }}>
+      <Session.Provider
+        value={{ user, consent_required: false, contact_email: 'test@abizeitbetrug.de', csrf_token: 'csrf' }}
+      >
         <MemoryRouter>
           <ControlledForm />
         </MemoryRouter>
@@ -224,7 +226,12 @@ describe('BallotForm', () => {
   });
 
   it.each([
-    { reason: 'an ineligible voter', ballot: poll(), user: { ...student, admitted: false }, choices: ['option-1'] },
+    {
+      reason: 'an ineligible voter',
+      ballot: poll(),
+      user: { ...student, status: 'disabled' as const },
+      choices: ['option-1'],
+    },
     { reason: 'a closed poll', ballot: poll({ status: 'closed' }), user: student, choices: ['option-1'] },
     { reason: 'an empty selection', ballot: poll(), user: student, choices: [] },
     { reason: 'too many choices', ballot: poll({ max_choices: 1 }), user: student, choices: ['option-1', 'option-2'] },

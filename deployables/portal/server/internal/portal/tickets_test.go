@@ -43,7 +43,7 @@ func newTicketFixture(t *testing.T) *ticketFixture {
 func (f *ticketFixture) user(role string, admitted bool) string {
 	f.t.Helper()
 	id := ID()
-	if _, err := f.pool.Exec(context.Background(), "INSERT INTO users(id,subject,name,role,admitted,cohort_member) VALUES($1,$2,$3,$4,$5,true)", id, "ticket-test-"+id, "Test "+id[:8], role, admitted); err != nil {
+	if _, err := f.pool.Exec(context.Background(), "INSERT INTO users(id,subject,name,role,status,cohort_member) VALUES($1,$2,$3,$4,CASE WHEN $5::boolean THEN 'active' ELSE 'commissioned' END,true)", id, "ticket-test-"+id, "Test "+id[:8], role, admitted); err != nil {
 		f.t.Fatal(err)
 	}
 	return id
@@ -459,11 +459,11 @@ func TestTicketApprovalRechecksVoterAtReadTime(t *testing.T) {
 		t.Fatal("demoted reviewer's vote still counts")
 	}
 	set("UPDATE users SET role='manager' WHERE id=$1", f.r1)
-	set("UPDATE users SET admitted=false WHERE id=$1", f.r1)
+	set("UPDATE users SET status='disabled' WHERE id=$1", f.r1)
 	if approved() {
 		t.Fatal("vote of a no longer admitted reviewer still counts")
 	}
-	set("UPDATE users SET admitted=true WHERE id=$1", f.r1)
+	set("UPDATE users SET status='active' WHERE id=$1", f.r1)
 	if !approved() {
 		t.Fatal("restored reviewer's binding vote should count again")
 	}
@@ -945,16 +945,31 @@ func TestDeleteUserWithTicketHistory(t *testing.T) {
 	exec("INSERT INTO ticket_reviews(ticket_id,user_id,round,verdict,binding) VALUES($1,$2,1,'approve',false)", newTicket(AdminID, nil), voter)
 	newTicket(creator, nil)
 	newTicket(AdminID, assignee)
+	tickets := func() (n int) {
+		if err := f.pool.QueryRow(ctx, "SELECT count(*) FROM tickets").Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	before := tickets()
+	// Team history never blocks the delete; the person stays as a tombstone it points to.
 	for name, id := range map[string]string{"creator": creator, "assignee": assignee, "event actor": eventActor, "voter": voter} {
-		res := del(id)
-		if res.Code != http.StatusConflict || errorCode(res) != "has_content" || !exists(id) {
-			t.Errorf("%s: delete status=%d code=%q exists=%v", name, res.Code, errorCode(res), exists(id))
+		if res := del(id); res.Code != http.StatusConflict || errorCode(res) != "active_user" {
+			t.Errorf("%s: active user delete status=%d code=%q", name, res.Code, errorCode(res))
+		}
+		exec("UPDATE users SET status='disabled' WHERE id=$1", id)
+		if res := del(id); res.Code != http.StatusNoContent || !exists(id) {
+			t.Errorf("%s: delete status=%d exists=%v", name, res.Code, exists(id))
 		}
 	}
-	// A reviewer grant alone does not block deletion; it is removed with the user.
+	if tickets() != before {
+		t.Error("deleting people removed tickets")
+	}
+	// A reviewer grant is removed with the user.
 	reviewer := f.user("manager", true)
 	exec("INSERT INTO area_reviewers(area_id,user_id) VALUES($1,$2)", f.area, reviewer)
-	if res := del(reviewer); res.Code != http.StatusNoContent || exists(reviewer) {
+	exec("UPDATE users SET status='disabled' WHERE id=$1", reviewer)
+	if res := del(reviewer); res.Code != http.StatusNoContent {
 		t.Fatalf("reviewer-only delete status=%d body=%s", res.Code, res.Body)
 	}
 	var grants int

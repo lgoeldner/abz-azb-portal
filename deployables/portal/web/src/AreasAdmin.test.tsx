@@ -7,22 +7,23 @@ import { Session } from './ui';
 
 const admin: Me = {
   consent_required: false,
+  contact_email: 'test@abizeitbetrug.de',
   csrf_token: 'x',
   user: {
     id: 'ada',
     name: 'Ada Admin',
     role: 'admin',
-    admitted: true,
+    status: 'active' as const,
     cohort_member: true,
     category_ids: [],
     created_at: '2026-09-01T00:00:00Z',
   },
 };
-const person = (id: string, name: string, role: User['role'], admitted = true): User => ({
+const person = (id: string, name: string, role: User['role'], active = true): User => ({
   id,
   name,
   role,
-  admitted,
+  status: active ? ('active' as const) : ('disabled' as const),
   cohort_member: true,
   category_ids: [],
   created_at: '2026-09-01T00:00:00Z',

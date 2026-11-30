@@ -16,10 +16,10 @@ import {
   useSession,
 } from './ui';
 
-// Only admitted managers and admins may be default reviewers.
+// Only active managers and admins may be default reviewers.
 export const eligibleReviewers = (users: User[]): PeoplePickerOption[] =>
   users
-    .filter((u) => (u.role === 'manager' || u.role === 'admin') && u.admitted)
+    .filter((u) => (u.role === 'manager' || u.role === 'admin') && u.status === 'active')
     .map((u) => ({ id: u.id, name: u.name }))
     .sort((a, b) => a.name.localeCompare(b.name, 'de'));
 

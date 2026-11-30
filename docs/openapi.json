@@ -1246,6 +1246,9 @@
           "consent_required": {
             "type": "boolean"
           },
+          "contact_email": {
+            "type": "string"
+          },
           "csrf_token": {
             "type": "string"
           },
@@ -1259,7 +1262,8 @@
         "required": [
           "user",
           "csrf_token",
-          "consent_required"
+          "consent_required",
+          "contact_email"
         ],
         "type": "object"
       },
@@ -2034,9 +2038,6 @@
       "User": {
         "additionalProperties": false,
         "properties": {
-          "admitted": {
-            "type": "boolean"
-          },
           "category_ids": {
             "items": {
               "type": "string"
@@ -2063,25 +2064,58 @@
               "admin"
             ],
             "type": "string"
+          },
+          "status": {
+            "description": "Lifecycle state: commissioned (provisioned, no access yet), active, disabled (login shows the appeal screen only), deleted (tombstone, never listed).",
+            "enum": [
+              "commissioned",
+              "active",
+              "disabled",
+              "deleted"
+            ],
+            "type": "string"
           }
         },
         "required": [
           "id",
           "name",
           "role",
-          "admitted",
+          "status",
           "cohort_member",
           "category_ids",
           "created_at"
         ],
         "type": "object"
       },
+      "UserDeletionPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "ballots": {
+            "description": "The person's own current ballot rows. Other people's votes for them stay.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "files": {
+            "description": "Stored upload files removed with those contributions: one original and one preview per attachment.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "submissions": {
+            "description": "The person's own contributions, including their revisions, attachments and corrections.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "submissions",
+          "files",
+          "ballots"
+        ],
+        "type": "object"
+      },
       "UserEdit": {
         "additionalProperties": false,
         "properties": {
-          "admitted": {
-            "type": "boolean"
-          },
           "category_ids": {
             "items": {
               "type": "string"
@@ -2101,12 +2135,21 @@
               "admin"
             ],
             "type": "string"
+          },
+          "status": {
+            "description": "Target lifecycle state. Allowed changes: commissioned to active (sends the invite), active to disabled, disabled to active; anything else is 409 invalid_transition.",
+            "enum": [
+              "commissioned",
+              "active",
+              "disabled"
+            ],
+            "type": "string"
           }
         },
         "required": [
           "name",
           "role",
-          "admitted",
+          "status",
           "cohort_member",
           "category_ids"
         ],
@@ -3757,7 +3800,7 @@
             "description": "Error"
           }
         },
-        "summary": "Admin admission and grants"
+        "summary": "Admin status, role and grants; status changes follow the lifecycle (commissioned to active sends the invite, active to disabled, disabled to active; others 409 invalid_transition)"
       },
       "delete": {
         "operationId": "deleteAdminUsersId",
@@ -3794,7 +3837,45 @@
             "description": "Error"
           }
         },
-        "summary": "Delete user without content"
+        "summary": "Delete a commissioned or disabled user (admin): the person becomes a numbered tombstone, own contributions and ballots are removed, votes for them stay; 409 active_user, self_delete, backup_running"
+      }
+    },
+    "/api/v1/admin/users/{id}/deletion": {
+      "get": {
+        "operationId": "getAdminUsersIdDeletion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDeletionPreview"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Counts of contributions, files and own ballots the web delete of this user removes (admin)"
       }
     },
     "/api/v1/admin/audit": {

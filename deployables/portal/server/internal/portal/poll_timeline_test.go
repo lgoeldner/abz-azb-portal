@@ -215,7 +215,7 @@ func TestPollParticipationUsesCurrentEligibleCohortWithoutChangingBallots(t *tes
 		}
 	}
 	for i, change := range []struct{ query, userID string }{
-		{"UPDATE users SET admitted=false WHERE id=$1", MiaID},
+		{"UPDATE users SET status='disabled' WHERE id=$1", MiaID},
 		{"UPDATE users SET cohort_member=false WHERE id=$1", LeonID},
 		{"UPDATE users SET cohort_member=false WHERE id=$1", ManagerID},
 		{"UPDATE users SET cohort_member=false WHERE id=$1", AdminID},

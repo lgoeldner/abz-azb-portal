@@ -108,7 +108,9 @@ export function Failure({ error, retry }: { error: Error; retry?: () => void }) 
   const stale =
     error instanceof ApiError &&
     error.status === 409 &&
-    !['self_delete', 'last_admin', 'has_content'].includes(error.code);
+    !['self_delete', 'last_admin', 'has_content', 'active_user', 'backup_running', 'invalid_transition'].includes(
+      error.code,
+    );
   return (
     <div className="rounded-ui bg-bad-tint px-4 py-3 text-sm text-bad" role="alert">
       <strong>{stale ? 'Eine neuere Version liegt vor.' : 'Das hat noch nicht geklappt.'}</strong>

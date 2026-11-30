@@ -512,7 +512,7 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 	for i, o := range in.Options {
 		label := strings.TrimSpace(o.Label)
 		if o.UserID != nil {
-			e = tx.QueryRow(r.Context(), "SELECT name FROM users WHERE id=$1 AND admitted AND cohort_member", *o.UserID).Scan(&label)
+			e = tx.QueryRow(r.Context(), "SELECT name FROM users WHERE id=$1 AND cohort_member AND status IN ('commissioned','active','disabled')", *o.UserID).Scan(&label)
 			if errors.Is(e, pgx.ErrNoRows) {
 				return bad("Person ist kein zugelassenes Jahrgangsmitglied.")
 			}
@@ -666,7 +666,7 @@ func refreshPeopleOptions(ctx context.Context, tx pgx.Tx, id string) error {
 	if _, err := tx.Exec(ctx, "DELETE FROM poll_options WHERE poll_id=$1", id); err != nil {
 		return err
 	}
-	rows, err := tx.Query(ctx, "SELECT id::text,name FROM users WHERE admitted AND cohort_member ORDER BY name,id")
+	rows, err := tx.Query(ctx, "SELECT id::text,name FROM users WHERE cohort_member AND status IN ('commissioned','active','disabled') ORDER BY name,id")
 	if err != nil {
 		return err
 	}

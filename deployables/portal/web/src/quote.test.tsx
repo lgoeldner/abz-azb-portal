@@ -10,7 +10,7 @@ const student: Me['user'] = {
   id: 'student-quote',
   name: 'Mia',
   role: 'student',
-  admitted: true,
+  status: 'active' as const,
   cohort_member: true,
   category_ids: [],
   created_at: '2026-09-01T00:00:00Z',
@@ -42,7 +42,7 @@ function category(id: string, kind: Category['kind'], name: string): Category {
 
 function renderNewContribution(path: string, withNavigation = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const me: Me = { user: student, consent_required: false, csrf_token: 'csrf' };
+  const me: Me = { user: student, consent_required: false, contact_email: 'test@abizeitbetrug.de', csrf_token: 'csrf' };
   const workspaceView: [View, (next: View) => void] = ['schueler', vi.fn()];
   return render(
     <QueryClientProvider client={client}>
@@ -262,7 +262,9 @@ function renderDetail() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <Session.Provider value={{ user: student, consent_required: false, csrf_token: 'csrf' }}>
+      <Session.Provider
+        value={{ user: student, consent_required: false, contact_email: 'test@abizeitbetrug.de', csrf_token: 'csrf' }}
+      >
         <WorkspaceView.Provider value={['schueler', vi.fn()]}>
           <MemoryRouter initialEntries={['/beitraege/q1']}>
             <Routes>

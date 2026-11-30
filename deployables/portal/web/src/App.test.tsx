@@ -9,7 +9,7 @@ const user = {
   id: 'student-1',
   name: 'Mia Beispiel',
   role: 'student',
-  admitted: true,
+  status: 'active' as const,
   cohort_member: true,
   category_ids: [],
 };
@@ -70,11 +70,51 @@ it('starts provider login without fetching identities from the portal', async ()
   expect(fetchMock.mock.calls.every((call) => String(call[0]) === '/api/v1/me')).toBe(true);
 });
 
+describe('disabled account', () => {
+  it('shows only the appeal screen with the contact address and no app navigation', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        if (String(input).endsWith('/api/v1/me'))
+          return Response.json({
+            user: { ...user, status: 'disabled' },
+            consent_required: false,
+            contact_email: 'info@abizeitbetrug.de',
+            csrf_token: 'csrf',
+          });
+        return Response.json({ error: { code: 'forbidden', message: 'Zugang gesperrt.' } }, { status: 403 });
+      }),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/']}>
+          <App />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dein Zugang ist gesperrt.' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'info@abizeitbetrug.de' })).toHaveAttribute(
+      'href',
+      'mailto:info@abizeitbetrug.de',
+    );
+    expect(screen.getByRole('button', { name: /Abmelden/ })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'AbiZeitBetrug Startseite' })).toBeNull();
+  });
+});
+
 describe('contribution submission', () => {
   it('keeps entered fields visible when the server rejects a stale submission', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
-      if (url.endsWith('/api/v1/me')) return Response.json({ user, consent_required: false, csrf_token: 'csrf' });
+      if (url.endsWith('/api/v1/me'))
+        return Response.json({
+          user,
+          consent_required: false,
+          contact_email: 'test@abizeitbetrug.de',
+          csrf_token: 'csrf',
+        });
       if (url.endsWith('/api/v1/categories')) return Response.json([category]);
       if (url === '/api/v1/submissions' && init?.method === 'POST')
         return Response.json({ error: { code: 'stale_version', message: 'Bitte erneut prüfen.' } }, { status: 409 });
@@ -106,7 +146,13 @@ describe('contribution submission', () => {
     const closed = sammlung('closed-photo', 'Fotos', 'photo', { repeatable: false, status: 'closed' });
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
-      if (url.endsWith('/api/v1/me')) return Response.json({ user, consent_required: false, csrf_token: 'csrf' });
+      if (url.endsWith('/api/v1/me'))
+        return Response.json({
+          user,
+          consent_required: false,
+          contact_email: 'test@abizeitbetrug.de',
+          csrf_token: 'csrf',
+        });
       if (url.endsWith('/api/v1/categories')) return Response.json([closed]);
       if (url === '/api/v1/submissions' && init?.method === 'POST') return Response.json({});
       return Response.json([]);
@@ -132,7 +178,13 @@ describe('contribution submission', () => {
     const photos = sammlung('photos', 'Fotos', 'photo');
     const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
       const url = String(input);
-      if (url.endsWith('/api/v1/me')) return Response.json({ user, consent_required: false, csrf_token: 'csrf' });
+      if (url.endsWith('/api/v1/me'))
+        return Response.json({
+          user,
+          consent_required: false,
+          contact_email: 'test@abizeitbetrug.de',
+          csrf_token: 'csrf',
+        });
       if (url.endsWith('/api/v1/categories')) return Response.json([photos]);
       return Response.json([]);
     });
@@ -182,7 +234,13 @@ describe('contribution submission', () => {
     let successfulCreations = 0;
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
-      if (url.endsWith('/api/v1/me')) return Response.json({ user, consent_required: false, csrf_token: 'csrf' });
+      if (url.endsWith('/api/v1/me'))
+        return Response.json({
+          user,
+          consent_required: false,
+          contact_email: 'test@abizeitbetrug.de',
+          csrf_token: 'csrf',
+        });
       if (url.endsWith('/api/v1/categories')) return Response.json([photoCategory]);
       if (url === '/api/v1/submissions' && init?.method === 'POST') {
         const form = init.body as FormData;
@@ -259,7 +317,7 @@ describe('verwaltung', () => {
     id: 'admin-1',
     name: 'Test Admin',
     role: 'admin',
-    admitted: true,
+    status: 'active' as const,
     cohort_member: true,
     category_ids: [],
   };
@@ -267,7 +325,7 @@ describe('verwaltung', () => {
     id: 'guest-1',
     name: 'Gast Gerda',
     role: 'student',
-    admitted: true,
+    status: 'active' as const,
     cohort_member: false,
     category_ids: [],
   };
@@ -275,7 +333,7 @@ describe('verwaltung', () => {
     id: 'wait-1',
     name: 'Warte Willi',
     role: 'student',
-    admitted: false,
+    status: 'commissioned' as const,
     cohort_member: true,
     category_ids: [],
   };
@@ -283,7 +341,7 @@ describe('verwaltung', () => {
     id: 'mgr-1',
     name: 'Sam Redaktion',
     role: 'manager',
-    admitted: true,
+    status: 'active' as const,
     cohort_member: true,
     category_ids: ['memory'],
   };
@@ -302,13 +360,20 @@ describe('verwaltung', () => {
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input).replace('/api/v1', '');
         const method = init?.method ?? 'GET';
-        if (url === '/me') return Response.json({ user: me, consent_required: false, csrf_token: 'csrf' });
+        if (url === '/me')
+          return Response.json({
+            user: me,
+            consent_required: false,
+            contact_email: 'test@abizeitbetrug.de',
+            csrf_token: 'csrf',
+          });
         if (method !== 'GET') {
           const c = { url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined };
           calls.push(c);
           return onWrite(c) ?? Response.json({ id: 'new-cat' });
         }
         if (url === '/admin/users') return Response.json(people());
+        if (url.endsWith('/deletion')) return Response.json({ submissions: 2, files: 4, ballots: 1 });
         if (url === '/categories') return Response.json(categories);
         if (url === '/admin/status')
           return Response.json({ backup_last_success: null, backup_stale: false, upload_bytes: 0 });
@@ -386,7 +451,7 @@ describe('verwaltung', () => {
     expect(calls[0]).toEqual({
       url: '/admin/users/guest-1',
       method: 'PATCH',
-      body: { name: 'Gast Gerda', role: 'student', admitted: true, cohort_member: true, category_ids: [] },
+      body: { name: 'Gast Gerda', role: 'student', status: 'active' as const, cohort_member: true, category_ids: [] },
     });
   });
 
@@ -402,7 +467,7 @@ describe('verwaltung', () => {
     expect(calls[0].body).toEqual({
       name: 'Sam Redaktion',
       role: 'admin',
-      admitted: true,
+      status: 'active' as const,
       cohort_member: true,
       category_ids: ['memory', 'quotes'],
     });
@@ -428,30 +493,83 @@ describe('verwaltung', () => {
     expect(calls[0]).toEqual({
       url: '/admin/users/guest-1',
       method: 'PATCH',
-      body: { name: 'Gast Gerda', role: 'manager', admitted: true, cohort_member: false, category_ids: [] },
+      body: { name: 'Gast Gerda', role: 'manager', status: 'active' as const, cohort_member: false, category_ids: [] },
     });
   });
 
-  it('deletes only after confirmation and shows the server error in the dialog', async () => {
+  it('shows what a delete removes, deletes only after confirmation and shows the server error in the dialog', async () => {
     const calls = mount('/verwaltung/personen', admin, () =>
-      Response.json({ error: { code: 'has_content', message: 'Die Person hat bereits Beiträge.' } }, { status: 409 }),
+      Response.json({ error: { code: 'backup_running', message: 'Sicherung läuft.' } }, { status: 409 }),
     );
-    await openMenu('Gast Gerda');
+    await openMenu('Warte Willi');
     fireEvent.click(screen.getByRole('menuitem', { name: 'Löschen' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Gast Gerda löschen?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Warte Willi löschen?' });
+    expect(await within(dialog).findByText(/2 Beiträge, 4 Dateien und 1 eigene Stimme werden gelöscht/)).toBeVisible();
+    expect(dialog).toHaveTextContent('Gelöschte Person');
     expect(calls).toHaveLength(0);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Löschen' }));
-    await waitFor(() => expect(calls).toEqual([{ url: '/admin/users/guest-1', method: 'DELETE', body: undefined }]));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Die Person hat bereits Beiträge.');
+    await waitFor(() => expect(calls).toEqual([{ url: '/admin/users/wait-1', method: 'DELETE', body: undefined }]));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Sicherung läuft.');
+  });
+
+  it('offers no delete for active people, only a hint to block first', async () => {
+    mount('/verwaltung/personen');
+    await openMenu('Gast Gerda');
+    expect(screen.queryByRole('menuitem', { name: 'Löschen' })).toBeNull();
+    expect(screen.getByRole('menu', { name: 'Aktionen für Gast Gerda' })).toHaveTextContent('Zum Löschen erst sperren');
+  });
+
+  it('activates a commissioned person only after confirmation, naming the invitation mail', async () => {
+    const calls = mount('/verwaltung/personen');
+    await openMenu('Warte Willi');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Freischalten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Warte Willi freischalten?' });
+    expect(dialog).toHaveTextContent('Einladung per E-Mail');
+    expect(calls).toHaveLength(0);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Freischalten' }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toEqual({
+      url: '/admin/users/wait-1',
+      method: 'PATCH',
+      body: { name: 'Warte Willi', role: 'student', status: 'active', cohort_member: true, category_ids: [] },
+    });
+  });
+
+  it('filters people by Vorbereitet and Gesperrt', async () => {
+    mount('/verwaltung/personen', admin, undefined, () => [
+      ...everyone,
+      { ...guest, id: 'off-1', name: 'Gesperrt Gabi', status: 'disabled' },
+    ]);
+    const filter = await screen.findByRole('group', { name: 'Personen filtern' });
+    expect(within(filter).queryByRole('button', { name: /Wartet auf Freigabe/ })).toBeNull();
+    fireEvent.click(within(filter).getByRole('button', { name: /^Vorbereitet/ }));
+    expect(screen.getByText('Warte Willi')).toBeInTheDocument();
+    expect(screen.queryByText('Gesperrt Gabi')).toBeNull();
+    fireEvent.click(within(filter).getByRole('button', { name: /^Gesperrt/ }));
+    expect(screen.getByText('Gesperrt Gabi')).toBeInTheDocument();
+    expect(screen.queryByText('Warte Willi')).toBeNull();
+  });
+
+  it('unblocks a disabled person without any mail wording, then offers Löschen', async () => {
+    const off = { ...guest, id: 'off-1', name: 'Gesperrt Gabi', status: 'disabled' as const };
+    const calls = mount('/verwaltung/personen', admin, undefined, () => [...everyone, off]);
+    await openMenu('Gesperrt Gabi');
+    expect(screen.getByRole('menuitem', { name: 'Löschen' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Wieder freigeben' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('keine E-Mail');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Wieder freigeben' }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toMatchObject({ url: '/admin/users/off-1', method: 'PATCH', body: { status: 'active' } });
   });
 
   it('blocks access only after confirmation and never offers it for the own account', async () => {
     const calls = mount('/verwaltung/personen');
     await openMenu('Test Admin');
-    expect(screen.queryByRole('menuitem', { name: 'Zugang sperren' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Sperren' })).toBeNull();
     fireEvent.keyDown(document, { key: 'Escape' });
     await openMenu('Sam Redaktion');
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Zugang sperren' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sperren' }));
     const dialog = await screen.findByRole('dialog', { name: 'Zugang von Sam Redaktion sperren?' });
     expect(calls).toHaveLength(0);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Sperren' }));
@@ -459,7 +577,13 @@ describe('verwaltung', () => {
     expect(calls[0]).toEqual({
       url: '/admin/users/mgr-1',
       method: 'PATCH',
-      body: { name: 'Sam Redaktion', role: 'manager', admitted: false, cohort_member: true, category_ids: ['memory'] },
+      body: {
+        name: 'Sam Redaktion',
+        role: 'manager',
+        status: 'disabled' as const,
+        cohort_member: true,
+        category_ids: ['memory'],
+      },
     });
   });
 
@@ -477,7 +601,7 @@ describe('verwaltung', () => {
       body: {
         name: 'Sam Redaktion',
         role: 'manager',
-        admitted: true,
+        status: 'active' as const,
         cohort_member: true,
         category_ids: ['memory', 'new-cat'],
       },
@@ -594,7 +718,13 @@ describe('navigation by view', () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       urls.push(url);
-      if (url.endsWith('/api/v1/me')) return Response.json({ user: who, consent_required: false, csrf_token: 'csrf' });
+      if (url.endsWith('/api/v1/me'))
+        return Response.json({
+          user: who,
+          consent_required: false,
+          contact_email: 'test@abizeitbetrug.de',
+          csrf_token: 'csrf',
+        });
       if (url.endsWith('/api/v1/categories')) return Response.json([...fixed, ...data.polls]);
       if (url.endsWith('/api/v1/submissions')) {
         if (data.submissions === 'pending') return new Promise<Response>(() => {});
@@ -646,7 +776,13 @@ describe('navigation by view', () => {
   });
 
   it('restores the view of a shared page on back navigation', async () => {
-    const who = { id: 'manager-1', name: 'Sam Redaktion', role: 'manager', admitted: true, cohort_member: false };
+    const who = {
+      id: 'manager-1',
+      name: 'Sam Redaktion',
+      role: 'manager',
+      status: 'active' as const,
+      cohort_member: false,
+    };
     mount({ ...who, category_ids: ['memory'] }, { polls: [], submissions: [] });
     const assigned = await screen.findByRole('region', { name: 'Meine Abstimmungen' });
     fireEvent.click(within(assigned).getByRole('link', { name: 'Alle' }));
@@ -665,7 +801,7 @@ describe('sammlungen', () => {
     id: 'mgr-1',
     name: 'Sam Redaktion',
     role: 'manager',
-    admitted: true,
+    status: 'active' as const,
     cohort_member: true,
     category_ids: [],
   };
@@ -706,7 +842,13 @@ describe('sammlungen', () => {
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input).replace('/api/v1', '');
         const method = init?.method ?? 'GET';
-        if (url === '/me') return Response.json({ user: me, consent_required: false, csrf_token: 'csrf' });
+        if (url === '/me')
+          return Response.json({
+            user: me,
+            consent_required: false,
+            contact_email: 'test@abizeitbetrug.de',
+            csrf_token: 'csrf',
+          });
         if (method !== 'GET') {
           const c = { url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined };
           calls.push(c);

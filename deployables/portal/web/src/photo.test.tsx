@@ -12,7 +12,7 @@ const student: Me['user'] = {
   id: 'student-photo',
   name: 'Mia Foto',
   role: 'student',
-  admitted: true,
+  status: 'active' as const,
   cohort_member: true,
   category_ids: [],
   created_at: '2026-09-01T00:00:00Z',
@@ -91,7 +91,7 @@ function revision(overrides: Partial<Revision> = {}): Revision {
 
 function renderRoutes(path: string, user: Me['user'], view: View, routes: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const me: Me = { user, consent_required: false, csrf_token: 'csrf' };
+  const me: Me = { user, consent_required: false, contact_email: 'test@abizeitbetrug.de', csrf_token: 'csrf' };
   const workspaceView: [View, (next: View) => void] = [view, vi.fn()];
   return render(
     <QueryClientProvider client={client}>

@@ -81,7 +81,7 @@ func TestEraseUserInvariants(t *testing.T) {
 		sql  string
 		want int
 	}{
-		{"identity", "SELECT count(*) FROM users WHERE id=$1 AND name='Gelöschte Person' AND login_email IS NULL AND subject IS NULL AND NOT admitted AND NOT login_enabled AND NOT cohort_member AND erased_at IS NOT NULL", 1},
+		{"identity", "SELECT count(*) FROM users WHERE id=$1 AND name LIKE 'Gelöschte Person #___' AND deleted_no IS NOT NULL AND status='deleted' AND login_email IS NULL AND subject IS NULL AND NOT admitted AND NOT login_enabled AND NOT cohort_member AND erased_at IS NOT NULL", 1},
 		{"own contributions", "SELECT count(*) FROM submissions WHERE author_id=$1", 0},
 		{"own votes", "SELECT count(*) FROM ballots WHERE user_id=$1", 0},
 		{"own vote history", "SELECT count(*) FROM ballot_audit WHERE user_id=$1", 0},
@@ -113,7 +113,7 @@ func TestEraseUserInvariants(t *testing.T) {
 	if exists("mia-original") || exists("mia-preview") || !exists("leon-original") || !exists("leon-preview") {
 		t.Error("wrong upload files removed")
 	}
-	if count("SELECT count(*) FROM ticket_events WHERE detail='Sam (Redaktion) -> Gelöschte Person'") != 1 {
+	if count("SELECT count(*) FROM ticket_events WHERE detail LIKE 'Sam (Redaktion) -> Gelöschte Person #%'") != 1 {
 		t.Error("ticket history lost its anonymised entry")
 	}
 	// The tombstone cannot be revived, listed or erased twice.

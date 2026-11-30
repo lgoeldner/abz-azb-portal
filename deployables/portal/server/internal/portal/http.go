@@ -206,7 +206,7 @@ func (a *App) protected(next http.Handler) http.Handler {
 			respondError(w, e)
 			return
 		}
-		if !u.Admitted && r.URL.Path != "/api/v1/me" && r.URL.Path != "/auth/logout" {
+		if !u.Active() && r.URL.Path != "/api/v1/me" && r.URL.Path != "/auth/logout" {
 			respondError(w, forbidden())
 			return
 		}
@@ -297,7 +297,11 @@ func (a *App) me(w http.ResponseWriter, r *http.Request) error {
 	if e != nil {
 		return e
 	}
-	jsonOut(w, 200, Me{User: u.User, CSRFToken: u.CSRF, ConsentRequired: !ok, ProjectManagement: a.Config.ProjectManagement})
+	contact := "test@abizeitbetrug.de"
+	if a.Config.EnvLabel == "prod" {
+		contact = "info@abizeitbetrug.de"
+	}
+	jsonOut(w, 200, Me{User: u.User, CSRFToken: u.CSRF, ConsentRequired: !ok, ProjectManagement: a.Config.ProjectManagement, ContactEmail: contact})
 	return nil
 }
 
@@ -347,8 +351,9 @@ func (a *App) apiRoutes() []apiRoute {
 		{"GET /api/v1/categories/{id}/audit", a.ballotAudit, opDoc{Summary: "Admin-only named ballot history (single-answer only)", Res: []BallotAudit{}}},
 		{"GET /api/v1/roster", a.roster, opDoc{Summary: "Verified cohort names", Res: []RosterEntry{}}},
 		{"GET /api/v1/admin/users", a.users, opDoc{Summary: "Admin user list", Res: []User{}}},
-		{"PATCH /api/v1/admin/users/{id}", a.editUser, opDoc{Summary: "Admin admission and grants", Req: UserEdit{}, Res: User{}}},
-		{"DELETE /api/v1/admin/users/{id}", a.deleteUser, opDoc{Summary: "Delete user without content", Status: 204}},
+		{"PATCH /api/v1/admin/users/{id}", a.editUser, opDoc{Summary: "Admin status, role and grants; status changes follow the lifecycle (commissioned to active sends the invite, active to disabled, disabled to active; others 409 invalid_transition)", Req: UserEdit{}, Res: User{}}},
+		{"GET /api/v1/admin/users/{id}/deletion", a.deletionPreview, opDoc{Summary: "Counts of contributions, files and own ballots the web delete of this user removes (admin)", Res: UserDeletionPreview{}}},
+		{"DELETE /api/v1/admin/users/{id}", a.deleteUser, opDoc{Summary: "Delete a commissioned or disabled user (admin): the person becomes a numbered tombstone, own contributions and ballots are removed, votes for them stay; 409 active_user, self_delete, backup_running", Status: 204}},
 		{"GET /api/v1/admin/audit", a.auditEvents, opDoc{Summary: "Recent administrative audit events", Res: []AuditEvent{}}},
 		{"GET /api/v1/admin/status", a.systemStatus, opDoc{Summary: "Backup freshness and storage", Res: SystemStatus{}}},
 		{"GET /api/v1/me/email-reminders", a.emailReminderPreference, opDoc{Summary: "Current user reminder delivery preference", Res: ReminderPreference{}}},

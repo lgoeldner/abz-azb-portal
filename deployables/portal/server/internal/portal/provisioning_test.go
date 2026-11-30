@@ -16,7 +16,9 @@ func TestRosterParsingRejectsConflictsAndImplicitPrivilege(t *testing.T) {
 	for _, input := range []string{
 		"email,name,role\na@example.test,A,admin\n",
 		"email,name\na@example.test,A\nA@example.test,B\n",
-		"email,name,login_enabled\na@example.test,A,yes\n",
+		"email,name,status\na@example.test,A,deleted\n",
+		"email,name,admitted\na@example.test,A,true\n",
+		"email,name,login_enabled\na@example.test,A,true\n",
 		"email,name\nA <a@example.test>,A\n",
 	} {
 		if _, err := parseRoster(strings.NewReader(input), false); err == nil {
@@ -35,7 +37,7 @@ func TestProvisioningStableIDsRollbackAndCredentialInvalidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), "roster.csv")
-	data := "id,email,name,admitted,cohort_member,login_enabled\n" + MiaID + ",mia-new@example.test,Mia,true,true,true\n"
+	data := "id,email,name,status,cohort_member\n" + MiaID + ",mia-new@example.test,Mia,active,true\n"
 	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +76,7 @@ func TestProvisioningStableIDsRollbackAndCredentialInvalidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Disabling login keeps the passkey (login is refused at session creation); only an email change removes it.
+	// Disabling keeps the passkey (the user still signs in to see the appeal screen); only an email change removes it.
 	if err = RunUserCommand(ctx, pool, nil, []string{"disable", "--id", MiaID, "--apply"}, &output); err != nil {
 		t.Fatal(err)
 	}

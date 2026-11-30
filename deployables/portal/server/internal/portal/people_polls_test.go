@@ -26,7 +26,7 @@ func TestPeoplePollRosterSnapshotsAndExplicitSubset(t *testing.T) {
 		t.Fatal("omitted edit settings changed mode or choice limit")
 	}
 	candidate := ID()
-	if _, err := pool.Exec(ctx, "INSERT INTO users(id,subject,name,admitted,cohort_member) VALUES($1,$2,'New candidate',true,true)", candidate, ID()); err != nil {
+	if _, err := pool.Exec(ctx, "INSERT INTO users(id,subject,name,status,cohort_member) VALUES($1,$2,'New candidate','active',true)", candidate, ID()); err != nil {
 		t.Fatal(err)
 	}
 	find := func(c Category, id string) bool {
@@ -39,7 +39,7 @@ func TestPeoplePollRosterSnapshotsAndExplicitSubset(t *testing.T) {
 	if !find(opened, candidate) {
 		t.Fatal("opening did not refresh admitted cohort")
 	}
-	if _, err := pool.Exec(ctx, "UPDATE users SET admitted=false,name='Changed name' WHERE id=$1", candidate); err != nil {
+	if _, err := pool.Exec(ctx, "UPDATE users SET status='disabled',name='Changed name' WHERE id=$1", candidate); err != nil {
 		t.Fatal(err)
 	}
 	frozen := categoriesFor(t, app, MiaID)[all.ID]

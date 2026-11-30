@@ -441,12 +441,29 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete user without content */
+        /** Delete a commissioned or disabled user (admin): the person becomes a numbered tombstone, own contributions and ballots are removed, votes for them stay; 409 active_user, self_delete, backup_running */
         delete: operations["deleteAdminUsersId"];
         options?: never;
         head?: never;
-        /** Admin admission and grants */
+        /** Admin status, role and grants; status changes follow the lifecycle (commissioned to active sends the invite, active to disabled, disabled to active; others 409 invalid_transition) */
         patch: operations["patchAdminUsersId"];
+        trace?: never;
+    };
+    "/api/v1/admin/users/{id}/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Counts of contributions, files and own ballots the web delete of this user removes (admin) */
+        get: operations["getAdminUsersIdDeletion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/admin/audit": {
@@ -1137,6 +1154,7 @@ export interface components {
         };
         Me: {
             consent_required: boolean;
+            contact_email: string;
             csrf_token: string;
             project_management?: boolean;
             user: components["schemas"]["User"];
@@ -1341,7 +1359,6 @@ export interface components {
             version: number;
         };
         User: {
-            admitted: boolean;
             category_ids: string[];
             cohort_member: boolean;
             /** Format: date-time */
@@ -1350,14 +1367,31 @@ export interface components {
             name: string;
             /** @enum {string} */
             role: "student" | "manager" | "admin";
+            /**
+             * @description Lifecycle state: commissioned (provisioned, no access yet), active, disabled (login shows the appeal screen only), deleted (tombstone, never listed).
+             * @enum {string}
+             */
+            status: "commissioned" | "active" | "disabled" | "deleted";
+        };
+        UserDeletionPreview: {
+            /** @description The person's own current ballot rows. Other people's votes for them stay. */
+            ballots: number;
+            /** @description Stored upload files removed with those contributions: one original and one preview per attachment. */
+            files: number;
+            /** @description The person's own contributions, including their revisions, attachments and corrections. */
+            submissions: number;
         };
         UserEdit: {
-            admitted: boolean;
             category_ids: string[];
             cohort_member: boolean;
             name: string;
             /** @enum {string} */
             role: "student" | "manager" | "admin";
+            /**
+             * @description Target lifecycle state. Allowed changes: commissioned to active (sends the invite), active to disabled, disabled to active; anything else is 409 invalid_transition.
+             * @enum {string}
+             */
+            status: "commissioned" | "active" | "disabled";
         };
         UserRef: {
             /** Format: uuid */
@@ -2521,6 +2555,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["User"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAdminUsersIdDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDeletionPreview"];
                 };
             };
             /** @description Error */

@@ -179,6 +179,7 @@ func TestRestrictedOperationsRejectLowerRoles(t *testing.T) {
 		{http.MethodGet, "/api/v1/categories/{id}/audit"},
 		{http.MethodGet, "/api/v1/admin/users"},
 		{http.MethodPatch, "/api/v1/admin/users/{id}"},
+		{http.MethodGet, "/api/v1/admin/users/{id}/deletion"},
 		{http.MethodGet, "/api/v1/admin/audit"},
 		{http.MethodGet, "/api/v1/admin/status"},
 		{http.MethodPost, "/api/v1/admin/areas"},
