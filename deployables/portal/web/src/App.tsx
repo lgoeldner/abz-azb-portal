@@ -525,7 +525,7 @@ function useSwitchView() {
 
 // Fixed colors per mode, so the selected pill previews the workspace it stands for.
 const modes = {
-  schueler: { label: 'Schüler', active: 'bg-[#15181f] text-[#c8f23c]' },
+  schueler: { label: 'Schüler', active: 'bg-[#141413] text-[#f8dbdd]' },
   redaktion: { label: 'Redaktion', active: 'bg-[#1d5fbf] text-white' },
 };
 const motion = 'duration-200 ease-out motion-reduce:transition-none';
