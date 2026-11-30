@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#F2F2F7" />
+  <title>Anmeldung bestätigen · AbiZeitBetrug</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap" />
+  <link rel="stylesheet" href="./ios.css" />
+  <link rel="stylesheet" href="./auth.css" />
+</head>
+<body>
+  <!-- The link from the mail lands here. Nothing happens until you press the button, so mail scanners that open links do not use them up. #ungueltig shows the expired state. -->
+  <main class="auth">
+    <section class="auth-card" id="card"></section>
+  </main>
+  <script src="./chrome.js"></script>
+  <script>
+    (function () {
+      const card = document.getElementById('card');
+      const brand = `<span class="brand">${P.ICONS.mark}<span class="brand-word">AbiZeit<span>Betrug</span></span></span>`;
+      const legal = '<p class="auth-legal"><a href="/impressum">Impressum</a><a href="/datenschutz">Datenschutz</a></p>';
+      const busy = (b, text) => { b.classList.add('busy'); b.innerHTML = `<span class="spin"></span>${text} …`; };
+      const bad = location.hash === '#ungueltig' || !location.hash;
+      card.innerHTML = `${brand}
+        <div class="auth-head"><h1 class="auth-title">${bad ? 'Dieser Link gilt nicht mehr.' : 'Fast geschafft.'}</h1>
+          <p class="auth-sub">${bad ? 'Anmeldelinks gelten 15 Minuten und nur einmal. Fordere einfach einen neuen an.' : 'Tippe auf die Schaltfläche, um die Anmeldung abzuschließen.'}</p></div>
+        <div class="auth-acts">${bad
+          ? '<a class="card-cta" href="./anmelden.html" style="display:grid;place-items:center">Neuen Link anfordern</a>'
+          : '<button type="button" class="card-cta" id="go">Anmeldung bestätigen</button>'}</div>
+        ${legal}`;
+      const go = card.querySelector('#go');
+      if (go) go.addEventListener('click', () => { busy(go, 'Wird geprüft'); setTimeout(() => { location.href = './einwilligung.html'; }, 700); });
+    })();
+  </script>
+</body>
+</html>

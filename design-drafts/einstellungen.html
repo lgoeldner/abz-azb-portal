@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#F2F2F7" />
+  <title>Einstellungen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap" />
+  <link rel="stylesheet" href="./ios.css" />
+  <link rel="stylesheet" href="./redaktion.css" />
+</head>
+<body>
+  <main>
+    <header class="page hero"><h1 class="large-title">Einstellungen</h1></header>
+    <div class="page" id="settings"></div>
+  </main>
+
+  <script src="./data.js"></script>
+  <script src="./chrome.js"></script>
+  <script src="./cards.js"></script>
+  <script src="./tickets.js"></script>
+  <script src="./polls.js"></script>
+  <script src="./page.js"></script>
+  <script>
+    /* Account settings: who you are (read-only, the Administration changes it), passkeys, reminder mail,
+       the legal texts and signing out. API: GET /me, /api/auth/passkey/*, GET|PATCH /me/email-reminders. */
+    (function () {
+      const { UI } = P;
+      const esc = Polls.esc;
+      const me = D.byId.me;
+      Page.mount({ title: 'Einstellungen', mode: Page.student() ? 'schueler' : 'redaktion', back: document.referrer && /\.html/.test(document.referrer) ? document.referrer : undefined });
+      const A = D.ACCOUNT;
+      const roleName = { student: 'Jahrgang', manager: 'Redaktion', admin: 'Administration' };
+      const host = document.getElementById('settings');
+      const chev = Polls.I.chevR;
+      const day = (iso) => new Date(`${iso}T00:00`).toLocaleDateString("de-DE", { day: "numeric", month: "short", year: "numeric" });
+      const key = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 8.5-8.5M16.5 6.5l2.5 2.5M14.5 8.5l2 2"/></svg>`;
+
+      function paint() {
+        host.innerHTML = `
+          <section class="sec">
+            <div class="ig">
+              <div class="irow vrow"><span class="v-label">Name</span><span class="nav-val">${esc(me.name)}</span></div>
+              <div class="irow vrow"><span class="v-label">E-Mail</span><span class="nav-val">${esc(A.email)}</span></div>
+              <div class="irow vrow"><span class="v-label">Rolle</span><span class="nav-val">${Page.student() ? 'Jahrgang' : roleName[me.role]}</span></div>
+            </div>
+            <p class="sec-foot">Name und E-Mail-Adresse ändert die Administration.</p>
+          </section>
+
+          <section class="sec">
+            <div class="sec-head"><h2 class="section-title">Passkeys</h2></div>
+            <div class="ig">
+              ${A.passkeys.map((k) => `
+                <div class="irow prow"><span class="picon">${key}</span>
+                  <span class="p-main"><span class="p-title">Passkey vom ${day(k.created)}</span></span>
+                  <button type="button" class="row-btn danger" data-rm="${k.id}">Entfernen</button></div>`).join('')}
+              <button type="button" class="irow vrow add-row" data-add><span class="v-label">Passkey hinzufügen</span></button>
+            </div>
+            <p class="sec-foot">${A.passkeys.length ? 'Mit einem Passkey meldest du dich ohne E-Mail-Link an, zum Beispiel mit Face ID.' : 'Du hast noch keinen Passkey. Damit meldest du dich ohne E-Mail-Link an, zum Beispiel mit Face ID.'} Der Anmeldelink per E-Mail bleibt als Ersatz.</p>
+          </section>
+
+          <section class="sec">
+            <div class="sec-head"><h2 class="section-title">Benachrichtigungen</h2></div>
+            <div class="ig">
+              <div class="irow vrow"><span class="v-label">Erinnerungen per E-Mail</span><button type="button" class="sw" role="switch" aria-checked="${A.reminders}" data-rem aria-label="Erinnerungen per E-Mail"></button></div>
+            </div>
+            <p class="sec-foot">Kurz bevor eine Umfrage oder Sammlung endet, bei der du noch fehlst. Höchstens eine E-Mail am Tag. Anmeldelinks kommen immer.</p>
+          </section>
+
+          <section class="sec">
+            <div class="ig">
+              <a class="irow vrow" href="./einwilligung.html?ansehen=1"><span class="v-label">Einwilligung</span><span class="nav-val">zugestimmt am ${day(A.consented)}</span>${chev}</a>
+              <a class="irow vrow" href="/datenschutz" data-legal><span class="v-label">Datenschutz</span>${chev}</a>
+              <a class="irow vrow" href="/impressum" data-legal><span class="v-label">Impressum</span>${chev}</a>
+            </div>
+          </section>
+
+          <section class="sec">
+            <div class="ig"><button type="button" class="irow vrow danger-row" data-logout><span class="v-label">Abmelden</span></button></div>
+          </section>`;
+        host.querySelector('[data-add]').addEventListener('click', addPasskey);
+        host.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => removePasskey(b.dataset.rm)));
+        host.querySelector('[data-rem]').addEventListener('click', (e) => {
+          A.reminders = !A.reminders;
+          e.currentTarget.setAttribute('aria-checked', String(A.reminders));
+          UI.toast(A.reminders ? 'Erinnerungen sind an' : 'Erinnerungen sind aus');
+        });
+        host.querySelectorAll('[data-legal]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); UI.toast('Öffnet die Seite des Betreibers'); }));
+        host.querySelector('[data-logout]').addEventListener('click', async () => {
+          if (await UI.confirm({ title: 'Abmelden?', text: 'Zum Anmelden brauchst du dann deinen Passkey oder einen neuen Link per E-Mail.', ok: 'Abmelden', destructive: true })) location.href = './anmelden.html';
+        });
+      }
+
+      // The browser asks for Face ID / Touch ID / the device PIN; afterwards the key is in the list.
+      function addPasskey() {
+        const b = host.querySelector('[data-add] .v-label');
+        b.textContent = 'Warte auf dein Gerät …';
+        setTimeout(() => {
+          A.passkeys.push({ id: `k${Date.now()}`, created: Polls.isoDate(Polls.TODAY) });
+          paint();
+          UI.toast('Passkey hinzugefügt');
+        }, 900);
+      }
+      async function removePasskey(id) {
+        const k = A.passkeys.find((x) => x.id === id);
+        const ok = await UI.confirm({ title: 'Passkey entfernen?', text: `Mit dem Passkey vom ${day(k.created)} kannst du dich danach nicht mehr anmelden.`, ok: 'Entfernen', destructive: true });
+        if (!ok) return;
+        A.passkeys.splice(A.passkeys.indexOf(k), 1);
+        paint();
+        UI.toast('Passkey entfernt');
+      }
+      paint();
+    })();
+  </script>
+</body>
+</html>

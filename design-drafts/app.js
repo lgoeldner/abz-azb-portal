@@ -14,9 +14,10 @@
     const params = new URLSearchParams(location.search);
     // ?konto=schueler: a student account (no Redaktion, no mode switch). Default: a Redaktion member.
     const team = params.get('konto') !== 'schueler';
+    Page.store.set('abz-konto', team ? 'team' : 'schueler');
     let mode = team && params.get('modus') === 'redaktion' ? 'redaktion' : 'schueler';
 
-    const S = { done: [...Cards.INITIAL.done], closed: [...Cards.INITIAL.closed], steckbriefDone: false };
+    const S = { done: [...Cards.INITIAL.done], closed: [...Cards.INITIAL.closed], steckbriefDone: Page.store.get('abz-steckbrief') === 'done' };
     const R = { done: [...Tickets.INITIAL.done] };
     const decks = {};
 
@@ -182,7 +183,7 @@
         <div class="page"><section class="section" id="sammeln"></section></div>
       </div>
       <div class="mode-pane" id="modeR" hidden>
-        <div class="page deck-head"><div class="rd-head"><h2 class="section-title">Tickets</h2>
+        <div class="page deck-head"><div class="sec-head"><h2 class="section-title">Tickets</h2>
           <button class="small-btn head-btn" type="button" data-new-ticket>${Redaktion.I.plus}Neues Ticket</button></div></div>
         <div class="deck" id="deckR"></div>
         <div class="page rd">${Redaktion.sectionsHTML('./entwuerfe.html')}</div>
@@ -195,7 +196,6 @@
       onMode: (m) => show(m, true),
       getLists: () => ({ done: S.done, closed: S.closed }),
       describe: Cards.describe,
-      onSteckbrief: () => { S.steckbriefDone = !S.steckbriefDone; UI.update(mode === 'schueler' ? snapS() : snapR()); },
     });
     Redaktion.wire(null);
     document.addEventListener('click', (e) => { if (e.target.closest('[data-new-ticket]')) Tickets.openForm(null, written); });

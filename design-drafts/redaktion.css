@@ -229,72 +229,9 @@
 
 /* The deck's heading (Umfragen / Tickets, with "Neues Ticket" on the right, like "Neue Umfrage" below) */
 .deck-head { margin-top: calc(60px + env(safe-area-inset-top)); }
-.deck-head .rd-head { margin-bottom: 8px; }
+.deck-head .sec-head { margin-bottom: 8px; }
 .deck-head + .deck { margin-top: 0; }
 @media (min-width: 744px) { .deck-head { margin-top: calc(70px + env(safe-area-inset-top)); } }
-
-/* ───────── Below the deck ───────── */
-.rd-sec { margin-top: 30px; }
-.rd-head {
-  min-height: 30px;
-  margin: 0 0 10px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.rd-head .section-title { margin: 0; }
-.head-btn { display: inline-flex; align-items: center; gap: 5px; padding: 0 12px 0 10px; }
-.head-btn svg { width: 14px; height: 14px; }
-.rd-foot { margin: 8px 16px 0; font-size: 13px; line-height: 18px; color: var(--label-2); }
-#drafts > .rd-sec:first-child { margin-top: 18px; }
-
-/* Inset grouped lists on the page */
-.ig { background: var(--surface); border-radius: 26px; overflow: hidden; }
-.after-list { margin-top: 10px; }
-.irow {
-  position: relative;
-  width: 100%;
-  min-height: 52px;
-  padding: 10px 16px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  text-align: left;
-  color: inherit;
-}
-.irow + .irow::before {
-  content: "";
-  position: absolute;
-  top: 0; right: 0;
-  left: var(--sep-l, 16px);
-  height: 0.5px;
-  background: var(--sep);
-}
-.irow > svg:last-child { flex-shrink: 0; color: var(--label-3); }
-.picon { width: 26px; flex-shrink: 0; display: grid; place-items: center; color: var(--label-2); }
-.prow, .vrow { --sep-l: 54px; }
-.p-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.p-title { font-size: 17px; line-height: 22px; letter-spacing: -0.02em; }
-.p-sub {
-  font-size: 14px;
-  line-height: 18px;
-  color: var(--label-2);
-  letter-spacing: -0.006em;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.p-num, .nav-val { flex-shrink: 0; font-size: 15px; color: var(--label-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.v-label { flex: 1; min-width: 0; font-size: 17px; line-height: 22px; letter-spacing: -0.02em; }
-
-
-@media (hover: hover) and (pointer: fine) {
-  button.irow:hover, a.irow:hover { background: rgba(120, 120, 128, 0.06); }
-}
-
-
 
 /* ───────── Poll results (polls.js) ───────── */
 .pr .q-body, .sheet .q-body:has(.sheet-scroll) { display: flex; flex-direction: column; }

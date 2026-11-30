@@ -469,7 +469,6 @@
       <header class="q-head">
         <button type="button" class="q-close" data-modal-close aria-label="Schließen">${ICONS.xmark}</button>
         <h3 class="q-title">${esc(t.title)}</h3>
-        <p class="q-meta">${esc(t.area)}</p>
       </header>
       <div class="q-body">
         <div class="scroll-fade sheet-scroll">
@@ -477,6 +476,7 @@
             ${fact('Von', esc(me([t.from])))}
             ${fact('Für', esc(me(t.to)))}
             ${fact('Prüft', t.review ? esc(me([t.from])) : 'Niemand')}
+            ${fact('Bereich', esc(t.area))}
             ${editable ? '<button type="button" class="row f-action" data-edit>Ticket bearbeiten</button>' : ''}
           </div>
           <div class="grp tl-box tk-tl"></div>
@@ -514,22 +514,7 @@
   }
 
   /* ─────────── Sheets ─────────── */
-  function sheet({ title, meta, body, cta, ready, onOk, tall }) {
-    const root = document.createElement('div');
-    root.className = 'card-content q tk sheet';
-    root.innerHTML = `
-      <header class="q-head">
-        <button type="button" class="q-close" data-modal-close aria-label="Abbrechen">${ICONS.xmark}</button>
-        <h3 class="q-title">${title}</h3>
-        ${meta ? `<p class="q-meta">${meta}</p>` : ''}
-      </header>
-      <div class="q-body">${body}</div>
-      <footer class="q-foot"><button type="button" class="card-cta${ready ? '' : ' off'}" data-ok>${cta}</button></footer>`;
-    UI.showModal(root);
-    if (tall) root.parentElement.classList.add('tall');
-    root.querySelector('[data-ok]').addEventListener('click', () => onOk(root));
-    return root;
-  }
+  const sheet = (o) => UI.sheet(Object.assign({ ready: false, cls: 'tk' }, o));
 
   // A text that was handed in: read only. It is a copy frozen at hand-in.
   function openReader(doc, by) {
@@ -539,9 +524,8 @@
       <header class="q-head">
         <button type="button" class="q-close" data-modal-close aria-label="Schließen">${ICONS.xmark}</button>
         <h3 class="q-title">${esc(doc.title)}</h3>
-        <p class="q-meta">${esc(by)}<span class="q-sep">·</span>${wordsLabel(words(doc.body))}</p>
       </header>
-      <div class="q-body"><div class="scroll-fade sheet-scroll"><div class="tk-doc">${doc.body}</div></div></div>`;
+      <div class="q-body"><div class="scroll-fade sheet-scroll"><div class="tk-doc">${doc.body}</div><p class="f-note">${esc(by)} · ${wordsLabel(words(doc.body))}</p></div></div>`;
     UI.showModal(root);
     root.parentElement.classList.add('tall');
     window.P.scrollFade(root.querySelector('.sheet-scroll'));
@@ -555,7 +539,6 @@
     let ed = null;
     const root = sheet({
       title: had ? 'Text bearbeiten' : 'Text schreiben',
-      meta: esc(t.title),
       cta: had ? 'Sichern' : 'Anhängen',
       ready: had,
       tall: true,
@@ -617,7 +600,6 @@
     const who = names(others(t));
     const root = sheet({
       title: `Was soll ${esc(who)} ändern?`,
-      meta: esc(t.title),
       cta: `An ${esc(who)} zurück`,
       ready: false,
       body: `
@@ -672,7 +654,7 @@
         const $$ = (s) => r.querySelector(s);
         const title = $$('.f-in-title').value.trim();
         const to = PICK_ORDER.filter((k) => f.to.has(k));
-        if (!title || !to.length) { r.parentElement.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(7px)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(0)' }], { duration: 360 }); return; }
+        if (!title || !to.length) { UI.shake(r); return; }
         const text = r.querySelectorAll('.f-in')[1].value.trim();
         const dueOn = $$('[data-due-sw]').getAttribute('aria-checked') === 'true';
         const due = dueOn ? { label: `bis ${new Date($$('[data-due]').value || '2026-12-12').toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}` } : null;

@@ -42,17 +42,17 @@
   function sectionsHTML(href) {
     draftsHref = href;
     return `
-      <section class="rd-sec">
-        <div class="rd-head"><h2 class="section-title">Umfragen</h2>
+      <section class="sec">
+        <div class="sec-head"><h2 class="section-title">Umfragen</h2>
           <button class="small-btn head-btn" type="button" data-new-poll>${I.plus}Neue Umfrage</button></div>
         <div data-polls>${pollsHTML()}</div>
       </section>
-      <section class="rd-sec">
-        <div class="rd-head"><h2 class="section-title">Beiträge</h2></div>
+      <section class="sec">
+        <div class="sec-head"><h2 class="section-title">Beiträge</h2></div>
         ${tiles()}
       </section>
-      <section class="rd-sec">
-        <div class="rd-head"><h2 class="section-title">Verwaltung</h2></div>
+      <section class="sec">
+        <div class="sec-head"><h2 class="section-title">Verwaltung</h2></div>
         <div class="ig">
           ${navRow(I.people, 'Personen', '<span class="nav-val">2 warten auf Freigabe</span>')}
           ${navRow(I.mail, 'E-Mail', '<span class="nav-val">34 von 100 heute</span>')}
@@ -64,9 +64,9 @@
   function renderDrafts(host) {
     const list = Pl.drafts();
     host.innerHTML = list.length
-      ? `<section class="rd-sec"><div class="ig">${list.map(Pl.draftRow).join('')}</div>
-          <p class="rd-foot">Entwürfe und verborgene Umfragen sieht nur die Redaktion.</p></section>`
-      : '<section class="rd-sec"><p class="rd-foot">Keine Entwürfe.</p></section>';
+      ? `<section class="sec"><div class="ig">${list.map(Pl.draftRow).join('')}</div>
+          <p class="sec-foot">Entwürfe und verborgene Umfragen sieht nur die Redaktion.</p></section>`
+      : '<section class="sec"><p class="sec-foot">Keine Entwürfe.</p></section>';
   }
 
   // One delegated handler for both the mode and the drafts page. Anything that changes a poll repaints both lists.

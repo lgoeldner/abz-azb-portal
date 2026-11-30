@@ -1344,3 +1344,74 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .acts .act.nav { color: var(--label); }
 .acts .act.danger { color: var(--red); }
 .acts .act > svg { flex-shrink: 0; color: var(--label-3); }
+
+/* ───────── Page sections and inset lists (every page) ─────────
+   .sec: a section with .sec-head (title, optional small button right), .ig: a white inset list of .irow rows. */
+.sec { margin-top: 30px; }
+.sec-head {
+  min-height: 30px;
+  margin: 0 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sec-head .section-title { margin: 0; }
+.head-btn { display: inline-flex; align-items: center; gap: 5px; padding: 0 12px 0 10px; }
+.head-btn svg { width: 14px; height: 14px; }
+.sec-foot { margin: 8px 16px 0; font-size: 13px; line-height: 18px; color: var(--label-2); }
+.hero + .page > .sec:first-child { margin-top: 18px; }
+
+/* Inset grouped lists on the page */
+.ig { background: var(--surface); border-radius: 26px; overflow: hidden; }
+.after-list { margin-top: 10px; }
+.irow {
+  position: relative;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  color: inherit;
+}
+.irow + .irow::before {
+  content: "";
+  position: absolute;
+  top: 0; right: 0;
+  left: var(--sep-l, 16px);
+  height: 0.5px;
+  background: var(--sep);
+}
+.irow > svg:last-child { flex-shrink: 0; color: var(--label-3); }
+.picon { width: 26px; flex-shrink: 0; display: grid; place-items: center; color: var(--label-2); }
+.prow, .vrow { --sep-l: 54px; }
+.p-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.p-title { font-size: 17px; line-height: 22px; letter-spacing: -0.02em; }
+.p-sub {
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--label-2);
+  letter-spacing: -0.006em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.p-num, .nav-val { flex-shrink: 0; font-size: 15px; color: var(--label-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.v-label { flex: 1; min-width: 0; font-size: 17px; line-height: 22px; letter-spacing: -0.02em; }
+
+
+@media (hover: hover) and (pointer: fine) {
+  button.irow:hover, a.irow:hover { background: rgba(120, 120, 128, 0.06); }
+}
+
+
+
+/* Buttons and actions inside page lists */
+.row-btn { flex-shrink: 0; position: relative; height: 32px; padding: 0 12px; border-radius: 16px; background: var(--fill); font-size: 15px; font-weight: 600; color: var(--blue); }
+.row-btn.danger { color: var(--red); }
+.row-btn::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
+.add-row .v-label { color: var(--blue); }
+.danger-row .v-label { color: var(--red); }

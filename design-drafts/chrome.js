@@ -180,6 +180,12 @@
   let pendingCapsule = null;
   const RING_C = 2 * Math.PI * 14.5;
 
+  // Links from the account menu keep a student account a student account (see page.js).
+  function acctLink(path) {
+    let konto = null;
+    try { konto = sessionStorage.getItem('abz-konto'); } catch (e) { /* no storage: plain link */ }
+    return konto === 'schueler' ? `${path}?konto=schueler` : path;
+  }
   function mount(o) {
     opts = o;
     const top = document.createElement('div');
@@ -240,14 +246,14 @@
             ${ICONS.person}<span class="badge-dot" id="badgeDot"></span>
           </button>
           <div class="menu" id="accountMenu" role="menu">
-            <button class="menu-item" id="steckbriefItem" type="button" role="menuitem">
+            <a class="menu-item" id="steckbriefItem" role="menuitem" href="${acctLink('./steckbrief.html')}">
               <span class="mi-icon">${ICONS.steckbrief}</span><span class="mi-label">Steckbrief</span><span class="mi-badge" id="steckbriefBadge">Offen</span>
-            </button>
-            <button class="menu-item" type="button" role="menuitem" data-close>
+            </a>
+            <a class="menu-item" role="menuitem" href="${acctLink('./einstellungen.html')}">
               <span class="mi-icon">${ICONS.gear}</span><span class="mi-label">Einstellungen</span>
-            </button>
+            </a>
             <div class="menu-sep"></div>
-            <button class="menu-item destructive" type="button" role="menuitem" data-close>
+            <button class="menu-item destructive" type="button" role="menuitem" data-logout>
               <span class="mi-icon">${ICONS.logout}</span><span class="mi-label">Abmelden</span>
             </button>
           </div>
@@ -414,8 +420,10 @@
       if (isPanelOpen()) closePanel();
       setMenu(!menu.classList.contains('open'));
     });
-    $('steckbriefItem').addEventListener('click', () => { opts.onSteckbrief && opts.onSteckbrief(); closeMenu(); });
-    menu.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', closeMenu));
+    menu.querySelector('[data-logout]').addEventListener('click', async () => {
+      closeMenu();
+      if (await confirmDialog({ title: 'Abmelden?', text: 'Zum Anmelden brauchst du dann deinen Passkey oder einen neuen Link per E-Mail.', ok: 'Abmelden', destructive: true })) location.href = './anmelden.html';
+    });
     document.addEventListener('pointerdown', (e) => {
       if (menu.classList.contains('open') && !e.target.closest('.menu-anchor')) closeMenu();
     }, true);
@@ -710,6 +718,26 @@
     closeModal();
   }
 
+  function shake(r) {
+    r.parentElement.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(7px)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(0)' }], { duration: 300 });
+  }
+  /* A sheet: ✕, title, body, the action at the bottom (foot: a secondary button before it). Every editor uses it. */
+  function sheet({ title, body, cta, ready = true, onOk, tall, focus, foot, cls }) {
+    const root = document.createElement('div');
+    root.className = `card-content q sheet${cls ? ` ${cls}` : ''}`;
+    root.innerHTML = `
+      <header class="q-head">
+        <button type="button" class="q-close" data-modal-close aria-label="Abbrechen">${ICONS.xmark}</button>
+        <h3 class="q-title">${title}</h3>
+      </header>
+      <div class="q-body">${body}</div>
+      <footer class="q-foot${foot ? ' pair' : ''}">${foot || ''}<button type="button" class="card-cta${ready ? '' : ' off'}" data-ok>${cta}</button></footer>`;
+    showModal(root);
+    if (tall) root.parentElement.classList.add('tall');
+    root.querySelector('[data-ok]').addEventListener('click', () => onOk(root));
+    if (focus) setTimeout(() => { const f = root.querySelector(focus); if (f) { f.focus(); if (f.select) f.select(); } }, 320);
+    return root;
+  }
   /* A question before something that cannot be undone. Resolves true for the second button. */
   function confirmDialog({ title, text = '', ok, cancel = 'Abbrechen', destructive = false }) {
     return new Promise((resolve) => {
@@ -832,6 +860,8 @@
     closeModal,
     closeAllModals,
     confirm: confirmDialog,
+    sheet,
+    shake,
     popMenu,
     closePop,
     refreshTop: () => window.dispatchEvent(new Event('scroll')),

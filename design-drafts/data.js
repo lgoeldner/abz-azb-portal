@@ -67,5 +67,13 @@
       edited: 'gestern', options: ['Mr. Brightside', 'Don’t Stop Me Now', 'Wonderwall', 'Atemlos'] },
   ];
 
-  window.D = { PEOPLE, byId, TEAM, ELIGIBLE, POLLS, first: (id) => byId[id].name.split(' ')[0] };
+  // The viewer's own account (GET /me, passkeys, reminder preference, accepted consent).
+  const ACCOUNT = {
+    email: 'alex.kaiser@lmgu.de',
+    passkeys: [{ id: 'k1', created: '2026-11-12' }],
+    reminders: true,
+    consented: '2026-09-14',
+  };
+
+  window.D = { ACCOUNT, PEOPLE, byId, TEAM, ELIGIBLE, POLLS, first: (id) => byId[id].name.split(' ')[0] };
 })();

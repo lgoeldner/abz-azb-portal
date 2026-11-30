@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#F2F2F7" />
+  <title>Anmelden · AbiZeitBetrug</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap" />
+  <link rel="stylesheet" href="./ios.css" />
+  <link rel="stylesheet" href="./auth.css" />
+</head>
+<body>
+  <!-- Sign in (auth service): a magic link by mail, or a passkey. Only admitted accounts get a link,
+       and the answer never says whether an address exists. -->
+  <main class="auth">
+    <section class="auth-card" id="card"></section>
+  </main>
+  <script src="./chrome.js"></script>
+  <script>
+    (function () {
+      const card = document.getElementById('card');
+      const brand = `<span class="brand">${P.ICONS.mark}<span class="brand-word">AbiZeit<span>Betrug</span></span></span>`;
+      const legal = '<p class="auth-legal"><a href="/impressum">Impressum</a><a href="/datenschutz">Datenschutz</a></p>';
+
+      function form(msg = '', err = false) {
+        card.innerHTML = `${brand}
+          <div class="auth-head"><h1 class="auth-title">Schön, dass du da bist.</h1>
+            <p class="auth-sub">Gib deine E-Mail-Adresse ein. Wir schicken dir einen Anmeldelink.</p></div>
+          <form class="auth-acts" novalidate>
+            <div class="grp"><div class="row f-field"><input class="f-in" id="email" type="email" autocomplete="email webauthn" inputmode="email" placeholder="name@beispiel.de" aria-label="E-Mail-Adresse" maxlength="254" required /></div></div>
+            <button type="submit" class="card-cta" id="send">Anmeldelink anfordern</button>
+          </form>
+          <div class="auth-or">oder</div>
+          <button type="button" class="card-cta secondary" id="passkey">Mit Passkey anmelden</button>
+          <p class="auth-msg${err ? ' err' : ''}" role="status" aria-live="polite">${msg}</p>
+          <p class="auth-small">Privater Bereich für den Jahrgang LMGU 2027. Nur zugelassene Konten erhalten einen Link.</p>
+          ${legal}`;
+        const email = card.querySelector('#email');
+        card.querySelector('form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          if (!/^\S+@\S+\.\S+$/.test(email.value.trim())) { form('Das sieht nicht nach einer E-Mail-Adresse aus.', true); card.querySelector('#email').value = email.value; card.querySelector('#email').focus(); return; }
+          busy(card.querySelector('#send'), 'Wird gesendet');
+          setTimeout(() => sent(email.value.trim()), 800);
+        });
+        card.querySelector('#passkey').addEventListener('click', (e) => {
+          busy(e.currentTarget, 'Warte auf dein Gerät', true);
+          setTimeout(() => { location.href = './app.html'; }, 1000);
+        });
+      }
+      function busy(b, text, secondary) {
+        b.classList.add('busy');
+        b.innerHTML = `<span class="spin"${secondary ? ' style="border-color: rgba(0,0,0,.15); border-top-color: var(--label)"' : ''}></span>${text} …`;
+      }
+      function sent(addr) {
+        card.innerHTML = `${brand}
+          <div class="auth-head"><h1 class="auth-title">Schau in dein Postfach.</h1>
+            <p class="auth-sub">Falls ${addr.replace(/[<>&"]/g, '')} zugelassen ist, ist der Anmeldelink unterwegs. Er gilt 15 Minuten und funktioniert einmal.</p></div>
+          <div class="auth-acts">
+            <a class="card-cta" href="./bestaetigen.html#beispiel" style="display:grid;place-items:center">Link öffnen (Beispiel)</a>
+            <button type="button" class="card-cta secondary" id="again">Andere Adresse</button>
+          </div>
+          <p class="auth-small">Nichts angekommen? Schau im Spam-Ordner nach oder frag beim Abizeitungsteam, ob dein Zugang freigegeben ist.</p>
+          ${legal}`;
+        card.querySelector('#again').addEventListener('click', () => form());
+      }
+      form();
+    })();
+  </script>
+</body>
+</html>

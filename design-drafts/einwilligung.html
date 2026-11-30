@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#F2F2F7" />
+  <title>Einwilligung · AbiZeitBetrug</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap" />
+  <link rel="stylesheet" href="./ios.css" />
+  <link rel="stylesheet" href="./auth.css" />
+</head>
+<body>
+  <!-- Before the first use (GET /me consent_required): the consent text, then "Ich stimme zu" (POST /me/consent with its version). ?ansehen=1 shows the accepted text from Einstellungen, read only. -->
+  <main class="auth">
+    <section class="auth-card wide" id="card"></section>
+  </main>
+  <script src="./chrome.js"></script>
+  <script>
+    (function () {
+      const card = document.getElementById('card');
+      const brand = `<span class="brand">${P.ICONS.mark}<span class="brand-word">AbiZeit<span>Betrug</span></span></span>`;
+      const legal = '<p class="auth-legal"><a href="/impressum">Impressum</a><a href="/datenschutz">Datenschutz</a></p>';
+      const busy = (b, text) => { b.classList.add('busy'); b.innerHTML = `<span class="spin"></span>${text} …`; };
+      const view = new URLSearchParams(location.search).get('ansehen');
+      const text = [
+        'Ich willige ein, dass meine Beiträge, Fotos und Bildunterschriften in diesem Portal gespeichert werden und dass die Redaktion sie für die gedruckte Abizeitung des Jahrgangs 2027 auswählen, kürzen und veröffentlichen darf.',
+        'Ich weiß, dass meine Stimmen in Abstimmungen mit meinem Namen gespeichert werden. Die Redaktion sieht nur Ergebnisse. Nur die Administration kann einsehen, wer wie abgestimmt hat.',
+        'Ich lade nur Fotos hoch, die ich selbst gemacht habe oder verwenden darf, und nur, wenn die abgebildeten Personen einverstanden sind. Ich schreibe nichts Beleidigendes oder Unwahres über andere.',
+        'Ich kann diese Einwilligung jederzeit widerrufen und die Löschung meiner Daten verlangen. Bereits gedruckte Ausgaben bleiben davon unberührt. Einzelheiten stehen in der Datenschutzerklärung.',
+      ];
+      card.innerHTML = `${brand}
+        <div class="auth-head"><h1 class="auth-title">${view ? 'Deine Einwilligung' : 'Bevor es losgeht'}</h1>
+          <p class="auth-sub">${view ? 'Zugestimmt am 14. September 2026. Widerrufen kannst du sie beim Abizeitungsteam.' : 'Lies kurz, wofür das Portal deine Beiträge und Stimmen verwendet.'}</p></div>
+        <span class="auth-badge">Entwurf, noch nicht final</span>
+        <div class="grp consent scroll-fade">${text.map((t) => `<p>${t}</p>`).join('')}</div>
+        <div class="auth-acts">${view
+          ? '<a class="card-cta secondary" href="./einstellungen.html" style="display:grid;place-items:center">Zurück</a>'
+          : '<button type="button" class="card-cta" id="ok">Ich stimme zu</button><a class="card-cta secondary" href="./anmelden.html" style="display:grid;place-items:center">Abmelden</a>'}</div>
+        ${legal}`;
+      P.scrollFade(card.querySelector('.consent'));
+      const ok = card.querySelector('#ok');
+      if (ok) ok.addEventListener('click', () => { busy(ok, 'Einen Moment'); setTimeout(() => { location.href = './app.html'; }, 600); });
+    })();
+  </script>
+</body>
+</html>

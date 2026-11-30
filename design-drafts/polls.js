@@ -130,11 +130,10 @@
       <header class="q-head">
         <button type="button" class="q-close" data-modal-close aria-label="Schließen">${ICONS.xmark}</button>
         <h3 class="q-title">${esc(p.name)}</h3>
-        <p class="q-meta"><span>${p.voted} von ${window.D.ELIGIBLE} abgestimmt</span><span class="q-sep">·</span><span>${esc(when(p))}</span></p>
       </header>
       <div class="q-body"><div class="scroll-fade sheet-scroll pr-scroll">
         ${p.kind === 'words' ? '<div class="grp cloud-box"><div class="cloud"></div></div><h4 class="sub-head">Alle Wörter</h4><div data-words></div>' : barsHTML(p)}
-        <p class="f-note">${KINDS[p.kind].label}${multi}. Die Ergebnisse sieht nur die Redaktion.</p>
+        <p class="f-note">${p.voted} von ${window.D.ELIGIBLE} haben abgestimmt · ${esc(when(p))}. ${KINDS[p.kind].label}${multi}. Die Ergebnisse sieht nur die Redaktion.</p>
         <div data-acts></div>
       </div></div>`;
     return root;
@@ -173,10 +172,9 @@
   function renameWord(p, x, repaint) {
     sheet({
       title: 'Wort umbenennen',
-      meta: `Eingegeben: „${esc(x.w)}“`,
       cta: 'Sichern',
       body: `<div class="grp"><div class="row f-field"><input class="f-in" type="text" value="${esc(x.label)}" aria-label="Wort" autocomplete="off" spellcheck="false" /></div></div>
-        <p class="f-note">Heißt es dann wie ein anderes Wort, zählen beide zusammen.</p>`,
+        <p class="f-note">Eingegeben wurde „${esc(x.w)}“. Heißt es dann wie ein anderes Wort, zählen beide zusammen.</p>`,
       onOk: (r) => {
         const v = r.querySelector('input').value.trim().toLowerCase();
         if (!v || /\s/.test(v)) { shake(r); return; }
@@ -255,7 +253,6 @@
     const d = dateOf(p.end || 0);
     sheet({
       title: 'Enddatum ändern',
-      meta: esc(p.name),
       cta: 'Sichern',
       ready: true,
       body: `<div class="grp">
@@ -283,7 +280,7 @@
     const team = window.D.TEAM.filter((x) => x.role === 'manager');
     peoplePicker({
       title: 'Verwaltet von',
-      meta: 'Admins können jede Umfrage bearbeiten. Hier kommen weitere aus der Redaktion dazu.',
+      note: 'Admins können jede Umfrage bearbeiten. Hier kommen weitere aus der Redaktion dazu.',
       people: team,
       selected: new Set(p.managers || []),
       cta: 'Sichern',
@@ -309,7 +306,6 @@
       <header class="q-head">
         <button type="button" class="q-close" data-modal-close aria-label="Schließen">${ICONS.xmark}</button>
         <h3 class="q-title">Abstimmungsverlauf</h3>
-        <p class="q-meta">${esc(p.name)}</p>
       </header>
       <div class="q-body"><div class="scroll-fade sheet-scroll">
         <div class="grp">${voters.map((v, i) => `
@@ -323,39 +319,19 @@
   }
 
   /* ─────────── Shared sheet + people picker ─────────── */
-  function shake(r) {
-    r.parentElement.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(7px)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(0)' }], { duration: 300 });
-  }
-  function sheet({ title, meta, body, cta, ready = true, onOk, tall, focus, foot }) {
-    const root = document.createElement('div');
-    root.className = 'card-content q sheet';
-    root.innerHTML = `
-      <header class="q-head">
-        <button type="button" class="q-close" data-modal-close aria-label="Abbrechen">${ICONS.xmark}</button>
-        <h3 class="q-title">${title}</h3>
-        ${meta ? `<p class="q-meta">${meta}</p>` : ''}
-      </header>
-      <div class="q-body">${body}</div>
-      <footer class="q-foot${foot ? ' pair' : ''}">${foot || ''}<button type="button" class="card-cta${ready ? '' : ' off'}" data-ok>${cta}</button></footer>`;
-    UI.showModal(root);
-    if (tall) root.parentElement.classList.add('tall');
-    root.querySelector('[data-ok]').addEventListener('click', () => onOk(root));
-    if (focus) setTimeout(() => { const f = root.querySelector(focus); if (f) { f.focus(); if (f.select) f.select(); } }, 320);
-    return root;
-  }
+  const { sheet, shake } = UI;
   const av = (x) => `<span class="av">${x.name.split(' ').map((w) => w[0]).join('')}</span>`;
   // A searchable list of people to tick (search appears from ten people on).
-  function peoplePicker({ title, meta, people, selected, cta, onDone }) {
+  function peoplePicker({ title, note, people, selected, cta, onDone }) {
     const sel = new Set(selected);
     const root = sheet({
       title,
-      meta: meta ? esc(meta) : '',
       cta,
       tall: true,
       body: `${people.length >= 10 ? `<label class="f-search">${I.search}<input type="search" placeholder="Suchen" aria-label="Suchen" autocomplete="off" /></label>` : ''}
         <div class="scroll-fade sheet-scroll"><div class="grp f-pick">${people.map((x) => `
           <button type="button" class="row f-person" data-p="${x.id}">${av(x)}<span class="f-person-n">${esc(x.name)}</span><span class="f-check">${I.check}</span></button>`).join('')}
-        </div></div>`,
+        </div>${note ? `<p class="f-note">${esc(note)}</p>` : ''}</div>`,
       onOk: () => { UI.closeModal(); onDone(sel); },
     });
     const fade = window.P.scrollFade(root.querySelector('.sheet-scroll'));
@@ -381,7 +357,6 @@
     } : { name: '', desc: '', kind: 'proposal', options: ['', ''], allPeople: true, people: new Set(), selfVote: false, max: 1, bounded: true, date: isoDate(dateOf(14)), time: '18:00', reminders: false, repeatable: false, managers: new Set() };
     const root = sheet({
       title: isNew ? 'Neue Umfrage' : 'Entwurf',
-      meta: isNew ? 'Schüler sehen sie erst nach dem Veröffentlichen.' : `bearbeitet ${esc(p.edited || 'gerade eben')}`,
       cta: 'Veröffentlichen',
       ready: false,
       tall: true,
@@ -451,7 +426,7 @@
       if (mg) {
         mg.outerHTML = `<div class="grp acts">${mg.outerHTML}</div>`;
         host.querySelector('[data-managers]').addEventListener('click', () => peoplePicker({
-          title: 'Verwaltet von', meta: 'Admins können jede Umfrage bearbeiten. Hier kommen weitere aus der Redaktion dazu.',
+          title: 'Verwaltet von', note: 'Admins können jede Umfrage bearbeiten. Hier kommen weitere aus der Redaktion dazu.',
           people: window.D.TEAM.filter((x) => x.role === 'manager'), selected: f.managers, cta: 'Fertig',
           onDone: (set) => { f.managers = set; paint(); },
         }));
@@ -509,7 +484,7 @@
       }));
       const pick = host.querySelector('[data-pick]');
       if (pick) pick.addEventListener('click', () => peoplePicker({
-        title: 'Zur Wahl', meta: 'Wer soll zur Wahl stehen?', people, selected: f.people, cta: 'Fertig',
+        title: 'Zur Wahl', note: 'Nur diese Personen stehen zur Wahl.', people, selected: f.people, cta: 'Fertig',
         onDone: (set) => { f.people = set; paint(); },
       }));
       const dt = host.querySelector('[data-date]');
