@@ -38,7 +38,7 @@ export const btn = {
     'inline-flex items-center justify-center gap-3 rounded-full bg-redaktion px-6 py-3 text-[15px] font-bold text-white transition-transform hover:bg-redaktion-dark active:scale-95 hover:-translate-y-0.5',
   text: 'inline-flex items-center gap-2 bg-transparent p-0 text-sm font-bold text-ink underline decoration-2 underline-offset-4 decoration-accent/40 hover:decoration-accent hover:text-accent-dark',
   danger: 'inline-flex items-center gap-2 bg-transparent p-0 text-sm font-bold text-bad hover:underline',
-  icon: 'inline-flex size-11 shrink-0 items-center justify-center rounded-full text-ink hover:bg-soft active:scale-95',
+  icon: 'inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted/70 hover:bg-soft hover:text-ink active:scale-95',
   iconDanger:
     'inline-flex size-11 shrink-0 items-center justify-center rounded-full text-bad hover:bg-bad-tint active:scale-95',
 };
