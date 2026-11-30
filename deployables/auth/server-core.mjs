@@ -611,9 +611,8 @@ body.split{display:block}
 @media(min-width:1024px){.hero,.side{padding:3.5rem}}
 .sheet{width:100%;max-width:28rem;padding:1.5rem;border-radius:16px;background:var(--paper)}
 @media(min-width:640px){.sheet{padding:2rem}}
-.first{margin:20px 0 8px;font-size:1rem;font-weight:700}
+.first{margin:24px 0 8px;font-size:1rem;font-weight:700}
 .alts:not(:has(.alt-item:not([hidden]))){display:none}
-.or{margin:22px 0 12px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
 .alt{display:flex;flex-wrap:wrap;gap:10px}
 .alt-item{flex:1 1 8rem}
 @media (prefers-reduced-motion:reduce){.card,.btn,.pill{transition:none}.card:hover,.btn:hover:not(:disabled),.pill:hover:not(:disabled){transform:none}}`;
@@ -644,11 +643,11 @@ function loginPage(mode, google) {
 <h2>Anmeldung</h2>
 <h3 class="first">Zum ersten Mal hier?</h3>
 <form id="login"><label for="email">E-Mail-Adresse aus der Einladung</label><input id="email" name="email" type="email" autocomplete="email webauthn" required maxlength="254" placeholder="name@beispiel.de"><button id="submit" class="btn" type="submit">Anmeldelink anfordern</button></form>
-<div class="alts"><p class="or">Schon eingerichtet?</p><div class="alt">
+<div class="alts"><h3 class="first">Schon eingerichtet?</h3><div class="alt">
 <span class="alt-item" hidden><button id="passkey" class="pill" type="button" aria-label="Mit Passkey anmelden (Login mit Fingerabdruck / Face ID)">${fingerprintIcon}<span class="two">Passkey<small>Fingerabdruck / Face ID</small></span></button></span>
 ${googleButton}</div></div>
 <p id="message" class="msg" role="status" aria-live="polite"></p>
-<p class="small">Privater Bereich für den Jahrgang LMGU 2027. Nur zugelassene Konten erhalten einen Link.</p>${legal}
+${legal}
 </div></section></main><script nonce="__NONCE__">document.querySelector("#login").addEventListener("submit",async event=>{event.preventDefault();const message=document.querySelector("#message");const submit=document.querySelector("#submit");const email=document.querySelector("#email").value;message.className="msg";message.textContent="Bitte warten …";submit.disabled=true;try{const response=await fetch("/api/auth/sign-in/magic-link",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({email})});if(response.status===503){message.className="msg err";message.textContent="Der Anmeldedienst ist gerade nicht verfügbar.";submit.disabled=false}else{message.className="msg ok";message.textContent="Falls das Konto zugelassen ist, erhältst du einen Anmeldelink per E-Mail."}}catch{message.className="msg err";message.textContent="Der Anmeldedienst ist gerade nicht verfügbar.";submit.disabled=false}});${passkeyScript}${google ? googleScript : ""}</script></body></html>`,
     pageCSP,
   );
