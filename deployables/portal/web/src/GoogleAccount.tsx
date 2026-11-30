@@ -1,8 +1,8 @@
-import { Link2, Trash2 } from 'lucide-react';
+import { Link2, LogIn, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api, ApiError, json } from './api';
-import { btn, Failure, Loading, notice, row, rows, settingsCard, useAction, useData } from './ui';
+import { btn, Failure, Loading, notice, row, rows, useAction, useData } from './ui';
 
 type Account = { id: string; email: string | null; created_at: string };
 const day = (value: string) => new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' }).format(new Date(value));
@@ -38,9 +38,10 @@ export function GoogleAccount() {
     });
   };
   return (
-    <section className={`${settingsCard} space-y-4`} aria-labelledby="google-account">
-      <h2 id="google-account" className="text-xl font-bold tracking-tight">
-        Google
+    <section className="space-y-4 py-8 first:pt-0" aria-labelledby="google-account">
+      <h2 id="google-account" className="flex items-center gap-2.5 text-xl font-bold tracking-tight">
+        <LogIn aria-hidden="true" className="size-5 shrink-0" />
+        Mit Google anmelden
       </h2>
       <p className="text-[15px] text-muted">
         Verknüpfe dein Google-Konto, um dich mit „Mit Google anmelden“ einzuloggen. Der Anmeldelink per E-Mail bleibt
@@ -63,7 +64,7 @@ export function GoogleAccount() {
                 <Link2 aria-hidden="true" className="size-4 shrink-0" />
                 <span className="min-w-0 break-words">
                   <span className="font-bold">{account.email ?? 'Google-Konto'}</span>
-                  <span className="text-muted"> · verknüpft seit {day(account.created_at)}</span>
+                  <span className="text-sm text-muted"> · verknüpft seit {day(account.created_at)}</span>
                 </span>
               </span>
               <button

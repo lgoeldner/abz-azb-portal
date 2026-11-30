@@ -1,7 +1,7 @@
-import { Check, Fingerprint, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Check, Fingerprint, KeyRound, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { api, ApiError, json } from './api';
-import { btn, Failure, field, Loading, notice, row, rows, settingsCard, useAction, useData } from './ui';
+import { btn, Failure, field, Loading, notice, row, rows, useAction, useData } from './ui';
 
 type Passkey = { id: string; name: string | null; created_at: string };
 const base = '/api/auth/passkey';
@@ -63,8 +63,9 @@ export function Passkeys() {
   };
   return (
     <>
-      <section className={`${settingsCard} space-y-4`} aria-labelledby="passkey-list">
-        <h2 id="passkey-list" className="text-xl font-bold tracking-tight">
+      <section className="space-y-4 py-8 first:pt-0" aria-labelledby="passkey-list">
+        <h2 id="passkey-list" className="flex items-center gap-2.5 text-xl font-bold tracking-tight">
+          <KeyRound aria-hidden="true" className="size-5 shrink-0" />
           Passkeys
         </h2>
         <p className="text-[15px] text-muted">
@@ -115,7 +116,7 @@ export function Passkeys() {
                     <Fingerprint aria-hidden="true" className="size-4 shrink-0" />
                     <span className="min-w-0 break-words">
                       {label(key)}
-                      {key.name && <span className="text-muted"> · seit {day(key.created_at)}</span>}
+                      {key.name && <span className="text-sm text-muted"> · seit {day(key.created_at)}</span>}
                     </span>
                   </span>
                   <span className="flex shrink-0">
