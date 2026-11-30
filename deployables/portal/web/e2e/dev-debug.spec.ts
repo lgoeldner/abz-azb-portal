@@ -30,7 +30,7 @@ const user = {
   id: 'fixture-user',
   name: 'PRIVATE_NAME_SENTINEL',
   role: 'student',
-  admitted: true,
+  status: 'active',
   cohort_member: true,
   category_ids: [],
 };
@@ -68,7 +68,12 @@ async function fixtures(page: Page, role = 'student') {
     requests.push(`${route.request().method()} ${path}`);
     const data =
       path === '/me'
-        ? { user: { ...user, role }, consent_required: false, csrf_token: 'PRIVATE_CSRF_SENTINEL' }
+        ? {
+            user: { ...user, role },
+            consent_required: false,
+            contact_email: 'test@abizeitbetrug.de',
+            csrf_token: 'PRIVATE_CSRF_SENTINEL',
+          }
         : path === '/categories'
           ? [category, poll]
           : path === '/submissions'

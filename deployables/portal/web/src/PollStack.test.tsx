@@ -42,12 +42,13 @@ function renderStack(items: Category[], client = new QueryClient({ defaultOption
               id: 'student',
               name: 'Mia Beispiel',
               role: 'student',
-              admitted: true,
+              status: 'active' as const,
               cohort_member: true,
               category_ids: [],
               created_at: '2026-10-01T00:00:00Z',
             },
             consent_required: false,
+            contact_email: 'test@abizeitbetrug.de',
             csrf_token: 'csrf',
           }}
         >

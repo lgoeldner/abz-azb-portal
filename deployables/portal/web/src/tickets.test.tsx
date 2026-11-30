@@ -29,7 +29,7 @@ vi.mock('./Editor', () => ({
 
 const base = {
   id: 'u',
-  admitted: true,
+  status: 'active' as const,
   cohort_member: true,
   category_ids: [],
   created_at: '2026-09-01T00:00:00Z',
@@ -125,7 +125,9 @@ function renderAt(path: string, user: Me['user']) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <Session.Provider value={{ user, consent_required: false, csrf_token: 'csrf' }}>
+      <Session.Provider
+        value={{ user, consent_required: false, contact_email: 'test@abizeitbetrug.de', csrf_token: 'csrf' }}
+      >
         <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route path="/tickets" element={<Board />} />

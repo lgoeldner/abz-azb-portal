@@ -28,7 +28,7 @@ vi.mock('./Editor', () => ({
     ),
 }));
 
-const base = { admitted: true, cohort_member: true, category_ids: [], created_at: '2026-09-01T00:00:00Z' };
+const base = { status: 'active' as const, cohort_member: true, category_ids: [], created_at: '2026-09-01T00:00:00Z' };
 const manager: Me['user'] = { ...base, id: 'manager-1', name: 'Mona Manager', role: 'manager' };
 const other: Me['user'] = { ...base, id: 'manager-2', name: 'Otto Other', role: 'manager' };
 const admin: Me['user'] = { ...base, id: 'admin-1', name: 'Ada Admin', role: 'admin' };
@@ -68,7 +68,12 @@ function setup(handler: (call: Call) => Response | undefined, ui: ReactNode, vie
     }),
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const session: Me = { user: viewer, consent_required: false, csrf_token: 'x' };
+  const session: Me = {
+    user: viewer,
+    consent_required: false,
+    contact_email: 'test@abizeitbetrug.de',
+    csrf_token: 'x',
+  };
   render(
     <QueryClientProvider client={client}>
       <Session.Provider value={session}>

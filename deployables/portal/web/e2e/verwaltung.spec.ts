@@ -4,7 +4,7 @@ const admin = {
   id: 'admin-1',
   name: 'Test Admin',
   role: 'admin',
-  admitted: true,
+  status: 'active',
   cohort_member: true,
   category_ids: [],
 };
@@ -12,7 +12,7 @@ const guest = {
   id: 'guest-1',
   name: 'Gast Gerda',
   role: 'student',
-  admitted: true,
+  status: 'active',
   cohort_member: false,
   category_ids: [],
 };
@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
     const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
     const data =
       path === '/me'
-        ? { user: admin, consent_required: false, csrf_token: 'csrf' }
+        ? { user: admin, consent_required: false, contact_email: 'test@abizeitbetrug.de', csrf_token: 'csrf' }
         : path === '/admin/users'
           ? [admin, guest]
           : [];
@@ -41,7 +41,8 @@ test('Redaktion creates every collection kind in the shared form without admin r
     if (path.startsWith('/admin/')) adminRequests.push(path);
     let data: unknown = [];
     let status = 200;
-    if (path === '/me') data = { user: manager, consent_required: false, csrf_token: 'csrf' };
+    if (path === '/me')
+      data = { user: manager, consent_required: false, contact_email: 'test@abizeitbetrug.de', csrf_token: 'csrf' };
     if (path === '/categories' && request.method() === 'POST') {
       const body = request.postDataJSON();
       writes.push(body);

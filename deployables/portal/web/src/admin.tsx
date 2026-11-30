@@ -1,6 +1,16 @@
 import { Check, GraduationCap, MoreHorizontal, PenLine, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { api, ApiError, date, json, patchUser, type AuditEvent, type SystemStatus, type User } from './api';
+import {
+  api,
+  ApiError,
+  date,
+  json,
+  patchUser,
+  type AuditEvent,
+  type SystemStatus,
+  type User,
+  type UserDeletionPreview,
+} from './api';
 import {
   Empty,
   Failure,
@@ -28,7 +38,7 @@ const chipAction =
   'cursor-pointer ring-1 ring-transparent transition-shadow hover:ring-current focus-visible:ring-current disabled:opacity-60';
 const menuItem = 'flex w-full items-center justify-between gap-3 rounded px-3 py-2 text-left text-sm hover:bg-pill';
 // PATCH replaces every field, so build it from the current server record instead of the possibly stale list.
-const updateUser = async (u: User, change: Partial<User>) => {
+const updateUser = async (u: User, change: Parameters<typeof patchUser>[1]) => {
   const now = (await api<User[]>('/admin/users')).find((x) => x.id === u.id);
   if (!now) throw new ApiError(404, 'not_found', 'Diese Person gibt es nicht mehr.');
   return patchUser(now, change);
@@ -40,7 +50,8 @@ const filters: [string, string, (u: User) => boolean][] = [
   ['student', 'Jahrgang', (u) => u.role === 'student'],
   ['manager', 'Redaktion', (u) => u.role === 'manager'],
   ['admin', 'Administration', (u) => u.role === 'admin'],
-  ['waiting', 'Wartet auf Freigabe', (u) => !u.admitted],
+  ['commissioned', 'Vorbereitet', (u) => u.status === 'commissioned'],
+  ['disabled', 'Gesperrt', (u) => u.status === 'disabled'],
 ];
 
 export function People() {
@@ -98,7 +109,13 @@ export function People() {
   );
 }
 
-type Confirming = { kind: 'role'; role: Role } | { kind: 'block' } | { kind: 'delete' } | null;
+type Confirming =
+  | { kind: 'role'; role: Role }
+  | { kind: 'enable' }
+  | { kind: 'block' }
+  | { kind: 'unblock' }
+  | { kind: 'delete' }
+  | null;
 function PersonRow({ u }: { u: User }) {
   const action = useAction();
   const [confirm, setConfirm] = useState<Confirming>(null);
@@ -125,26 +142,19 @@ function PersonRow({ u }: { u: User }) {
           <span role="img" aria-label={roleName(u.role)} title={roleName(u.role)} className="text-muted">
             <RoleIcon aria-hidden="true" className="size-[18px]" />
           </span>
-          {u.admitted ? (
-            <span className={`${chip} bg-ok-tint text-ok`}>Freigegeben</span>
-          ) : (
-            <button
-              type="button"
-              disabled={action.busy}
-              className={`${chip} bg-wait-tint text-wait ${chipAction}`}
-              aria-label={`Zugang freigeben: ${u.name}`}
-              title="Zugang freigeben"
-              onClick={() => action.run(() => updateUser(u, { admitted: true }), 'Zugang freigegeben.')}
-            >
-              Wartet
-            </button>
-          )}
+          {u.status === 'commissioned' && <span className={`${chip} bg-wait-tint text-wait`}>Vorbereitet</span>}
+          {u.status === 'disabled' && <span className={`${chip} bg-bad-tint text-bad`}>Gesperrt</span>}
         </div>
         <RowMenu
           u={u}
           onRole={(role) => setConfirm({ kind: 'role', role })}
-          onBlock={u.admitted && !self ? () => setConfirm({ kind: 'block' }) : undefined}
-          onDelete={() => setConfirm({ kind: 'delete' })}
+          onEnable={u.status === 'commissioned' ? () => setConfirm({ kind: 'enable' }) : undefined}
+          onBlock={u.status === 'active' && !self ? () => setConfirm({ kind: 'block' }) : undefined}
+          onUnblock={u.status === 'disabled' ? () => setConfirm({ kind: 'unblock' }) : undefined}
+          onDelete={
+            u.status === 'commissioned' || u.status === 'disabled' ? () => setConfirm({ kind: 'delete' }) : undefined
+          }
+          deleteHint={u.status === 'active' && !self}
         />
       </div>
       {!confirm && action.feedback && <div className="mt-2">{action.feedback}</div>}
@@ -164,6 +174,23 @@ function PersonRow({ u }: { u: User }) {
           Die Rolle ändert sich sofort. Die Administration kann Rollen jederzeit wieder ändern.
         </Confirm>
       )}
+      {confirm?.kind === 'enable' && (
+        <Confirm
+          title={`${u.name} freischalten?`}
+          confirmLabel="Freischalten"
+          busy={action.busy}
+          onCancel={close}
+          onConfirm={() =>
+            action.run(async () => {
+              await updateUser(u, { status: 'active' });
+              close();
+            }, 'Zugang freigeschaltet.')
+          }
+          error={action.feedback}
+        >
+          Die Person bekommt eine Einladung per E-Mail und kann sich danach anmelden.
+        </Confirm>
+      )}
       {confirm?.kind === 'block' && (
         <Confirm
           danger
@@ -173,48 +200,88 @@ function PersonRow({ u }: { u: User }) {
           onCancel={close}
           onConfirm={() =>
             action.run(async () => {
-              await updateUser(u, { admitted: false });
+              await updateUser(u, { status: 'disabled' });
               close();
             }, 'Zugang gesperrt.')
           }
           error={action.feedback}
         >
-          Die Person wird sofort abgemeldet und kann das Portal erst nach erneuter Freigabe nutzen. Beiträge und Stimmen
-          bleiben erhalten.
+          Die Person wird sofort abgemeldet und sieht danach nur noch den Hinweis, wie sie sich an die Administration
+          wenden kann. Beiträge und Stimmen bleiben erhalten.
         </Confirm>
       )}
-      {confirm?.kind === 'delete' && (
+      {confirm?.kind === 'unblock' && (
         <Confirm
-          danger
-          title={`${u.name} löschen?`}
-          confirmLabel="Löschen"
+          title={`Zugang von ${u.name} wieder freigeben?`}
+          confirmLabel="Wieder freigeben"
           busy={action.busy}
           onCancel={close}
           onConfirm={() =>
             action.run(async () => {
-              await api(`/admin/users/${u.id}`, json('DELETE'));
+              await updateUser(u, { status: 'active' });
               close();
-            }, 'Person gelöscht.')
+            }, 'Zugang wieder freigegeben.')
           }
           error={action.feedback}
         >
-          Das Konto wird dauerhaft entfernt. Das kann nicht rückgängig gemacht werden.
+          Die Person kann das Portal sofort wieder nutzen. Es wird keine E-Mail gesendet.
         </Confirm>
       )}
+      {confirm?.kind === 'delete' && <DeleteConfirm u={u} action={action} onCancel={close} />}
     </li>
+  );
+}
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+function DeleteConfirm({
+  u,
+  action,
+  onCancel,
+}: {
+  u: User;
+  action: ReturnType<typeof useAction>;
+  onCancel: () => void;
+}) {
+  const preview = useData<UserDeletionPreview>(`/admin/users/${u.id}/deletion`);
+  const p = preview.data;
+  return (
+    <Confirm
+      danger
+      title={`${u.name} löschen?`}
+      confirmLabel="Löschen"
+      busy={action.busy || !p}
+      onCancel={onCancel}
+      onConfirm={() =>
+        action.run(async () => {
+          await api(`/admin/users/${u.id}`, json('DELETE'));
+          onCancel();
+        }, 'Person gelöscht.')
+      }
+      error={action.feedback ?? (preview.error && <Failure error={preview.error} retry={() => preview.refetch()} />)}
+    >
+      {p
+        ? `${count(p.submissions, 'Beitrag', 'Beiträge')}, ${count(p.files, 'Datei', 'Dateien')} und ${count(p.ballots, 'eigene Stimme', 'eigene Stimmen')} werden gelöscht. Stimmen anderer für diese Person bleiben erhalten und erscheinen als „Gelöschte Person“.`
+        : 'Zähle, was gelöscht wird …'}
+    </Confirm>
   );
 }
 
 function RowMenu({
   u,
   onRole,
+  onEnable,
   onBlock,
+  onUnblock,
   onDelete,
+  deleteHint,
 }: {
   u: User;
   onRole: (r: Role) => void;
+  onEnable?: () => void;
   onBlock?: () => void;
-  onDelete: () => void;
+  onUnblock?: () => void;
+  onDelete?: () => void;
+  deleteHint?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [sub, setSub] = useState(false);
@@ -306,14 +373,27 @@ function RowMenu({
               ))}
             </div>
           )}
-          {onBlock && (
-            <button type="button" role="menuitem" className={menuItem} onClick={() => pick(onBlock)}>
-              Zugang sperren
+          {onEnable && (
+            <button type="button" role="menuitem" className={menuItem} onClick={() => pick(onEnable)}>
+              Freischalten
             </button>
           )}
-          <button type="button" role="menuitem" className={`${menuItem} text-bad`} onClick={() => pick(onDelete)}>
-            Löschen
-          </button>
+          {onBlock && (
+            <button type="button" role="menuitem" className={menuItem} onClick={() => pick(onBlock)}>
+              Sperren
+            </button>
+          )}
+          {onUnblock && (
+            <button type="button" role="menuitem" className={menuItem} onClick={() => pick(onUnblock)}>
+              Wieder freigeben
+            </button>
+          )}
+          {onDelete && (
+            <button type="button" role="menuitem" className={`${menuItem} text-bad`} onClick={() => pick(onDelete)}>
+              Löschen
+            </button>
+          )}
+          {deleteHint && <p className="px-3 py-2 text-xs text-muted">Zum Löschen erst sperren.</p>}
         </div>
       )}
     </div>

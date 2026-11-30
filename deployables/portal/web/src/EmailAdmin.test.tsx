@@ -9,12 +9,13 @@ const admin = {
     id: 'a',
     name: 'Admin',
     role: 'admin' as const,
-    admitted: true,
+    status: 'active' as const,
     cohort_member: true,
     category_ids: [],
     created_at: '2026-10-29T00:00:00Z',
   },
   consent_required: false,
+  contact_email: 'test@abizeitbetrug.de',
   csrf_token: 'x',
 };
 const status = {
