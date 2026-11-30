@@ -183,15 +183,15 @@ test("passkeys register, sign in, and stay inside the allowlist and identity rul
 
   const { pool, identityLockPool, env, config, close } = await openSchema("better_auth");
   const suffix = randomUUID().slice(0, 8);
-  const people = Object.fromEntries(["alice", "bob", "dora", "emil"].map((name) => [name, { id: randomUUID(), email: name + "-" + suffix + "@example.org" }]));
+  const people = Object.fromEntries(["alice", "bob", "dora", "emil", "fred"].map((name) => [name, { id: randomUUID(), email: name + "-" + suffix + "@example.org" }]));
   const captures = [];
   let server;
 
   try {
     for (const [name, person] of Object.entries(people)) {
       await pool.query(
-        `INSERT INTO users (id, subject, name, role, admitted, cohort_member, login_email, email_verified, login_enabled)
-         VALUES ($1, NULL, $2, 'student', true, true, $3, false, true)`,
+        `INSERT INTO users (id, subject, name, role, status, cohort_member, login_email, email_verified)
+         VALUES ($1, NULL, $2, 'student', 'active', true, $3, false)`,
         [person.id, "Synthetic " + name, person.email],
       );
     }
@@ -285,21 +285,34 @@ test("passkeys register, sign in, and stay inside the allowlist and identity rul
     }
     assert.equal((await pool.query("SELECT name FROM auth_passkeys WHERE user_id = $1", [alice.id])).rows[0].name, null);
 
-    // Disabled and non-admitted users are refused at passkey sign-in, and recover with the flags.
+    // A disabled user keeps the passkey and signs in with it (to reach the appeal screen), but cannot enrol a new
+    // one. A deleted user (login_enabled false) is refused at passkey sign-in. Reinstatement restores enrolment.
     const dora = people.dora;
     const doraKey = createAuthenticator(config.authOrigin, "localhost");
-    const doraEnrollment = await enroll(await login(dora), doraKey);
+    const doraJar = await login(dora);
+    const doraEnrollment = await enroll(doraJar, doraKey);
     assert.equal(doraEnrollment.verified.status, 204);
-    for (const change of ["login_enabled = false", "admitted = false"]) {
-      await pool.query("UPDATE users SET " + change + " WHERE id = $1", [dora.id]);
-      const refused = await signIn(doraKey);
-      assert.equal(refused.verified.status, 401, change);
-      assert.deepEqual(await refused.verified.json(), { error: "invalid_passkey" });
-      assert.deepEqual(refused.verified.headers.getSetCookie(), []);
-      await pool.query("UPDATE users SET login_enabled = true, admitted = true WHERE id = $1", [dora.id]);
-    }
-    const restored = await signIn(doraKey);
-    assert.equal(restored.verified.status, 204);
+    await pool.query("UPDATE users SET status = 'disabled' WHERE id = $1", [dora.id]);
+    const disabledSignIn = await signIn(doraKey);
+    assert.equal(disabledSignIn.verified.status, 204, "a disabled user signs in with an existing passkey");
+    const disabledJar = disabledSignIn.jar;
+    absorb(disabledJar, disabledSignIn.verified);
+    assert.equal(await sessionFor(disabledJar), dora.id);
+    const blockedEnrollment = await send("POST", "generate-register-options", { jar: disabledJar });
+    assert.equal(blockedEnrollment.status, 403, "a disabled user cannot enrol another passkey");
+    assert.deepEqual(await blockedEnrollment.json(), { error: "not_admitted" });
+    await pool.query("UPDATE users SET status = 'active' WHERE id = $1", [dora.id]);
+    assert.equal((await signIn(doraKey)).verified.status, 204);
+
+    const fred = people.fred;
+    const fredKey = createAuthenticator(config.authOrigin, "localhost");
+    assert.equal((await enroll(await login(fred), fredKey)).verified.status, 204);
+    await pool.query("UPDATE users SET status = 'disabled' WHERE id = $1", [fred.id]);
+    await pool.query("UPDATE users SET status = 'deleted', erased_at = now() WHERE id = $1", [fred.id]);
+    const refused = await signIn(fredKey);
+    assert.equal(refused.verified.status, 401, "a user without login access is refused");
+    assert.deepEqual(await refused.verified.json(), { error: "invalid_passkey" });
+    assert.deepEqual(refused.verified.headers.getSetCookie(), []);
 
     // A login email change revokes the passkeys.
     const emil = people.emil;
@@ -379,8 +392,8 @@ test("over HTTPS every cookie the service sets is __Host- prefixed, Secure, Path
   try {
     const person = { id: randomUUID(), email: "host-" + randomUUID().slice(0, 8) + "@example.org" };
     await real.pool.query(
-      `INSERT INTO users (id, subject, name, role, admitted, cohort_member, login_email, email_verified, login_enabled)
-       VALUES ($1, NULL, 'Synthetic host-cookie user', 'student', true, true, $2, false, true)`,
+      `INSERT INTO users (id, subject, name, role, status, cohort_member, login_email, email_verified)
+       VALUES ($1, NULL, 'Synthetic host-cookie user', 'student', 'active', true, $2, false)`,
       [person.id, person.email],
     );
     const captures = [];
@@ -434,8 +447,8 @@ test("over HTTPS every cookie the service sets is __Host- prefixed, Secure, Path
   try {
     const userId = randomUUID();
     await mock.pool.query(
-      `INSERT INTO users (id, subject, name, role, admitted, cohort_member, login_email, email_verified, login_enabled)
-       VALUES ($1, NULL, 'Synthetic mock user', 'student', true, true, NULL, false, true)`,
+      `INSERT INTO users (id, subject, name, role, status, cohort_member, login_email, email_verified)
+       VALUES ($1, NULL, 'Synthetic mock user', 'student', 'active', true, NULL, false)`,
       [userId],
     );
     const runtime = await createAuth({ mode: "mock", pool: mock.pool, env: mock.env, extraPlugins: [testUtils()] });

@@ -89,8 +89,8 @@ for (const authURL of ["http://localhost:3000", "https://localhost"]) test("Goog
   try {
     for (const [name, person] of Object.entries(people)) {
       await pool.query(
-        `INSERT INTO users (id, subject, name, role, admitted, cohort_member, login_email, email_verified, login_enabled)
-         VALUES ($1, NULL, $2, 'student', true, true, $3, false, true)`,
+        `INSERT INTO users (id, subject, name, role, status, cohort_member, login_email, email_verified)
+         VALUES ($1, NULL, $2, 'student', 'active', true, $3, false)`,
         [person.id, "Synthetic " + name, person.email],
       );
     }
@@ -189,14 +189,25 @@ for (const authURL of ["http://localhost:3000", "https://localhost"]) test("Goog
     // A link started before revocation cannot finish afterwards.
     const carl = await login(people.carl);
     const started = await post("link-social", carl);
-    await pool.query("UPDATE users SET login_enabled = false WHERE id = $1", [people.carl.id]);
+    await pool.query("UPDATE users SET status = 'disabled' WHERE id = $1", [people.carl.id]);
     assert.equal(await viaGoogle(started, carl, { sub: "google-carl", email: people.carl.email, email_verified: true }), "/einstellungen?google=failed");
     assert.equal((await googleRows(people.carl.id)).length, 0);
 
-    // A disabled or unadmitted holder of a binding gets no session.
-    await pool.query("UPDATE users SET admitted = false WHERE id = $1", [people.alice.id]);
-    assert.equal((await signInWithGoogle(aliceGoogle)).location, LOGIN_FAILED);
-    await pool.query("UPDATE users SET admitted = true WHERE id = $1", [people.alice.id]);
+    // A disabled user can sign in again (appeal screen) but cannot bind a new Google account.
+    const carlDisabled = await login(people.carl);
+    assert.equal(await sessionFor(carlDisabled), people.carl.id, "a disabled user gets a session");
+    const refusedLink = await post("link-social", carlDisabled);
+    assert.equal(refusedLink.status, 403);
+    assert.deepEqual(await refusedLink.json(), { error: "not_admitted" });
+    assert.equal((await googleRows(people.carl.id)).length, 0);
+    await pool.query("UPDATE users SET status = 'active' WHERE id = $1", [people.carl.id]);
+
+    // A disabled holder of an existing binding still signs in; a binding is not lost by disabling.
+    await pool.query("UPDATE users SET status = 'disabled' WHERE id = $1", [people.alice.id]);
+    const disabledViaGoogle = await signInWithGoogle(aliceGoogle);
+    assert.equal(disabledViaGoogle.location, "/");
+    assert.equal(await sessionFor(disabledViaGoogle.jar), people.alice.id);
+    await pool.query("UPDATE users SET status = 'active' WHERE id = $1", [people.alice.id]);
 
     // Unlink needs a fresh session and only touches the caller's own Google bindings.
     const fresh = await login(people.alice);

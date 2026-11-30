@@ -46,6 +46,12 @@ export function createAuthHTTPServer({
     });
   });
 
+  // Sign-in works for disabled users (login_enabled), but new credentials may only be enrolled by admitted users.
+  async function mayEnrol(userId) {
+    const result = await pool.query("SELECT 1 FROM users WHERE id = $1 AND admitted = true AND login_enabled = true", [userId]);
+    return result.rowCount === 1;
+  }
+
   async function route(req, res) {
     const method = req.method || "GET";
     const url = new URL(req.url || "/", origin);
@@ -299,6 +305,7 @@ export function createAuthHTTPServer({
         ? await runtime.auth.api.getSession({ headers: new Headers({ cookie: req.headers.cookie }) })
         : null;
       if (!sessionData?.session || !(await runtime.hasSessionAccess(sessionData.user.id))) return sessionFailure(res, 401);
+      if (!(await mayEnrol(sessionData.user.id))) return sendJSON(res, 403, { error: "not_admitted" });
       if (Date.now() - new Date(sessionData.session.createdAt).getTime() >= FRESH_SESSION_MS) return sessionFailure(res, 403);
       const response = await googleCall(runtime, "POST", name, req, {
         provider: "google",
@@ -366,6 +373,10 @@ export function createAuthHTTPServer({
 
   async function passkeyRoute(name, req, res, runtime) {
     const cookies = (response) => response.headers.getSetCookie?.() || [];
+    if ((name === "generate-register-options" || name === "verify-registration") && req.headers.cookie) {
+      const sessionData = await runtime.auth.api.getSession({ headers: new Headers({ cookie: req.headers.cookie }) });
+      if (sessionData?.user && !(await mayEnrol(sessionData.user.id))) return sendJSON(res, 403, { error: "not_admitted" });
+    }
     if (name === "generate-register-options" || name === "generate-authenticate-options") {
       const registering = name === "generate-register-options";
       const response = await passkeyCall(runtime, "GET", name, req, { cookie: registering });
