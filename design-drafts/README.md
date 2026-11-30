@@ -52,9 +52,8 @@ Open `index.html` directly in a browser.
   for rows that open something, red and on its own for deleting.
 - **Headers** of sheets are ✕ and the title, nothing else. A page may have one line under its title, the
   same as the card it came from (a ticket page shows the ticket card's line).
-- **Surfaces.** Grey is always the background, groups are always white (pages, sheets, the bar's
-  list, sign-in). A deck card is the one white object; inside it nothing gets a second fill, rows sit on
-  it with hairlines. Fields and tiles are white on grey and light grey inside a white group.
+- **Surfaces.** Everything that floats is white: deck cards, sheets, alerts, the bar's list, menus,
+  the sign-in card. Groups on a white surface are light grey; on the grey page they are white.
 - **The ticket page** shows the card's own line under the title, the timeline filling the screen, and
   at the bottom what the card's footer offers: ✕ Ändern / ✓ Passt, the hand-in bar, or (when it is
   not your turn) the comment field.

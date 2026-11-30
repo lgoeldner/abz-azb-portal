@@ -1517,23 +1517,10 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .hero-btns { display: inline-flex; gap: 8px; flex-shrink: 0; }
 .pstack.fill > .q-foot { flex-shrink: 0; }
 
-/* ───────── One surface rule (iOS grouped style) ─────────
-   Grey is always the background, groups are always white: pages, sheets, alerts' sheets, the bar's list,
-   sign-in. A deck card is the one white object on the page; inside it nothing gets a second fill, its
-   rows sit on the card with hairlines between them. Fields and tiles are white on grey and light grey
-   inside a white group. */
-.edit-card { background: var(--bg); }
-.edit-card .grp, .edit-card .f-seg .seg-thumb { background: var(--surface); }
-.edit-card .f-seg { background: var(--fill); }
-.edit-card .tk-input, .edit-card .tk-bar-field, .edit-card .f-search { background: var(--surface); }
-.edit-card .q-count { background: var(--surface); }
-.edit-card.alert-card { background: var(--surface); }
-.panel { background: var(--bg); }
-.group { background: var(--surface); }
-/* Deck cards: no box inside the card */
-.ring-card .grp, .stack-card .grp { background: transparent; border-radius: 0; }
-.ring-card .tl-box, .stack-card .tl-box { --box: var(--surface); }
-.tl-file { background: var(--fill-soft); }
-.edit-card .grp .tl-file, .pstack .tl-file { background: var(--fill-soft); }
-/* Inside a white group, a nested tile or field is light grey */
+/* ───────── Surfaces ─────────
+   Everything that floats is white: cards, sheets, alerts, the bar's list, menus, the sign-in card.
+   Groups on a white surface are light grey; on the grey page they are white. */
+.tl-file { background: var(--surface); }
+.pstack .tl-file { background: var(--fill-soft); }
 .grp .f-pill, .grp .num-in { background: var(--fill); }
+.pstack .grp .f-pill { background: var(--fill); }

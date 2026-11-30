@@ -1,10 +1,9 @@
 /* Sign-in, confirmation, consent and "waiting for approval": one centred card, no bars.
    Shares ios.css (tokens, groups, buttons). */
 .auth { min-height: 100svh; padding: calc(24px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); display: grid; place-items: center; }
-.auth-card { width: min(440px, 100%); padding: 0; display: flex; flex-direction: column; gap: 18px; } /* no card: grey page, white groups */
-.auth-card .grp { background: var(--surface); }
+.auth-card { width: min(440px, 100%); padding: 28px var(--card-pad) var(--card-pad); border-radius: var(--card-r); background: var(--surface); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 18px 50px -20px rgba(0, 0, 0, 0.18); display: flex; flex-direction: column; gap: 18px; }
 .auth-card.wide { width: min(560px, 100%); }
-.auth-card .brand { position: static; transform: none; padding: 0 var(--text-inset); margin-bottom: 8px; }
+.auth-card .brand { position: static; transform: none; padding: 0 var(--text-inset); }
 .auth-head { padding: 0 var(--text-inset); }
 .auth-title { margin: 0; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.026em; }
 .auth-sub { margin: 6px 0 0; font-size: 17px; line-height: 23px; color: var(--label-2); letter-spacing: -0.02em; }
@@ -12,7 +11,7 @@
 .auth-acts { display: flex; flex-direction: column; gap: 10px; }
 .auth-or { display: flex; align-items: center; gap: 12px; padding: 0 var(--text-inset); font-size: 13px; color: var(--label-2); }
 .auth-or::before, .auth-or::after { content: ""; flex: 1; height: 0.5px; background: var(--sep); }
-.auth-msg { margin: 0; padding: 12px var(--text-inset); border-radius: var(--inner-r); background: var(--surface); font-size: 15px; line-height: 20px; color: var(--label); }
+.auth-msg { margin: 0; padding: 12px var(--text-inset); border-radius: var(--inner-r); background: var(--fill-soft); font-size: 15px; line-height: 20px; color: var(--label); }
 .auth-msg.err { background: rgba(255, 56, 60, 0.1); color: #D70015; }
 .auth-msg:empty { display: none; }
 .auth-small { margin: 0; padding: 0 var(--text-inset); font-size: 13px; line-height: 18px; color: var(--label-2); }
