@@ -28,3 +28,5 @@ users:
     display_slug: kim_gast
   - name: "Pat (Freigabe ausstehend)"
     display_slug: pat_ausstehend
+  - name: "Dana Gesperrt"
+    display_slug: dana_gesperrt

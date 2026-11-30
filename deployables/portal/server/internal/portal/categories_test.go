@@ -415,7 +415,7 @@ func TestMigration004TurnsPollsIntoCategoriesKeepingBallots(t *testing.T) {
 
 	app := appForPool(t, pool, issuer)
 	admin := "50000000-0000-4000-8000-0000000000ad"
-	if _, err := pool.Exec(ctx, "INSERT INTO users(id,subject,name,role,admitted,cohort_member) VALUES($1,'adm','Adm','admin',true,true)", admin); err != nil {
+	if _, err := pool.Exec(ctx, "INSERT INTO users(id,subject,name,role,status,cohort_member) VALUES($1,'adm','Adm','admin','active',true)", admin); err != nil {
 		t.Fatal(err)
 	}
 	// The poll keeps its id and definition; the old repeatable category is open and unchanged.

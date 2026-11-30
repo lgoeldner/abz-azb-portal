@@ -285,7 +285,7 @@ count(*) FILTER (WHERE status='failed') FROM mail_messages`).Scan(&pending, &fai
 
 func (a *App) requireMailAdmin(r *http.Request) error {
 	u := current(r)
-	if !u.Admitted || u.Role != "admin" {
+	if !u.Active() || u.Role != "admin" {
 		return forbidden()
 	}
 	return nil
@@ -595,7 +595,7 @@ func (a *App) internalEmailLogin(w http.ResponseWriter, r *http.Request) error {
 	}
 	var name, email string
 	err := a.DB.QueryRow(r.Context(), `SELECT name,login_email FROM users
-WHERE id=$1 AND admitted=true AND login_enabled=true`, in.UserID).Scan(&name, &email)
+WHERE id=$1 AND login_enabled=true`, in.UserID).Scan(&name, &email)
 	if err == nil && strings.EqualFold(strings.TrimSpace(email), strings.TrimSpace(in.Email)) {
 		if sendErr := a.Mail.sendLogin(r.Context(), in.UserID, name, email, in.URL); sendErr != nil {
 			slog.Warn("login email delivery failed", "user_id", in.UserID, "failure_code", mailFailureCode(sendErr))
@@ -693,7 +693,7 @@ func berlinClock() string {
 // ponytail: sent as kind "login": same eligibility check and login-reserve budget, no new kind/migration; split if invites need their own quota line.
 func (m *MailService) sendInvite(ctx context.Context, userID string) error {
 	var name, email string
-	if err := m.db.QueryRow(ctx, `SELECT name,login_email FROM users WHERE id=$1 AND admitted=true AND login_enabled=true AND login_email IS NOT NULL`, userID).Scan(&name, &email); err != nil {
+	if err := m.db.QueryRow(ctx, `SELECT name,login_email FROM users WHERE id=$1 AND status='active' AND login_email IS NOT NULL`, userID).Scan(&name, &email); err != nil {
 		return err
 	}
 	portalURL := strings.TrimRight(m.config.PublicURL, "/") + "/"
@@ -780,7 +780,7 @@ func (m *MailService) reserve(ctx context.Context, req mailSendRequest) (string,
 	}
 	if req.Kind == "login" {
 		var eligible bool
-		if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE id=$1 AND admitted=true AND login_enabled=true
+		if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE id=$1 AND login_enabled=true
 AND login_email IS NOT NULL AND lower(login_email)=lower($2))`, req.UserID, strings.TrimSpace(req.Recipient)).Scan(&eligible); err != nil {
 			return "", "", "", err
 		}

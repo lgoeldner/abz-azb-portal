@@ -174,7 +174,7 @@ func TestExternalOIDCTrustAndEnrollment(t *testing.T) {
 				t.Fatal(err)
 			}
 			pending := scenario == "unknown"
-			if me.User.Role != "student" || me.User.Admitted == pending || me.CSRF == "" {
+			if me.User.Role != "student" || (me.User.Status == "active") == pending || me.CSRF == "" {
 				t.Fatalf("unexpected local permissions: %+v", me.User)
 			}
 			if !pending && me.User.ID != MiaID {
@@ -253,7 +253,7 @@ func TestSeedMigratesOnlyLegacyFixtureSubjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Keep role/admission/content local while rebinding only recognized old mocks.
-	if _, err := pool.Exec(ctx, "UPDATE users SET subject='mock:legacy',role='manager',admitted=false,name='Edited locally' WHERE id=$1", MiaID); err != nil {
+	if _, err := pool.Exec(ctx, "UPDATE users SET subject='mock:legacy',role='manager',status='disabled',name='Edited locally' WHERE id=$1", MiaID); err != nil {
 		t.Fatal(err)
 	}
 	realSubject := "https://real.example/tenant\x1f" + LeonID

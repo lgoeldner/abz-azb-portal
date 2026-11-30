@@ -28,7 +28,7 @@ func TestHiddenPollCanReopenWithoutChangingCandidatesBallotsOrTimeline(t *testin
 	if _, err := pool.Exec(context.Background(), "UPDATE users SET cohort_member=false WHERE id=$1", LeonID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(context.Background(), "INSERT INTO users(id,subject,name,role,admitted,cohort_member) VALUES($1,'new-poll-member','New member','student',true,true)", newMember); err != nil {
+	if _, err := pool.Exec(context.Background(), "INSERT INTO users(id,subject,name,role,status,cohort_member) VALUES($1,'new-poll-member','New member','student','active',true)", newMember); err != nil {
 		t.Fatal(err)
 	}
 
@@ -124,7 +124,7 @@ func TestHiddenPollCanReopenWithoutChangingCandidatesBallotsOrTimeline(t *testin
 	if _, err := pool.Exec(context.Background(), "UPDATE users SET cohort_member=false WHERE id=$1", newMember); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(context.Background(), "INSERT INTO users(id,subject,name,role,admitted,cohort_member) VALUES($1,'hidden-poll-member','Hidden member','student',true,true)", hiddenMember); err != nil {
+	if _, err := pool.Exec(context.Background(), "INSERT INTO users(id,subject,name,role,status,cohort_member) VALUES($1,'hidden-poll-member','Hidden member','student','active',true)", hiddenMember); err != nil {
 		t.Fatal(err)
 	}
 	studentVote := authenticatedRequest(t, app, pool, MiaID, http.MethodPut, "/api/v1/categories/"+poll.ID+"/ballot", fmt.Sprintf(`{"option_id":%q}`, firstOptions[0].ID))

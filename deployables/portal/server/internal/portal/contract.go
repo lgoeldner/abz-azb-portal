@@ -43,7 +43,7 @@ type SubmissionEdit struct {
 type UserEdit struct {
 	Name         string   `json:"name"`
 	Role         string   `json:"role" enum:"student,manager,admin"`
-	Admitted     bool     `json:"admitted"`
+	Status       string   `json:"status" enum:"commissioned,active,disabled" description:"Target lifecycle state. Allowed changes: commissioned to active (sends the invite), active to disabled, disabled to active; anything else is 409 invalid_transition."`
 	CohortMember bool     `json:"cohort_member"`
 	CategoryIDs  []string `json:"category_ids"`
 }
@@ -129,6 +129,15 @@ type Me struct {
 	ConsentRequired bool `json:"consent_required"`
 	// ProjectManagement mirrors the global PROJECT_MANAGEMENT flag; when false the ticket, Bereich and document routes answer 404.
 	ProjectManagement bool `json:"project_management,omitempty"`
+	// ContactEmail is the appeal address shown to disabled users: info@ in production (ENV_LABEL prod), test@ everywhere else.
+	ContactEmail string `json:"contact_email"`
+}
+
+// UserDeletionPreview counts what the web delete of a user removes; it carries no names.
+type UserDeletionPreview struct {
+	Submissions int `json:"submissions" minimum:"0" description:"The person's own contributions, including their revisions, attachments and corrections."`
+	Files       int `json:"files" minimum:"0" description:"Stored upload files removed with those contributions: one original and one preview per attachment."`
+	Ballots     int `json:"ballots" minimum:"0" description:"The person's own current ballot rows. Other people's votes for them stay."`
 }
 
 type Consent struct {

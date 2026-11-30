@@ -189,10 +189,10 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) error {
 
 		uid = ID()
 		role := "student"
-		admitted := false
+		status := "commissioned"
 		if a.Config.AuthMode == "oidc" && idToken.Subject == a.Config.BootstrapSubject && a.Config.BootstrapSubject != "" {
 			role = "admin"
-			admitted = true
+			status = "active"
 		}
 		name := strings.TrimSpace(claims.Name)
 		if name == "" {
@@ -201,7 +201,7 @@ func (a *App) callback(w http.ResponseWriter, r *http.Request) error {
 		if runes := []rune(name); len(runes) > 100 {
 			name = string(runes[:100])
 		}
-		_, e = tx.Exec(ctx, "INSERT INTO users(id,subject,name,role,admitted) VALUES($1,$2,$3,$4,$5) ON CONFLICT(subject) DO NOTHING", uid, subject, name, role, admitted)
+		_, e = tx.Exec(ctx, "INSERT INTO users(id,subject,name,role,status) VALUES($1,$2,$3,$4,$5) ON CONFLICT(subject) DO NOTHING", uid, subject, name, role, status)
 		if e != nil {
 			return e
 		}

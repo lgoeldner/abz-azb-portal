@@ -14,7 +14,7 @@ func (a *App) users(w http.ResponseWriter, r *http.Request) error {
 	if current(r).Role != "admin" {
 		return forbidden()
 	}
-	rows, e := a.DB.Query(r.Context(), "SELECT "+userCols+" FROM users WHERE erased_at IS NULL ORDER BY name,id")
+	rows, e := a.DB.Query(r.Context(), "SELECT "+userCols+" FROM users WHERE status<>'deleted' ORDER BY name,id")
 	if e != nil {
 		return e
 	}
@@ -33,77 +33,6 @@ func (a *App) users(w http.ResponseWriter, r *http.Request) error {
 	jsonOut(w, 200, out)
 	return nil
 }
-func (a *App) deleteUser(w http.ResponseWriter, r *http.Request) error {
-	actor := current(r)
-	if actor.Role != "admin" {
-		return forbidden()
-	}
-	id := r.PathValue("id")
-	if !validID(id) {
-		return missing()
-	}
-	if id == actor.ID {
-		return fail(409, "self_delete", "Du kannst dich nicht selbst löschen.")
-	}
-	tx, e := a.DB.Begin(r.Context())
-	if e != nil {
-		return e
-	}
-	defer tx.Rollback(r.Context())
-	if _, e = tx.Exec(r.Context(), "SELECT pg_advisory_xact_lock(74120984)"); e != nil {
-		return e
-	}
-	target, e := scanUser(tx.QueryRow(r.Context(), "SELECT "+userCols+" FROM users WHERE id=$1 FOR UPDATE", id))
-	if e != nil {
-		return e
-	}
-	if target.Role == "admin" && target.Admitted {
-		var count int
-		if e = tx.QueryRow(r.Context(), "SELECT count(*) FROM users WHERE role='admin' AND admitted").Scan(&count); e != nil {
-			return e
-		}
-		if count <= 1 {
-			return fail(409, "last_admin", "Die letzte zugelassene Administration kann nicht entfernt werden.")
-		}
-	}
-	var used bool
-	if e = tx.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM submissions WHERE author_id=$1)
- OR EXISTS(SELECT 1 FROM revisions WHERE actor_id=$1)
- OR EXISTS(SELECT 1 FROM corrections WHERE author_id=$1)
- OR EXISTS(SELECT 1 FROM ballots WHERE user_id=$1)
- OR EXISTS(SELECT 1 FROM ballot_audit WHERE user_id=$1)
- OR EXISTS(SELECT 1 FROM audit_events WHERE actor_id=$1)
- OR EXISTS(SELECT 1 FROM poll_options WHERE user_id=$1)
- OR EXISTS(SELECT 1 FROM tickets WHERE created_by=$1)
- OR EXISTS(SELECT 1 FROM ticket_assignees WHERE user_id=$1)
- OR EXISTS(SELECT 1 FROM ticket_former_assignees WHERE user_id=$1)
- OR EXISTS(SELECT 1 FROM documents WHERE created_by=$1 OR updated_by=$1)
- OR EXISTS(SELECT 1 FROM ticket_events WHERE actor_id=$1)
- OR EXISTS(SELECT 1 FROM ticket_reviews WHERE user_id=$1)`, id).Scan(&used); e != nil {
-		return e
-	}
-	if used {
-		return fail(409, "has_content", "Die Person hat bereits Beiträge, Stimmen oder Aktivitäten und kann nicht gelöscht werden. Zugang stattdessen sperren.")
-	}
-	if _, e = tx.Exec(r.Context(), "DELETE FROM sessions WHERE user_id=$1", id); e != nil {
-		return e
-	}
-	// Default-reviewer grants are configuration, not history: they are removed instead of blocking deletion.
-	if _, e = tx.Exec(r.Context(), "DELETE FROM area_reviewers WHERE user_id=$1", id); e != nil {
-		return e
-	}
-	if _, e = tx.Exec(r.Context(), "DELETE FROM users WHERE id=$1", id); e != nil {
-		return e
-	}
-	if e = audit(r.Context(), tx, actor, "user.deleted", id); e != nil {
-		return e
-	}
-	if e = tx.Commit(r.Context()); e != nil {
-		return e
-	}
-	w.WriteHeader(204)
-	return nil
-}
 func (a *App) editUser(w http.ResponseWriter, r *http.Request) error {
 	actor := current(r)
 	if actor.Role != "admin" {
@@ -112,7 +41,7 @@ func (a *App) editUser(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
 		Name         string   `json:"name"`
 		Role         string   `json:"role"`
-		Admitted     bool     `json:"admitted"`
+		Status       string   `json:"status"`
 		CohortMember bool     `json:"cohort_member"`
 		CategoryIDs  []string `json:"category_ids"`
 	}
@@ -125,6 +54,9 @@ func (a *App) editUser(w http.ResponseWriter, r *http.Request) error {
 	}
 	if in.Role != "student" && in.Role != "manager" && in.Role != "admin" {
 		return bad("Ungültige Rolle.")
+	}
+	if in.Status != "commissioned" && in.Status != "active" && in.Status != "disabled" {
+		return bad("Ungültiger Status.")
 	}
 	id := r.PathValue("id")
 	if !validID(id) {
@@ -155,9 +87,12 @@ func (a *App) editUser(w http.ResponseWriter, r *http.Request) error {
 	if e != nil {
 		return e
 	}
-	if original.Role == "admin" && original.Admitted && (in.Role != "admin" || !in.Admitted) {
+	if original.Status == "deleted" {
+		return missing()
+	}
+	if original.Role == "admin" && original.Active() && (in.Role != "admin" || in.Status != "active") {
 		var count int
-		if e = tx.QueryRow(r.Context(), "SELECT count(*) FROM users WHERE role='admin' AND admitted").Scan(&count); e != nil {
+		if e = tx.QueryRow(r.Context(), "SELECT count(*) FROM users WHERE role='admin' AND status='active'").Scan(&count); e != nil {
 			return e
 		}
 		if count <= 1 {
@@ -173,14 +108,9 @@ func (a *App) editUser(w http.ResponseWriter, r *http.Request) error {
 			return bad("Unbekannte Kategoriezuweisung.")
 		}
 	}
-	u, e := scanUser(tx.QueryRow(r.Context(), "UPDATE users SET name=$2,role=$3,admitted=$4,cohort_member=$5,category_ids=$6::uuid[] WHERE id=$1 RETURNING "+userCols, id, in.Name, in.Role, in.Admitted, in.CohortMember, in.CategoryIDs))
+	u, e := scanUser(tx.QueryRow(r.Context(), "UPDATE users SET name=$2,role=$3,status=$4,cohort_member=$5,category_ids=$6::uuid[] WHERE id=$1 RETURNING "+userCols, id, in.Name, in.Role, in.Status, in.CohortMember, in.CategoryIDs))
 	if e != nil {
-		return e
-	}
-	if !in.Admitted {
-		if _, e = tx.Exec(r.Context(), "DELETE FROM sessions WHERE user_id=$1", id); e != nil {
-			return e
-		}
+		return invalidTransition(e)
 	}
 	if e = audit(r.Context(), tx, actor, "user.updated", id); e != nil {
 		return e
@@ -188,8 +118,8 @@ func (a *App) editUser(w http.ResponseWriter, r *http.Request) error {
 	if e = tx.Commit(r.Context()); e != nil {
 		return e
 	}
-	// Invite on gaining access (not on role changes).
-	if a.Mail != nil && in.Admitted && !original.Admitted {
+	// Invite on first activation only: not on role changes and not when a disabled user is released again.
+	if a.Mail != nil && original.Status == "commissioned" && in.Status == "active" {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 15*time.Second)
 		defer cancel()
 		if err := a.Mail.sendInvite(ctx, id); err != nil {

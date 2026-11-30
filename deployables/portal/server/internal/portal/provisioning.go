@@ -18,9 +18,9 @@ import (
 )
 
 type provisionRecord struct {
-	ID, Email, Name                      string
-	Role                                 *string
-	Admitted, CohortMember, LoginEnabled *bool
+	ID, Email, Name string
+	Role, Status    *string
+	CohortMember    *bool
 }
 
 func normalizedEmail(value string) (string, error) {
@@ -43,7 +43,7 @@ func parseRoster(reader io.Reader, allowElevated bool) ([]provisionRecord, error
 		return nil, errors.New("CSV header required")
 	}
 	fields := map[string]int{}
-	allowed := map[string]bool{"id": true, "email": true, "name": true, "role": true, "admitted": true, "cohort_member": true, "login_enabled": true}
+	allowed := map[string]bool{"id": true, "email": true, "name": true, "role": true, "status": true, "cohort_member": true}
 	for i, key := range header {
 		key = strings.TrimSpace(key)
 		if !allowed[key] {
@@ -102,14 +102,18 @@ func parseRoster(reader io.Reader, allowElevated bool) ([]provisionRecord, error
 			}
 			row.Role = &role
 		}
-		for key, dst := range map[string]**bool{"admitted": &row.Admitted, "cohort_member": &row.CohortMember, "login_enabled": &row.LoginEnabled} {
-			if value := get(key); value != "" {
-				if value != "true" && value != "false" {
-					return nil, errors.New("CSV flags must be true or false")
-				}
-				b := value == "true"
-				*dst = &b
+		if status := get("status"); status != "" {
+			if status != "commissioned" && status != "active" && status != "disabled" {
+				return nil, errors.New("invalid status in CSV (commissioned, active or disabled)")
 			}
+			row.Status = &status
+		}
+		if value := get("cohort_member"); value != "" {
+			if value != "true" && value != "false" {
+				return nil, errors.New("CSV flags must be true or false")
+			}
+			b := value == "true"
+			row.CohortMember = &b
 		}
 		rows = append(rows, row)
 	}
@@ -126,7 +130,7 @@ func importRoster(ctx context.Context, tx pgx.Tx, rows []provisionRecord) ([]str
 			id = row.ID
 		}
 		var uid string
-		if err := tx.QueryRow(ctx, "SELECT portal_provision_user($1::uuid,$2,$3,$4,$5,$6,$7)::text", id, row.Email, row.Name, row.Role, row.Admitted, row.CohortMember, row.LoginEnabled).Scan(&uid); err != nil {
+		if err := tx.QueryRow(ctx, "SELECT portal_provision_user($1::uuid,$2,$3,$4,$5,$6)::text", id, row.Email, row.Name, row.Role, row.Status, row.CohortMember).Scan(&uid); err != nil {
 			return nil, errors.New("user import rejected; no changes committed (check identity conflicts and administrator safeguards)")
 		}
 		ids = append(ids, uid)
@@ -181,11 +185,12 @@ func RunUserCommand(ctx context.Context, pool *pgxpool.Pool, mailer *MailService
 		return errors.New("cannot lock user transaction")
 	}
 	ids := []string{id}
+	// Users who were already active or disabled never get an invite: only commissioned and new users do.
 	hadAccess := map[string]bool{}
 	switch args[0] {
 	case "import":
 		var rs pgx.Rows
-		if rs, err = tx.Query(ctx, "SELECT id::text FROM users WHERE admitted AND login_enabled"); err == nil {
+		if rs, err = tx.Query(ctx, "SELECT id::text FROM users WHERE login_enabled"); err == nil {
 			for rs.Next() {
 				var uid string
 				if err = rs.Scan(&uid); err != nil {
@@ -244,7 +249,7 @@ func RunUserCommand(ctx context.Context, pool *pgxpool.Pool, mailer *MailService
 			if hadAccess[uid] {
 				continue
 			}
-			// sendInvite skips users that are not admitted with login enabled.
+			// sendInvite skips users that are not active.
 			if err := mailer.sendInvite(ctx, uid); err == nil {
 				invited++
 			} else if !errors.Is(err, pgx.ErrNoRows) {

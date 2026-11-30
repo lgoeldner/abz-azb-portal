@@ -28,7 +28,7 @@ func newDocFixture(t *testing.T) *docFixture {
 func (f *docFixture) user(role string, admitted bool) string {
 	f.t.Helper()
 	id := ID()
-	if _, err := f.pool.Exec(context.Background(), "INSERT INTO users(id,subject,name,role,admitted,cohort_member) VALUES($1,$2,$3,$4,$5,true)", id, "doc-test-"+id, "Doc "+id[:8], role, admitted); err != nil {
+	if _, err := f.pool.Exec(context.Background(), "INSERT INTO users(id,subject,name,role,status,cohort_member) VALUES($1,$2,$3,$4,CASE WHEN $5::boolean THEN 'active' ELSE 'commissioned' END,true)", id, "doc-test-"+id, "Doc "+id[:8], role, admitted); err != nil {
 		f.t.Fatal(err)
 	}
 	return id
@@ -317,7 +317,7 @@ func TestErasureDropsDocumentViewsAndKeepsDocuments(t *testing.T) {
 		t.Fatalf("erasure touched another user's views: %d", n)
 	}
 	got := f.get(stayer, written.ID)
-	if got.Title != written.Title || got.Body != written.Body || got.CreatedBy.ID != leaver || got.CreatedBy.Name != erasedName {
+	if got.Title != written.Title || got.Body != written.Body || got.CreatedBy.ID != leaver || !strings.HasPrefix(got.CreatedBy.Name, erasedName+" #") {
 		t.Fatalf("document did not survive as a tombstoned team record: %+v", got)
 	}
 	if n := count("SELECT count(*) FROM documents WHERE id=ANY($1)", []string{written.ID, other.ID}); n != 2 {
@@ -325,13 +325,21 @@ func TestErasureDropsDocumentViewsAndKeepsDocuments(t *testing.T) {
 	}
 }
 
-func TestUserWhoWroteOrEditedADocumentCannotBeHardDeleted(t *testing.T) {
+func TestDeletingAUserKeepsDocumentsTheyWroteOrEdited(t *testing.T) {
 	f := newDocFixture(t)
-	author, editor, bystander := f.user("manager", true), f.user("manager", true), f.user("manager", true)
+	author, editor := f.user("manager", true), f.user("manager", true)
 	d := f.create(author, nil)
 	f.edit(editor, d, map[string]any{"body": "x"}, 200)
+	// Only disabled or commissioned users can be deleted.
 	for _, id := range []string{author, editor} {
 		f.expect(AdminID, http.MethodDelete, "/api/v1/admin/users/"+id, nil, 409)
+		if _, err := f.pool.Exec(context.Background(), "UPDATE users SET status='disabled' WHERE id=$1", id); err != nil {
+			t.Fatal(err)
+		}
+		f.expect(AdminID, http.MethodDelete, "/api/v1/admin/users/"+id, nil, 204)
 	}
-	f.expect(AdminID, http.MethodDelete, "/api/v1/admin/users/"+bystander, nil, 204)
+	got := f.get(AdminID, d.ID)
+	if got.Body != "x" || !strings.HasPrefix(got.CreatedBy.Name, erasedName+" #") || !strings.HasPrefix(got.UpdatedBy.Name, erasedName+" #") {
+		t.Fatalf("document did not survive under tombstone names: %+v", got)
+	}
 }

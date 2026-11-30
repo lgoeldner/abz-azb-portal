@@ -363,7 +363,7 @@ func (a *App) ballotAudit(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 func (a *App) roster(w http.ResponseWriter, r *http.Request) error {
-	rows, e := a.DB.Query(r.Context(), "SELECT id::text,name FROM users WHERE admitted AND cohort_member ORDER BY name,id")
+	rows, e := a.DB.Query(r.Context(), "SELECT id::text,name FROM users WHERE cohort_member AND status IN ('commissioned','active','disabled') ORDER BY name,id")
 	if e != nil {
 		return e
 	}

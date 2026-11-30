@@ -19,8 +19,9 @@ JSON API under `/api/v1`. Errors `{ "error": { "code": "...", "message": "..." }
 Types (snake_case JSON):
 
 ```
-User { id, name, role: 'student'|'manager'|'admin', admitted: boolean, cohort_member: boolean, category_ids: string[], created_at: string }
-Me { user: User, csrf_token: string }
+User { id, name, role: 'student'|'manager'|'admin', status: 'commissioned'|'active'|'disabled'|'deleted', cohort_member: boolean, category_ids: string[], created_at: string }
+Me { user: User, csrf_token: string, consent_required: boolean, project_management?: boolean, contact_email: string }
+UserDeletionPreview { submissions: number, files: number, ballots: number }
 Category { id, name, description, kind: 'idea'|'quote'|'memory'|'photo'|'steckbrief'|'person'|'proposal'|'words', template: ''|'standard', repeatable: boolean, ongoing: boolean, closes_at: string|null, status: 'draft'|'open'|'closed', allow_self_vote: boolean, all_people: boolean, max_choices: number, options: PollOption[], my_option_ids: string[], my_words: string[], my_option_id: string|null, version: number, created_at, opened_at: string|null, ballot_count: number|null, participation: {voted: number, eligible: number}|null }
 Attachment { id, filename, mime_type, size_bytes, url, preview_url, caption }
 Submission { id, category_id, author_id, author_name, title, body, context, status: 'pending'|'accepted'|'rejected'|'withdrawn', version: number, created_at, updated_at, attachments: Attachment[] }
@@ -54,9 +55,13 @@ Endpoints:
 - `GET /submissions/{id}/corrections` -> Correction[]. `POST /submissions/{id}/corrections` `{body}` author on locked contribution, or editor with category grant on any status (editorial annotation). Notes are separate from the original and readable by its author and editors. Editors without grants have read access only. `POST /submissions/{id}/corrections/{correctionID}/resolve` editorial permission.
 - `PUT /categories/{id}/ballot` `{option_ids:string[],ballot_id?:uuid}` -> `{option_ids,option_id,ballot_id?}`; legacy option_id remains supported exclusively of option_ids. Ballot kinds only, open and unexpired, active admitted cohort members. Validate 1–max_choices distinct options and self-vote restrictions atomically under category lock. Nonrepeatable polls replace the full current selection as before. Repeatable polls require a client ballot_id and append an independent entry; same key and selection replays successfully without extra rows/audit, changed payload conflicts. The viewer sees only the latest entry selections. Results include all entry choices; ballot_count and participation still count distinct voters. Only admins read named ballot history.
 - `GET /categories/{id}/results` -> PollResult[] editors only. `GET /categories/{id}/audit` -> BallotAudit[] admins only, includes changes. Every changed selection writes a complete snapshot grouped by `ballot_id`; legacy single-choice audit rows have null ballot_id. Replaying an unchanged nonrepeatable selection or the same repeatable ballot key does not add history; a new repeatable key intentionally adds an independent entry. Never in generic category payload. There are no `/polls` routes.
-- `GET /roster` -> `{id,name}[]` admitted cohort only (minimal candidate names required for polling).
+- `GET /roster` -> `{id,name}[]` cohort members who are commissioned, active or disabled (minimal candidate names required for polling; deleted people never).
 - `GET /categories/{id}/export?status=all` -> ZIP, editors all contribution kinds (ballot kinds 400). Default status is 'all', including pending, accepted, rejected and withdrawn originals; explicit status filters remain available for later moderation. CSV and originals plus JSON manifest. No ballots.
-- Admin: `GET /admin/users` -> User[]; `PATCH /admin/users/{id}` `{name,role,admitted,cohort_member,category_ids}`. Do not allow removal of the last admitted admin. `DELETE /admin/users/{id}` -> 204; 404 unknown id; 409 `self_delete`, `last_admin`, or `has_content` (any submissions, revisions, corrections, ballots, ballot audit, audit events or poll-option links; block access instead). Deletes sessions and writes `user.deleted`.
+- User lifecycle (docs/user-lifecycle-plan.md): `users.status` is the single source of truth. `admitted` (= status active) and `login_enabled` (= status active or disabled) remain as generated, read-only database columns; only `active` users may use the API. A `disabled` user signs in but every route except `GET /me` and logout answers 403; `GET /me` carries `user.status` and `contact_email` (`info@abizeitbetrug.de` when `ENV_LABEL=prod`, else `test@abizeitbetrug.de`) for the appeal screen. A `commissioned` user (provisioned, no mail, no login) is already a candidate in person polls if `cohort_member`; so is a `disabled` one. Allowed transitions, enforced by a database trigger: commissioned->active, active->disabled, disabled->active, commissioned->deleted, disabled->deleted; active->deleted only inside the GDPR erase.
+- Admin: `GET /admin/users` -> User[] (never deleted users); `PATCH /admin/users/{id}` `{name,role,status: 'commissioned'|'active'|'disabled',cohort_member,category_ids}`. A change the lifecycle forbids is 409 `invalid_transition`; the last usable admin cannot be disabled or demoted (409 `last_admin`); a deleted user is 404. The invite mail goes only on commissioned->active, never on disabled->active or role changes. Disabling ends the user's sessions.
+- Admin: `GET /admin/users/{id}/deletion` -> UserDeletionPreview `{submissions, files, ballots}`: counts of the person's own contributions, attachments and ballot rows that the delete removes; no names; 404 for unknown or deleted users.
+- Admin: `DELETE /admin/users/{id}` -> 204 for a commissioned or disabled user. 404 unknown or already deleted id; 409 `self_delete`, `active_user` (disable first) or `backup_running` (a backup holds the lock; retry). The person becomes a numbered tombstone "Gelöschte Person #NNN" (status deleted, identity columns cleared). Their own submissions with revisions, attachments (files removed after commit) and corrections, own ballots and ballot history, sessions, passkeys, credentials, consents, reminder jobs, reviewer grants and document views are deleted. Poll options about them and other people's votes for them stay; option labels show the tombstone name. Name, login email and role survive only in `deleted_users`, which no API reads. Writes `user.deleted`.
+- GDPR erase (CLI `portal erase --id <uuid> [--apply]`): additionally deletes poll options about the person, every vote for them and the `deleted_users` row, for any status, including an already web-deleted user.
 - Admin: `GET /admin/audit` -> AuditEvent[] (recent 200); `GET /admin/status` -> `{backup_last_success: string|null, backup_stale:boolean, upload_bytes:number}`.
 
 ## Ownership and quality
@@ -173,7 +178,7 @@ Invariants:
 - `update-passkey` and every other `/api/auth/passkey/*` path return 404.
 - Responses contain no profile data and no public keys.
 - Both verify calls run under identity lock 74120984.
-- A disabled or non-admitted user is refused at session creation, also when signing in with a passkey.
+- A commissioned or deleted user (no login) is refused at session creation, also when signing in with a passkey. A disabled user may sign in but only reaches `GET /me` and logout.
 - Passkeys are deleted on login email change, on erasure and on restore. The development mock has no passkey routes or button, so an auth-mode cutover keeps them.
 
 ## Google login
@@ -195,5 +200,5 @@ Invariants:
 - A binding is only created while the user still holds a fresh session; revocation deletes sessions, so a link started before an email change or disablement cannot finish.
 - Provider, callback and error URLs are fixed by the auth service; client values are ignored. Every POST requires same origin. The callback runs under identity lock 74120984, bounded to 10 s so a slow Google cannot block other logins.
 - Google access, refresh and ID tokens are not stored; `auth_accounts` keeps only the binding.
-- A disabled or non-admitted user is refused at session creation.
+- A commissioned or deleted user is refused at session creation.
 - Bindings are deleted on login email change, on erasure and on restore, and kept across auth-mode cutovers.

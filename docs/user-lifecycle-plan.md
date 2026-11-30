@@ -1,6 +1,6 @@
 # User lifecycle plan
 
-Status: in progress, 30 November 2026. Source: owner state diagram (Obsidian note "20261130 Abizeitung User rollen").
+Status: implemented, 30 November 2026 (migration `022_user_lifecycle.sql`). Source: owner state diagram (Obsidian note "20261130 Abizeitung User rollen").
 
 ## States
 

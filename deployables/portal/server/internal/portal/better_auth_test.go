@@ -29,7 +29,6 @@ func dependencySessionScenario(t *testing.T, scheme string) {
 	if err := Seed(ctx, pool, "development"); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _, _ = pool.Exec(ctx, "UPDATE users SET login_enabled=true WHERE id=$1", MiaID) })
 	var unavailable atomic.Bool
 	var mode atomic.Value
 	mode.Store("better_auth")
@@ -49,8 +48,13 @@ func dependencySessionScenario(t *testing.T, scheme string) {
 			return
 		}
 		uid := MiaID
-		if cookie.Value == "admin" {
+		switch cookie.Value {
+		case "admin":
 			uid = AdminID
+		case "commissioned":
+			uid = PendingID
+		case "disabled":
+			uid = DisabledID
 		}
 		jsonOut(w, 200, map[string]any{"user_id": uid, "session_id": "90000000-0000-4000-8000-000000000001", "expires_at": time.Now().Add(time.Hour), "mode": mode.Load()})
 	}))
@@ -124,11 +128,17 @@ func dependencySessionScenario(t *testing.T, scheme string) {
 	if err = pool.QueryRow(ctx, "SELECT email_reminders_enabled FROM users WHERE id=$1", MiaID).Scan(&enabled); err != nil || enabled {
 		t.Fatal("preference was not saved")
 	}
-	if _, err = pool.Exec(ctx, "UPDATE users SET login_enabled=false WHERE id=$1", MiaID); err != nil {
-		t.Fatal(err)
-	}
+	// A commissioned account has no login; a disabled one signs in but only sees /me.
+	jar.SetCookies(req.URL, []*http.Cookie{{Name: "ba_session", Value: "commissioned", Path: "/"}})
 	if res = call("GET", "/api/v1/me", "", ""); res.StatusCode != 401 {
-		t.Fatalf("disabled account accepted: %d", res.StatusCode)
+		t.Fatalf("commissioned account accepted: %d", res.StatusCode)
+	}
+	jar.SetCookies(req.URL, []*http.Cookie{{Name: "ba_session", Value: "disabled", Path: "/"}})
+	if res = call("GET", "/api/v1/me", "", ""); res.StatusCode != 200 {
+		t.Fatalf("disabled account cannot read /me: %d", res.StatusCode)
+	}
+	if res = call("GET", "/api/v1/categories", "", ""); res.StatusCode != 403 {
+		t.Fatalf("disabled account reached the API: %d", res.StatusCode)
 	}
 	jar.SetCookies(req.URL, []*http.Cookie{{Name: "ba_session", Value: "admin", Path: "/"}})
 	if res = call("GET", "/api/v1/admin/email/status", "", ""); res.StatusCode != 200 {
