@@ -16,20 +16,6 @@
     plus: S('<path d="M12 5.5v13M5.5 12h13"/>', 15, 'stroke-width="2.4"'),
   };
 
-  const tiles = () => `
-    <div class="tiles">${[
-      ['Fotos', 'photo', 'var(--blue)', 128],
-      ['Zitate', 'quote', 'var(--orange)', 46],
-      ['Erinnerungen', 'sparkle', 'var(--purple)', 31],
-      ['Ideen', 'bulb', 'var(--green)', 12],
-    ].map(([label, icon, color, n]) => `
-      <button class="tile" type="button">
-        <span class="tile-icon" style="--c:${color}">${ICONS[icon]}</span>
-        <span class="tile-count">${n}</span>
-        <span class="tile-label">${label}</span>
-      </button>`).join('')}
-    </div>`;
-
   const navRow = (icon, label, value, href = '#') => `
     <a class="irow vrow" href="${href}"${href === '#' ? ' data-dead' : ''}><span class="picon">${icon}</span><span class="v-label">${label}</span>${value}${I.chevR}</a>`;
 
@@ -49,7 +35,7 @@
       </section>
       <section class="sec">
         <div class="sec-head"><h2 class="section-title">Beiträge</h2></div>
-        ${tiles()}
+        ${window.Beitraege.tilesHTML('redaktion')}
       </section>
       <section class="sec">
         <div class="sec-head"><h2 class="section-title">Verwaltung</h2></div>

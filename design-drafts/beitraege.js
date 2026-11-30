@@ -1,0 +1,391 @@
+'use strict';
+/* Contributions (Beiträge) in Sammlungen of kind photo, quote, memory, idea. Data: data.js (COLLECTIONS,
+   SUBMISSIONS). Schüler: your own contributions per kind, adding, editing while "Eingereicht",
+   withdrawing, a correction request afterwards, the version history. Redaktion: every contribution of a
+   Sammlung (search, photo album), the reader with annotations, the Sammlung's settings.
+   API: /submissions, /submissions/{id}/status|revisions|corrections|attachments, /categories. */
+(function () {
+  const { ICONS, UI } = window.P;
+  const Pl = window.Polls;
+  const D = window.D;
+  const esc = Pl.esc;
+  const S = (inner, size, extra = '') =>
+    `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" ${extra}>${inner}</svg>`;
+  const I = {
+    chevR: Pl.I.chevR,
+    plus: S('<path d="M12 5.5v13M5.5 12h13"/>', 15, 'stroke-width="2.4"'),
+    camera: S('<path d="M4.5 8.5A2 2 0 0 1 6.5 6.5h1.8l1.4-2h4.6l1.4 2h1.8a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.4"/>', 26, 'stroke-width="1.7"'),
+    up: S('<path d="M12 18.5V6M6.5 11 12 5.5l5.5 5.5"/>', 18, 'stroke-width="2.6"'),
+    x: S('<path d="M7 7l10 10M17 7 7 17"/>', 13, 'stroke-width="2.6"'),
+  };
+  const KINDS = {
+    photo: { label: 'Fotos', one: 'Foto', icon: ICONS.photo, color: 'var(--blue)' },
+    quote: { label: 'Zitate', one: 'Zitat', icon: ICONS.quote, color: 'var(--orange)' },
+    memory: { label: 'Erinnerungen', one: 'Erinnerung', icon: ICONS.sparkle, color: 'var(--purple)' },
+    idea: { label: 'Ideen', one: 'Idee', icon: ICONS.bulb, color: 'var(--green)' },
+  };
+  const STATUS = { pending: 'Eingereicht', accepted: 'Angenommen', rejected: 'Abgelehnt', withdrawn: 'Zurückgezogen' };
+  const cat = (id) => D.COLLECTIONS.find((c) => c.id === id);
+  const subsOf = (catId) => D.SUBMISSIONS.filter((s) => s.cat === catId);
+  const mine = (catId) => subsOf(catId).filter((s) => s.author === 'me');
+  const ofKind = (kind) => D.COLLECTIONS.filter((c) => c.kind === kind);
+  const isOpen = (c) => c.status === 'open' && (c.end == null || c.end >= 0);
+  // A one-off Sammlung takes one contribution per person (withdrawn ones count, as on the server).
+  const canAdd = (c) => isOpen(c) && (c.repeatable || mine(c.id).length === 0);
+  function deadline(c) {
+    if (c.status === 'draft') return `Entwurf · bearbeitet ${c.edited || 'gerade eben'}`;
+    if (!isOpen(c)) return `Beendet${c.date ? ` am ${c.date}` : ''}`;
+    if (c.end == null) return 'Ohne Enddatum';
+    return c.end === 0 ? 'Endet heute' : c.end === 1 ? 'Endet morgen' : `Noch ${c.end} Tage`;
+  }
+  const counts = (kind) => D.SUBMISSIONS.filter((s) => s.author === 'me' && cat(s.cat).kind === kind && s.status !== 'withdrawn')
+    .reduce((n, s) => n + (kind === 'photo' ? (s.photos || []).length : 1), 0);
+  const allCount = (kind) => D.SUBMISSIONS.filter((s) => cat(s.cat).kind === kind && s.status !== 'withdrawn')
+    .reduce((n, s) => n + (kind === 'photo' ? (s.photos || []).length : 1), 0);
+
+  /* ─────────── Pieces ─────────── */
+  // A photo: the real image when there is one (uploaded here), otherwise a soft placeholder at its ratio.
+  const photo = (p, cls = '') => {
+    const h = Math.round((p.seed * 137.5 + 190) % 360); // golden angle: neighbours never look alike
+    return `<span class="ph ${cls}" style="--r:${p.ratio};--h:${h}">${p.url ? `<img src="${p.url}" alt="${esc(p.caption || '')}" />` : ''}</span>`;
+  };
+  // Loose album: natural aspect ratios, two columns (three on wide screens).
+  const album = (items) => `<div class="album">${items.map(({ p, sub, n }) => `
+    <button type="button" class="album-item" data-sub="${sub.id}"${n != null ? ` data-n="${n}"` : ''}>${photo(p)}${p.caption ? `<span class="album-cap">${esc(p.caption)}</span>` : ''}</button>`).join('')}</div>`;
+  const statusChip = (s) => (s.status === 'pending' ? '' : `<span class="chip ${s.status}">${STATUS[s.status]}</span>`);
+  // One row of a text contribution: the text itself first; quotes are set as quotes.
+  function row(s, { author = false } = {}) {
+    const k = cat(s.cat).kind;
+    const main = k === 'quote' ? `„${esc(s.body)}“` : esc(s.title);
+    const sub = k === 'quote' ? esc(s.title) : esc(s.body);
+    const who = author ? `${esc(D.byId[s.author].name)} · ` : '';
+    return `<button type="button" class="irow brow${s.status === 'withdrawn' ? ' muted' : ''}" data-sub="${s.id}">
+      <span class="p-main"><span class="b-text">${main}</span><span class="p-sub">${who}${sub ? `${sub} · ` : ''}${esc(s.when)}</span></span>
+      ${statusChip(s)}${I.chevR}</button>`;
+  }
+
+  /* ─────────── Schüler: one kind, your own contributions ─────────── */
+  function renderMine(host, kind) {
+    const open = ofKind(kind).filter((c) => c.status !== 'draft' && isOpen(c));
+    const closed = ofKind(kind).filter((c) => c.status === 'closed' || (c.status === 'open' && !isOpen(c)));
+    const section = (c) => {
+      const own = mine(c.id);
+      const add = canAdd(c) ? `<button class="small-btn head-btn" type="button" data-add="${c.id}">${I.plus}Hinzufügen</button>` : '';
+      let body;
+      if (!own.length) {
+        body = canAdd(c)
+          ? `<button type="button" class="ig empty-add" data-add="${c.id}"><span class="empty-add-t">${kind === 'photo' ? 'Fotos hinzufügen' : `${KINDS[kind].one} hinzufügen`}</span><span class="empty-add-s">${c.desc ? esc(c.desc) : 'Noch nichts von dir.'}</span></button>`
+          : '<p class="sec-foot">Von dir ist hier nichts.</p>';
+      } else if (kind === 'photo') {
+        body = album(own.flatMap((s) => (s.photos || []).map((p) => ({ p, sub: s }))));
+      } else {
+        body = `<div class="ig">${own.map((s) => row(s)).join('')}</div>`;
+      }
+      return `<section class="sec" data-cat="${c.id}">
+        <div class="sec-head"><div class="sec-titles"><h2 class="section-title">${esc(c.name)}</h2><p class="sec-sub">${deadline(c)}${c.repeatable ? '' : ' · ein Beitrag pro Person'}</p></div>${own.length ? add : ''}</div>
+        ${body}
+        ${own.length && c.desc ? `<p class="sec-foot">${esc(c.desc)}</p>` : ''}
+      </section>`;
+    };
+    host.innerHTML = open.length || closed.length
+      ? `${open.map(section).join('')}${closed.length ? `<section class="sec"><div class="sec-head"><h2 class="section-title">Beendet</h2></div>
+          ${closed.map((c) => `<p class="sec-label">${esc(c.name)} · ${deadline(c)}</p>${kind === 'photo'
+            ? (mine(c.id).length ? album(mine(c.id).flatMap((s) => (s.photos || []).map((p) => ({ p, sub: s })))) : '<p class="sec-foot">Von dir ist hier nichts.</p>')
+            : (mine(c.id).length ? `<div class="ig">${mine(c.id).map((s) => row(s)).join('')}</div>` : '<p class="sec-foot">Von dir ist hier nichts.</p>')}`).join('')}</section>` : ''}`
+      : `<section class="sec"><p class="sec-foot">Gerade sammelt die Redaktion keine ${KINDS[kind].label}.</p></section>`;
+    const again = () => renderMine(host, kind);
+    host.querySelectorAll('[data-add]').forEach((b) => b.addEventListener('click', () => openComposer(cat(b.dataset.add), null, again)));
+    host.querySelectorAll('[data-sub]').forEach((b) => b.addEventListener('click', () => openOwn(D.SUBMISSIONS.find((s) => s.id === b.dataset.sub), again)));
+  }
+
+  /* ─────────── Composer: new or edit (only while Eingereicht) ─────────── */
+  function openComposer(c, s, onChange) {
+    const k = c.kind;
+    const f = s ? { title: s.title, body: s.body, context: s.context, photos: (s.photos || []).map((p) => ({ ...p })) } : { title: '', body: '', context: '', photos: [] };
+    const fields = {
+      quote: () => `<div class="grp"><div class="row f-field quote-field"><textarea class="f-in" rows="3" placeholder="Dieser eine Satz …" data-f="body" aria-label="Zitat">${esc(f.body)}</textarea></div>
+          <div class="row f-field"><input class="f-in" type="text" placeholder="Zitat von (Name oder Quelle)" data-f="title" aria-label="Zitat von" maxlength="200" value="${esc(f.title)}" /></div></div>`,
+      text: () => `<div class="grp"><div class="row f-field"><input class="f-in f-in-title" type="text" placeholder="Titel" data-f="title" aria-label="Titel" maxlength="200" value="${esc(f.title)}" /></div>
+          <div class="row f-field"><textarea class="f-in" rows="6" placeholder="${k === 'idea' ? 'Deine Idee' : 'Was ist passiert?'}" data-f="body" aria-label="Dein Beitrag">${esc(f.body)}</textarea></div></div>`,
+      photo: () => `<div class="grp ph-pick">${f.photos.map((p, i) => `
+          <div class="ph-item">${photo(p, 'ph-thumb')}<button type="button" class="ph-rm hit" data-rm="${i}" aria-label="Foto entfernen">${I.x}</button>
+            <input class="f-in ph-cap" type="text" placeholder="Bildtext (optional)" data-cap="${i}" value="${esc(p.caption || '')}" aria-label="Bildtext" maxlength="2000" /></div>`).join('')}
+          ${f.photos.length < 10 ? `<label class="ph-add">${I.camera}<span>${f.photos.length ? 'Weitere Fotos' : 'Fotos auswählen'}</span><input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden /></label>` : ''}
+        </div><p class="f-note">Bis zu zehn Fotos, je höchstens 20 MB. Nur Fotos, die du verwenden darfst und mit denen die Abgebildeten einverstanden sind.</p>
+        <div class="grp"><div class="row f-field"><input class="f-in" type="text" placeholder="Titel (optional)" data-f="title" aria-label="Titel" maxlength="200" value="${esc(f.title)}" /></div></div>`,
+    };
+    const root = UI.sheet({
+      title: s ? 'Bearbeiten' : k === 'photo' ? 'Fotos hinzufügen' : `${KINDS[k].one} hinzufügen`,
+      cta: s ? 'Sichern' : 'Einreichen',
+      ready: false,
+      tall: true,
+      body: '<div class="scroll-fade sheet-scroll bc"></div>',
+      onOk: () => submit(),
+    });
+    const host = root.querySelector('.bc');
+    const fade = window.P.scrollFade(host);
+    const valid = () => (k === 'photo' ? f.photos.length > 0 : f.body.trim() && (k !== 'quote' || f.title.trim()) && (k === 'quote' || f.title.trim()));
+    const validate = () => root.querySelector('[data-ok]').classList.toggle('off', !valid());
+    function paint() {
+      host.innerHTML = `${(k === 'quote' ? fields.quote : k === 'photo' ? fields.photo : fields.text)()}
+        <div class="grp"><div class="row f-field"><textarea class="f-in" rows="2" placeholder="Kontext und Hinweise (optional): Wer, wann, wo?" data-f="context" aria-label="Kontext und Hinweise" maxlength="5000">${esc(f.context)}</textarea></div></div>
+        <p class="f-note">Für „${esc(c.name)}“. ${s ? 'Die vorige Fassung bleibt im Verlauf.' : 'Bis die Redaktion die Sammlung schließt, kannst du deinen Beitrag ändern oder zurückziehen.'}</p>`;
+      host.querySelectorAll('[data-f]').forEach((el) => el.addEventListener('input', () => { f[el.dataset.f] = el.value; grow(); validate(); }));
+      host.querySelectorAll('[data-cap]').forEach((el) => el.addEventListener('input', () => { f.photos[Number(el.dataset.cap)].caption = el.value; }));
+      host.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => { f.photos.splice(Number(b.dataset.rm), 1); paint(); }));
+      const file = host.querySelector('input[type=file]');
+      if (file) file.addEventListener('change', () => {
+        [...file.files].slice(0, 10 - f.photos.length).forEach((fl, i) => {
+          const p = { id: `up${Date.now()}${i}`, seed: Date.now() % 97 + i, ratio: 1.33, caption: '', url: URL.createObjectURL(fl) };
+          f.photos.push(p);
+          const img = new Image();
+          img.onload = () => { p.ratio = img.naturalWidth / img.naturalHeight; paint(); };
+          img.src = p.url;
+        });
+        if (!f.title) f.title = file.files[0] ? file.files[0].name.replace(/\.[^.]+$/, '') : '';
+        paint();
+      });
+      grow();
+      validate();
+      requestAnimationFrame(fade);
+    }
+    const grow = () => host.querySelectorAll('textarea').forEach((t) => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; });
+    function submit() {
+      if (!valid()) { UI.shake(root); return; }
+      if (s) {
+        (s.revisions = s.revisions || []).push({ version: s.revisions.length + 1, when: s.when, title: s.title, body: s.body, context: s.context, photos: s.photos });
+        Object.assign(s, { title: f.title.trim(), body: f.body.trim(), context: f.context.trim(), photos: k === 'photo' ? f.photos : undefined, when: 'gerade eben' });
+      } else {
+        D.SUBMISSIONS.push({ id: `b${Date.now()}`, cat: c.id, author: 'me', status: 'pending', when: 'gerade eben', title: f.title.trim() || 'Fotos', body: f.body.trim(), context: f.context.trim(), photos: k === 'photo' ? f.photos : undefined });
+      }
+      UI.closeAllModals();
+      onChange();
+      UI.toast(s ? 'Änderung gesichert' : 'Eingereicht. Danke!');
+    }
+    paint();
+    if (!s && k !== 'photo') setTimeout(() => { const el = host.querySelector('[data-f]'); if (el) el.focus(); }, 320);
+  }
+
+  /* ─────────── Reading a contribution (yours, or as Redaktion) ─────────── */
+  function contentHTML(s) {
+    const k = cat(s.cat).kind;
+    const photos = (s.photos || []).map((p) => `<figure class="read-ph">${photo(p)}${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ''}</figure>`).join('');
+    const text = k === 'quote'
+      ? `<blockquote class="read-quote">„${esc(s.body)}“</blockquote><p class="read-by">${esc(s.title)}</p>`
+      : k === 'photo' ? '' : `<p class="read-body">${esc(s.body)}</p>`;
+    return `${photos ? `<div class="read-photos">${photos}</div>` : ''}${text ? `<div class="grp read">${text}</div>` : ''}
+      ${s.context ? `<div class="grp read"><p class="read-k">Kontext und Hinweise</p><p class="read-body">${esc(s.context)}</p></div>` : ''}`;
+  }
+  const notesHTML = (s, editor) => {
+    const list = (s.notes || []);
+    if (!list.length) return '';
+    return `<h4 class="sub-head">${editor ? 'Anmerkungen' : 'Anmerkungen und Korrekturwünsche'}</h4><div class="grp">${list.map((n) => `
+      <div class="row note${n.resolved ? ' done' : ''}">
+        <span class="note-main"><span class="note-who">${n.kind === 'request' ? `Korrekturwunsch von ${n.who === 'me' ? 'dir' : esc(D.first(n.who))}` : esc(n.who === 'me' ? 'Du' : D.first(n.who))} · ${esc(n.when)}${n.resolved ? ' · erledigt' : ''}</span><span class="note-text">${esc(n.text)}</span></span>
+        ${editor && !n.resolved ? `<button type="button" class="row-btn" data-resolve="${n.id}">Erledigt</button>` : ''}
+      </div>`).join('')}</div>`;
+  };
+
+  function openOwn(s, onChange) {
+    const c = cat(s.cat);
+    const k = c.kind;
+    const root = document.createElement('div');
+    root.className = 'card-content q sheet';
+    const editable = s.status === 'pending' && isOpen(c);
+    root.innerHTML = `
+      <header class="q-head">
+        <button type="button" class="q-close" data-modal-close aria-label="Schließen">${ICONS.xmark}</button>
+        <h3 class="q-title">${k === 'quote' ? 'Dein Zitat' : esc(s.title)}</h3>
+      </header>
+      <div class="q-body"><div class="scroll-fade sheet-scroll">
+        ${contentHTML(s)}
+        <div class="grp">
+          <div class="row f-row"><span class="f-k">Sammlung</span><span class="f-v">${esc(c.name)}</span></div>
+          <div class="row f-row"><span class="f-k">Status</span><span class="f-v">${STATUS[s.status]} · ${esc(s.when)}</span></div>
+        </div>
+        ${notesHTML(s, false)}
+        <div data-acts></div>
+      </div></div>`;
+    UI.showModal(root);
+    root.parentElement.classList.add('tall');
+    window.P.scrollFade(root.querySelector('.sheet-scroll'));
+    const acts = [];
+    if (editable) acts.push({ label: 'Bearbeiten', fn: () => openComposer(c, s, () => { onChange(); }) });
+    if (!editable && s.status !== 'withdrawn') acts.push({ label: 'Korrekturwunsch senden', fn: () => requestFix(s, onChange) });
+    if ((s.revisions || []).length) acts.push({ label: 'Verlauf', detail: `${s.revisions.length + 1} Fassungen`, nav: true, fn: () => openVersions(s) });
+    const del = editable ? [{ label: 'Zurückziehen', destructive: true, fn: () => withdraw(s, onChange) }] : [];
+    Pl.actionRows(root.querySelector('[data-acts]'), [acts, del]);
+    root.querySelectorAll('.read-ph').forEach((fig) => fig.addEventListener('click', () => fig.classList.toggle('zoom')));
+  }
+  async function withdraw(s, onChange) {
+    const ok = await UI.confirm({ title: 'Beitrag zurückziehen?', text: 'Die Redaktion verwendet ihn dann nicht. Das lässt sich nicht selbst rückgängig machen.', ok: 'Zurückziehen', destructive: true });
+    if (!ok) return;
+    s.status = 'withdrawn';
+    UI.closeAllModals();
+    onChange();
+    UI.toast('Zurückgezogen');
+  }
+  // After the collection closed (or your contribution was taken): ask the Redaktion for a change.
+  function requestFix(s, onChange) {
+    const root = UI.sheet({
+      title: 'Korrekturwunsch',
+      cta: 'Senden',
+      ready: false,
+      body: `<div class="grp"><div class="row f-field"><textarea class="f-in" rows="4" placeholder="Was soll geändert werden?" aria-label="Was soll geändert werden?"></textarea></div></div>
+        <p class="f-note">Dein Beitrag bleibt, wie er ist. Die Redaktion sieht den Wunsch und ändert ihn bei Bedarf.</p>`,
+      onOk: (r) => {
+        const v = r.querySelector('textarea').value.trim();
+        if (!v) { UI.shake(r); return; }
+        (s.notes = s.notes || []).push({ id: `n${Date.now()}`, kind: 'request', who: 'me', when: 'gerade eben', text: v, resolved: false });
+        UI.closeAllModals();
+        onChange();
+        UI.toast('Korrekturwunsch gesendet');
+      },
+      focus: 'textarea',
+    });
+    const ta = root.querySelector('textarea');
+    ta.addEventListener('input', () => root.querySelector('[data-ok]').classList.toggle('off', !ta.value.trim()));
+  }
+  // Every earlier version, newest first; the current one on top.
+  function openVersions(s) {
+    const all = [{ version: (s.revisions || []).length + 1, when: s.when, title: s.title, body: s.body, context: s.context, current: true }, ...[...(s.revisions || [])].reverse()];
+    const root = document.createElement('div');
+    root.className = 'card-content q sheet';
+    root.innerHTML = `
+      <header class="q-head">
+        <button type="button" class="q-close" data-modal-close aria-label="Schließen">${ICONS.xmark}</button>
+        <h3 class="q-title">Verlauf</h3>
+      </header>
+      <div class="q-body"><div class="scroll-fade sheet-scroll">${all.map((v) => `
+        <h4 class="sub-head">${v.current ? 'Aktuell' : `Fassung ${v.version}`} · ${esc(v.when)}</h4>
+        <div class="grp read"><p class="read-k">${esc(v.title)}</p>${v.body ? `<p class="read-body">${esc(v.body)}</p>` : ''}${v.context ? `<p class="read-body muted">${esc(v.context)}</p>` : ''}</div>`).join('')}
+      </div></div>`;
+    UI.showModal(root);
+    root.parentElement.classList.add('tall');
+    window.P.scrollFade(root.querySelector('.sheet-scroll'));
+  }
+
+  /* ─────────── Redaktion ─────────── */
+  // The reader: the original (read only), the annotations with a field to add one, the history.
+  function openReader(s, onChange) {
+    const c = cat(s.cat);
+    const root = document.createElement('div');
+    root.className = 'card-content q sheet tk-detail';
+    root.innerHTML = `
+      <header class="q-head">
+        <button type="button" class="q-close" data-modal-close aria-label="Schließen">${ICONS.xmark}</button>
+        <h3 class="q-title">${c.kind === 'quote' ? 'Zitat' : esc(s.title)}</h3>
+      </header>
+      <div class="q-body"><div class="scroll-fade sheet-scroll"></div></div>
+      <footer class="q-foot tk-compose">
+        <input class="tk-input" type="text" placeholder="Anmerkung" aria-label="Anmerkung schreiben" />
+        <button type="button" class="tk-send" aria-label="Senden" disabled>${I.up}</button>
+      </footer>`;
+    UI.showModal(root);
+    root.parentElement.classList.add('tall');
+    const sc = root.querySelector('.sheet-scroll');
+    const fade = window.P.scrollFade(sc);
+    const paint = () => {
+      sc.innerHTML = `${contentHTML(s)}
+        <div class="grp">
+          <div class="row f-row"><span class="f-k">Von</span><span class="f-v">${esc(D.byId[s.author].name)}</span></div>
+          <div class="row f-row"><span class="f-k">Eingegangen</span><span class="f-v">${esc(s.when)}</span></div>
+          <div class="row f-row"><span class="f-k">Status</span><span class="f-v">${STATUS[s.status]}</span></div>
+        </div>
+        ${notesHTML(s, true)}
+        <div data-acts></div>`;
+      sc.querySelectorAll('[data-resolve]').forEach((b) => b.addEventListener('click', () => { s.notes.find((n) => n.id === b.dataset.resolve).resolved = true; paint(); onChange(); }));
+      Pl.actionRows(sc.querySelector('[data-acts]'), [(s.revisions || []).length ? [{ label: 'Verlauf', detail: `${s.revisions.length + 1} Fassungen`, nav: true, fn: () => openVersions(s) }] : []]);
+      sc.querySelectorAll('.read-ph').forEach((fig) => fig.addEventListener('click', () => fig.classList.toggle('zoom')));
+      fade();
+    };
+    paint();
+    const input = root.querySelector('.tk-input');
+    const send = root.querySelector('.tk-send');
+    input.addEventListener('input', () => { send.disabled = !input.value.trim(); });
+    const post = () => {
+      const v = input.value.trim();
+      if (!v) return;
+      (s.notes = s.notes || []).push({ id: `n${Date.now()}`, kind: 'note', who: 'me', when: 'gerade eben', text: v, resolved: false });
+      input.value = '';
+      send.disabled = true;
+      paint();
+      onChange();
+      sc.scrollTo({ top: sc.scrollHeight, behavior: 'smooth' });
+    };
+    send.addEventListener('click', post);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); post(); } });
+  }
+
+  // Redaktion, one kind: its Sammlungen.
+  function renderKind(host, kind) {
+    const list = ofKind(kind);
+    const rowC = (c) => {
+      const n = subsOf(c.id).filter((s) => s.status !== 'withdrawn');
+      const count = kind === 'photo' ? n.reduce((a, s) => a + (s.photos || []).length, 0) : n.length;
+      return `<a class="irow prow" href="${window.Page.link(`./sammlung.html?id=${c.id}`)}">
+        <span class="p-main"><span class="p-title">${esc(c.name)}</span><span class="p-sub">${deadline(c)}</span></span>
+        <span class="p-num">${count}</span>${I.chevR}</a>`;
+    };
+    const live = list.filter((c) => c.status !== 'draft');
+    const drafts = list.filter((c) => c.status === 'draft');
+    host.innerHTML = `<section class="sec">
+        <div class="sec-head"><h2 class="section-title">Sammlungen</h2><button class="small-btn head-btn" type="button" data-new>${I.plus}Neue Sammlung</button></div>
+        ${live.length ? `<div class="ig">${live.map(rowC).join('')}</div>` : '<p class="sec-foot">Noch keine Sammlung.</p>'}
+      </section>
+      ${drafts.length ? `<section class="sec"><div class="sec-head"><h2 class="section-title">Entwürfe</h2></div><div class="ig">${drafts.map(rowC).join('')}</div>
+        <p class="sec-foot">Entwürfe sehen Schüler noch nicht.</p></section>` : ''}`;
+    host.querySelector('[data-new]').addEventListener('click', () => Pl.openEditor(null, () => renderKind(host, kind), { family: 'contribution', kind }));
+  }
+
+  // Redaktion, one Sammlung: every contribution, a search, and what can be done to the Sammlung.
+  function renderCollection(host, id, onTitle) {
+    const c = cat(id);
+    let q = '';
+    const again = () => renderCollection(host, id, onTitle);
+    const draw = () => {
+      const list = subsOf(id).filter((s) => !q || `${s.title} ${s.body} ${D.byId[s.author].name} ${(s.photos || []).map((p) => p.caption).join(' ')}`.toLowerCase().includes(q));
+      const live = list.filter((s) => s.status !== 'withdrawn');
+      const gone = list.filter((s) => s.status === 'withdrawn');
+      const res = host.querySelector('[data-list]');
+      if (c.kind === 'photo') {
+        res.innerHTML = live.length ? album(live.flatMap((s) => (s.photos || []).map((p) => ({ p, sub: s })))) : `<p class="sec-foot">${q ? 'Nichts gefunden.' : 'Noch keine Fotos.'}</p>`;
+      } else {
+        res.innerHTML = live.length ? `<div class="ig">${live.map((s) => row(s, { author: true })).join('')}</div>` : `<p class="sec-foot">${q ? 'Nichts gefunden.' : 'Noch keine Beiträge.'}</p>`;
+      }
+      if (gone.length) res.insertAdjacentHTML('beforeend', `<p class="sec-label">Zurückgezogen</p><div class="ig">${gone.map((s) => row(s, { author: true })).join('')}</div>`);
+      res.querySelectorAll('[data-sub]').forEach((b) => b.addEventListener('click', () => openReader(D.SUBMISSIONS.find((s) => s.id === b.dataset.sub), draw)));
+    };
+    const n = subsOf(id).filter((s) => s.status !== 'withdrawn');
+    const people = new Set(n.map((s) => s.author)).size;
+    host.innerHTML = `
+      <p class="hero-sub page-sub">${deadline(c)} · ${c.kind === 'photo' ? `${n.reduce((a, s) => a + (s.photos || []).length, 0)} Fotos` : `${n.length} Beiträge`} von ${people} ${people === 1 ? 'Person' : 'Personen'}</p>
+      <label class="f-search page-search">${Pl.I.search}<input type="search" placeholder="${c.kind === 'photo' ? 'Bildtext, Name …' : 'Text, Name …'}" aria-label="Suchen" autocomplete="off" /></label>
+      <section class="sec" data-list></section>
+      <section class="sec"><div data-acts></div></section>`;
+    host.querySelector('.page-search input').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); draw(); });
+    draw();
+    const acts = [
+      { label: 'Bearbeiten', nav: true, fn: () => Pl.openEditor(c, () => { again(); onTitle && onTitle(c.name); }, { family: 'contribution' }) },
+      { label: 'Als ZIP laden', fn: () => UI.toast('Alle Beiträge mit Originalen und Liste als ZIP') },
+    ];
+    const state = [];
+    if (c.status === 'draft') state.push({ label: 'Veröffentlichen', fn: () => { c.status = 'open'; again(); UI.toast('Sammlung ist offen'); } });
+    else if (isOpen(c)) state.push({ label: 'Schließen', fn: async () => { if (await UI.confirm({ title: 'Sammlung schließen?', text: 'Danach kann niemand mehr etwas einreichen. Alles Eingereichte bleibt.', ok: 'Schließen' })) { c.status = 'closed'; c.date = Pl.fmtDate(Pl.TODAY); again(); UI.toast('Sammlung ist geschlossen'); } } });
+    if (c.status !== 'draft') state.push({ label: 'Verbergen', fn: async () => { if (await UI.confirm({ title: 'Sammlung verbergen?', text: 'Schüler sehen sie nicht mehr. Alle Beiträge bleiben erhalten.', ok: 'Verbergen' })) { c.status = 'draft'; again(); UI.toast('Sammlung ist verborgen'); } } });
+    Pl.actionRows(host.querySelector('[data-acts]'), [acts, state]);
+  }
+
+  // The four kinds as tiles: your own count (Schüler) or everything handed in (Redaktion).
+  function tilesHTML(mode) {
+    return `<div class="tiles">${Object.entries(KINDS).map(([k, v]) => `
+      <a class="tile" href="${window.Page ? window.Page.link(`./${mode === 'redaktion' ? 'beitraege' : 'sammeln'}.html?art=${k}`) : '#'}">
+        <span class="tile-icon" style="--c:${v.color}">${v.icon}</span>
+        <span class="tile-count">${mode === 'redaktion' ? allCount(k) : counts(k)}</span>
+        <span class="tile-label">${v.label}</span>
+      </a>`).join('')}
+    </div>`;
+  }
+
+  window.Beitraege = { tilesHTML,  KINDS, STATUS, counts, allCount, renderMine, renderKind, renderCollection, openComposer, openOwn, openReader, cat, deadline };
+})();

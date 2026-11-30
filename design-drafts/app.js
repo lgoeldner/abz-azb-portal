@@ -180,7 +180,7 @@
     document.querySelector('main').innerHTML = `
       <div class="mode-pane" id="modeS" hidden>
         <div class="deck" id="deckS"></div>
-        <div class="page"><section class="section" id="sammeln"></section></div>
+        <div class="page"><section class="section" id="sammeln"><h2 class="section-title">Sammeln</h2>${Beitraege.tilesHTML('schueler')}</section></div>
       </div>
       <div class="mode-pane" id="modeR" hidden>
         <div class="page deck-head"><div class="sec-head"><h2 class="section-title">Tickets</h2>

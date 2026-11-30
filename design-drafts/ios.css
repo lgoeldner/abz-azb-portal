@@ -394,7 +394,7 @@ main {
   position: relative;
   height: 80px;
   padding: 10px 16px 12px 10px;
-  border-radius: 24px;
+  border-radius: var(--inner-r);
   background: var(--surface);
   text-align: left;
   display: flex;
@@ -1307,8 +1307,8 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .f-person.sel .f-check { opacity: 1; transform: none; }
 .f-note { margin: 0; padding: 0 var(--text-inset); font-size: 13px; line-height: 18px; color: var(--label-2); }
 /* Segmented control inside a form (Art: Personen / Vorschläge / Wörter) */
-.f-seg { display: flex; padding: 3px; border-radius: calc(var(--inner-r) - 6px); background: var(--fill); }
-.f-seg > button { flex: 1; min-width: 0; height: 36px; border-radius: calc(var(--inner-r) - 9px); font-size: 15px; font-weight: 600; letter-spacing: -0.012em; color: var(--label-2); transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease; }
+.f-seg { display: flex; padding: 3px; border-radius: 999px; background: var(--fill); }
+.f-seg > button { flex: 1; min-width: 0; height: 36px; border-radius: 999px; font-size: 15px; font-weight: 600; letter-spacing: -0.012em; color: var(--label-2); transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease; }
 .f-seg > button[aria-checked="true"] { background: var(--surface); color: var(--label); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 0 0 0.5px rgba(0, 0, 0, 0.04); }
 /* Stepper: − 3 + */
 .f-stepper { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
@@ -1325,7 +1325,7 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .f-add { min-height: 48px; gap: 12px; color: var(--blue); }
 .f-dt { display: inline-flex; gap: 6px; flex-shrink: 0; }
 /* Search above a long list */
-.f-search { flex-shrink: 0; height: 40px; padding: 0 12px; border-radius: 12px; background: var(--fill); display: flex; align-items: center; gap: 8px; color: var(--label-2); }
+.f-search { flex-shrink: 0; height: 40px; padding: 0 14px; border-radius: 999px; background: var(--fill); display: flex; align-items: center; gap: 8px; color: var(--label-2); }
 .f-search input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; font: inherit; font-size: 17px; color: var(--label); outline: none; }
 .f-search input::placeholder { color: var(--label-2); }
 .f-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
@@ -1335,7 +1335,7 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .hit { position: relative; }
 .hit::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
 /* Date and time pills (P.pill) */
-.f-pill { position: relative; display: inline-flex; align-items: center; height: 34px; padding: 0 11px; border-radius: 9px; background: var(--fill); color: var(--blue); font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap; flex-shrink: 0; }
+.f-pill { position: relative; display: inline-flex; align-items: center; height: 34px; padding: 0 12px; border-radius: 999px; background: var(--fill); color: var(--blue); font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap; flex-shrink: 0; }
 .f-pill[hidden] { display: none; }
 .f-pill-in { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0; cursor: pointer; font: inherit; }
 .f-pill-in::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
@@ -1363,7 +1363,7 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .hero + .page > .sec:first-child { margin-top: 18px; }
 
 /* Inset grouped lists on the page */
-.ig { background: var(--surface); border-radius: 26px; overflow: hidden; }
+.ig { background: var(--surface); border-radius: var(--inner-r); overflow: hidden; }
 .after-list { margin-top: 10px; }
 .irow {
   position: relative;
@@ -1415,3 +1415,17 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .row-btn::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
 .add-row .v-label { color: var(--blue); }
 .danger-row .v-label { color: var(--red); }
+.f-row.locked .f-k { color: var(--label-2); }
+
+/* Radii, one rule everywhere: a card is --card-r; anything inset in it by --card-pad is --inner-r (groups,
+   lists, tiles, photos, and the same value for lists and tiles straight on the page); anything inset in a
+   group by m is --inner-r − m; controls (buttons, fields, pills, segmented controls) are capsules. */
+/* Scroll areas in a modal reach up to just under the title, so content fades out right beneath the text */
+.q-head { position: relative; z-index: 2; }
+.edit-card .q-body > .scroll-fade:first-child { margin-top: -12px; padding-top: 12px; }
+@media (min-width: 744px) { .edit-card .q-body > .scroll-fade:first-child { margin-top: -16px; padding-top: 16px; } }
+/* Action rows straight on a page are white like every list there */
+.sec .acts { background: var(--surface); }
+.sec .acts + .acts { margin-top: 14px; }
+.acts .act[disabled] { cursor: default; }
+.acts .act[disabled] .f-v { color: var(--label-2); }

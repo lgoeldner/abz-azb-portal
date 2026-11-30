@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#F2F2F7" />
+  <title>Sammeln</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap" />
+  <link rel="stylesheet" href="./ios.css" />
+  <link rel="stylesheet" href="./redaktion.css" />
+</head>
+<body>
+  <!-- Schüler: one kind (?art=photo|quote|memory|idea). Every open Sammlung of that kind with your own contributions, a way to add, and the finished ones below. -->
+  <main>
+    <header class="page hero"><h1 class="large-title" id="title">Sammeln</h1></header>
+    <div class="page" id="host"></div>
+  </main>
+
+  <script src="./data.js"></script>
+  <script src="./chrome.js"></script>
+  <script src="./cards.js"></script>
+  <script src="./tickets.js"></script>
+  <script src="./polls.js"></script>
+  <script src="./beitraege.js"></script>
+  <script src="./page.js"></script>
+  <script>
+    (function () {
+      const kind = Page.params.get('art') in Beitraege.KINDS ? Page.params.get('art') : 'photo';
+      const label = Beitraege.KINDS[kind].label;
+      document.title = label;
+      document.getElementById('title').textContent = label;
+      Page.mount({ title: label, mode: 'schueler' });
+      Beitraege.renderMine(document.getElementById('host'), kind);
+    })();
+  </script>
+</body>
+</html>

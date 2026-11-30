@@ -297,25 +297,6 @@
     editRoot.innerHTML = '<div class="edit-scrim" id="editScrim"></div><div class="edit-host" id="editHost" role="dialog" aria-modal="true"></div>';
     document.body.append(editRoot);
 
-    const sammeln = $('sammeln');
-    if (sammeln) {
-      const tiles = [
-        ['Fotos', 'photo', 'var(--blue)', 12],
-        ['Zitate', 'quote', 'var(--orange)', 3],
-        ['Erinnerungen', 'sparkle', 'var(--purple)', 0],
-        ['Ideen', 'bulb', 'var(--green)', 1],
-      ];
-      sammeln.innerHTML = `
-        <h2 class="section-title">Sammeln</h2>
-        <div class="tiles">${tiles.map(([label, icon, color, count]) => `
-          <button class="tile" type="button">
-            <span class="tile-icon" style="--c:${color}">${ICONS[icon]}</span>
-            <span class="tile-count">${count}</span>
-            <span class="tile-label">${label}</span>
-          </button>`).join('')}
-        </div>`;
-    }
-
     if (o.modes) {
       // Two controls for one choice: the toggle (wide; off = Schüler, on = Redaktion, the current mode
       // written next to it) and the tab bar (narrow). Both always show the same mode.

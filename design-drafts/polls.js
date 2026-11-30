@@ -347,22 +347,34 @@
   }
 
   /* ─────────── Editor: new polls and drafts ─────────── */
-  function openEditor(p, onChange) {
+  /* One editor for every Sammlung. family 'ballot' (polls) or 'contribution' (Fotos, Zitate, Erinnerungen,
+     Ideen; the Steckbrief keeps its kind). New and draft: Sichern + Veröffentlichen. A published contribution
+     Sammlung: only Sichern, and the end date and repeatability stay as created. */
+  const CKINDS = { photo: { short: 'Fotos' }, quote: { short: 'Zitate' }, memory: { short: 'Erinnerungen' }, idea: { short: 'Ideen' } };
+  function openEditor(p, onChange, { family = 'ballot', kind } = {}) {
     const isNew = !p;
+    const contrib = family === 'contribution';
+    const store = contrib ? window.D.COLLECTIONS : window.D.POLLS;
+    const live = !!p && p.status !== 'draft';
+    const fixed = contrib && live; // deadline and repeatability are fixed once a contribution Sammlung is out
     const f = p ? {
       name: p.name, desc: p.desc || '', kind: p.kind, options: [...(p.options || [])], allPeople: p.allPeople !== false,
       people: new Set(p.people || []), selfVote: !!p.selfVote, max: p.max || 1, bounded: p.end != null,
       date: isoDate(dateOf(p.end != null ? Math.max(p.end, 1) : 14)), time: p.time || '18:00', reminders: !!p.reminders, repeatable: !!p.repeatable,
       managers: new Set(p.managers || []),
-    } : { name: '', desc: '', kind: 'proposal', options: ['', ''], allPeople: true, people: new Set(), selfVote: false, max: 1, bounded: true, date: isoDate(dateOf(14)), time: '18:00', reminders: false, repeatable: false, managers: new Set() };
+    } : {
+      name: '', desc: '', kind: contrib ? kind || 'photo' : 'proposal', options: ['', ''], allPeople: true, people: new Set(), selfVote: false, max: 1,
+      bounded: !contrib, date: isoDate(dateOf(14)), time: '18:00', reminders: false, repeatable: contrib, managers: new Set(),
+    };
+    const noun = contrib ? 'Sammlung' : 'Umfrage';
     const root = sheet({
-      title: isNew ? 'Neue Umfrage' : 'Entwurf',
-      cta: 'Veröffentlichen',
+      title: isNew ? `Neue ${noun}` : live ? `${noun} bearbeiten` : 'Entwurf',
+      cta: live ? 'Sichern' : 'Veröffentlichen',
       ready: false,
       tall: true,
-      foot: '<button type="button" class="card-cta secondary" data-save>Sichern</button>',
+      foot: live ? '' : '<button type="button" class="card-cta secondary" data-save>Sichern</button>',
       body: '<div class="scroll-fade sheet-scroll pe"></div>',
-      onOk: () => publish(),
+      onOk: () => (live ? save() : publish()),
     });
     const deleteDraft = async () => {
       if (!(await UI.confirm({ title: 'Entwurf löschen?', text: `„${p.name}“ wird endgültig gelöscht.`, ok: 'Löschen', destructive: true }))) return;
@@ -374,13 +386,17 @@
     const host = root.querySelector('.pe');
     const fade = window.P.scrollFade(host);
     const people = window.D.PEOPLE;
-    const segHTML = () => `<div class="f-seg" role="radiogroup" aria-label="Art">${Object.entries(KINDS).map(([k, v]) => `
-      <button type="button" role="radio" aria-checked="${f.kind === k}" data-kind="${k}">${v.short}</button>`).join('')}</div>`;
+    // Polls: three kinds as a segmented control. Sammlungen: four, too long for one, so a row with a menu.
+    const segHTML = () => (contrib
+      ? `<div class="grp acts"><button type="button" class="row f-row act nav" data-kind-menu${live || f.kind === 'steckbrief' ? ' disabled' : ''}><span class="f-k">Art</span><span class="f-v">${f.kind === 'steckbrief' ? 'Steckbrief' : CKINDS[f.kind].short}</span>${live || f.kind === 'steckbrief' ? '' : I.chevs}</button></div>`
+      : `<div class="f-seg" role="radiogroup" aria-label="Art">${Object.entries(KINDS).map(([k, v]) => `
+      <button type="button" role="radio" aria-checked="${f.kind === k}" data-kind="${k}">${v.short}</button>`).join('')}</div>`);
     const stepper = (label, value, min, maxV, key) => `
       <div class="row f-row"><span class="f-k">${label}</span>
         <span class="f-stepper"><button type="button" data-step="${key}" data-d="-1" aria-label="Weniger" ${value <= min ? 'disabled' : ''}>−</button><span class="f-step-n">${value}</span><button type="button" data-step="${key}" data-d="1" aria-label="Mehr" ${value >= maxV ? 'disabled' : ''}>+</button></span></div>`;
     const sw = (label, key, on, disabled) => `<div class="row f-row"><span class="f-k">${label}</span><button type="button" class="sw" role="switch" aria-checked="${on}" data-sw="${key}" aria-label="${label}"${disabled ? ' disabled' : ''}></button></div>`;
     const kindPart = () => {
+      if (contrib) return '';
       if (f.kind === 'proposal') {
         return `<div class="grp f-opts">${f.options.map((o, i) => `
           <div class="row f-opt"><button type="button" class="f-opt-rm hit" data-rm="${i}" aria-label="Vorschlag entfernen">${I.minus}</button><input class="f-in" type="text" value="${esc(o)}" placeholder="Vorschlag ${i + 1}" data-opt="${i}" aria-label="Vorschlag ${i + 1}" /></div>`).join('')}
@@ -406,27 +422,27 @@
       const focused = document.activeElement && document.activeElement.closest('.pe') ? document.activeElement.dataset.opt || document.activeElement.dataset.fname : null;
       host.innerHTML = `
         <div class="grp">
-          <div class="row f-field"><textarea class="f-in f-in-title" rows="1" placeholder="Frage" aria-label="Frage" data-fname="name">${esc(f.name)}</textarea></div>
+          <div class="row f-field"><textarea class="f-in f-in-title" rows="1" placeholder="${contrib ? 'Name der Sammlung' : 'Frage'}" aria-label="${contrib ? 'Name' : 'Frage'}" data-fname="name">${esc(f.name)}</textarea></div>
           <div class="row f-field"><textarea class="f-in" rows="2" placeholder="Beschreibung (optional)" aria-label="Beschreibung" data-fname="desc">${esc(f.desc)}</textarea></div>
         </div>
         ${segHTML()}
         ${kindPart()}
         <div class="grp">
-          ${sw('Enddatum', 'bounded', f.bounded)}
-          ${f.bounded ? `<div class="row f-row"><span class="f-k">Endet am</span><span class="f-dt">${window.P.pill('date', f.date, `min="${isoDate(TODAY)}" data-date aria-label="Datum"`)}${window.P.pill('time', f.time, 'data-time aria-label="Uhrzeit"')}</span></div>` : ''}
+          ${sw('Enddatum', 'bounded', f.bounded, fixed)}
+          ${f.bounded ? `<div class="row f-row"><span class="f-k">Endet am</span>${fixed ? `<span class="f-v">${fmtDate(new Date(`${f.date}T00:00`))}, ${f.time}</span>` : `<span class="f-dt">${window.P.pill('date', f.date, `min="${isoDate(TODAY)}" data-date aria-label="Datum"`)}${window.P.pill('time', f.time, 'data-time aria-label="Uhrzeit"')}</span>`}</div>` : ''}
           ${sw('Erinnerung per E-Mail', 'reminders', f.bounded && f.reminders, !f.bounded)}
         </div>
-        <p class="f-note">${f.bounded ? 'Wer noch nicht abgestimmt hat, bekommt vor dem Ende eine E-Mail, höchstens eine am Tag.' : 'Ohne Enddatum läuft die Umfrage, bis ihr sie beendet. Erinnerungen gibt es dann nicht.'}</p>
-        <div class="grp">${sw('Mehrmals abstimmen', 'repeatable', f.repeatable, !isNew)}</div>
-        <p class="f-note">${f.repeatable ? 'Jede Abgabe zählt einzeln, man kann beliebig oft abstimmen.' : 'Jede Person hat eine Stimme und kann sie ändern, solange die Umfrage läuft.'} Lässt sich nach dem Anlegen nicht mehr ändern.</p>
+        <p class="f-note">${fixed ? 'Das Enddatum einer Sammlung lässt sich nach dem Anlegen nicht mehr ändern. ' : ''}${f.bounded ? `Wer noch ${contrib ? 'nichts eingereicht' : 'nicht abgestimmt'} hat, bekommt vor dem Ende eine E-Mail, höchstens eine am Tag.` : `Ohne Enddatum läuft die ${noun}, bis ihr sie ${contrib ? 'schließt' : 'beendet'}. Erinnerungen gibt es dann nicht.`}</p>
+        ${f.kind === 'steckbrief' ? '' : `<div class="grp">${sw(contrib ? 'Mehrere Beiträge pro Person' : 'Mehrmals abstimmen', 'repeatable', f.repeatable, !isNew)}</div>
+        <p class="f-note">${contrib ? (f.repeatable ? 'Jede Person kann beliebig viel einreichen.' : 'Jede Person reicht genau einen Beitrag ein und kann ihn bis zum Schluss ändern.') : (f.repeatable ? 'Jede Abgabe zählt einzeln, man kann beliebig oft abstimmen.' : 'Jede Person hat eine Stimme und kann sie ändern, solange die Umfrage läuft.')} Lässt sich nach dem Anlegen nicht mehr ändern.</p>`}
         ${ME_ADMIN ? `<button type="button" class="row f-row act nav" data-managers><span class="f-k">Verwaltet von</span><span class="f-v">${esc(managersLabel({ managers: [...f.managers] }))}</span>${I.chevR}</button>` : ''}
-        ${!isNew && ME_ADMIN ? '<div data-del></div>' : ''}`;
+        ${!isNew && !live && !contrib && ME_ADMIN ? '<div data-del></div>' : ''}`;
       wire();
       const mg = host.querySelector('[data-managers]');
       if (mg) {
         mg.outerHTML = `<div class="grp acts">${mg.outerHTML}</div>`;
         host.querySelector('[data-managers]').addEventListener('click', () => peoplePicker({
-          title: 'Verwaltet von', note: 'Admins können jede Umfrage bearbeiten. Hier kommen weitere aus der Redaktion dazu.',
+          title: 'Verwaltet von', note: `Admins können jede ${noun} bearbeiten. Hier kommen weitere aus der Redaktion dazu.`,
           people: window.D.TEAM.filter((x) => x.role === 'manager'), selected: f.managers, cta: 'Fertig',
           onDone: (set) => { f.managers = set; paint(); },
         }));
@@ -455,16 +471,19 @@
     };
     const validate = () => {
       root.querySelector('[data-ok]').classList.toggle('off', !valid());
-      root.querySelector('[data-save]').classList.toggle('off', !f.name.trim());
+      const sv = root.querySelector('[data-save]');
+      if (sv) sv.classList.toggle('off', !f.name.trim());
     };
     function wire() {
       host.querySelectorAll('[data-fname]').forEach((t) => t.addEventListener('input', () => { f[t.dataset.fname] = t.value; grow(); validate(); }));
       host.querySelectorAll('[data-kind]').forEach((b) => b.addEventListener('click', () => {
         if (f.kind === b.dataset.kind) return;
         f.kind = b.dataset.kind;
-        f.max = f.kind === 'words' ? 3 : 1;
+        if (!contrib) f.max = f.kind === 'words' ? 3 : 1;
         paint();
       }));
+      const km = host.querySelector('[data-kind-menu]:not([disabled])');
+      if (km) km.addEventListener('click', () => UI.popMenu(km, Object.entries(CKINDS).map(([k, v]) => ({ label: v.short, checked: f.kind === k, fn: () => { f.kind = k; paint(); } }))));
       host.querySelectorAll('[data-opt]').forEach((t) => t.addEventListener('input', () => { f.options[Number(t.dataset.opt)] = t.value; validate(); }));
       host.querySelectorAll('[data-opt]').forEach((t) => t.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter') return;
@@ -489,6 +508,7 @@
       }));
       const dt = host.querySelector('[data-date]');
       if (dt) dt.addEventListener('change', () => { f.date = dt.value; validate(); });
+      host.querySelectorAll('[data-sw]').forEach((b) => { if (b.disabled) b.closest('.f-row').classList.add('locked'); });
       const tm = host.querySelector('[data-time]');
       if (tm) tm.addEventListener('change', () => { f.time = tm.value; });
     }
@@ -499,9 +519,11 @@
         options: f.kind === 'proposal' ? f.options.map((x) => x.trim()).filter(Boolean) : [],
         allPeople: f.allPeople, people: [...f.people], selfVote: f.selfVote, managers: [...f.managers],
       };
+      if (contrib) { delete fields.options; delete fields.max; delete fields.allPeople; delete fields.people; delete fields.selfVote; }
+      if (fixed) { delete fields.end; delete fields.time; delete fields.repeatable; }
       if (p) Object.assign(p, fields);
-      else { p = Object.assign({ id: `n${Date.now()}`, voted: 0, results: [] }, fields); window.D.POLLS.push(p); }
-      if (status === 'open') {
+      else { p = Object.assign({ id: `n${Date.now()}`, voted: 0, results: [] }, fields); store.push(p); }
+      if (status === 'open' && !contrib) {
         p.results = f.kind === 'proposal' ? p.options.map(() => 0) : [];
         p.words = null;
       }
@@ -511,9 +533,16 @@
       commit('open');
       UI.closeAllModals();
       onChange();
-      UI.toast('Umfrage veröffentlicht');
+      UI.toast(`${noun} veröffentlicht`);
     }
-    root.querySelector('[data-save]').addEventListener('click', () => {
+    function save() {
+      if (!valid()) { shake(root); return; }
+      commit(p.status);
+      UI.closeAllModals();
+      onChange();
+      UI.toast('Änderungen gesichert');
+    }
+    if (!live) root.querySelector('[data-save]').addEventListener('click', () => {
       if (!f.name.trim()) { shake(root); host.querySelector('[data-fname="name"]').focus(); return; }
       commit('draft');
       UI.closeModal();
