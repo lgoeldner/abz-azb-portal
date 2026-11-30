@@ -53,7 +53,8 @@ Open `index.html` directly in a browser.
 - **Headers** of sheets are ✕ and the title, nothing else. A page may have one line under its title, the
   same as the card it came from (a ticket page shows the ticket card's line).
 - **Surfaces.** Everything that floats is white: deck cards, sheets, alerts, the bar's list, menus,
-  the sign-in card. Groups on a white surface are light grey; on the grey page they are white.
+  the sign-in card. Groups on a white sheet are light grey; on the grey page they are white. Cards have
+  no box inside: options and the timeline sit on the card with hairlines, a text tile on it is light grey.
 - **The ticket page** shows the card's own line under the title, the timeline filling the screen, and
   at the bottom what the card's footer offers: ✕ Ändern / ✓ Passt, the hand-in bar, or (when it is
   not your turn) the comment field.

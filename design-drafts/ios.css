@@ -1524,3 +1524,8 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .pstack .tl-file { background: var(--fill-soft); }
 .grp .f-pill, .grp .num-in { background: var(--fill); }
 .pstack .grp .f-pill { background: var(--fill); }
+/* Cards (in the deck, and a poll card opened to change it) have no box inside: options and the timeline
+   sit on the white card with hairlines; a text tile on them is light grey. Sheets keep their groups. */
+.ring-card .grp, .stack-card .grp, .edit-card > .card-content:not(.sheet) .grp { background: transparent; border-radius: 0; }
+.ring-card .tl-box, .stack-card .tl-box { --box: var(--surface); }
+.ring-card .tl-file, .stack-card .tl-file { background: var(--fill-soft); }
