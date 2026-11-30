@@ -26,6 +26,7 @@
     doc: S('<path d="M13.6 3.75H7.75a2 2 0 0 0-2 2v12.5a2 2 0 0 0 2 2h8.5a2 2 0 0 0 2-2V8.4z"/><path d="M13.5 3.9v3.6a1 1 0 0 0 1 1h3.6"/>', 22, 'stroke-width="1.7"'),
     plus2: S('<path d="M12 5.75v12.5M5.75 12h12.5"/>', 22, 'stroke-width="2.2"'),
     chevR: S('<path d="m9.5 6 6 6-6 6"/>', 14, 'stroke-width="2.6"'),
+    copy: S('<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/>', 18, 'stroke-width="1.8"'),
     clip: S('<path d="m19.5 11.4-7.6 7.6a4.6 4.6 0 0 1-6.5-6.5l8.1-8.1a3.1 3.1 0 0 1 4.4 4.4l-8 8a1.5 1.5 0 0 1-2.2-2.2l7.4-7.4"/>', 18, 'stroke-width="1.9"'),
     chevs: S('<path d="m8 9.5 4-4 4 4M8 14.5l4 4 4-4"/>', 14, 'stroke-width="2.4"'),
     up: S('<path d="M12 18.5V6M6.5 11 12 5.5l5.5 5.5"/>', 18, 'stroke-width="2.6"'),
@@ -56,7 +57,7 @@
        changes   { who, when, text }        ✕ what should change
        finished  { who, when, note, doc }   done without review
        reopened  { who, when }              a "Passt" taken back: checking again
-       comment   { who, when, text }        only in the detail */
+       There are no comments: the note on a hand-in and the text on "Ändern" carry what needs saying. */
   const para = (...ps) => ps.map((p) => (p.startsWith('<') ? p : `<p>${p}</p>`)).join('');
   const T = {
     t33: {
@@ -83,8 +84,6 @@
       no: 21, title: 'Doppelseite Kursfahrten setzen', area: 'Layout', from: 'me', to: ['sophie'], review: true,
       events: [
         { type: 'created', who: 'me', when: '18. Nov.', text: 'Seiten 12 und 13, Fotos aus dem Ordner Kursfahrten. Pro Kurs ein Bild mit Bildunterschrift.' },
-        { type: 'comment', who: 'sophie', when: '20. Nov.', text: 'Rom oder Barcelona zuerst?' },
-        { type: 'comment', who: 'me', when: '20. Nov.', text: 'Nach Datum, also Barcelona.' },
         { type: 'submitted', who: 'sophie', when: 'vor 1 Std.', note: 'Liegt im Ordner Layout. Bildrechte sind geklärt. Schau dir vor allem die Bildunterschriften an, bei Rom bin ich mir mit dem Datum nicht sicher.' },
       ],
     },
@@ -173,7 +172,7 @@
   let nextNo = 40;
 
   /* ─────────── Where a ticket stands ─────────── */
-  const lastStep = (t) => [...t.events].reverse().find((e) => e.type !== 'comment');
+  const lastStep = (t) => t.events[t.events.length - 1];
   // work: someone has to hand it in · check: the writer has to look at it · done
   function stage(t) {
     const l = lastStep(t);
@@ -230,7 +229,7 @@
     return `Aufgabe von ${first(e.who)}`;
   }
   // A text someone wrote: its own white tile. In your draft it can be removed (✕), in the history it opens (›).
-  const docTile = (doc, key, removable) => `<div class="tl-file no-drag" role="button" tabindex="0" data-doc="${key}" aria-label="${esc(doc.title)} öffnen">${I.doc}<span class="tl-file-m"><span class="tl-file-t">${esc(doc.title)}</span><span class="tl-file-n">Text · ${wordsLabel(words(doc.body))}</span></span>${removable ? `<button type="button" class="tl-file-x hit" data-doc-x aria-label="Text entfernen">${I.xs}</button>` : `<span class="tl-file-chev">${I.chevR}</span>`}</div>`;
+  const docTile = (doc, key, removable) => `<div class="tl-file no-drag" role="button" tabindex="0" data-doc="${key}" aria-label="${esc(doc.title)} öffnen">${I.doc}<span class="tl-file-m"><span class="tl-file-t">${esc(doc.title)}</span><span class="tl-file-n">Text · ${wordsLabel(words(doc.body))}</span></span>${removable ? `<button type="button" class="tl-file-x hit" data-doc-x aria-label="Text entfernen">${I.xs}</button>` : `<button type="button" class="tl-file-copy hit" data-doc-copy aria-label="Text kopieren">${I.copy}</button>`}</div>`;
   const handedIn = (t, e, clamp) => (e.doc ? docTile(e.doc, `ev:${t.events.indexOf(e)}`) : '')
     + (e.note ? `<p class="tl-text tl-said${clamp ? ' clamp' : ''}">${esc(e.note)}</p>` : '');
   function stepHTML(t, e, clamp) {
@@ -251,8 +250,6 @@
     } else if (e.type === 'reopened') {
       title = 'Wieder geöffnet';
       return `<div class="tl-step"><span class="tl-mark">${mark}</span><div class="tl-body"><div class="tl-head"><span class="tl-title">${title}</span>${when(`${first(e.who)} · ${e.when}`)}</div></div></div>`;
-    } else if (e.type === 'comment') {
-      return `<div class="tl-step tl-comment"><span class="tl-mark"><span class="tl-dot small"></span></span><div class="tl-body"><div class="tl-head"><span class="tl-title">${esc(first(e.who))}</span>${when(e.when)}</div><p class="tl-text">${esc(e.text)}</p></div></div>`;
     }
     return `<div class="tl-step"><span class="tl-mark">${mark}</span><div class="tl-body"><div class="tl-head"><span class="tl-title">${title}</span>${when(e.when)}</div>${body}</div></div>`;
   }
@@ -270,8 +267,8 @@
           : ['Abgeben', `${first(t.from)} prüft danach`];
     return `<div class="tl-step tl-pending tl-mine"><span class="tl-mark"><span class="tl-here"></span></span><div class="tl-body"><div class="tl-head"><span class="tl-title">${title}</span></div><p class="tl-hint">${esc(hint)}</p></div></div>`;
   }
-  function timelineHTML(t, { comments = false, clamp = false } = {}) {
-    const steps = t.events.filter((e) => comments || e.type !== 'comment').map((e) => stepHTML(t, e, clamp));
+  function timelineHTML(t, { clamp = false } = {}) {
+    const steps = t.events.map((e) => stepHTML(t, e, clamp));
     if (stage(t) !== 'done') steps.push(pendingHTML(t));
     return `<div class="tl">${steps.join('')}</div>`;
   }
@@ -346,6 +343,15 @@
     });
   }
   // Texts open on a tap anywhere on their tile: handed-in ones to read, your draft to edit.
+  // Copy a text as plain text (headings and list items on their own lines).
+  function copyDoc(doc) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = doc.body.replace(/<\/(p|h3|li|blockquote)>/g, '\n\n').replace(/<li>/g, '• ');
+    const text = `${doc.title}\n\n${tmp.textContent.replace(/\n{3,}/g, '\n\n').trim()}`;
+    const done = () => UI.toast('Text kopiert');
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, done);
+    else done();
+  }
   function wireDocs(scope, id, repaint) {
     scope.querySelectorAll('[data-doc]').forEach((el) => {
       const open = (e) => {
@@ -357,6 +363,8 @@
       };
       el.addEventListener('click', open);
       el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); } });
+      const cp = el.querySelector('[data-doc-copy]');
+      if (cp) cp.addEventListener('click', (e) => { e.stopPropagation(); copyDoc(T[id].events[Number(el.dataset.doc.slice(3))].doc); });
       const x = el.querySelector('[data-doc-x]');
       if (x) {
         x.addEventListener('click', (e) => {
@@ -455,12 +463,10 @@
     ];
   }
 
-  /* ─────────── Detail: the facts, the whole line with comments, a comment field ─────────── */
-  // A ticket's page: who, the whole timeline with comments, a field to comment. Editing is a sheet.
+  /* ─────────── The ticket page: its card made big ─────────── */
+  // The card's line under the title, then one white card: the whole timeline (scrolling inside, newest at
+  // the bottom) and, when it is your turn, the card's footer. Editing the ticket is a sheet.
   function openDetail(id, { onEdit, onAct } = {}) {
-    // The same line under the title as on the card (Bereich · due · who else works on it); who gave it and
-    // who checks it are in the timeline. The timeline fills the page and scrolls inside, newest at the
-    // bottom; the comment field sits at the bottom of the screen.
     UI.push({
       title: T[id].title,
       fill: true,
@@ -468,17 +474,11 @@
         const t = T[id];
         page.setTitle(t.title);
         const editable = t.from === 'me' && stage(t) !== 'done';
-        // Your turn: the card's own footer at the bottom (✕ Ändern / ✓ Passt, or the hand-in bar);
-        // comments then go through a small sheet. Otherwise the bottom is the comment field.
         const mine = !!(turn(t) && onAct);
-        page.setSubHTML(`<span class="hero-line">${metaParts(t)}</span><span class="hero-btns">${mine ? '<button type="button" class="small-btn hero-btn" data-comment>Kommentar</button>' : ''}${editable ? '<button type="button" class="small-btn hero-btn" data-edit>Bearbeiten</button>' : ''}</span>`);
-        // The ticket card, made big: timeline and its footer on one white card (as in the deck).
+        page.setSubHTML(`<span class="hero-line">${metaParts(t)}</span>${editable ? '<span class="hero-btns"><button type="button" class="small-btn hero-btn" data-edit>Bearbeiten</button></span>' : ''}`);
         host.innerHTML = `<div class="pstack fill"><div class="card page-card"><div class="card-content q tk tk-page">
-          <div class="q-body"><div class="grp tl-box tk-tl"><div class="scroll-fade tl-scroll">${timelineHTML(t, { comments: true })}</div></div></div>
-          ${mine ? footHTML(t) : `<footer class="q-foot tk-compose">
-            <input class="tk-input" type="text" placeholder="Kommentar" aria-label="Kommentar schreiben" />
-            <button type="button" class="tk-send" aria-label="Senden" disabled>${I.up}</button>
-          </footer>`}
+          <div class="q-body"><div class="grp tl-box tk-tl"><div class="scroll-fade tl-scroll">${timelineHTML(t)}</div></div></div>
+          ${mine ? footHTML(t) : ''}
         </div></div></div>`;
         if (mine) {
           wireBar(host, id);
@@ -489,27 +489,11 @@
             UI.pop();
             setTimeout(() => onAct(id, kind), 320);
           }));
-          page.el.querySelector('[data-comment]').addEventListener('click', () => openComment(id, () => page.repaint()));
         }
         wireDocs(host.querySelector('.tk-tl'), id);
         const sc = host.querySelector('.tl-scroll');
         const fade = window.P.scrollFade(sc);
-        const toEnd = () => { sc.scrollTop = sc.scrollHeight; fade(); };
-        requestAnimationFrame(toEnd);
-        const input = host.querySelector('.tk-input');
-        if (input) {
-          const send = host.querySelector('.tk-send');
-          input.addEventListener('input', () => { send.disabled = !input.value.trim(); });
-          const post = () => {
-            const text = input.value.trim();
-            if (!text) return;
-            t.events.push({ type: 'comment', who: 'me', when: 'gerade eben', text });
-            page.repaint();
-            host.querySelector('.tk-input').focus();
-          };
-          send.addEventListener('click', post);
-          input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); post(); } });
-        }
+        requestAnimationFrame(() => { sc.scrollTop = sc.scrollHeight; fade(); cutLong(host, fade); });
         const ed = page.el.querySelector('[data-edit]');
         if (ed) ed.addEventListener('click', () => openForm(id, (x, isNew) => { page.repaint(); if (onEdit) onEdit(x, isNew); }));
       },
@@ -519,31 +503,15 @@
   /* ─────────── Sheets ─────────── */
   const sheet = (o) => UI.sheet(Object.assign({ ready: false, cls: 'tk' }, o));
 
-  // A comment while the bottom of the ticket page holds your action.
-  function openComment(id, onDone) {
-    const root = sheet({
-      title: 'Kommentar',
-      cta: 'Senden',
-      body: '<div class="grp"><div class="row f-field"><textarea class="f-in" rows="4" placeholder="Frage, Hinweis, Antwort …" aria-label="Kommentar"></textarea></div></div>',
-      onOk: (r) => {
-        const text = r.querySelector('textarea').value.trim();
-        if (!text) { UI.shake(r); return; }
-        T[id].events.push({ type: 'comment', who: 'me', when: 'gerade eben', text });
-        UI.closeModal();
-        onDone();
-      },
-    });
-    const ta = root.querySelector('textarea');
-    ta.addEventListener('input', () => root.querySelector('[data-ok]').classList.toggle('off', !ta.value.trim()));
-    setTimeout(() => ta.focus(), 320);
-  }
-
-  // A text that was handed in, as its own page: read only, a copy frozen at hand-in.
+  // A text that was handed in, as its own page: read only, a copy frozen at hand-in; "Kopieren" by the title.
   function openReader(doc, by) {
     UI.push({
       title: doc.title,
-      sub: `${by} · ${wordsLabel(words(doc.body))}`,
-      render(host) { host.innerHTML = `<div class="pstack"><div class="grp read-doc"><div class="tk-doc">${doc.body}</div></div></div>`; },
+      render(host, page) {
+        page.setSubHTML(`<span class="hero-line"><span>${esc(by)}</span><span class="q-sep">·</span><span>${wordsLabel(words(doc.body))}</span></span><span class="hero-btns"><button type="button" class="small-btn hero-btn" data-copy>Kopieren</button></span>`);
+        page.el.querySelector('[data-copy]').addEventListener('click', () => copyDoc(doc));
+        host.innerHTML = `<div class="pstack"><article class="grp read-doc"><div class="tk-doc">${doc.body}</div></article></div>`;
+      },
     });
   }
 

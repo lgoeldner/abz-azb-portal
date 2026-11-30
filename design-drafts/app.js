@@ -96,7 +96,7 @@
       const to = t.to.filter((k) => k !== 'me');
       UI.toast(to.length ? `An ${Tickets.names(to)} gesendet` : 'Ticket angelegt');
     }
-    // From the deck the page can act like the card; from the Erledigt list it is for reading and commenting.
+    // From the deck the page can act like the card; from the Erledigt list it is for reading.
     const openTicket = (id) => Tickets.openDetail(id, { onEdit: written, onAct: decks.redaktion && decks.redaktion.ids().includes(id) ? act : null });
 
     // What you handed in can be taken back before it is checked; it returns to the front of the deck.

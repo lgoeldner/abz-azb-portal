@@ -1538,5 +1538,7 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 /* On a card the timeline scrolls under the header and the footer and fades out there (no box clips it) */
 .ring-card .tl-box, .stack-card .tl-box, .page-card .tl-box { overflow: visible; }
 .ring-card .q-head, .page-card .q-head, .ring-card .q-foot, .page-card .q-foot { position: relative; z-index: 2; }
-.ring-card .tl-scroll, .page-card .tl-scroll { margin: -12px 0; padding: 12px 0; }
-@media (min-width: 744px) { .ring-card .tl-scroll, .page-card .tl-scroll { margin: -16px 0; padding: 16px 0; } }
+/* The body must not clip: the scroll area reaches up under the title line and down under the footer */
+.ring-card .q-body, .page-card .q-body { overflow: visible; }
+.ring-card .tl-scroll, .page-card .tl-scroll { margin: -22px 0; padding: 22px 0; }
+@media (min-width: 744px) { .ring-card .tl-scroll, .page-card .tl-scroll { margin: -26px 0; padding: 26px 0; } }

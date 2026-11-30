@@ -347,3 +347,19 @@ div.sb-slot { cursor: default; }
 .unread { width: 20px; flex-shrink: 0; display: grid; place-items: center; }
 .unread.on::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--blue); }
 .tk-doc .muted { color: var(--label-2); }
+
+/* Text tiles: room to breathe, a copy button; "mehr" is tinted like every tap target */
+.tl-file { min-height: 58px; padding: 9px 8px 9px 12px; gap: 10px; }
+.tl-file > svg { width: 28px; height: 28px; }
+.tl-file-t { font-weight: 600; }
+.tl-file-copy { position: relative; flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: var(--blue); transition: transform 150ms var(--ease-out), background-color 120ms ease; }
+.tl-file-copy:active { transform: scale(0.9); background: var(--fill); }
+.tl-more { color: var(--blue); font-weight: 500; }
+/* The reader: set like a document */
+.read-doc { padding: 22px 22px 26px; }
+@media (min-width: 744px) { .read-doc { padding: 30px 36px 36px; } }
+.read-doc .tk-doc { max-width: 62ch; font-size: 17px; line-height: 27px; letter-spacing: -0.012em; }
+.read-doc .tk-doc > * { margin-bottom: 14px; }
+.read-doc .tk-doc h3 { margin-top: 26px; font-size: 21px; line-height: 27px; }
+.read-doc .tk-doc > :first-child { margin-top: 0; }
+.read-doc .tk-doc > :last-child { margin-bottom: 0; }

@@ -56,9 +56,9 @@ Open `index.html` directly in a browser.
   the sign-in card. Groups on a white sheet are light grey; on the grey page they are white. Cards have
   no box inside: options and the timeline sit on the card with hairlines, a text tile on it is light grey.
 - **The ticket page** is its card made big: the card's line under the title, then one white card with
-  the timeline (filling the screen, scrolling inside) and the card's footer: ✕ Ändern / ✓ Passt, the
-  hand-in bar, or (when it is not your turn) the comment field. On cards the timeline scrolls under the
-  header and the footer and fades out there.
+  the timeline (filling the screen, scrolling inside) and, when it is your turn, the card's footer
+  (✕ Ändern / ✓ Passt or the hand-in bar). On cards the timeline scrolls under the header and the
+  footer and fades out there.
 - **Radii.** A card is `--card-r`; groups, lists, tiles and photos inside it (and lists on a page) are
   `--inner-r` (= card radius − padding); anything inset in a group by m is `--inner-r − m`; buttons,
   fields, pills and segmented controls are capsules.
@@ -82,9 +82,10 @@ implemented; it is the model the screens are drawn for.
   The ticket number stays internal; the screens never show it.
 - **History (`events`, oldest first):** `created` (with the description), `submitted` (optional note
   and optional text), `approved`, `changes` (required text), `finished` (no review; also optional note
-  and text), `comment`. The current
-  stage follows from the last non-comment event: work → check → done, and `changes` sends it back
-  to work on the same ticket.
+  and text), `reopened` (a Passt taken back). The current stage follows from the last event:
+  work → check → done, and `changes` sends it back to work on the same ticket.
+- **No comments.** The two moments that need words have their own field: the note on a hand-in and
+  the required text on ✕ Ändern. Anything in between is a conversation, not part of the ticket.
 - **Texts, not files:** a hand-in can carry a text (title + Markdown body, edited in a small editor:
   bold, italic, heading, list, quote; the portal already has a Markdown editor in `web/src/Editor.tsx`).
   What is handed in is a frozen copy; a revision after `changes` starts from a copy of the last text.
@@ -99,7 +100,8 @@ happens next). To check something the footer is **✕ Ändern** (secondary) / **
 ✕ asks what should change. A Passt you gave can be taken back from the Erledigt list (Zurückholen,
 "Wieder geöffnet" in the timeline), so approving is never final. Your own task ends in a message bar: **+** writes a text, the field takes a
 note, **↑** hands both in. A handed-in text is its own white tile (tap anywhere to read it); the note
-follows as ordinary step text. Long text stops after two lines with "mehr". One accent: blue for your turn and your action; green and red
+follows as ordinary step text. A handed-in text tile has a copy button; its reader page shows it as a
+document with "Kopieren". Long text stops after two lines with "mehr" (blue, it is a tap target). One accent: blue for your turn and your action; green and red
 only as the small outcome badges. Every ticket where it is your turn is in the one carousel;
 the rest (someone else's turn, finished) is in the bar's Erledigt list, whose rows open the same
-timeline with comments.
+ticket page.
