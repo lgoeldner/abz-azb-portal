@@ -349,6 +349,21 @@ describe('verwaltung', () => {
     await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Redaktionsmenü' })).toBeNull());
   });
 
+  it('points to the settings after an email login until the hint is closed', async () => {
+    localStorage.clear();
+    localStorage.setItem('abizeit-settings-hint', '1');
+    mount('/', guest);
+    const konto = await screen.findByRole('region', { name: 'Konto' });
+    expect(within(konto).getByRole('status')).toHaveTextContent('Passkey (Login mit Fingerabdruck / Face ID)');
+    fireEvent.click(within(konto).getByRole('button', { name: 'Hinweis schließen' }));
+    expect(within(konto).queryByRole('status')).toBeNull();
+    expect(localStorage.getItem('abizeit-settings-hint')).toBeNull();
+    cleanup();
+    mount('/', guest);
+    await screen.findByRole('region', { name: 'Konto' });
+    expect(screen.queryByText(/Richte unter Einstellungen/)).toBeNull();
+  });
+
   it('offers the Redaktion menu to editors in the Schüler view too, but never to students', async () => {
     mount('/', guest);
     await screen.findByRole('region', { name: 'Konto' });

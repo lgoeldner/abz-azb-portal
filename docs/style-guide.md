@@ -10,7 +10,7 @@ The portal follows the look of the Abizeitung article pages. Font sizes of the p
 
 | Token | Font or value | Use |
 |---|---|---|
-| `font-serif` | Instrument Serif 400 | logo wordmark "abizeitbetrug.de" (all in ink), `h1`, always `text-4xl leading-[1.05] sm:text-5xl` (only the login headline is larger: `text-5xl sm:text-7xl`; the base style sets the font; add no weight class), drop cap |
+| `font-serif` | Instrument Serif 400 | logo wordmark "abizeitbetrug.de" (all in ink), `h1`, always `text-4xl leading-[1.05] sm:text-5xl` (only the login headline on the auth service page is larger, 3rem / 4.5rem; the base style sets the font; add no weight class), drop cap |
 | `font-sans` | Figtree | quote attribution, Steckbrief answers, environment chip |
 | `font-display` | Figtree 600 / 700 / 800 | the "27" in the logo mark (800), quotes (600), subheadings `h2`–`h4` and editor headings (700, `h3` in ink, not in accent), titles of tickets, documents, polls and contributions in cards and rows (add `font-display`), big numbers (800) |
 | `font-body` | Merriweather 300 | everything else (the `body` default, editor text, toasts); weight 300 for contribution text as it will be printed (`.reading`) |

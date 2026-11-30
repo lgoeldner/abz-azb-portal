@@ -1,16 +1,17 @@
-import { KeyRound } from 'lucide-react';
+import { Fingerprint } from 'lucide-react';
 import { useState } from 'react';
 import { api, ApiError, json } from './api';
-import { btn, Failure, Loading, notice, panel, useAction, useData } from './ui';
+import { btn, Failure, field, Loading, notice, panel, useAction, useData } from './ui';
 
 type Passkey = { id: string; name: string | null; created_at: string };
 const base = '/api/auth/passkey';
 const day = (value: string) => new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' }).format(new Date(value));
+// The server fills in the provider ("Apple Passwords", "Windows Hello", …) when it knows the authenticator.
+const label = (key: Passkey) => key.name ?? `Passkey vom ${day(key.created_at)}`;
 const supported = () =>
   typeof PublicKeyCredential !== 'undefined' && 'parseCreationOptionsFromJSON' in PublicKeyCredential;
 
-export const hintKey = 'abizeit-passkey';
-export const offerKey = 'abizeit-passkey-offer';
+const hintKey = 'abizeit-passkey';
 
 async function register() {
   const options = await api<PublicKeyCredentialCreationOptionsJSON>(`${base}/generate-register-options`, json('POST'));
@@ -23,53 +24,11 @@ async function register() {
   return true;
 }
 
-// Shown once after an email-link login on a browser without a passkey.
-export function PasskeyOffer() {
-  const passkeys = useData<Passkey[]>(`${base}/list-user-passkeys`);
-  const action = useAction();
-  const [hidden, setHidden] = useState(false);
-  const close = () => {
-    localStorage.removeItem(offerKey);
-    setHidden(true);
-  };
-  if (hidden || !supported() || passkeys.isPending || passkeys.error || passkeys.data.length > 0) {
-    if (passkeys.data && passkeys.data.length > 0) localStorage.removeItem(offerKey);
-    return null;
-  }
-  const create = () =>
-    action.run(async () => {
-      try {
-        if (await register()) close();
-      } catch (e) {
-        if (e instanceof DOMException && e.name === 'NotAllowedError') return;
-        throw e;
-      }
-    });
-  return (
-    <section className={`${panel} mb-6 space-y-3`} aria-labelledby="passkey-offer">
-      <h2 id="passkey-offer" className="text-lg font-bold tracking-tight">
-        Schneller anmelden mit Passkey
-      </h2>
-      <p className="text-[15px] text-muted">
-        Beim nächsten Mal genügt Fingerabdruck, Gesichtserkennung oder Geräte-PIN statt eines E-Mail-Links.
-      </p>
-      <div className="flex flex-wrap items-center gap-4">
-        <button type="button" className={btn.secondary} disabled={action.busy} onClick={create}>
-          Passkey erstellen
-        </button>
-        <button type="button" className={btn.text} onClick={close}>
-          Nicht jetzt
-        </button>
-      </div>
-      {action.feedback}
-    </section>
-  );
-}
-
 export function Passkeys() {
   const passkeys = useData<Passkey[]>(`${base}/list-user-passkeys`);
   const action = useAction();
   const [status, setStatus] = useState('');
+  const [editing, setEditing] = useState('');
   const stale = action.error instanceof ApiError && action.error.code === 'session_not_fresh';
   const add = () =>
     action.run(async () => {
@@ -84,8 +43,18 @@ export function Passkeys() {
         throw e;
       }
     });
+  const rename = (event: React.FormEvent<HTMLFormElement>, key: Passkey) => {
+    event.preventDefault();
+    const name = String(new FormData(event.currentTarget).get('name')).trim();
+    setStatus('');
+    return action.run(async () => {
+      await api(`${base}/update-passkey`, json('POST', { id: key.id, name }));
+      setEditing('');
+      setStatus('Name gespeichert.');
+    });
+  };
   const remove = (key: Passkey) => {
-    if (!window.confirm(`Passkey vom ${day(key.created_at)} entfernen?`)) return;
+    if (!window.confirm(`${label(key)} entfernen?`)) return;
     setStatus('');
     return action.run(async () => {
       await api(`${base}/delete-passkey`, json('POST', { id: key.id }));
@@ -99,7 +68,8 @@ export function Passkeys() {
           Passkeys
         </h2>
         <p className="text-[15px] text-muted">
-          Mit einem Passkey meldest du dich ohne E-Mail-Link an. Der Anmeldelink per E-Mail bleibt als Ersatz.
+          Login mit Fingerabdruck / Face ID: Mit einem Passkey meldest du dich ohne E-Mail-Link an, per Fingerabdruck,
+          Face ID oder Geräte-PIN. Der Anmeldelink per E-Mail bleibt als Ersatz.
         </p>
         {passkeys.isPending ? (
           <Loading />
@@ -109,17 +79,54 @@ export function Passkeys() {
           <p>Du hast noch keinen Passkey.</p>
         ) : (
           <ul className="space-y-3">
-            {passkeys.data.map((key) => (
-              <li key={key.id} className="flex items-center justify-between gap-3">
-                <span className="flex items-center gap-2.5">
-                  <KeyRound aria-hidden="true" className="size-4" />
-                  Passkey vom {day(key.created_at)}
-                </span>
-                <button type="button" className={btn.danger} disabled={action.busy} onClick={() => remove(key)}>
-                  Entfernen<span className="sr-only">: Passkey vom {day(key.created_at)}</span>
-                </button>
-              </li>
-            ))}
+            {passkeys.data.map((key) =>
+              editing === key.id ? (
+                <li key={key.id}>
+                  <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => rename(e, key)}>
+                    <label className="min-w-0 flex-1 text-sm font-bold">
+                      Name für {label(key)}
+                      <input
+                        name="name"
+                        className={field}
+                        defaultValue={key.name ?? ''}
+                        maxLength={60}
+                        required
+                        autoFocus
+                      />
+                    </label>
+                    <button type="submit" className={btn.secondary} disabled={action.busy}>
+                      Speichern
+                    </button>
+                    <button type="button" className={btn.text} onClick={() => setEditing('')}>
+                      Abbrechen
+                    </button>
+                  </form>
+                </li>
+              ) : (
+                <li key={key.id} className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <Fingerprint aria-hidden="true" className="size-4 flex-none" />
+                    <span className="min-w-0 break-words">
+                      {label(key)}
+                      {key.name && <span className="text-muted"> · seit {day(key.created_at)}</span>}
+                    </span>
+                  </span>
+                  <span className="flex gap-4">
+                    <button
+                      type="button"
+                      className={btn.text}
+                      disabled={action.busy}
+                      onClick={() => setEditing(key.id)}
+                    >
+                      Umbenennen<span className="sr-only">: {label(key)}</span>
+                    </button>
+                    <button type="button" className={btn.danger} disabled={action.busy} onClick={() => remove(key)}>
+                      Entfernen<span className="sr-only">: {label(key)}</span>
+                    </button>
+                  </span>
+                </li>
+              ),
+            )}
           </ul>
         )}
         {supported() ? (

@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { api, ApiError, json } from './api';
 import { btn, Failure, Loading, notice, panel, useAction, useData } from './ui';
 
-type Account = { id: string; created_at: string };
+type Account = { id: string; email: string | null; created_at: string };
 const day = (value: string) => new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' }).format(new Date(value));
 const returned = {
   linked: 'Google ist verknüpft. Du kannst dich jetzt mit Google anmelden.',
@@ -56,8 +56,11 @@ export function GoogleAccount() {
       ) : (
         <ul className="space-y-3">
           {accounts.data.map((account) => (
-            <li key={account.id} className="flex items-center justify-between gap-3">
-              <span>Verknüpft seit {day(account.created_at)}</span>
+            <li key={account.id} className="flex flex-wrap items-center justify-between gap-3">
+              <span className="min-w-0 break-words">
+                <span className="font-bold">{account.email ?? 'Google-Konto'}</span>
+                <span className="text-muted"> · verknüpft seit {day(account.created_at)}</span>
+              </span>
               <button type="button" className={btn.danger} disabled={action.busy} onClick={() => unlink(account)}>
                 Entfernen<span className="sr-only">: Google-Verknüpfung</span>
               </button>

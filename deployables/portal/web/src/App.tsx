@@ -76,7 +76,6 @@ import { DocumentPage, DocumentsPage, DocumentTiles, NewDocument } from './Docum
 import { EmailAdmin } from './EmailAdmin';
 import { ContributionDetail, Contributions, Editorial, NewContribution, NotFound } from './pages';
 import { SammlungDetail, Sammlungen } from './sammlungen';
-import { offerKey, PasskeyOffer } from './Passkeys';
 import { Settings as AccountSettings } from './Settings';
 import { ConsentStep, LegalLinks } from './Consent';
 import { DevDebug } from './DevDebug';
@@ -284,15 +283,11 @@ function Mark({ className = 'size-8', workspace }: { className?: string; workspa
     </svg>
   );
 }
-function Brand({ large = false }: { large?: boolean }) {
+function Brand() {
   return (
     <span className="inline-flex items-center gap-2.5">
-      <Mark className={large ? 'size-12' : 'size-8'} />
-      <span
-        className={`font-serif tracking-tighter ${large ? 'text-[2.35rem] leading-9' : 'text-[1.575rem] leading-7'}`}
-      >
-        abizeitbetrug.de
-      </span>
+      <Mark className="size-8" />
+      <span className="font-serif text-[1.575rem] leading-7 tracking-tighter">abizeitbetrug.de</span>
     </span>
   );
 }
@@ -329,46 +324,14 @@ function Logout({ compact = false }: { compact?: boolean }) {
   );
 }
 
+// The auth service's login page (/auth/login) carries the hero and the form, so signed-out visitors go straight there.
 function Login() {
+  useEffect(() => window.location.replace('/auth/login'), []);
   return (
-    <main className="grid min-h-screen bg-paper md:grid-cols-[1.15fr_1fr]">
-      <section className="flex flex-col justify-between gap-12 p-6 sm:p-10 lg:p-14">
-        <Brand large />
-        <div>
-          <span
-            aria-hidden="true"
-            className="block select-none -rotate-6 font-display text-[min(40vw,15rem)] font-extrabold leading-[.8] tracking-tighter text-accent"
-          >
-            27
-          </span>
-          <h1 className="mt-8 text-5xl leading-[1.02] sm:text-7xl">
-            Die beste Zeit.
-            <br />
-            <span className="text-muted">Zum Festhalten.</span>
-          </h1>
-          <p className="mt-4 max-w-md text-[17px] text-muted">
-            13 Jahre Schule. Unzählige Geschichten.
-            <br />
-            Hier entsteht unsere Abizeitung.
-          </p>
-        </div>
-        <p className="text-sm text-muted">LMGU 2027. Unser Jahrgang, unsere Geschichten.</p>
-      </section>
-      <section className="flex items-center bg-chrome p-6 sm:p-10 lg:p-14">
-        <div className="w-full max-w-md rounded-ui bg-white p-6 sm:p-8">
-          <h2 className="text-3xl font-bold tracking-tight">Schön, dass du da bist.</h2>
-          <p className="mt-3 text-[15px] text-muted">
-            Melde dich an, um Erinnerungen einzureichen und bei unseren Abstimmungen mitzumachen.
-          </p>
-          <a className={`${btn.primary} mt-6 w-full`} href="/auth/login">
-            Anmelden <Arrow />
-          </a>
-          <p className="mt-5 text-sm text-muted">
-            Privater Bereich für unseren Jahrgang. Beiträge und Bilder sind nur für berechtigte Personen zugänglich.
-          </p>
-          <LegalLinks className="mt-4" />
-        </div>
-      </section>
+    <main className="grid min-h-screen place-items-center p-6">
+      <a className={btn.primary} href="/auth/login">
+        Anmelden <Arrow />
+      </a>
     </main>
   );
 }
@@ -444,7 +407,6 @@ function Layout() {
             >
               <Brand />
             </Link>
-            {localStorage.getItem(offerKey) && <PasskeyOffer />}
             <Outlet />
             {import.meta.env.DEV && (
               <div className="mt-8">
@@ -472,12 +434,21 @@ function Layout() {
   );
 }
 
+// Set by the auth service's magic-link page after each of the first three email logins on a browser without a
+// passkey; the hint above the settings gear stays until closed or the gear is used.
+const settingsHintKey = 'abizeit-settings-hint';
+
 // Account controls, rendered once and restyled by breakpoint: a bottom-left pill on phones
 // (avatar, settings, logout), a floating card on wider screens (mode switch and logout above, avatar, name, settings below).
 function Dock() {
   const { user } = useSession();
   const location = useLocation();
   const editor = editorial(user);
+  const [hint, setHint] = useState(() => Boolean(localStorage.getItem(settingsHintKey)));
+  const closeHint = () => {
+    localStorage.removeItem(settingsHintKey);
+    setHint(false);
+  };
   return (
     // Pinned to the neutral Redaktion grey, so the olive Schüler pill never tints the floating controls.
     <section
@@ -501,14 +472,34 @@ function Dock() {
       <strong className="line-clamp-2 min-w-0 break-words px-1 text-[15px] font-semibold leading-tight [grid-area:name] max-[651px]:sr-only">
         {user.name}
       </strong>
-      <Link
-        to="/einstellungen"
-        aria-label="Einstellungen"
-        aria-current={location.pathname === '/einstellungen' ? 'page' : undefined}
-        className={`${roundButton} bg-pill [grid-area:settings] hover:border-ink hover:bg-gray-600 hover:text-white hover:shadow-[0_4px_0_var(--color-ink)]`}
-      >
-        <Settings aria-hidden="true" className="size-6" />
-      </Link>
+      <span className="relative flex-none [grid-area:settings]">
+        {hint && location.pathname !== '/einstellungen' && (
+          <span
+            role="status"
+            className="absolute bottom-full left-0 mb-3 w-64 rounded-ui bg-ink p-3 pr-9 text-sm text-white min-[651px]:left-auto min-[651px]:right-0"
+          >
+            Tipp: Richte unter Einstellungen einen Passkey (Login mit Fingerabdruck / Face ID) oder Google ein. Dann
+            brauchst du keinen E-Mail-Link mehr.
+            <button
+              type="button"
+              aria-label="Hinweis schließen"
+              onClick={closeHint}
+              className="absolute right-2 top-2 grid size-6 place-items-center rounded-full hover:bg-white/20"
+            >
+              <X aria-hidden="true" className="size-4" />
+            </button>
+          </span>
+        )}
+        <Link
+          to="/einstellungen"
+          aria-label="Einstellungen"
+          aria-current={location.pathname === '/einstellungen' ? 'page' : undefined}
+          onClick={closeHint}
+          className={`${roundButton} bg-pill hover:border-ink hover:bg-gray-600 hover:text-white hover:shadow-[0_4px_0_var(--color-ink)]`}
+        >
+          <Settings aria-hidden="true" className="size-6" />
+        </Link>
+      </span>
       <Logout compact />
     </section>
   );
