@@ -94,7 +94,7 @@ Restore with application/worker access stopped. The restore command revokes lega
 
 - Enabled by setting `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` for the auth service (test host: `test_google_client_id` in `group_vars/test/vars.yml`, `vault_test_google_client_secret` in the vault). Both or neither; one alone stops the service at startup.
 - In the Google Cloud console (OAuth web client), add the authorized redirect URI `<BETTER_AUTH_URL>/api/auth/callback/google` for every origin, e.g. `https://test.abizeitbetrug.de/api/auth/callback/google`.
-- Users link Google under "Einstellungen", section "Google", within 1 hour after logging in. Then "Mit Google anmelden" works on the login page. There is no signup and no automatic linking by email.
+- Users link Google under "Einstellungen", section "Google", within 1 hour after logging in; the section then shows the linked Google address. Then the Google button works on the login page. There is no signup and no automatic linking by email.
 - A restore, a login email change and an erasure delete Google bindings. Affected users link again after a magic-link login.
 - Do not enable automatic registration/linking or a second admin-role system.
 

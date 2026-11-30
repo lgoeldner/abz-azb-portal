@@ -267,9 +267,12 @@ test("passkeys register, sign in, and stay inside the allowlist and identity rul
     assert.equal(await passkeyCount(alice.id), 1);
     assert.equal((await send("POST", "delete-passkey", { jar: bobJar, body: { id: "not-a-uuid" } })).status, 404);
     assert.equal((await send("POST", "delete-passkey", { body: { id: list[0].id } })).status, 401);
+    // Nor rename it.
+    assert.equal((await send("POST", "update-passkey", { jar: bobJar, body: { id: list[0].id, name: "Bobs" } })).status, 404);
+    assert.equal((await send("POST", "update-passkey", { body: { id: list[0].id, name: "Anonym" } })).status, 401);
 
     // Origin and allowlist.
-    for (const path of ["generate-register-options", "verify-registration", "generate-authenticate-options", "verify-authentication", "delete-passkey"]) {
+    for (const path of ["generate-register-options", "verify-registration", "generate-authenticate-options", "verify-authentication", "delete-passkey", "update-passkey"]) {
       for (const headers of [{ origin: "https://evil.example" }, { origin: "" }]) {
         const denied = await send("POST", path, { jar: aliceJar, body: { response: {}, id: list[0].id }, headers });
         assert.equal(denied.status, 403, path);
@@ -278,12 +281,25 @@ test("passkeys register, sign in, and stay inside the allowlist and identity rul
     }
     assert.equal((await send("POST", "delete-passkey", { jar: aliceJar, body: { id: list[0].id }, headers: { "sec-fetch-site": "cross-site" } })).status, 403);
     assert.equal(await passkeyCount(alice.id), 1);
-    for (const [method, path] of [["POST", "update-passkey"], ["POST", "other"], ["POST", "constructor"], ["GET", "generate-register-options"], ["POST", "list-user-passkeys"], ["GET", "delete-passkey"]]) {
+    for (const [method, path] of [["GET", "update-passkey"], ["POST", "other"], ["POST", "constructor"], ["GET", "generate-register-options"], ["POST", "list-user-passkeys"], ["GET", "delete-passkey"]]) {
       const response = await send(method, path, { jar: aliceJar, ...(method === "POST" ? { body: { id: list[0].id, name: "renamed" } } : {}) });
       assert.equal(response.status, 404, method + " " + path);
       assert.deepEqual(await response.json(), { error: "not_found" });
     }
     assert.equal((await pool.query("SELECT name FROM auth_passkeys WHERE user_id = $1", [alice.id])).rows[0].name, null);
+
+    // The owner names a passkey: trimmed, 1 to 60 characters, and nothing but the name changes.
+    for (const name of ["", "   ", "x".repeat(61), 7, null]) {
+      const invalid = await send("POST", "update-passkey", { jar: aliceJar, body: { id: list[0].id, name } });
+      assert.equal(invalid.status, 400, JSON.stringify(name));
+      assert.deepEqual(await invalid.json(), { error: "invalid_name" });
+    }
+    const renamed = await send("POST", "update-passkey", { jar: aliceJar, body: { id: list[0].id, name: "  Mein iPhone  ", userId: people.bob.id, publicKey: "x" } });
+    assert.equal(renamed.status, 204);
+    assert.equal(await renamed.text(), "", "no key material in the answer");
+    const afterRename = (await pool.query("SELECT name, user_id, public_key FROM auth_passkeys WHERE id = $1", [list[0].id])).rows[0];
+    assert.deepEqual(afterRename, { name: "Mein iPhone", user_id: alice.id, public_key: stored.public_key });
+    assert.equal((await (await send("GET", "list-user-passkeys", { jar: aliceJar })).json())[0].name, "Mein iPhone");
 
     // Disabled and non-admitted users are refused at passkey sign-in, and recover with the flags.
     const dora = people.dora;
@@ -328,6 +344,7 @@ test("passkeys register, sign in, and stay inside the allowlist and identity rul
     // The login page offers the native passkey button (the mock picker has none, see the mock test).
     const html = await (await fetch(serviceURL + "/auth/login")).text();
     assert.match(html, /Mit Passkey anmelden/u);
+    assert.match(html, /Login mit Fingerabdruck \/ Face ID/u);
     assert.match(html, /parseRequestOptionsFromJSON/u);
     assertScriptsParse(html);
   } finally {

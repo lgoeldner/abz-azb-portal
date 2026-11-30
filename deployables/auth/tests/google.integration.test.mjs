@@ -71,7 +71,9 @@ for (const authURL of ["http://localhost:3000", "https://localhost"]) test("Goog
   globalThis.fetch = async (input, init) => {
     if (String(input?.url ?? input).startsWith("https://oauth2.googleapis.com/token")) {
       const code = new URLSearchParams(String(init.body)).get("code");
-      return Response.json({ access_token: code, refresh_token: "refresh-" + code, id_token: "id-" + code, token_type: "Bearer", expires_in: 3600 });
+      // Unsigned, JWT-shaped ID token carrying the profile's claims (the auth service reads only the email claim).
+      const claims = Buffer.from(JSON.stringify(profiles.get(code) ?? {})).toString("base64url");
+      return Response.json({ access_token: code, refresh_token: "refresh-" + code, id_token: "e30." + claims + ".sig", token_type: "Bearer", expires_in: 3600 });
     }
     return realFetch(input, init);
   };
@@ -175,13 +177,16 @@ for (const authURL of ["http://localhost:3000", "https://localhost"]) test("Goog
     const listed = await get("list-accounts", alice);
     const accounts = await listed.json();
     assert.equal(accounts.length, 1);
-    assert.deepEqual(Object.keys(accounts[0]).sort(), ["created_at", "id"]);
+    assert.deepEqual(Object.keys(accounts[0]).sort(), ["created_at", "email", "id"]);
+    assert.equal(accounts[0].email, aliceGoogle.email, "the owner sees which Google account is linked");
 
     // The binding signs in; a second person cannot take the same Google account.
-    const signedIn = await signInWithGoogle(aliceGoogle);
+    const renamed = { ...aliceGoogle, email: "alice.renamed-" + suffix + "@gmail.com" };
+    const signedIn = await signInWithGoogle(renamed);
     assert.equal(signedIn.location, "/");
     assert.equal(await sessionFor(signedIn.jar), people.alice.id);
     assert.deepEqual(await googleRows(people.alice.id), [{ account_id: "google-alice", access_token: null, refresh_token: null, id_token: null }], "sign-in stores no tokens");
+    assert.equal((await (await get("list-accounts", alice)).json())[0].email, renamed.email, "the shown address follows the Google account");
     const bob = await login(people.bob);
     assert.equal(await viaGoogle(await post("link-social", bob), bob, aliceGoogle), "/einstellungen?google=failed");
     assert.equal((await googleRows(people.bob.id)).length, 0);
