@@ -114,8 +114,8 @@ func fillBallots(ctx context.Context, db DB, u User, cs []Category) error {
 	// Count current eligibility and ballots in the same statement snapshot. Stored
 	// ballots remain in ballot_count, while participation only counts eligible voters.
 	rows, e = db.Query(ctx, `SELECT p.id::text,count(DISTINCT b.user_id)::int,
-		count(DISTINCT b.user_id) FILTER (WHERE u.admitted AND u.cohort_member)::int,
-		(SELECT count(*)::int FROM users WHERE admitted AND cohort_member)
+		count(DISTINCT b.user_id) FILTER (WHERE u.admitted)::int,
+		(SELECT count(*)::int FROM users WHERE admitted)
 		FROM unnest($1::uuid[]) AS p(id)
 		LEFT JOIN ballots b ON b.poll_id=p.id
 		LEFT JOIN users u ON u.id=b.user_id
@@ -512,7 +512,7 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 	for i, o := range in.Options {
 		label := strings.TrimSpace(o.Label)
 		if o.UserID != nil {
-			e = tx.QueryRow(r.Context(), "SELECT name FROM users WHERE id=$1 AND cohort_member AND status IN ('commissioned','active','disabled')", *o.UserID).Scan(&label)
+			e = tx.QueryRow(r.Context(), "SELECT name FROM users WHERE id=$1 AND status IN ('commissioned','active','disabled')", *o.UserID).Scan(&label)
 			if errors.Is(e, pgx.ErrNoRows) {
 				return bad("Person ist kein zugelassenes Jahrgangsmitglied.")
 			}
@@ -661,12 +661,12 @@ func (a *App) deleteCategory(w http.ResponseWriter, r *http.Request) error {
 }
 
 // All-person polls snapshot the admitted roster when saved and once more when opened.
-// Open polls keep their option IDs and labels even if cohort membership later changes.
+// Open polls keep their option IDs and labels even if a candidate's status later changes.
 func refreshPeopleOptions(ctx context.Context, tx pgx.Tx, id string) error {
 	if _, err := tx.Exec(ctx, "DELETE FROM poll_options WHERE poll_id=$1", id); err != nil {
 		return err
 	}
-	rows, err := tx.Query(ctx, "SELECT id::text,name FROM users WHERE cohort_member AND status IN ('commissioned','active','disabled') ORDER BY name,id")
+	rows, err := tx.Query(ctx, "SELECT id::text,name FROM users WHERE status IN ('commissioned','active','disabled') ORDER BY name,id")
 	if err != nil {
 		return err
 	}

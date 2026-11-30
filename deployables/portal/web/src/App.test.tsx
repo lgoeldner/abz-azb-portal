@@ -10,7 +10,6 @@ const user = {
   name: 'Mia Beispiel',
   role: 'student',
   status: 'active' as const,
-  cohort_member: true,
   category_ids: [],
 };
 const repeatable = ['idea', 'quote', 'memory', 'photo'];
@@ -309,15 +308,13 @@ describe('verwaltung', () => {
     name: 'Test Admin',
     role: 'admin',
     status: 'active' as const,
-    cohort_member: true,
     category_ids: [],
   };
-  const guest = {
-    id: 'guest-1',
-    name: 'Gast Gerda',
+  const student = {
+    id: 'jana-1',
+    name: 'Jana Jahrgang',
     role: 'student',
     status: 'active' as const,
-    cohort_member: false,
     category_ids: [],
   };
   const waiting = {
@@ -325,7 +322,6 @@ describe('verwaltung', () => {
     name: 'Warte Willi',
     role: 'student',
     status: 'commissioned' as const,
-    cohort_member: true,
     category_ids: [],
   };
   const editor = {
@@ -333,10 +329,9 @@ describe('verwaltung', () => {
     name: 'Sam Redaktion',
     role: 'manager',
     status: 'active' as const,
-    cohort_member: true,
     category_ids: ['memory'],
   };
-  const everyone = [admin, guest, waiting, editor];
+  const everyone = [admin, student, waiting, editor];
   type Call = { url: string; method: string; body: Record<string, unknown> | undefined };
   function mount(
     path: string,
@@ -408,20 +403,20 @@ describe('verwaltung', () => {
   it('points to the settings after an email login until the hint is closed', async () => {
     localStorage.clear();
     localStorage.setItem('abizeit-settings-hint', '1');
-    mount('/', guest);
+    mount('/', student);
     const konto = await screen.findByRole('region', { name: 'Konto' });
     expect(within(konto).getByRole('status')).toHaveTextContent('Passkey (Login mit Fingerabdruck / Face ID)');
     fireEvent.click(within(konto).getByRole('button', { name: 'Hinweis schließen' }));
     expect(within(konto).queryByRole('status')).toBeNull();
     expect(localStorage.getItem('abizeit-settings-hint')).toBeNull();
     cleanup();
-    mount('/', guest);
+    mount('/', student);
     await screen.findByRole('region', { name: 'Konto' });
     expect(screen.queryByText(/Richte unter Einstellungen/)).toBeNull();
   });
 
   it('offers the Redaktion menu to editors on every page, but never to students', async () => {
-    mount('/', guest);
+    mount('/', student);
     await screen.findByRole('region', { name: 'Konto' });
     expect(screen.queryByRole('button', { name: 'Redaktionsmenü' })).toBeNull();
     cleanup();
@@ -441,7 +436,7 @@ describe('verwaltung', () => {
   });
 
   it.each([
-    ['student', guest],
+    ['student', student],
     ['manager', editor],
     ['admin', admin],
   ])('shows the settings in the same default style to everyone (%s)', async (_role, me) => {
@@ -453,22 +448,11 @@ describe('verwaltung', () => {
   it.each(['/redaktion', '/sammlungen', '/redaktion/sammlungen/memory'])(
     'redirects students from the editorial page %s to the start page',
     async (path) => {
-      mount(path, guest);
+      mount(path, student);
       expect(await screen.findByRole('heading', { level: 1, name: /^Hey / })).toBeInTheDocument();
       expect(document.querySelector('[data-workspace]')).toBeNull();
     },
   );
-
-  it('promotes a guest by changing only cohort_member', async () => {
-    const calls = mount('/verwaltung/personen');
-    fireEvent.click(await screen.findByRole('button', { name: 'Zum Jahrgangsmitglied machen: Gast Gerda' }));
-    await waitFor(() => expect(calls).toHaveLength(1));
-    expect(calls[0]).toEqual({
-      url: '/admin/users/guest-1',
-      method: 'PATCH',
-      body: { name: 'Gast Gerda', role: 'student', status: 'active' as const, cohort_member: true, category_ids: [] },
-    });
-  });
 
   it('keeps grants another admin added after the list loaded when changing a role', async () => {
     let server = everyone;
@@ -483,32 +467,31 @@ describe('verwaltung', () => {
       name: 'Sam Redaktion',
       role: 'admin',
       status: 'active' as const,
-      cohort_member: true,
       category_ids: ['memory', 'quotes'],
     });
   });
 
   it('changes a role only after confirmation', async () => {
     const calls = mount('/verwaltung/personen');
-    await openMenu('Gast Gerda');
+    await openMenu('Jana Jahrgang');
     fireEvent.click(screen.getByRole('menuitem', { name: /Rolle ändern/ }));
     expect(screen.getByRole('menuitemradio', { name: 'Jahrgang' })).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Redaktion' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Gast Gerda wird zu Redaktion?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Jana Jahrgang wird zu Redaktion?' });
     expect(calls).toHaveLength(0);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(calls).toHaveLength(0);
 
-    await openMenu('Gast Gerda');
+    await openMenu('Jana Jahrgang');
     fireEvent.click(screen.getByRole('menuitem', { name: /Rolle ändern/ }));
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Redaktion' }));
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Bestätigen' }));
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]).toEqual({
-      url: '/admin/users/guest-1',
+      url: '/admin/users/jana-1',
       method: 'PATCH',
-      body: { name: 'Gast Gerda', role: 'manager', status: 'active' as const, cohort_member: false, category_ids: [] },
+      body: { name: 'Jana Jahrgang', role: 'manager', status: 'active' as const, category_ids: [] },
     });
   });
 
@@ -529,9 +512,11 @@ describe('verwaltung', () => {
 
   it('offers no delete for active people, only a hint to block first', async () => {
     mount('/verwaltung/personen');
-    await openMenu('Gast Gerda');
+    await openMenu('Jana Jahrgang');
     expect(screen.queryByRole('menuitem', { name: 'Löschen' })).toBeNull();
-    expect(screen.getByRole('menu', { name: 'Aktionen für Gast Gerda' })).toHaveTextContent('Zum Löschen erst sperren');
+    expect(screen.getByRole('menu', { name: 'Aktionen für Jana Jahrgang' })).toHaveTextContent(
+      'Zum Löschen erst sperren',
+    );
   });
 
   it('activates a commissioned person only after confirmation, naming the invitation mail', async () => {
@@ -546,14 +531,14 @@ describe('verwaltung', () => {
     expect(calls[0]).toEqual({
       url: '/admin/users/wait-1',
       method: 'PATCH',
-      body: { name: 'Warte Willi', role: 'student', status: 'active', cohort_member: true, category_ids: [] },
+      body: { name: 'Warte Willi', role: 'student', status: 'active', category_ids: [] },
     });
   });
 
   it('filters people by Vorbereitet and Gesperrt', async () => {
     mount('/verwaltung/personen', admin, undefined, () => [
       ...everyone,
-      { ...guest, id: 'off-1', name: 'Gesperrt Gabi', status: 'disabled' },
+      { ...student, id: 'off-1', name: 'Gesperrt Gabi', status: 'disabled' },
     ]);
     const filter = await screen.findByRole('group', { name: 'Personen filtern' });
     expect(within(filter).queryByRole('button', { name: /Wartet auf Freigabe/ })).toBeNull();
@@ -566,7 +551,7 @@ describe('verwaltung', () => {
   });
 
   it('unblocks a disabled person without any mail wording, then offers Löschen', async () => {
-    const off = { ...guest, id: 'off-1', name: 'Gesperrt Gabi', status: 'disabled' as const };
+    const off = { ...student, id: 'off-1', name: 'Gesperrt Gabi', status: 'disabled' as const };
     const calls = mount('/verwaltung/personen', admin, undefined, () => [...everyone, off]);
     await openMenu('Gesperrt Gabi');
     expect(screen.getByRole('menuitem', { name: 'Löschen' })).toBeInTheDocument();
@@ -596,7 +581,6 @@ describe('verwaltung', () => {
         name: 'Sam Redaktion',
         role: 'manager',
         status: 'disabled' as const,
-        cohort_member: true,
         category_ids: ['memory'],
       },
     });
@@ -617,7 +601,6 @@ describe('verwaltung', () => {
         name: 'Sam Redaktion',
         role: 'manager',
         status: 'active' as const,
-        cohort_member: true,
         category_ids: ['memory', 'new-cat'],
       },
     });
@@ -796,7 +779,6 @@ describe('sammlungen', () => {
     name: 'Sam Redaktion',
     role: 'manager',
     status: 'active' as const,
-    cohort_member: true,
     category_ids: [],
   };
   const motto = sammlung('motto', 'Abimotto', 'proposal', {

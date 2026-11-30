@@ -26,7 +26,7 @@ func TestPeoplePollRosterSnapshotsAndExplicitSubset(t *testing.T) {
 		t.Fatal("omitted edit settings changed mode or choice limit")
 	}
 	candidate := ID()
-	if _, err := pool.Exec(ctx, "INSERT INTO users(id,subject,name,status,cohort_member) VALUES($1,$2,'New candidate','active',true)", candidate, ID()); err != nil {
+	if _, err := pool.Exec(ctx, "INSERT INTO users(id,subject,name,status) VALUES($1,$2,'New candidate','active')", candidate, ID()); err != nil {
 		t.Fatal(err)
 	}
 	find := func(c Category, id string) bool {
@@ -37,7 +37,7 @@ func TestPeoplePollRosterSnapshotsAndExplicitSubset(t *testing.T) {
 	}
 	opened := decodeCategory(t, authenticatedRequest(t, app, pool, AdminID, http.MethodPost, "/api/v1/categories/"+all.ID+"/status", fmt.Sprintf(`{"version":%d,"status":"open"}`, all.Version)), 200)
 	if !find(opened, candidate) {
-		t.Fatal("opening did not refresh admitted cohort")
+		t.Fatal("opening did not refresh the roster")
 	}
 	if _, err := pool.Exec(ctx, "UPDATE users SET status='disabled',name='Changed name' WHERE id=$1", candidate); err != nil {
 		t.Fatal(err)
@@ -118,7 +118,6 @@ func TestPeopleMultipleSelectionsReplaceAtomicallyAndAuditSnapshots(t *testing.T
 	for _, ids := range [][]string{{}, {other[0], other[0]}, other[:3], {other[0], self}, {other[0], "40000000-0000-4000-8000-000000000101"}} {
 		vote(MiaID, ids, 400)
 	}
-	vote(GuestID, first, 403)
 	both := fmt.Sprintf(`{"option_id":%q,"option_ids":[%q]}`, first[0], first[1])
 	if res := authenticatedRequest(t, app, pool, MiaID, http.MethodPut, path+"/ballot", both); res.Code != 400 {
 		t.Fatalf("ambiguous ballot: %d", res.Code)

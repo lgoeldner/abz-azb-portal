@@ -52,7 +52,7 @@ export function BallotForm({
   const action = useAction();
   const [submitted, setSubmitted] = useState(false);
   const savedChoices = poll.my_option_ids?.length ? poll.my_option_ids : poll.my_option_id ? [poll.my_option_id] : [];
-  const eligible = user.status === 'active' && user.cohort_member;
+  const eligible = user.status === 'active';
   const hasSelfVote =
     poll.kind === 'person' &&
     !poll.allow_self_vote &&
@@ -176,7 +176,7 @@ function WordsBallotForm({
   const [input, setInput] = useState('');
   const [inputError, setInputError] = useState('');
   const [submitted, setSubmitted] = useState(false);
-  const eligible = user.status === 'active' && user.cohort_member;
+  const eligible = user.status === 'active';
   const readOnly = poll.status !== 'open' || disabled || !eligible;
   const validWords =
     words.length > 0 &&

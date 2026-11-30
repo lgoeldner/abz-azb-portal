@@ -126,7 +126,7 @@ func TestSubmissionsRequireRepeatableCategoryAndBallotsRequireSingleAnswer(t *te
 
 func TestCategoryVisibilityByRole(t *testing.T) {
 	app, pool := timelineApp(t)
-	for _, student := range []string{MiaID, LeonID, GuestID} {
+	for _, student := range []string{MiaID, LeonID} {
 		cats := categoriesFor(t, app, student)
 		if _, ok := cats[pollDraft]; ok {
 			t.Fatalf("%s sees a draft category", student)
@@ -161,7 +161,7 @@ func TestCategoryVisibilityByRole(t *testing.T) {
 		actor, path string
 		want        int
 	}{
-		{MiaID, "/results", 403}, {GuestID, "/results", 403}, {ManagerID, "/results", 200}, {AdminID, "/results", 200},
+		{MiaID, "/results", 403}, {ManagerID, "/results", 200}, {AdminID, "/results", 200},
 		{MiaID, "/audit", 403}, {ManagerID, "/audit", 403}, {AdminID, "/audit", 200},
 	} {
 		if res := authenticatedRequest(t, app, pool, tc.actor, http.MethodGet, "/api/v1/categories/"+pollOpen+tc.path, ""); res.Code != tc.want {
@@ -415,7 +415,7 @@ func TestMigration004TurnsPollsIntoCategoriesKeepingBallots(t *testing.T) {
 
 	app := appForPool(t, pool, issuer)
 	admin := "50000000-0000-4000-8000-0000000000ad"
-	if _, err := pool.Exec(ctx, "INSERT INTO users(id,subject,name,role,status,cohort_member) VALUES($1,'adm','Adm','admin','active',true)", admin); err != nil {
+	if _, err := pool.Exec(ctx, "INSERT INTO users(id,subject,name,role,status) VALUES($1,'adm','Adm','admin','active')", admin); err != nil {
 		t.Fatal(err)
 	}
 	// The poll keeps its id and definition; the old repeatable category is open and unchanged.

@@ -14,7 +14,6 @@ const admin: Me = {
     name: 'Ada Admin',
     role: 'admin',
     status: 'active' as const,
-    cohort_member: true,
     category_ids: [],
     created_at: '2026-09-01T00:00:00Z',
   },
@@ -24,7 +23,6 @@ const person = (id: string, name: string, role: User['role'], active = true): Us
   name,
   role,
   status: active ? ('active' as const) : ('disabled' as const),
-  cohort_member: true,
   category_ids: [],
   created_at: '2026-09-01T00:00:00Z',
 });

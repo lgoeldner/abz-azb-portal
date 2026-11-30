@@ -45,7 +45,6 @@ export const patchUser = (u: User, change: Partial<Omit<User, 'status'>> & { sta
       name: u.name,
       role: u.role,
       status: u.status as UserEdit['status'],
-      cohort_member: u.cohort_member,
       category_ids: u.category_ids,
       ...change,
     }),

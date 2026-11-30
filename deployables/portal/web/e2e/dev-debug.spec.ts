@@ -31,7 +31,6 @@ const user = {
   name: 'PRIVATE_NAME_SENTINEL',
   role: 'student',
   status: 'active',
-  cohort_member: true,
   category_ids: [],
 };
 const submission = {

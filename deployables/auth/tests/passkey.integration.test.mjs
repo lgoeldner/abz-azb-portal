@@ -190,8 +190,8 @@ test("passkeys register, sign in, and stay inside the allowlist and identity rul
   try {
     for (const [name, person] of Object.entries(people)) {
       await pool.query(
-        `INSERT INTO users (id, subject, name, role, status, cohort_member, login_email, email_verified)
-         VALUES ($1, NULL, $2, 'student', 'active', true, $3, false)`,
+        `INSERT INTO users (id, subject, name, role, status, login_email, email_verified)
+         VALUES ($1, NULL, $2, 'student', 'active', $3, false)`,
         [person.id, "Synthetic " + name, person.email],
       );
     }
@@ -409,8 +409,8 @@ test("over HTTPS every cookie the service sets is __Host- prefixed, Secure, Path
   try {
     const person = { id: randomUUID(), email: "host-" + randomUUID().slice(0, 8) + "@example.org" };
     await real.pool.query(
-      `INSERT INTO users (id, subject, name, role, status, cohort_member, login_email, email_verified)
-       VALUES ($1, NULL, 'Synthetic host-cookie user', 'student', 'active', true, $2, false)`,
+      `INSERT INTO users (id, subject, name, role, status, login_email, email_verified)
+       VALUES ($1, NULL, 'Synthetic host-cookie user', 'student', 'active', $2, false)`,
       [person.id, person.email],
     );
     const captures = [];
@@ -464,8 +464,8 @@ test("over HTTPS every cookie the service sets is __Host- prefixed, Secure, Path
   try {
     const userId = randomUUID();
     await mock.pool.query(
-      `INSERT INTO users (id, subject, name, role, status, cohort_member, login_email, email_verified)
-       VALUES ($1, NULL, 'Synthetic mock user', 'student', 'active', true, NULL, false)`,
+      `INSERT INTO users (id, subject, name, role, status, login_email, email_verified)
+       VALUES ($1, NULL, 'Synthetic mock user', 'student', 'active', NULL, false)`,
       [userId],
     );
     const runtime = await createAuth({ mode: "mock", pool: mock.pool, env: mock.env, extraPlugins: [testUtils()] });

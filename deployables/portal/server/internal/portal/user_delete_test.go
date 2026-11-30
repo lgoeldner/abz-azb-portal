@@ -109,7 +109,7 @@ func TestAdminUserDeleteInvariants(t *testing.T) {
 	if res := del(AdminID, fresh); res.Code != http.StatusNotFound {
 		t.Fatalf("repeat delete status=%d", res.Code)
 	}
-	body := `{"name":"Zombie","role":"student","status":"active","cohort_member":true,"category_ids":[]}`
+	body := `{"name":"Zombie","role":"student","status":"active","category_ids":[]}`
 	if res := authenticatedRequest(t, app, pool, AdminID, http.MethodPatch, "/api/v1/admin/users/"+fresh, body); res.Code != http.StatusNotFound || status(fresh) != "deleted" {
 		t.Fatalf("edit of a deleted user status=%d", res.Code)
 	}

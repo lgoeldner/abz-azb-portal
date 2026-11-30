@@ -131,7 +131,7 @@ func TestReminderEligibilityDedupAndOptOut(t *testing.T) {
 	ctx := context.Background()
 	categoryID := ID()
 	deadline := time.Now().UTC().Add(48 * time.Hour).Truncate(time.Second)
-	if _, err := pool.Exec(ctx, `UPDATE users SET cohort_member=(id=$1),status='active',email_reminders_enabled=true`, MiaID); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE users SET status='active',email_reminders_enabled=(id=$1)`, MiaID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, `INSERT INTO categories(id,name,description,kind,status,repeatable,ongoing,closes_at,email_reminders_enabled)
@@ -353,7 +353,7 @@ func TestBrevoEventReconcileFailsClosedAtPaginationCap(t *testing.T) {
 func TestDeliveredComplaintSuppressesAddressAcrossCategories(t *testing.T) {
 	pool, service := mailTestService(t, false)
 	ctx := context.Background()
-	if _, err := pool.Exec(ctx, `UPDATE users SET cohort_member=(id=$1),status='active',email_reminders_enabled=true`, MiaID); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE users SET status='active',email_reminders_enabled=(id=$1)`, MiaID); err != nil {
 		t.Fatal(err)
 	}
 	categoryID := ID()
@@ -518,7 +518,7 @@ func TestInviteMailOnGainingAccess(t *testing.T) {
 	}
 	patch := func(id, name, role, status string) {
 		t.Helper()
-		body := fmt.Sprintf(`{"name":%q,"role":%q,"status":%q,"cohort_member":true,"category_ids":[]}`, name, role, status)
+		body := fmt.Sprintf(`{"name":%q,"role":%q,"status":%q,"category_ids":[]}`, name, role, status)
 		if res := authenticatedRequest(t, app, pool, AdminID, http.MethodPatch, "/api/v1/admin/users/"+id, body); res.Code != http.StatusOK {
 			t.Fatalf("patch: %d %s", res.Code, res.Body)
 		}
@@ -555,7 +555,7 @@ func TestRosterImportInvitesOnlyNewlyAccessibleUsers(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "roster.csv")
 	// Mia already has access (re-import), Neu is a new user with access, Stumm is new without access,
 	// Dana is disabled and released again by the import: no invite for her either.
-	data := "id,email,name,status,cohort_member\n" + MiaID + ",mia@example.test,Mia,active,true\n,neu@example.test,Neu,active,true\n,stumm@example.test,Stumm,commissioned,true\n" + DisabledID + ",dana@example.test,Dana,active,true\n"
+	data := "id,email,name,status\n" + MiaID + ",mia@example.test,Mia,active\n,neu@example.test,Neu,active\n,stumm@example.test,Stumm,commissioned\n" + DisabledID + ",dana@example.test,Dana,active\n"
 	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
 		t.Fatal(err)
 	}

@@ -152,7 +152,7 @@ func TestLastUsableAdministratorSurvivesEveryStatusChange(t *testing.T) {
 	app, pool := timelineApp(t)
 	ctx := context.Background()
 	patch := func(id, role, status string) *httptest.ResponseRecorder {
-		body := fmt.Sprintf(`{"name":"X","role":%q,"status":%q,"cohort_member":true,"category_ids":[]}`, role, status)
+		body := fmt.Sprintf(`{"name":"X","role":%q,"status":%q,"category_ids":[]}`, role, status)
 		return authenticatedRequest(t, app, pool, AdminID, http.MethodPatch, "/api/v1/admin/users/"+id, body)
 	}
 	if res := patch(AdminID, "admin", "disabled"); res.Code != http.StatusConflict || errorCode(res) != "last_admin" {
@@ -180,7 +180,7 @@ func TestLastUsableAdministratorSurvivesEveryStatusChange(t *testing.T) {
 func TestStatusEditFollowsTheLifecycleAndEndsSessionsOnDisable(t *testing.T) {
 	app, pool := timelineApp(t)
 	patch := func(id, status string) *httptest.ResponseRecorder {
-		body := fmt.Sprintf(`{"name":"X","role":"student","status":%q,"cohort_member":true,"category_ids":[]}`, status)
+		body := fmt.Sprintf(`{"name":"X","role":"student","status":%q,"category_ids":[]}`, status)
 		return authenticatedRequest(t, app, pool, AdminID, http.MethodPatch, "/api/v1/admin/users/"+id, body)
 	}
 	for _, c := range []struct {
@@ -233,10 +233,10 @@ func TestCommissionedAndDisabledPeopleAreCandidatesButCannotActOrVote(t *testing
 		}
 		return ids
 	}
-	// Both the draft snapshot and the refresh on opening list them; a non-cohort account never appears.
+	// Both the draft snapshot and the refresh on opening list them; deleted people never do.
 	for _, c := range []Category{draft, decodeCategory(t, do(AdminID, http.MethodPost, "/api/v1/categories/"+draft.ID+"/status", fmt.Sprintf(`{"version":%d,"status":"open"}`, draft.Version)), 200)} {
 		got := candidates(c)
-		if !slices.Contains(got, PendingID) || !slices.Contains(got, DisabledID) || !slices.Contains(got, MiaID) || slices.Contains(got, GuestID) {
+		if !slices.Contains(got, PendingID) || !slices.Contains(got, DisabledID) || !slices.Contains(got, MiaID) {
 			t.Fatalf("candidates of %s poll: %v", c.Status, got)
 		}
 	}
@@ -246,8 +246,8 @@ func TestCommissionedAndDisabledPeopleAreCandidatesButCannotActOrVote(t *testing
 	if labels := []string{explicit.Options[0].Label, explicit.Options[1].Label}; !slices.Contains(labels, "Pat (Freigabe ausstehend)") || !slices.Contains(labels, "Dana Gesperrt") {
 		t.Fatalf("explicit options were not labelled with the people's names: %v", labels)
 	}
-	if res := do(AdminID, http.MethodPost, "/api/v1/categories", fmt.Sprintf(`{"name":"Gast","description":"","kind":"person","all_people":false,"max_choices":1,"options":[{"label":"x","user_id":%q}]}`, GuestID)); res.Code < 400 {
-		t.Fatalf("non-cohort account accepted as candidate: %d", res.Code)
+	if res := do(AdminID, http.MethodPost, "/api/v1/categories", fmt.Sprintf(`{"name":"Unbekannt","description":"","kind":"person","all_people":false,"max_choices":1,"options":[{"label":"x","user_id":%q}]}`, ID())); res.Code < 400 {
+		t.Fatalf("unknown account accepted as candidate: %d", res.Code)
 	}
 	// The roster behind the candidate picker lists them as well.
 	if res := do(MiaID, http.MethodGet, "/api/v1/roster", ""); !strings.Contains(res.Body.String(), PendingID) || !strings.Contains(res.Body.String(), DisabledID) {
@@ -274,7 +274,7 @@ func TestCommissionedAndDisabledPeopleAreCandidatesButCannotActOrVote(t *testing
 		t.Fatalf("%d ballots from people without access", n)
 	}
 	if p := categoriesFor(t, app, AdminID)[draft.ID].Participation; p == nil || p.Eligible != 4 {
-		t.Fatalf("turnout must count only active cohort members (admin, manager, Mia, Leon): %+v", p)
+		t.Fatalf("turnout must count only active users (admin, manager, Mia, Leon): %+v", p)
 	}
 }
 
@@ -501,7 +501,7 @@ func TestWebDeleteKeepsVotesForThePersonAndNothingElseAboutThem(t *testing.T) {
 	if hits := tablesMentioning(t, pool, "dana_gesperrt@"); !slices.Equal(hits, []string{"deleted_users.login_email"}) {
 		t.Fatalf("the address is stored outside deleted_users: %v", hits)
 	}
-	if scalar[int](t, pool, "SELECT count(*) FROM users WHERE id=$1 AND status='deleted' AND subject IS NULL AND login_email IS NULL AND NOT cohort_member AND deleted_no IS NOT NULL AND erased_at IS NOT NULL", DisabledID) != 1 {
+	if scalar[int](t, pool, "SELECT count(*) FROM users WHERE id=$1 AND status='deleted' AND subject IS NULL AND login_email IS NULL AND deleted_no IS NOT NULL AND erased_at IS NOT NULL", DisabledID) != 1 {
 		t.Fatal("tombstone still carries identity")
 	}
 	// No API response names her either, and she is gone from the people list.
@@ -702,5 +702,26 @@ func TestMigration022MapsEveryOldFlagCombination(t *testing.T) {
 	}
 	if _, err = pool.Exec(ctx, "SELECT portal_provision_user($1::uuid,'new@example.test','New','student',true,true,true)", id); err == nil {
 		t.Error("the old provisioning signature still exists")
+	}
+}
+
+// There is no guest tier: anyone provisioned with defaults and then activated is a full
+// member of the Jahrgang without further flags.
+func TestActivatedDefaultUserIsFullMember(t *testing.T) {
+	app, pool := timelineApp(t)
+	ctx := context.Background()
+	id := scalar[string](t, pool, "SELECT portal_provision_user(NULL,'neu@example.test','Neu Mitglied')::text")
+	if res := authenticatedRequest(t, app, pool, MiaID, http.MethodGet, "/api/v1/roster", ""); !strings.Contains(res.Body.String(), id) {
+		t.Fatalf("commissioned default user is no candidate: %s", res.Body)
+	}
+	if _, err := pool.Exec(ctx, "UPDATE users SET status='active' WHERE id=$1", id); err != nil {
+		t.Fatal(err)
+	}
+	if p := categoriesFor(t, app, AdminID)[pollID(1)].Participation; p == nil || p.Eligible != 5 {
+		t.Fatalf("activated default user not counted as eligible: %+v", p)
+	}
+	res := authenticatedRequest(t, app, pool, id, http.MethodPut, "/api/v1/categories/"+pollID(1)+"/ballot", `{"option_id":"40000000-0000-4000-8000-000000000101"}`)
+	if res.Code != http.StatusOK {
+		t.Fatalf("activated default user cannot vote: %d %s", res.Code, res.Body)
 	}
 }

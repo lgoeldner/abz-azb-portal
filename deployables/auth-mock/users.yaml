@@ -24,8 +24,6 @@ users:
     display_slug: sam_redaktion
   - name: "Leon Fischer"
     display_slug: leon_fischer
-  - name: "Kim (Gast)"
-    display_slug: kim_gast
   - name: "Pat (Freigabe ausstehend)"
     display_slug: pat_ausstehend
   - name: "Dana Gesperrt"

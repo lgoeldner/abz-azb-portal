@@ -234,7 +234,7 @@ func eraseUser(ctx context.Context, tx pgx.Tx, id string, web bool, deletedBy st
 		return nil, nil, err
 	}
 	if _, err = tx.Exec(ctx, `UPDATE users SET name=$2, deleted_no=$3, subject=NULL, login_email=NULL, image=NULL, email_verified=false,
- role='student', cohort_member=false, category_ids='{}', email_reminders_enabled=false, status='deleted', erased_at=now()
+ role='student', category_ids='{}', email_reminders_enabled=false, status='deleted', erased_at=now()
  WHERE id=$1`, id, tomb, no); err != nil {
 		var pe *pgconn.PgError
 		if errors.As(err, &pe) && strings.Contains(pe.Message, "last usable administrator") {

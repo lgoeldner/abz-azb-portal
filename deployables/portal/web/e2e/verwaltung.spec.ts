@@ -5,15 +5,13 @@ const admin = {
   name: 'Test Admin',
   role: 'admin',
   status: 'active',
-  cohort_member: true,
   category_ids: [],
 };
-const guest = {
-  id: 'guest-1',
-  name: 'Gast Gerda',
+const student = {
+  id: 'jana-1',
+  name: 'Jana Jahrgang',
   role: 'student',
   status: 'active',
-  cohort_member: false,
   category_ids: [],
 };
 
@@ -25,7 +23,7 @@ test.beforeEach(async ({ page }) => {
       path === '/me'
         ? { user: admin, consent_required: false, contact_email: 'test@abizeitbetrug.de', csrf_token: 'csrf' }
         : path === '/admin/users'
-          ? [admin, guest]
+          ? [admin, student]
           : [];
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) });
   });

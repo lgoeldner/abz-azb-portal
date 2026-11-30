@@ -9,7 +9,6 @@ const student = {
   name: 'Mia Beispiel',
   role: 'student',
   status: 'active' as const,
-  cohort_member: true,
   category_ids: [],
 };
 const day = (n: number) => new Date(Date.UTC(2026, 0, n)).toISOString();

@@ -60,7 +60,6 @@ describe('API client', () => {
       name: 'Redaktion',
       role: 'manager' as const,
       status: 'active' as const,
-      cohort_member: true,
       category_ids: ['a'],
       created_at: '2026-10-01T00:00:00Z',
     };

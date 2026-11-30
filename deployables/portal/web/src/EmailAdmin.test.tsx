@@ -10,7 +10,6 @@ const admin = {
     name: 'Admin',
     role: 'admin' as const,
     status: 'active' as const,
-    cohort_member: true,
     category_ids: [],
     created_at: '2026-10-29T00:00:00Z',
   },

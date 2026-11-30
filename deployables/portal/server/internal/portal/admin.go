@@ -39,11 +39,10 @@ func (a *App) editUser(w http.ResponseWriter, r *http.Request) error {
 		return forbidden()
 	}
 	var in struct {
-		Name         string   `json:"name"`
-		Role         string   `json:"role"`
-		Status       string   `json:"status"`
-		CohortMember bool     `json:"cohort_member"`
-		CategoryIDs  []string `json:"category_ids"`
+		Name        string   `json:"name"`
+		Role        string   `json:"role"`
+		Status      string   `json:"status"`
+		CategoryIDs []string `json:"category_ids"`
 	}
 	if e := decode(w, r, &in); e != nil {
 		return e
@@ -108,7 +107,7 @@ func (a *App) editUser(w http.ResponseWriter, r *http.Request) error {
 			return bad("Unbekannte Kategoriezuweisung.")
 		}
 	}
-	u, e := scanUser(tx.QueryRow(r.Context(), "UPDATE users SET name=$2,role=$3,status=$4,cohort_member=$5,category_ids=$6::uuid[] WHERE id=$1 RETURNING "+userCols, id, in.Name, in.Role, in.Status, in.CohortMember, in.CategoryIDs))
+	u, e := scanUser(tx.QueryRow(r.Context(), "UPDATE users SET name=$2,role=$3,status=$4,category_ids=$5::uuid[] WHERE id=$1 RETURNING "+userCols, id, in.Name, in.Role, in.Status, in.CategoryIDs))
 	if e != nil {
 		return invalidTransition(e)
 	}

@@ -42,7 +42,7 @@ func TestConsentGateInvariants(t *testing.T) {
 	}
 	u, v := "00000000-0000-4000-8000-0000000000c1", "00000000-0000-4000-8000-0000000000c2"
 	for _, id := range []string{u, v} {
-		if _, err := pool.Exec(ctx, "INSERT INTO users(id,subject,name,role,status,cohort_member) VALUES($1,$2,'Neu','student','active',true)", id, "consent-"+id); err != nil {
+		if _, err := pool.Exec(ctx, "INSERT INTO users(id,subject,name,role,status) VALUES($1,$2,'Neu','student','active')", id, "consent-"+id); err != nil {
 			t.Fatal(err)
 		}
 	}

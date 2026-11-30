@@ -37,7 +37,7 @@ func TestProvisioningStableIDsRollbackAndCredentialInvalidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), "roster.csv")
-	data := "id,email,name,status,cohort_member\n" + MiaID + ",mia-new@example.test,Mia,active,true\n"
+	data := "id,email,name,status\n" + MiaID + ",mia-new@example.test,Mia,active\n"
 	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
 		t.Fatal(err)
 	}

@@ -15,12 +15,11 @@ const AdminID = "00000000-0000-4000-8000-000000000001"
 const ManagerID = "00000000-0000-4000-8000-000000000002"
 const MiaID = "00000000-0000-4000-8000-000000000003"
 const LeonID = "00000000-0000-4000-8000-000000000004"
-const GuestID = "00000000-0000-4000-8000-000000000005"
 const PendingID = "00000000-0000-4000-8000-000000000006"
 const DisabledID = "00000000-0000-4000-8000-000000000007"
 
 // fixtureSlugs maps seeded accounts to display_slug entries in deployables/auth-mock/users.yaml.
-var fixtureSlugs = map[string]string{AdminID: "alex_admin", ManagerID: "sam_redaktion", MiaID: "mia_weber", LeonID: "leon_fischer", GuestID: "kim_gast", PendingID: "pat_ausstehend", DisabledID: "dana_gesperrt"}
+var fixtureSlugs = map[string]string{AdminID: "alex_admin", ManagerID: "sam_redaktion", MiaID: "mia_weber", LeonID: "leon_fischer", PendingID: "pat_ausstehend", DisabledID: "dana_gesperrt"}
 
 // FixtureSubject is the OIDC subject the auth mock issues for a seeded account.
 func FixtureSubject(id string) string { return subjectForSlug(fixtureSlugs[id]) }
@@ -68,9 +67,9 @@ func SeedWithIssuer(ctx context.Context, pool *pgxpool.Pool, environment, issuer
 			return e
 		}
 	}
-	users := []User{{AdminID, "Alex (Administration)", "admin", "active", true, []string{}, time.Time{}}, {ManagerID, "Sam (Redaktion)", "manager", "active", true, []string{categoryID(1), categoryID(4), pollID(1), pollID(2), pollID(3)}, time.Time{}}, {MiaID, "Mia Weber", "student", "active", true, []string{}, time.Time{}}, {LeonID, "Leon Fischer", "student", "active", true, []string{}, time.Time{}}, {GuestID, "Kim (Gast)", "student", "active", false, []string{}, time.Time{}}, {PendingID, "Pat (Freigabe ausstehend)", "student", "commissioned", true, []string{}, time.Time{}}, {DisabledID, "Dana Gesperrt", "student", "disabled", true, []string{}, time.Time{}}}
+	users := []User{{AdminID, "Alex (Administration)", "admin", "active", []string{}, time.Time{}}, {ManagerID, "Sam (Redaktion)", "manager", "active", []string{categoryID(1), categoryID(4), pollID(1), pollID(2), pollID(3)}, time.Time{}}, {MiaID, "Mia Weber", "student", "active", []string{}, time.Time{}}, {LeonID, "Leon Fischer", "student", "active", []string{}, time.Time{}}, {PendingID, "Pat (Freigabe ausstehend)", "student", "commissioned", []string{}, time.Time{}}, {DisabledID, "Dana Gesperrt", "student", "disabled", []string{}, time.Time{}}}
 	for _, u := range users {
-		if _, e = tx.Exec(ctx, "INSERT INTO users(id,subject,name,role,status,cohort_member,category_ids) VALUES($1,$2,$3,$4,$5,$6,$7::uuid[]) ON CONFLICT(id) DO UPDATE SET subject=EXCLUDED.subject WHERE users.subject LIKE 'mock:%' OR starts_with(users.subject, $8) OR users.subject ~ ('^https?://[^/]+/dev/oidc'||chr(31)||'[^'||chr(31)||']+$')", u.ID, issuer+"\x1f"+FixtureSubject(u.ID), u.Name, u.Role, u.Status, u.CohortMember, u.CategoryIDs, issuer+"\x1f"); e != nil {
+		if _, e = tx.Exec(ctx, "INSERT INTO users(id,subject,name,role,status,category_ids) VALUES($1,$2,$3,$4,$5,$6::uuid[]) ON CONFLICT(id) DO UPDATE SET subject=EXCLUDED.subject WHERE users.subject LIKE 'mock:%' OR starts_with(users.subject, $7) OR users.subject ~ ('^https?://[^/]+/dev/oidc'||chr(31)||'[^'||chr(31)||']+$')", u.ID, issuer+"\x1f"+FixtureSubject(u.ID), u.Name, u.Role, u.Status, u.CategoryIDs, issuer+"\x1f"); e != nil {
 			return e
 		}
 	}

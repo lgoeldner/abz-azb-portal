@@ -14,9 +14,9 @@ any but deleted --(CLI portal erase, GDPR)--> deleted
 
 | status | meaning | login | candidate in person polls | vote / submit / read |
 |---|---|---|---|---|
-| commissioned | provisioned silently, no mail | no | yes (if cohort_member) | no |
-| active | student, manager or admin; at least one usable admin | yes | yes (if cohort_member) | per role |
-| disabled | banned by an admin | yes, sees appeal screen only | yes (if cohort_member) | no |
+| commissioned | provisioned silently, no mail | no | yes | no |
+| active | student, manager or admin; at least one usable admin | yes | yes | per role |
+| disabled | banned by an admin | yes, sees appeal screen only | yes | no |
 | deleted | tombstone `Gelöschte Person #NNN` | no | existing options stay, relabelled | no |
 
 Invite mail is sent only on commissioned → active, never on disabled → active.
@@ -61,7 +61,6 @@ API contract: `User.status` replaces `User.admitted`; `UserEdit.status` replaces
 - Disabling ends the person's sessions; they sign in again to see the appeal screen. Every non-active logged-in user sees that screen.
 - Tombstone numbers can have gaps (dry runs and failed erasures consume sequence values).
 - Delete preview route: `GET /api/v1/admin/users/{id}/deletion` → `{submissions, files, ballots}`.
-- Existing databases keep their seed rows: the fixture Pat stays `cohort_member=false` there until set by hand.
 
 ## Invariant tests
 

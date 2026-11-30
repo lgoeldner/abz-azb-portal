@@ -25,10 +25,10 @@ func TestHiddenPollCanReopenWithoutChangingCandidatesBallotsOrTimeline(t *testin
 	// Change the roster after the draft snapshot. The first opening should pick up
 	// this change; later openings must retain the exact first-open candidate set.
 	newMember := "00000000-0000-4000-8000-0000000000f8"
-	if _, err := pool.Exec(context.Background(), "UPDATE users SET cohort_member=false WHERE id=$1", LeonID); err != nil {
-		t.Fatal(err)
+	if res := authenticatedRequest(t, app, pool, AdminID, http.MethodDelete, "/api/v1/admin/users/"+PendingID, ""); res.Code != http.StatusNoContent {
+		t.Fatalf("delete candidate: %d %s", res.Code, res.Body)
 	}
-	if _, err := pool.Exec(context.Background(), "INSERT INTO users(id,subject,name,role,status,cohort_member) VALUES($1,'new-poll-member','New member','student','active',true)", newMember); err != nil {
+	if _, err := pool.Exec(context.Background(), "INSERT INTO users(id,subject,name,role,status) VALUES($1,'new-poll-member','New member','student','active')", newMember); err != nil {
 		t.Fatal(err)
 	}
 
@@ -45,17 +45,17 @@ func TestHiddenPollCanReopenWithoutChangingCandidatesBallotsOrTimeline(t *testin
 	if len(firstOptions) < 2 {
 		t.Fatalf("first opening produced only %d options", len(firstOptions))
 	}
-	var sawNew, sawLeon bool
+	var sawNew, sawDeleted bool
 	for _, option := range firstOptions {
 		if option.UserID != nil && *option.UserID == newMember {
 			sawNew = true
 		}
-		if option.UserID != nil && *option.UserID == LeonID {
-			sawLeon = true
+		if option.UserID != nil && *option.UserID == PendingID {
+			sawDeleted = true
 		}
 	}
-	if !sawNew || sawLeon {
-		t.Fatalf("first opening did not snapshot the updated roster: new member=%v former member=%v", sawNew, sawLeon)
+	if !sawNew || sawDeleted {
+		t.Fatalf("first opening did not snapshot the updated roster: new member=%v deleted member=%v", sawNew, sawDeleted)
 	}
 
 	firstSelection := []string{firstOptions[0].ID, firstOptions[1].ID}
@@ -121,10 +121,7 @@ func TestHiddenPollCanReopenWithoutChangingCandidatesBallotsOrTimeline(t *testin
 		t.Fatal("student can see a hidden poll")
 	}
 	hiddenMember := "00000000-0000-4000-8000-0000000000f9"
-	if _, err := pool.Exec(context.Background(), "UPDATE users SET cohort_member=false WHERE id=$1", newMember); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := pool.Exec(context.Background(), "INSERT INTO users(id,subject,name,role,status,cohort_member) VALUES($1,'hidden-poll-member','Hidden member','student','active',true)", hiddenMember); err != nil {
+	if _, err := pool.Exec(context.Background(), "INSERT INTO users(id,subject,name,role,status) VALUES($1,'hidden-poll-member','Hidden member','student','active')", hiddenMember); err != nil {
 		t.Fatal(err)
 	}
 	studentVote := authenticatedRequest(t, app, pool, MiaID, http.MethodPut, "/api/v1/categories/"+poll.ID+"/ballot", fmt.Sprintf(`{"option_id":%q}`, firstOptions[0].ID))

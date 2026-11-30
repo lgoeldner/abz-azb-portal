@@ -83,7 +83,6 @@ func TestWordPollsNormalizeVoteModerateAggregateAndExport(t *testing.T) {
 	}
 	vote(MiaID, `{"option_ids":["40000000-0000-4000-8000-000000000101"]}`, http.StatusBadRequest)
 	vote(MiaID, `{"words":["valid"],"option_ids":null}`, http.StatusBadRequest)
-	vote(GuestID, `{"words":["guest"]}`, http.StatusForbidden)
 	if err := pool.QueryRow(ctx, "SELECT count(*) FROM poll_options WHERE poll_id=$1", draft.ID).Scan(&optionCount); err != nil || optionCount != 3 {
 		t.Fatalf("invalid requests left options behind: count=%d err=%v", optionCount, err)
 	}

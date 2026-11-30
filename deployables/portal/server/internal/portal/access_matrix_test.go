@@ -190,7 +190,7 @@ func TestRestrictedOperationsRejectLowerRoles(t *testing.T) {
 		documented[op] = true
 	}
 	sessions := map[string][2]string{}
-	for _, id := range []string{MiaID, GuestID, ManagerID, AdminID} {
+	for _, id := range []string{MiaID, ManagerID, AdminID} {
 		token, csrf := sessionFor(t, app, id)
 		sessions[id] = [2]string{token, csrf}
 	}
@@ -214,10 +214,10 @@ func TestRestrictedOperationsRejectLowerRoles(t *testing.T) {
 		checkOnPath(op, requestOp, denied...)
 	}
 	for _, op := range editorial {
-		check(op, MiaID, GuestID)
+		check(op, MiaID)
 	}
 	for _, op := range adminOnly {
-		check(op, MiaID, GuestID, ManagerID)
+		check(op, MiaID, ManagerID)
 	}
 
 	// A manager can edit an assigned repeatable category, but the same route
@@ -229,7 +229,7 @@ func TestRestrictedOperationsRejectLowerRoles(t *testing.T) {
 		t.Errorf("manager could not edit assigned repeatable category: status=%d body=%s", res.Code, res.Body)
 	}
 	unassignedPatch := contractOperation{http.MethodPatch, "/api/v1/categories/" + categoryID(2)}
-	checkOnPath(patchTemplate, unassignedPatch, MiaID, GuestID, ManagerID)
+	checkOnPath(patchTemplate, unassignedPatch, MiaID, ManagerID)
 
 	// POST /categories is manager-authorized for every supported category kind.
 	managerCreateBodies := []string{
@@ -251,7 +251,7 @@ func TestRestrictedOperationsRejectLowerRoles(t *testing.T) {
 // Students only ever list and read their own contributions.
 func TestStudentsNeverSeeOtherStudentsSubmissions(t *testing.T) {
 	app, pool := timelineApp(t)
-	for _, student := range []string{MiaID, LeonID, GuestID} {
+	for _, student := range []string{MiaID, LeonID} {
 		res := authenticatedRequest(t, app, pool, student, http.MethodGet, "/api/v1/submissions", "")
 		if res.Code != http.StatusOK {
 			t.Fatalf("list as %s: status=%d", student, res.Code)

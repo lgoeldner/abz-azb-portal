@@ -138,7 +138,7 @@ func TestPollBallotCountIsEditorOnlyAndCountsVoters(t *testing.T) {
 			t.Fatalf("editor %s sees count %v, want 2 voters", id, n)
 		}
 	}
-	for _, id := range []string{MiaID, LeonID, GuestID} {
+	for _, id := range []string{MiaID, LeonID} {
 		if n, raw := count(id); n != nil || raw != "null" {
 			t.Fatalf("student %s learned turnout: %s", id, raw)
 		}
@@ -186,7 +186,7 @@ func TestPollParticipationUsesCurrentEligibleCohortWithoutChangingBallots(t *tes
 			assertParticipation(editorID, pollID(i), 0, 4, 0)
 		}
 	}
-	for _, userID := range []string{AdminID, ManagerID, MiaID, LeonID, GuestID} {
+	for _, userID := range []string{AdminID, ManagerID, MiaID, LeonID} {
 		p, raw := listedCategory(t, app, pool, userID, categoryID(1))
 		if p.Participation != nil || string(raw["participation"]) != "null" {
 			t.Fatalf("repeatable category disclosed participation to %s: %s", userID, raw["participation"])
@@ -208,7 +208,7 @@ func TestPollParticipationUsesCurrentEligibleCohortWithoutChangingBallots(t *tes
 	for _, editorID := range []string{AdminID, ManagerID} {
 		assertParticipation(editorID, poll, 4, 4, 4)
 	}
-	for _, studentID := range []string{MiaID, LeonID, GuestID} {
+	for _, studentID := range []string{MiaID, LeonID} {
 		p, raw := listedCategory(t, app, pool, studentID, poll)
 		if p.Participation != nil || string(raw["participation"]) != "null" {
 			t.Fatalf("student %s learned participation: %s", studentID, raw["participation"])
@@ -216,9 +216,8 @@ func TestPollParticipationUsesCurrentEligibleCohortWithoutChangingBallots(t *tes
 	}
 	for i, change := range []struct{ query, userID string }{
 		{"UPDATE users SET status='disabled' WHERE id=$1", MiaID},
-		{"UPDATE users SET cohort_member=false WHERE id=$1", LeonID},
-		{"UPDATE users SET cohort_member=false WHERE id=$1", ManagerID},
-		{"UPDATE users SET cohort_member=false WHERE id=$1", AdminID},
+		{"UPDATE users SET status='disabled' WHERE id=$1", LeonID},
+		{"UPDATE users SET status='disabled' WHERE id=$1", ManagerID},
 	} {
 		if _, err := pool.Exec(ctx, change.query, change.userID); err != nil {
 			t.Fatal(err)

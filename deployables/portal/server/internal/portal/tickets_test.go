@@ -43,7 +43,7 @@ func newTicketFixture(t *testing.T) *ticketFixture {
 func (f *ticketFixture) user(role string, admitted bool) string {
 	f.t.Helper()
 	id := ID()
-	if _, err := f.pool.Exec(context.Background(), "INSERT INTO users(id,subject,name,role,status,cohort_member) VALUES($1,$2,$3,$4,CASE WHEN $5::boolean THEN 'active' ELSE 'commissioned' END,true)", id, "ticket-test-"+id, "Test "+id[:8], role, admitted); err != nil {
+	if _, err := f.pool.Exec(context.Background(), "INSERT INTO users(id,subject,name,role,status) VALUES($1,$2,$3,$4,CASE WHEN $5::boolean THEN 'active' ELSE 'commissioned' END)", id, "ticket-test-"+id, "Test "+id[:8], role, admitted); err != nil {
 		f.t.Fatal(err)
 	}
 	return id

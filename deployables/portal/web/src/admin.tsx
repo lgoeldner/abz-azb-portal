@@ -34,8 +34,6 @@ const roleIcon: Record<Role, LucideIcon> = {
   admin: ShieldCheck,
 };
 const chip = 'inline-flex items-center gap-1 whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium';
-const chipAction =
-  'cursor-pointer ring-1 ring-transparent transition-shadow hover:ring-current focus-visible:ring-current disabled:opacity-60';
 const menuItem = 'flex w-full items-center justify-between gap-3 rounded px-3 py-2 text-left text-sm hover:bg-pill';
 // PATCH replaces every field, so build it from the current server record instead of the possibly stale list.
 const updateUser = async (u: User, change: Parameters<typeof patchUser>[1]) => {
@@ -127,18 +125,6 @@ function PersonRow({ u }: { u: User }) {
       <div className="flex items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
           <strong className="min-w-0 break-words text-[15px] font-semibold">{u.name}</strong>
-          {!u.cohort_member && (
-            <button
-              type="button"
-              disabled={action.busy}
-              className={`${chip} bg-pill text-muted ${chipAction}`}
-              aria-label={`Zum Jahrgangsmitglied machen: ${u.name}`}
-              title="Zum Jahrgangsmitglied machen"
-              onClick={() => action.run(() => updateUser(u, { cohort_member: true }), 'Zum Jahrgangsmitglied gemacht.')}
-            >
-              Gast
-            </button>
-          )}
           <span role="img" aria-label={roleName(u.role)} title={roleName(u.role)} className="text-muted">
             <RoleIcon aria-hidden="true" className="size-[18px]" />
           </span>

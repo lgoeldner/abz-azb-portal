@@ -402,7 +402,6 @@ function Layout() {
                   data={{
                     role: user.role,
                     status: user.status,
-                    cohort: user.cohort_member,
                     grants: user.category_ids.length,
                     route: location.pathname,
                   }}

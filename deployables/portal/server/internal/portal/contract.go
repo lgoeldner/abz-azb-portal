@@ -20,7 +20,7 @@ type CategoryInput struct {
 	Repeatable    bool             `json:"repeatable" required:"false" description:"Allow multiple contributions per person independently of kind. Omission defaults from kind on create and preserves the stored flag on edit."`
 	AllowSelfVote bool             `json:"allow_self_vote" required:"false"`
 	Options       []CategoryOption `json:"options" required:"false" description:"Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ words."`
-	AllPeople     bool             `json:"all_people" required:"false" description:"Person polls: all admitted cohort members instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false."`
+	AllPeople     bool             `json:"all_people" required:"false" description:"Person polls: every commissioned, active or disabled user instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false."`
 	MaxChoices    int              `json:"max_choices" required:"false" minimum:"1" maximum:"500" description:"Maximum selections for person/proposal polls or words per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1."`
 }
 
@@ -41,11 +41,10 @@ type SubmissionEdit struct {
 }
 
 type UserEdit struct {
-	Name         string   `json:"name"`
-	Role         string   `json:"role" enum:"student,manager,admin"`
-	Status       string   `json:"status" enum:"commissioned,active,disabled" description:"Target lifecycle state. Allowed changes: commissioned to active (sends the invite), active to disabled, disabled to active; anything else is 409 invalid_transition."`
-	CohortMember bool     `json:"cohort_member"`
-	CategoryIDs  []string `json:"category_ids"`
+	Name        string   `json:"name"`
+	Role        string   `json:"role" enum:"student,manager,admin"`
+	Status      string   `json:"status" enum:"commissioned,active,disabled" description:"Target lifecycle state. Allowed changes: commissioned to active (sends the invite), active to disabled, disabled to active; anything else is 409 invalid_transition."`
+	CategoryIDs []string `json:"category_ids"`
 }
 
 type CategoryEdit struct {
@@ -59,7 +58,7 @@ type CategoryEdit struct {
 	AllowSelfVote bool             `json:"allow_self_vote" required:"false"`
 	Options       []CategoryOption `json:"options" required:"false" description:"Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ words."`
 	Version       int              `json:"version"`
-	AllPeople     bool             `json:"all_people" required:"false" description:"Person polls: all admitted cohort members instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false."`
+	AllPeople     bool             `json:"all_people" required:"false" description:"Person polls: every commissioned, active or disabled user instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false."`
 	MaxChoices    int              `json:"max_choices" required:"false" minimum:"1" maximum:"500" description:"Maximum selections for person/proposal polls or words per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1."`
 }
 

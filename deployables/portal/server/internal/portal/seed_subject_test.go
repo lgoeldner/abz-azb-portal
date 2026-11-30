@@ -22,7 +22,7 @@ func TestSeededAccountsMatchAuthMockUsers(t *testing.T) {
 	for _, u := range users {
 		issued[u.Subject] = true
 	}
-	for _, id := range []string{AdminID, ManagerID, MiaID, LeonID, GuestID, PendingID, DisabledID} {
+	for _, id := range []string{AdminID, ManagerID, MiaID, LeonID, PendingID, DisabledID} {
 		if !issued[FixtureSubject(id)] {
 			t.Fatalf("seeded account %s has no auth-mock identity", id)
 		}

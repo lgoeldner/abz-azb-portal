@@ -30,7 +30,6 @@ vi.mock('./Editor', () => ({
 const base = {
   id: 'u',
   status: 'active' as const,
-  cohort_member: true,
   category_ids: [],
   created_at: '2026-09-01T00:00:00Z',
 };

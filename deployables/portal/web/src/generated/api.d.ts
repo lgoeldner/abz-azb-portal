@@ -908,7 +908,7 @@ export interface components {
             words?: string[];
         };
         Category: {
-            /** @description Person polls only: all admitted cohort members, refreshed when opening and fixed thereafter. Existing polls retain explicit candidates. */
+            /** @description Person polls only: every commissioned, active or disabled user, refreshed when opening and fixed thereafter. Existing polls retain explicit candidates. */
             all_people: boolean;
             allow_self_vote: boolean;
             /** @description Number of distinct current voters. Editors only; null for students and contribution categories. */
@@ -942,7 +942,7 @@ export interface components {
             opened_at: null | string;
             /** @description Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ words. */
             options: components["schemas"]["PollOption"][];
-            /** @description Current voting participation among admitted cohort members, regardless of role. Both counts use the same population and database snapshot. Editors only; null for students and contribution categories. Preserved ballots from people no longer eligible are excluded here but remain in ballot_count. */
+            /** @description Current voting participation among active users, regardless of role. Both counts use the same population and database snapshot. Editors only; null for students and contribution categories. Preserved ballots from people no longer eligible are excluded here but remain in ballot_count. */
             participation: components["schemas"]["VotingParticipation"] | null;
             /** @description Allow multiple contributions or independent ballot entries per person, independently of kind. False ballots retain one changeable current selection. */
             repeatable: boolean;
@@ -959,7 +959,7 @@ export interface components {
             version: number;
         };
         CategoryEdit: {
-            /** @description Person polls: all admitted cohort members instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false. */
+            /** @description Person polls: every commissioned, active or disabled user instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false. */
             all_people?: boolean;
             allow_self_vote?: boolean;
             /**
@@ -987,7 +987,7 @@ export interface components {
             version: number;
         } & (unknown | unknown);
         CategoryInput: {
-            /** @description Person polls: all admitted cohort members instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false. */
+            /** @description Person polls: every commissioned, active or disabled user instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false. */
             all_people?: boolean;
             allow_self_vote?: boolean;
             /**
@@ -1360,7 +1360,6 @@ export interface components {
         };
         User: {
             category_ids: string[];
-            cohort_member: boolean;
             /** Format: date-time */
             created_at: string;
             id: string;
@@ -1383,7 +1382,6 @@ export interface components {
         };
         UserEdit: {
             category_ids: string[];
-            cohort_member: boolean;
             name: string;
             /** @enum {string} */
             role: "student" | "manager" | "admin";
@@ -1402,7 +1400,7 @@ export interface components {
             version: number;
         };
         VotingParticipation: {
-            /** @description All currently admitted cohort members. */
+            /** @description All currently active users. */
             eligible: number;
             /** @description Currently eligible people with a current ballot in this collection. */
             voted: number;

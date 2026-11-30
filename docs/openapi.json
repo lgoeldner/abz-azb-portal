@@ -347,7 +347,7 @@
         "additionalProperties": false,
         "properties": {
           "all_people": {
-            "description": "Person polls only: all admitted cohort members, refreshed when opening and fixed thereafter. Existing polls retain explicit candidates.",
+            "description": "Person polls only: every commissioned, active or disabled user, refreshed when opening and fixed thereafter. Existing polls retain explicit candidates.",
             "type": "boolean"
           },
           "allow_self_vote": {
@@ -449,7 +449,7 @@
                 "type": "null"
               }
             ],
-            "description": "Current voting participation among admitted cohort members, regardless of role. Both counts use the same population and database snapshot. Editors only; null for students and contribution categories. Preserved ballots from people no longer eligible are excluded here but remain in ballot_count."
+            "description": "Current voting participation among active users, regardless of role. Both counts use the same population and database snapshot. Editors only; null for students and contribution categories. Preserved ballots from people no longer eligible are excluded here but remain in ballot_count."
           },
           "repeatable": {
             "description": "Allow multiple contributions or independent ballot entries per person, independently of kind. False ballots retain one changeable current selection.",
@@ -518,7 +518,7 @@
         ],
         "properties": {
           "all_people": {
-            "description": "Person polls: all admitted cohort members instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false.",
+            "description": "Person polls: every commissioned, active or disabled user instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false.",
             "type": "boolean"
           },
           "allow_self_vote": {
@@ -595,7 +595,7 @@
         "additionalProperties": false,
         "properties": {
           "all_people": {
-            "description": "Person polls: all admitted cohort members instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false.",
+            "description": "Person polls: every commissioned, active or disabled user instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false.",
             "type": "boolean"
           },
           "allow_self_vote": {
@@ -2044,9 +2044,6 @@
             },
             "type": "array"
           },
-          "cohort_member": {
-            "type": "boolean"
-          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -2081,7 +2078,6 @@
           "name",
           "role",
           "status",
-          "cohort_member",
           "category_ids",
           "created_at"
         ],
@@ -2122,9 +2118,6 @@
             },
             "type": "array"
           },
-          "cohort_member": {
-            "type": "boolean"
-          },
           "name": {
             "type": "string"
           },
@@ -2150,7 +2143,6 @@
           "name",
           "role",
           "status",
-          "cohort_member",
           "category_ids"
         ],
         "type": "object"
@@ -2188,7 +2180,7 @@
         "additionalProperties": false,
         "properties": {
           "eligible": {
-            "description": "All currently admitted cohort members.",
+            "description": "All currently active users.",
             "minimum": 0,
             "type": "integer"
           },

@@ -55,8 +55,9 @@ test `deployables/portal/server/internal/portal/consent_test.go` :: consent gate
 file `deployables/portal/server/internal/portal/erase.go` :: `portal erase --id <uuid> [--apply]`: GDPR erasure to an identity-free numbered tombstone (Gelöschte Person #NNN), removes own content, votes, person options and votes for them, deleted_users record, addresses, upload files and passkeys under the backup lock; eraseUser(web=true) is the recoverable admin delete that keeps options and others' votes; removeBlobs, lockBackup (blocking for CLI, LOCK_NB for web) [erasure, privacy, cli, passkey, delete]
 test `deployables/portal/server/internal/portal/erase_test.go` :: erasure invariants: dry run, last admin, others' data kept, files, tombstone cannot be revived, numbered tombstones, cleanup of web-deleted users [erasure, invariant]
 file `deployables/portal/server/internal/portal/user_delete.go` :: admin web delete (commissioned/disabled only, 409 active_user/backup_running), deletion preview counts, invalid status transition mapping [admin, delete, lifecycle]
-test `deployables/portal/server/internal/portal/user_lifecycle_test.go` :: status machine invariants: forbidden transitions, generated admitted/login_enabled, commissioned candidates, disabled appeal gate and contact_email, recoverable delete keeping votes for the person, invite only commissioned→active [lifecycle, invariant, delete, poll]
+test `deployables/portal/server/internal/portal/user_lifecycle_test.go` :: status machine invariants: forbidden transitions, generated admitted/login_enabled, commissioned candidates, disabled appeal gate and contact_email, recoverable delete keeping votes for the person, invite only commissioned→active, no guest tier (activated default user votes, is candidate and eligible) [lifecycle, invariant, delete, poll, guest]
 file `deployables/portal/server/migrations/022_user_lifecycle.sql` :: users.status (commissioned/active/disabled/deleted) source of truth, generated admitted/login_enabled, transition trigger, status-based admin guard and revocation, numbered tombstones, deleted_users recovery table, portal_provision_user(p_status) [schema, users, lifecycle, status]
+file `deployables/portal/server/migrations/024_no_guests.sql` :: drops users.cohort_member (no guests: every non-deleted user is voter, candidate and eligible by status), portal_provision_user without p_cohort_member [schema, users, guest, cohort]
 file `deployables/portal/server/migrations/015_erased_write_guard.sql` :: rejects late submissions, corrections and votes for erased users (in-flight requests during erasure) [schema, erasure, invariant]
 file `deployables/portal/server/migrations/014_consent_erasure.sql` :: consents table, users.erased_at and erased-user update guard [schema, consent, erasure]
 file `deployables/portal/web/src/Consent.tsx` :: consent step after login and Impressum/Datenschutz links [consent, legal, ui]
@@ -131,7 +132,7 @@ test `deployables/portal/server/internal/portal/seed_subject_test.go` :: seeded 
 file `deployables/auth-mock/main.go` :: env -> handler, refuses non-development [entrypoint]
 file `deployables/auth-mock/authmock/provider.go` :: discovery, keys, authorize picker, token (PKCE, RS256) [oidc, pkce, jwt]
 file `deployables/auth-mock/authmock/users.go` :: LoadUsers, SubjectForSlug (UUIDv5 of display_slug) [subject, slug]
-file `deployables/auth-mock/users.yaml` :: dev identities; fixture slugs alex_admin, sam_redaktion, mia_weber, leon_fischer, kim_gast, pat_ausstehend (commissioned), dana_gesperrt (disabled) [identities, login, fixtures]
+file `deployables/auth-mock/users.yaml` :: dev identities; fixture slugs alex_admin, sam_redaktion, mia_weber, leon_fischer, pat_ausstehend (commissioned), dana_gesperrt (disabled) [identities, login, fixtures]
 
 ## API routes (prefix /api/v1, handlers in internal/portal)
 

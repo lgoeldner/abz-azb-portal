@@ -64,7 +64,6 @@ async function useFixtures(page: Page, role: 'student' | 'manager' | 'admin') {
     name: longName,
     role,
     status: 'active',
-    cohort_member: true,
     category_ids: [category.id],
   };
   await page.route('**/api/v1/**', (route) => {

@@ -71,12 +71,12 @@ test("magic links are allowlisted, single-use, and never expose a portal profile
 
   try {
     await pool.query(
-      `INSERT INTO users (id, subject, name, role, status, cohort_member, login_email, email_verified)
-       VALUES ($1, NULL, 'Synthetic auth user', 'student', 'active', true, $2, false),
-              ($3, NULL, 'Synthetic commissioned user', 'student', 'commissioned', true, $4, false),
-              ($5, NULL, 'Synthetic race user', 'student', 'active', true, $6, false),
-              ($7, NULL, 'Synthetic reassignment user', 'student', 'active', true, NULL, false),
-              ($8, NULL, 'Synthetic disabled user', 'student', 'disabled', true, $9, false)`,
+      `INSERT INTO users (id, subject, name, role, status, login_email, email_verified)
+       VALUES ($1, NULL, 'Synthetic auth user', 'student', 'active', $2, false),
+              ($3, NULL, 'Synthetic commissioned user', 'student', 'commissioned', $4, false),
+              ($5, NULL, 'Synthetic race user', 'student', 'active', $6, false),
+              ($7, NULL, 'Synthetic reassignment user', 'student', 'active', NULL, false),
+              ($8, NULL, 'Synthetic disabled user', 'student', 'disabled', $9, false)`,
       [userId, email, commissionedUserId, commissionedEmail, raceUserId, raceEmail, reassignmentUserId, disabledUserId, disabledEmail],
     );
 
