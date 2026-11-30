@@ -63,8 +63,9 @@
     }
 
     // The card's footer: ✕ / ✓ when you check something, ↑ to hand in your task (with your note and text).
-    function act(id, kind) {
+    function act(id, kind, text) {
       if (kind === 'yes') return finish(id, Tickets.approve(id));
+      if (kind === 'changed') return finish(id, Tickets.requestChanges(id, text)); // ✕ sent from the ticket page
       if (kind === 'no') return Tickets.openChanges(id, (text) => finish(id, Tickets.requestChanges(id, text)));
       return finish(id, Tickets.submit(id));
     }
@@ -95,7 +96,8 @@
       const to = t.to.filter((k) => k !== 'me');
       UI.toast(to.length ? `An ${Tickets.names(to)} gesendet` : 'Ticket angelegt');
     }
-    const openTicket = (id) => Tickets.openDetail(id, { onEdit: written });
+    // From the deck the page can act like the card; from the Erledigt list it is for reading and commenting.
+    const openTicket = (id) => Tickets.openDetail(id, { onEdit: written, onAct: decks.redaktion && decks.redaktion.ids().includes(id) ? act : null });
 
     // What you handed in can be taken back before it is checked; it returns to the front of the deck.
     function takeBack(id, row) {

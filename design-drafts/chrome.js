@@ -771,12 +771,12 @@
      push({ title, sub, render(host, page) }) → page { el, host, setTitle, setSub, repaint, close }.
      The browser's back button closes it too. */
   const pages = [];
-  function push({ title, sub = '', render }) {
+  function push({ title, sub = '', render, fill = false }) {
     closeMenu();
     closePop();
     if (isPanelOpen()) closePanel();
     const el = document.createElement('div');
-    el.className = 'pushed';
+    el.className = `pushed${fill ? ' fill' : ''}`;
     el.innerHTML = `
       <div class="top-chrome pushed-top">
         <div class="edge-top"><div class="pblur"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
@@ -798,6 +798,8 @@
       host,
       setTitle(t) { el.querySelector('.large-title').textContent = t; el.querySelector('.inline-title').textContent = t; },
       setSub(t) { const s = el.querySelector('.hero-sub'); s.textContent = t; s.hidden = !t; },
+      // The line under the title with parts (separators, an orange date), as on a card's meta line.
+      setSubHTML(html) { const s = el.querySelector('.hero-sub'); s.innerHTML = html; s.hidden = !html; s.classList.add('q-meta'); },
       repaint() { render(host, page); },
       close: () => popPage(),
     };
@@ -836,6 +838,73 @@
   // Closing from code (after deleting what the page showed) goes through history like the back button.
   function popPage() { if (pages.length) history.back(); }
   window.addEventListener('popstate', () => { if (modalOpen) closeAllModals(); popTop(); });
+
+  /* The text editor (ticket texts, documents): a title, a few formats (bold, italic, heading, list, quote),
+     a word count. In the portal this is the Markdown editor (web/src/Editor.tsx).
+     textEditor({ sheetTitle, cta, title, body, extraHTML, onSave({ title, body, root }), allowEmpty }) */
+  const words = (html) => (String(html).replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').match(/[^\s]+/g) || []).length;
+  const wordsLabel = (n) => `${n} ${n === 1 ? 'Wort' : 'Wörter'}`;
+  function textEditor({ sheetTitle, cta, title = '', body = '', extraHTML = '', onSave, allowEmpty = false }) {
+    let ed = null;
+    const root = sheet({
+      title: sheetTitle,
+      cta,
+      ready: allowEmpty || !!words(body),
+      tall: true,
+      cls: 'tk-editor',
+      body: `
+        <div class="grp tk-ed">
+          <div class="row f-field"><input class="f-in f-in-title" type="text" placeholder="Titel" aria-label="Titel" maxlength="200" /></div>
+          <div class="tk-ed-bar" role="toolbar" aria-label="Format">
+            <button type="button" data-cmd="bold" aria-label="Fett"><b>B</b></button>
+            <button type="button" data-cmd="italic" aria-label="Kursiv"><i>I</i></button>
+            <button type="button" data-cmd="h3" aria-label="Zwischenüberschrift"><b>H</b></button>
+            <button type="button" data-cmd="insertUnorderedList" aria-label="Liste"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M9.5 7h10M9.5 12h10M9.5 17h10"/><circle cx="5" cy="7" r="1" fill="currentColor"/><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="5" cy="17" r="1" fill="currentColor"/></svg></button>
+            <button type="button" data-cmd="blockquote" aria-label="Zitat"><span class="qg">“</span></button>
+            <span class="tk-ed-n"></span>
+          </div>
+          <div class="tk-ed-body tk-doc" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Text" data-ph="Schreib hier deinen Text …"></div>
+        </div>${extraHTML}`,
+      onOk: (r) => {
+        if (!allowEmpty && !words(ed.innerHTML)) { ed.focus(); return; }
+        const t = r.querySelector('.f-in-title').value.trim();
+        if (allowEmpty && !t) { shake(r); r.querySelector('.f-in-title').focus(); return; }
+        onSave({ title: t, body: ed.innerHTML.trim(), root: r });
+        closeModal();
+      },
+    });
+    root.querySelector('.f-in-title').value = title;
+    ed = root.querySelector('.tk-ed-body');
+    ed.innerHTML = body;
+    const block = () => String(document.queryCommandValue('formatBlock') || '').toLowerCase();
+    const sync = () => {
+      const n = words(ed.innerHTML);
+      root.querySelector('.tk-ed-n').textContent = n ? wordsLabel(n) : '';
+      if (!allowEmpty) root.querySelector('[data-ok]').classList.toggle('off', !n);
+      if (!ed.textContent.trim() && !ed.querySelector('li')) ed.innerHTML = '';
+      const inside = document.activeElement === ed;
+      root.querySelectorAll('[data-cmd]').forEach((b) => {
+        const c = b.dataset.cmd;
+        b.classList.toggle('on', inside && (c === 'h3' || c === 'blockquote' ? block() === c : document.queryCommandState(c)));
+      });
+    };
+    root.querySelectorAll('[data-cmd]').forEach((b) => {
+      b.addEventListener('mousedown', (e) => e.preventDefault()); // keep the selection
+      b.addEventListener('click', () => {
+        ed.focus();
+        document.execCommand('defaultParagraphSeparator', false, 'p');
+        const c = b.dataset.cmd;
+        if (c === 'h3' || c === 'blockquote') document.execCommand('formatBlock', false, block() === c ? 'p' : c);
+        else document.execCommand(c);
+        sync();
+      });
+    });
+    ed.addEventListener('focus', () => document.execCommand('defaultParagraphSeparator', false, 'p'));
+    ['input', 'keyup', 'mouseup', 'blur'].forEach((ev) => ed.addEventListener(ev, sync));
+    sync();
+    setTimeout(() => (title ? ed : root.querySelector('.f-in-title')).focus(), 320);
+    return root;
+  }
 
   /* A question before something that cannot be undone. Resolves true for the second button. */
   function confirmDialog({ title, text = '', ok, cancel = 'Abbrechen', destructive = false }) {
@@ -959,6 +1028,9 @@
     closeModal,
     closeAllModals,
     confirm: confirmDialog,
+    textEditor,
+    words,
+    wordsLabel,
     push,
     pop: popPage,
     sheet,
@@ -1008,12 +1080,15 @@
       if (!moved) { moved = true; seg.setPointerCapture(e.pointerId); seg.classList.add('dragging'); }
       const dx = clamp(start + e.clientX - x0, 0, w * (segBtns(seg).length - 1));
       seg.style.setProperty('--dx', `${dx}px`);
+      const near = Math.round(dx / w);
+      segBtns(seg).forEach((b, j) => b.classList.toggle('under', j === near));
     });
     const end = (e) => {
       if (x0 == null) return;
       x0 = null;
       if (!moved) return;
       seg.classList.remove('dragging');
+      segBtns(seg).forEach((b) => b.classList.remove('under'));
       const dx = parseFloat(seg.style.getPropertyValue('--dx')) || 0;
       const i = Math.round(dx / w);
       suppressClick(seg);

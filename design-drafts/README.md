@@ -1,28 +1,72 @@
 # Design drafts (not functional)
 
-Static HTML/CSS/JS sketches for the student poll cards. They exist only to try out
-mechanics and visual directions before anything is built in the real portal.
+Static HTML/CSS/JS drafts of every screen of the portal, in the iOS look of the redesign. They are the
+reference for porting the UI to `deployables/portal/web` (React) and the backend: the port should only
+turn these into components and connect them to the API, without new screens or copy.
 
 - **Not part of the app.** Nothing here is imported by `deployables/portal/web` or the server.
-- **Not functional.** No backend, no auth, no API calls. Polls, names and answers are
-  hard-coded placeholders; nothing is saved (a reload resets everything).
-- **Throwaway.** If a draft is kept, the relevant ideas get re-implemented in the portal
-  code; these files are not meant to be maintained or reused as-is.
+- **Not functional.** No backend, no auth, no API calls. People, polls, contributions and tickets are
+  placeholders in `data.js`; changes live in memory until the page is reloaded (pushed pages keep them,
+  since they open in the same document).
+- **Fields and wording follow the real app.** Labels, statuses, limits and rules come from
+  `docs/implementation-contract.md` and `web/src`; where the drafts differ (tickets), it is written below.
 
 ## Contents
 
 | File | What it is |
 | --- | --- |
-| `index.html` | Entry page linking the drafts and visual styles |
-| `app.html` | The app: Schüler mode with polls as a stack (swipe either way to skip, pull down to submit), Redaktion mode with tickets as a carousel |
-| `carousel.js`, `stack.js` | The two card decks (carousel, swipe-away stack) as shared components |
-| `app.js` | Home screen with the Schüler / Redaktion switch (a toggle, the current mode written next to it), used by app.html |
-| `tickets.js`, `redaktion.js`, `redaktion.css` | Redaktion mode: ticket timeline cards, ticket detail, text editor and reader, "Ändern lassen" and "Neues Ticket" sheets, poll list, contributions, admin rows |
-| `entwuerfe.html` | Poll drafts page, pushed from the Redaktion mode |
-| `ios.css`, `chrome.js`, `cards.js` | Shared look, floating bars/menus and placeholder poll cards |
-| `themes.css`, `themes.js` | Style variants: Basis, Jahrbuch, Abiball, Knast (only via `?v=` links on the index page) |
+| `index.html` | Entry page: the app (Redaktion account and student account), the screens before the portal, styles |
+| `app.html`, `app.js` | Home. Schüler: polls as a stack, Sammeln tiles, the Steckbrief row. Redaktion: tickets as a carousel, Umfragen, Dokumente, Beiträge, Verwaltung. `?modus=redaktion`, `?konto=schueler` |
+| `sammeln.html` | Schüler, one kind (`?art=photo\|quote\|memory\|idea`): open Sammlungen with your own contributions, add, finished ones below |
+| `steckbrief.html` | Schüler: your Steckbrief (the `standard` template: two photo slots and three parts) |
+| `beitraege.html`, `sammlung.html` | Redaktion: the Sammlungen of a kind; one Sammlung with every contribution (search, photo album) and its actions |
+| `entwuerfe.html` | Redaktion: poll drafts and hidden polls |
+| `dokumente.html` | Redaktion: all documents (Protokolle, Notizen) |
+| `personen.html`, `protokoll.html`, `email.html`, `bereiche.html` | Verwaltung (admins): accounts, activity and backup, mail budget and log, ticket areas |
+| `einstellungen.html` | Account: who you are, passkeys, reminder mail, consent, legal pages, sign out |
+| `anmelden.html`, `bestaetigen.html`, `einwilligung.html`, `freigabe.html` | Before the portal: sign in (link or passkey), confirm the link, consent, waiting for approval |
+| `data.js` | All placeholder data (people and roles, polls, Sammlungen, contributions, Steckbriefe, accounts, audit, mail, areas, documents) |
+| `chrome.js` | Shared UI: top bar, bottom bar and its list, toasts, sheets and alerts (`UI.sheet`, `UI.confirm`), pushed pages (`UI.push`), popover menu, text editor, date pills, draggable controls |
+| `page.js` | The shell of every page besides home (back button, large title, the same bottom bar) |
+| `polls.js` | Polls: list rows, results page (bars, word cloud with renaming and hiding), actions, the Sammlung editor (polls and contribution Sammlungen) |
+| `beitraege.js` | Contributions: tiles, your own (add, edit, withdraw, correction request, history), the Redaktion reader with annotations, Sammlung pages, the Steckbrief |
+| `tickets.js` | Tickets: timeline cards, the ticket page, hand-in bar, text editor and reader, sheets |
+| `dokumente.js`, `verwaltung.js`, `redaktion.js` | Documents; the admin pages; the Redaktion sections below the deck |
+| `cards.js`, `stack.js`, `carousel.js` | Poll cards and the two decks |
+| `ios.css`, `redaktion.css`, `auth.css`, `themes.css`, `themes.js` | Styles; style variants via `?v=` on the index page |
 
 Open `index.html` directly in a browser.
+
+## Rules the screens follow
+
+- **Page or sheet.** Something you open to look at is a page that slides in from the right, with a back
+  button and the large title (results, a ticket, a contribution, a person, a mail). Something you do is a
+  sheet with its action at the bottom (every editor, Korrekturwunsch, Enddatum, pickers). Questions
+  before something final are centred alerts.
+- **Phones vs. wider screens.** Below 744px sheets are bottom sheets without ✕: the pill closes on tap
+  and pulls the sheet down. From 744px they are centred cards with ✕.
+- **Top bar.** Team accounts: below 1040px a tab bar (Schüler / Redaktion); from 1040px the logo at the
+  left edge, the switch (grey off, black on, the mode written next to it) at the right edge and the
+  heading of the section you scrolled past in the middle. Students: the logo.
+- **Actions** of a page sit at its end as grouped rows, never behind ⋯: blue for actions, a value and ›
+  for rows that open something, red and on its own for deleting.
+- **Headers** of sheets are ✕ and the title, nothing else. A page may have one line under its title, the
+  same as the card it came from (a ticket page shows the ticket card's line).
+- **Surfaces.** Grey is always the background, groups are always white (pages, sheets, the bar's
+  list, sign-in). A deck card is the one white object; inside it nothing gets a second fill, rows sit on
+  it with hairlines. Fields and tiles are white on grey and light grey inside a white group.
+- **The ticket page** shows the card's own line under the title, the timeline filling the screen, and
+  at the bottom what the card's footer offers: ✕ Ändern / ✓ Passt, the hand-in bar, or (when it is
+  not your turn) the comment field.
+- **Radii.** A card is `--card-r`; groups, lists, tiles and photos inside it (and lists on a page) are
+  `--inner-r` (= card radius − padding); anything inset in a group by m is `--inner-r − m`; buttons,
+  fields, pills and segmented controls are capsules.
+- **Buttons.** Primary (blue) and secondary (grey) capsules; side by side they share the width
+  (✕ Ändern / ✓ Passt). Every tap target is at least 44px, also where the visible circle is smaller.
+- **Controls you can drag.** The tab bar thumb, every segmented control and every switch knob follow
+  the finger and snap on release; a tap works as well.
+- **Motion.** Press feedback ~150ms, state changes ~220ms, opening ~300ms, a page push 340ms, a card
+  flying into the bar 380ms.
 
 ## Ticket model the Redaktion drafts assume
 
@@ -50,8 +94,9 @@ implemented; it is the model the screens are drawn for.
 **The card is its timeline** (`tickets.js`), built like a poll card: header, one grey inset box with
 the timeline, the action along the whole bottom edge. Past steps are quiet grey dots on a
 solid line; your open step is the loudest line in the box (blue "you are here" ring, what to do, what
-happens next). To check something the footer is **✕** (secondary, grey) / **✓** (primary, blue);
-✕ asks what should change. Your own task ends in a message bar: **+** writes a text, the field takes a
+happens next). To check something the footer is **✕ Ändern** (secondary) / **✓ Passt** (primary), equally wide;
+✕ asks what should change. A Passt you gave can be taken back from the Erledigt list (Zurückholen,
+"Wieder geöffnet" in the timeline), so approving is never final. Your own task ends in a message bar: **+** writes a text, the field takes a
 note, **↑** hands both in. A handed-in text is its own white tile (tap anywhere to read it); the note
 follows as ordinary step text. Long text stops after two lines with "mehr". One accent: blue for your turn and your action; green and red
 only as the small outcome badges. Every ticket where it is your turn is in the one carousel;

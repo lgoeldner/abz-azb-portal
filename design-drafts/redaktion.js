@@ -35,6 +35,7 @@
           <button class="small-btn head-btn" type="button" data-new-poll>${I.plus}Neue Umfrage</button></div>
         <div data-polls>${pollsHTML()}</div>
       </section>
+      ${window.Dokumente ? window.Dokumente.sectionHTML() : ''}
       <section class="sec">
         <div class="sec-head"><h2 class="section-title">Beiträge</h2></div>
         ${window.Beitraege.tilesHTML('redaktion')}
@@ -66,6 +67,10 @@
       if (polls) polls.innerHTML = pollsHTML();
       if (draftsHost) renderDrafts(draftsHost);
     };
+    if (window.Dokumente) window.Dokumente.wire(() => {
+      const sec = document.querySelector('[data-docs]');
+      if (sec) sec.outerHTML = window.Dokumente.sectionHTML();
+    });
     document.addEventListener('click', (e) => {
       const pr = e.target.closest('[data-poll]');
       if (pr) { Pl.open(pr.dataset.poll, refresh); return; }

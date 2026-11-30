@@ -26,7 +26,6 @@
     doc: S('<path d="M13.6 3.75H7.75a2 2 0 0 0-2 2v12.5a2 2 0 0 0 2 2h8.5a2 2 0 0 0 2-2V8.4z"/><path d="M13.5 3.9v3.6a1 1 0 0 0 1 1h3.6"/>', 22, 'stroke-width="1.7"'),
     plus2: S('<path d="M12 5.75v12.5M5.75 12h12.5"/>', 22, 'stroke-width="2.2"'),
     chevR: S('<path d="m9.5 6 6 6-6 6"/>', 14, 'stroke-width="2.6"'),
-    bullets: S('<path d="M9.5 7h10M9.5 12h10M9.5 17h10"/><circle cx="5" cy="7" r="1" fill="currentColor"/><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="5" cy="17" r="1" fill="currentColor"/>', 20, 'stroke-width="1.9"'),
     clip: S('<path d="m19.5 11.4-7.6 7.6a4.6 4.6 0 0 1-6.5-6.5l8.1-8.1a3.1 3.1 0 0 1 4.4 4.4l-8 8a1.5 1.5 0 0 1-2.2-2.2l7.4-7.4"/>', 18, 'stroke-width="1.9"'),
     chevs: S('<path d="m8 9.5 4-4 4 4M8 14.5l4 4 4-4"/>', 14, 'stroke-width="2.4"'),
     up: S('<path d="M12 18.5V6M6.5 11 12 5.5l5.5 5.5"/>', 18, 'stroke-width="2.6"'),
@@ -214,8 +213,7 @@
 
   /* ─────────── Your draft: a note and a text, until you hand it in ─────────── */
   const DR = {};
-  const words = (html) => (String(html).replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').match(/[^\s]+/g) || []).length;
-  const wordsLabel = (n) => `${n} ${n === 1 ? 'Wort' : 'Wörter'}`;
+  const { words, wordsLabel } = UI;
   // A revision starts from the text that came back (a copy; what was handed in stays as it was).
   function draft(id) {
     if (!DR[id]) {
@@ -459,50 +457,85 @@
 
   /* ─────────── Detail: the facts, the whole line with comments, a comment field ─────────── */
   // A ticket's page: who, the whole timeline with comments, a field to comment. Editing is a sheet.
-  function openDetail(id, { onEdit } = {}) {
-    const me = (ks) => names(ks).replace(/^Du\b/, 'Ich');
-    const fact = (key, val) => `<div class="row f-row"><span class="f-k">${key}</span><span class="f-v">${val}</span></div>`;
+  function openDetail(id, { onEdit, onAct } = {}) {
+    // The same line under the title as on the card (Bereich · due · who else works on it); who gave it and
+    // who checks it are in the timeline. The timeline fills the page and scrolls inside, newest at the
+    // bottom; the comment field sits at the bottom of the screen.
     UI.push({
       title: T[id].title,
+      fill: true,
       render(host, page) {
         const t = T[id];
         page.setTitle(t.title);
         const editable = t.from === 'me' && stage(t) !== 'done';
-        host.innerHTML = `<div class="pstack">
-          <div class="grp">
-            ${fact('Von', esc(me([t.from])))}
-            ${fact('Für', esc(me(t.to)))}
-            ${fact('Prüft', t.review ? esc(me([t.from])) : 'Niemand')}
-            ${fact('Bereich', esc(t.area))}
-            ${t.due ? fact('Fällig', esc(t.due.label)) : ''}
-          </div>
-          <div class="grp tl-box tk-tl">${timelineHTML(t, { comments: true })}</div>
-          <div class="tk-compose">
+        // Your turn: the card's own footer at the bottom (✕ Ändern / ✓ Passt, or the hand-in bar);
+        // comments then go through a small sheet. Otherwise the bottom is the comment field.
+        const mine = !!(turn(t) && onAct);
+        page.setSubHTML(`<span class="hero-line">${metaParts(t)}</span><span class="hero-btns">${mine ? '<button type="button" class="small-btn hero-btn" data-comment>Kommentar</button>' : ''}${editable ? '<button type="button" class="small-btn hero-btn" data-edit>Bearbeiten</button>' : ''}</span>`);
+        host.innerHTML = `<div class="pstack fill">
+          <div class="grp tl-box tk-tl"><div class="scroll-fade tl-scroll">${timelineHTML(t, { comments: true })}</div></div>
+          ${mine ? footHTML(t) : `<div class="tk-compose">
             <input class="tk-input" type="text" placeholder="Kommentar" aria-label="Kommentar schreiben" />
             <button type="button" class="tk-send" aria-label="Senden" disabled>${I.up}</button>
-          </div>
-          <div data-acts></div>
+          </div>`}
         </div>`;
+        if (mine) {
+          wireBar(host, id);
+          // Acting here does what the card's buttons do: the page closes and the card leaves the deck.
+          host.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => {
+            const kind = b.dataset.act;
+            if (kind === 'no') { openChanges(id, (text) => { UI.pop(); setTimeout(() => onAct(id, 'changed', text), 320); }); return; }
+            UI.pop();
+            setTimeout(() => onAct(id, kind), 320);
+          }));
+          page.el.querySelector('[data-comment]').addEventListener('click', () => openComment(id, () => page.repaint()));
+        }
         wireDocs(host.querySelector('.tk-tl'), id);
+        const sc = host.querySelector('.tl-scroll');
+        const fade = window.P.scrollFade(sc);
+        const toEnd = () => { sc.scrollTop = sc.scrollHeight; fade(); };
+        requestAnimationFrame(toEnd);
         const input = host.querySelector('.tk-input');
-        const send = host.querySelector('.tk-send');
-        input.addEventListener('input', () => { send.disabled = !input.value.trim(); });
-        const post = () => {
-          const text = input.value.trim();
-          if (!text) return;
-          t.events.push({ type: 'comment', who: 'me', when: 'gerade eben', text });
-          page.repaint();
-          host.querySelector('.tk-input').focus();
-        };
-        send.addEventListener('click', post);
-        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); post(); } });
-        if (editable) window.Polls.actionRows(host.querySelector('[data-acts]'), [[{ label: 'Ticket bearbeiten', fn: () => openForm(id, (x, isNew) => { page.repaint(); if (onEdit) onEdit(x, isNew); }) }]]);
+        if (input) {
+          const send = host.querySelector('.tk-send');
+          input.addEventListener('input', () => { send.disabled = !input.value.trim(); });
+          const post = () => {
+            const text = input.value.trim();
+            if (!text) return;
+            t.events.push({ type: 'comment', who: 'me', when: 'gerade eben', text });
+            page.repaint();
+            host.querySelector('.tk-input').focus();
+          };
+          send.addEventListener('click', post);
+          input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); post(); } });
+        }
+        const ed = page.el.querySelector('[data-edit]');
+        if (ed) ed.addEventListener('click', () => openForm(id, (x, isNew) => { page.repaint(); if (onEdit) onEdit(x, isNew); }));
       },
     });
   }
 
   /* ─────────── Sheets ─────────── */
   const sheet = (o) => UI.sheet(Object.assign({ ready: false, cls: 'tk' }, o));
+
+  // A comment while the bottom of the ticket page holds your action.
+  function openComment(id, onDone) {
+    const root = sheet({
+      title: 'Kommentar',
+      cta: 'Senden',
+      body: '<div class="grp"><div class="row f-field"><textarea class="f-in" rows="4" placeholder="Frage, Hinweis, Antwort …" aria-label="Kommentar"></textarea></div></div>',
+      onOk: (r) => {
+        const text = r.querySelector('textarea').value.trim();
+        if (!text) { UI.shake(r); return; }
+        T[id].events.push({ type: 'comment', who: 'me', when: 'gerade eben', text });
+        UI.closeModal();
+        onDone();
+      },
+    });
+    const ta = root.querySelector('textarea');
+    ta.addEventListener('input', () => root.querySelector('[data-ok]').classList.toggle('off', !ta.value.trim()));
+    setTimeout(() => ta.focus(), 320);
+  }
 
   // A text that was handed in, as its own page: read only, a copy frozen at hand-in.
   function openReader(doc, by) {
@@ -513,67 +546,18 @@
     });
   }
 
-  // Your text for a ticket: title, a few formats (bold, italic, heading, list, quote), word count. Markdown underneath.
+  // Your text for a ticket (the shared text editor, UI.textEditor). Markdown underneath.
   function openEditor(id, onSave) {
     const t = T[id];
     const dr = draft(id);
     const had = !!dr.doc;
-    let ed = null;
-    const root = sheet({
-      title: had ? 'Text bearbeiten' : 'Text schreiben',
+    UI.textEditor({
+      sheetTitle: had ? 'Text bearbeiten' : 'Text schreiben',
       cta: had ? 'Sichern' : 'Anhängen',
-      ready: had,
-      tall: true,
-      body: `
-        <div class="grp tk-ed">
-          <div class="row f-field"><input class="f-in f-in-title" type="text" placeholder="Titel" aria-label="Titel" value="${esc(had ? dr.doc.title : t.title)}" /></div>
-          <div class="tk-ed-bar" role="toolbar" aria-label="Format">
-            <button type="button" data-cmd="bold" aria-label="Fett"><b>B</b></button>
-            <button type="button" data-cmd="italic" aria-label="Kursiv"><i>I</i></button>
-            <button type="button" data-cmd="h3" aria-label="Zwischenüberschrift"><b>H</b></button>
-            <button type="button" data-cmd="insertUnorderedList" aria-label="Liste">${I.bullets}</button>
-            <button type="button" data-cmd="blockquote" aria-label="Zitat"><span class="qg">“</span></button>
-            <span class="tk-ed-n"></span>
-          </div>
-          <div class="tk-ed-body tk-doc" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Text" data-ph="Schreib hier deinen Text …"></div>
-        </div>`,
-      onOk: (r) => {
-        if (!words(ed.innerHTML)) { ed.focus(); return; }
-        dr.doc = { title: r.querySelector('.f-in-title').value.trim() || t.title, body: ed.innerHTML.trim() };
-        UI.closeModal();
-        if (onSave) onSave();
-      },
+      title: had ? dr.doc.title : t.title,
+      body: had ? dr.doc.body : '',
+      onSave: ({ title, body }) => { dr.doc = { title: title || t.title, body }; if (onSave) onSave(); },
     });
-    root.classList.add('tk-editor');
-    ed = root.querySelector('.tk-ed-body');
-    ed.innerHTML = had ? dr.doc.body : '';
-    const block = () => String(document.queryCommandValue('formatBlock') || '').toLowerCase();
-    const sync = () => {
-      const n = words(ed.innerHTML);
-      root.querySelector('.tk-ed-n').textContent = n ? wordsLabel(n) : '';
-      root.querySelector('[data-ok]').classList.toggle('off', !n);
-      if (!ed.textContent.trim() && !ed.querySelector('li')) ed.innerHTML = '';
-      const inside = document.activeElement === ed;
-      root.querySelectorAll('[data-cmd]').forEach((b) => {
-        const c = b.dataset.cmd;
-        b.classList.toggle('on', inside && (c === 'h3' || c === 'blockquote' ? block() === c : document.queryCommandState(c)));
-      });
-    };
-    root.querySelectorAll('[data-cmd]').forEach((b) => {
-      b.addEventListener('mousedown', (e) => e.preventDefault()); // keep the selection
-      b.addEventListener('click', () => {
-        ed.focus();
-        document.execCommand('defaultParagraphSeparator', false, 'p');
-        const c = b.dataset.cmd;
-        if (c === 'h3' || c === 'blockquote') document.execCommand('formatBlock', false, block() === c ? 'p' : c);
-        else document.execCommand(c);
-        sync();
-      });
-    });
-    ed.addEventListener('focus', () => document.execCommand('defaultParagraphSeparator', false, 'p'));
-    ['input', 'keyup', 'mouseup', 'blur'].forEach((ev) => ed.addEventListener(ev, sync));
-    sync();
-    if (!had) setTimeout(() => ed.focus(), 320);
   }
 
   // ✕ on a check: say what should change (required).

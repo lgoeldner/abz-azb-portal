@@ -342,3 +342,8 @@ div.sb-slot { cursor: default; }
 .chip-btn:disabled { cursor: default; }
 .chip-btn:disabled:not([aria-checked="true"]) { display: none; }
 .chip-btn::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
+/* Documents: a blue dot for changed since you looked */
+.doc-row { --sep-l: 42px; padding-left: 10px; }
+.unread { width: 20px; flex-shrink: 0; display: grid; place-items: center; }
+.unread.on::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--blue); }
+.tk-doc .muted { color: var(--label-2); }
