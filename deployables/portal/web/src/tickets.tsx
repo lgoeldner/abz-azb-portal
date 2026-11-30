@@ -1039,7 +1039,7 @@ export function NewTicket() {
   const start: Status = isStatus(startParam) ? startParam : 'todo';
   const presetArea = areas.data?.find((a) => a.id === params.get('bereich'))?.id ?? '';
   return (
-    <div className="max-w-3xl">
+    <div>
       <PageHead title="Neues Ticket">
         Aufgabe oder Artikel anlegen. Alle Felder außer der Beschreibung sind Pflicht.
       </PageHead>
@@ -1287,7 +1287,7 @@ function TicketView({ detail, areas }: { detail: TicketDetail; areas: Area[] }) 
           )}
         </div>
       )}
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_21rem]">
+      <div data-wide className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="grid min-w-0 gap-8">
           {editing ? (
             <section className={panel} aria-label="Ticket bearbeiten">

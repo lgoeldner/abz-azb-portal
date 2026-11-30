@@ -331,6 +331,7 @@ export function NewContribution() {
         <Steckbrief key={category.id} category={category} />
       ) : (
         <div
+          data-wide={!isQuote || undefined}
           className={`grid grid-cols-1 gap-6 ${isQuote ? '' : 'lg:grid-cols-[minmax(0,1.7fr)_minmax(240px,1fr)] lg:items-start'}`}
         >
           <form
@@ -769,7 +770,7 @@ export function ContributionDetail() {
           <p>Vergleiche den aktuellen Beitrag unter dem Formular mit deinem Entwurf, bevor du erneut speicherst.</p>
         </div>
       )}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(240px,1fr)] lg:items-start">
+      <div data-wide className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(240px,1fr)] lg:items-start">
         <div className="min-w-0 space-y-6">
           {isSteckbrief && <Steckbrief key={s.id} category={category!} submission={s} readOnly={!editable} />}
           {editing && editable && !isPhoto ? (

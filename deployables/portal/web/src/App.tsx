@@ -397,9 +397,10 @@ function Layout() {
           )}
         </div>
         <div className="flex min-h-screen flex-col bg-paper pb-24 min-[651px]:pb-36">
+          {/* The one page width: 85ch of content, wider for pages with a data-wide grid; the ticket board is widest. */}
           <main
             id="inhalt"
-            className={`mx-auto w-full flex-1 px-4 py-6 sm:px-8 sm:py-8 ${location.pathname === '/tickets' ? 'max-w-[96rem]' : 'max-w-5xl'}`}
+            className={`mx-auto w-full flex-1 px-6 py-6 sm:px-8 sm:py-8 ${location.pathname === '/tickets' ? 'max-w-[96rem]' : 'max-w-[calc(85ch+4rem)] has-[[data-wide]]:max-w-5xl'}`}
           >
             <Link
               to={view === 'redaktion' ? '/redaktion' : '/'}
@@ -425,7 +426,7 @@ function Layout() {
               </div>
             )}
           </main>
-          <footer className="px-4 pb-6 text-[13px] text-muted sm:px-8">
+          <footer className="px-6 pb-6 text-[13px] text-muted sm:px-8">
             AbiZeitBetrug. Privater Jahrgangsbereich LMGU 2027
             <LegalLinks className="mt-2 text-xs" />
           </footer>
@@ -1123,7 +1124,7 @@ function EditorialHome() {
             : 'Überblick über Rubriken und Beiträge aus den Abstimmungen, die dir zugewiesen sind.'}
       </PageHead>
       {/* DOM order puts the tasks first on phones. */}
-      <div className={`mb-10 grid items-start gap-4 ${projects ? 'lg:grid-cols-2' : ''}`}>
+      <div data-wide className={`mb-10 grid items-start gap-4 ${projects ? 'lg:grid-cols-2' : ''}`}>
         {projects && <MyTasks user={session} />}
         {collections}
       </div>

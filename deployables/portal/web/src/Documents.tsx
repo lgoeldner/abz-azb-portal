@@ -83,7 +83,7 @@ function Tiles({ docs, limit }: { docs: Document[]; limit?: number }) {
       {unread > 0 && (
         <p className="mb-3 text-sm font-semibold text-accent-dark">{unread} seit deinem letzten Besuch geändert</p>
       )}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div data-wide className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Link
           to="/dokumente/neu"
           className={`${tile} items-center justify-center gap-2 bg-pill text-[15px] font-bold text-muted hover:bg-pop hover:text-ink`}
@@ -243,7 +243,7 @@ export function NewDocument() {
         </Link>
       </div>
       <PageHead title="Neues Dokument" />
-      <form className="flex max-w-3xl flex-col gap-5" onSubmit={(e) => void submit(e)}>
+      <form className="flex flex-col gap-5" onSubmit={(e) => void submit(e)}>
         <div>
           <p className={label}>Art</p>
           <KindPicker value={kind} onChange={setKind} />
@@ -369,7 +369,7 @@ export function DocumentPage() {
   );
 
   return (
-    <article className="max-w-3xl">
+    <article>
       <div className="mb-4">
         <Link to="/dokumente" className={`${btn.text} min-h-11`}>
           <ArrowLeft aria-hidden="true" className="size-4" /> Dokumente

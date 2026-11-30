@@ -1084,6 +1084,7 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
         <SammlungForm sammlung={poll} onSaved={() => setEditing(false)} />
       ) : (
         <div
+          data-wide={redaktion || undefined}
           className={
             redaktion
               ? poll.kind === 'words'

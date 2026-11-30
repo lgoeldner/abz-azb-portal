@@ -36,6 +36,7 @@ The portal follows the look of the Abizeitung article pages. Font sizes of the p
 
 ## Structure
 
+- Page width is set once, on `main` in `App.tsx`: single-column content is 85ch. A page with a multi-column grid marks it `data-wide` and gets 64rem. The ticket board is the only wider exception. Pages set no width of their own.
 - Do not duplicate features. Each action or destination has one place in the UI, unless a second one has a clear usability reason (for example a phone-only shortcut where the original is out of reach).
 
 ## Depth
