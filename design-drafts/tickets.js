@@ -458,77 +458,59 @@
   }
 
   /* ─────────── Detail: the facts, the whole line with comments, a comment field ─────────── */
+  // A ticket's page: who, the whole timeline with comments, a field to comment. Editing is a sheet.
   function openDetail(id, { onEdit } = {}) {
-    const t = T[id];
-    const root = document.createElement('div');
-    root.className = 'card-content q tk tk-detail';
     const me = (ks) => names(ks).replace(/^Du\b/, 'Ich');
     const fact = (key, val) => `<div class="row f-row"><span class="f-k">${key}</span><span class="f-v">${val}</span></div>`;
-    const editable = t.from === 'me' && stage(t) !== 'done';
-    root.innerHTML = `
-      <header class="q-head">
-        <button type="button" class="q-close" data-modal-close aria-label="Schließen">${ICONS.xmark}</button>
-        <h3 class="q-title">${esc(t.title)}</h3>
-      </header>
-      <div class="q-body">
-        <div class="scroll-fade sheet-scroll">
-          <div class="grp tk-facts">
+    UI.push({
+      title: T[id].title,
+      render(host, page) {
+        const t = T[id];
+        page.setTitle(t.title);
+        const editable = t.from === 'me' && stage(t) !== 'done';
+        host.innerHTML = `<div class="pstack">
+          <div class="grp">
             ${fact('Von', esc(me([t.from])))}
             ${fact('Für', esc(me(t.to)))}
             ${fact('Prüft', t.review ? esc(me([t.from])) : 'Niemand')}
             ${fact('Bereich', esc(t.area))}
-            ${editable ? '<button type="button" class="row f-action" data-edit>Ticket bearbeiten</button>' : ''}
+            ${t.due ? fact('Fällig', esc(t.due.label)) : ''}
           </div>
-          <div class="grp tl-box tk-tl"></div>
-        </div>
-      </div>
-      <footer class="q-foot tk-compose">
-        <input class="tk-input" type="text" placeholder="Kommentar" aria-label="Kommentar schreiben" />
-        <button type="button" class="tk-send" aria-label="Senden" disabled>${I.up}</button>
-      </footer>`;
-    UI.showModal(root);
-    root.parentElement.classList.add('tall');
-    const sc = root.querySelector('.sheet-scroll');
-    const fade = window.P.scrollFade(sc);
-    const paint = () => {
-      root.querySelector('.tk-tl').innerHTML = timelineHTML(t, { comments: true });
-      wireDocs(root.querySelector('.tk-tl'), id);
-    };
-    paint();
-    const input = root.querySelector('.tk-input');
-    const send = root.querySelector('.tk-send');
-    input.addEventListener('input', () => { send.disabled = !input.value.trim(); });
-    const post = () => {
-      const text = input.value.trim();
-      if (!text) return;
-      t.events.push({ type: 'comment', who: 'me', when: 'gerade eben', text });
-      paint();
-      input.value = '';
-      send.disabled = true;
-      fade();
-      sc.scrollTo({ top: sc.scrollHeight, behavior: 'smooth' });
-    };
-    send.addEventListener('click', post);
-    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); post(); } });
-    root.querySelector('[data-edit]')?.addEventListener('click', () => openForm(id, onEdit));
+          <div class="grp tl-box tk-tl">${timelineHTML(t, { comments: true })}</div>
+          <div class="tk-compose">
+            <input class="tk-input" type="text" placeholder="Kommentar" aria-label="Kommentar schreiben" />
+            <button type="button" class="tk-send" aria-label="Senden" disabled>${I.up}</button>
+          </div>
+          <div data-acts></div>
+        </div>`;
+        wireDocs(host.querySelector('.tk-tl'), id);
+        const input = host.querySelector('.tk-input');
+        const send = host.querySelector('.tk-send');
+        input.addEventListener('input', () => { send.disabled = !input.value.trim(); });
+        const post = () => {
+          const text = input.value.trim();
+          if (!text) return;
+          t.events.push({ type: 'comment', who: 'me', when: 'gerade eben', text });
+          page.repaint();
+          host.querySelector('.tk-input').focus();
+        };
+        send.addEventListener('click', post);
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); post(); } });
+        if (editable) window.Polls.actionRows(host.querySelector('[data-acts]'), [[{ label: 'Ticket bearbeiten', fn: () => openForm(id, (x, isNew) => { page.repaint(); if (onEdit) onEdit(x, isNew); }) }]]);
+      },
+    });
   }
 
   /* ─────────── Sheets ─────────── */
   const sheet = (o) => UI.sheet(Object.assign({ ready: false, cls: 'tk' }, o));
 
-  // A text that was handed in: read only. It is a copy frozen at hand-in.
+  // A text that was handed in, as its own page: read only, a copy frozen at hand-in.
   function openReader(doc, by) {
-    const root = document.createElement('div');
-    root.className = 'card-content q tk tk-read';
-    root.innerHTML = `
-      <header class="q-head">
-        <button type="button" class="q-close" data-modal-close aria-label="Schließen">${ICONS.xmark}</button>
-        <h3 class="q-title">${esc(doc.title)}</h3>
-      </header>
-      <div class="q-body"><div class="scroll-fade sheet-scroll"><div class="tk-doc">${doc.body}</div><p class="f-note">${esc(by)} · ${wordsLabel(words(doc.body))}</p></div></div>`;
-    UI.showModal(root);
-    root.parentElement.classList.add('tall');
-    window.P.scrollFade(root.querySelector('.sheet-scroll'));
+    UI.push({
+      title: doc.title,
+      sub: `${by} · ${wordsLabel(words(doc.body))}`,
+      render(host) { host.innerHTML = `<div class="pstack"><div class="grp read-doc"><div class="tk-doc">${doc.body}</div></div></div>`; },
+    });
   }
 
   // Your text for a ticket: title, a few formats (bold, italic, heading, list, quote), word count. Markdown underneath.

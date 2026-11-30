@@ -178,15 +178,7 @@ input:focus-visible { outline: none; }
   transition: color 180ms ease;
 }
 .mode-seg > button[aria-selected="true"] { color: var(--label); }
-.mode-thumb {
-  position: absolute;
-  top: 3px; bottom: 3px; left: 3px;
-  width: calc(50% - 3px);
-  border-radius: 17px;
-  background: var(--fill);
-  transition: transform 300ms var(--ease-ios);
-}
-.mode-seg.second .mode-thumb { transform: translateX(100%); }
+
 .mode-sw {
   margin-left: auto;
   height: 44px;
@@ -1453,3 +1445,53 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .quota-of { color: var(--label-2); }
 .quota-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: 13px; color: var(--label-2); }
 .quota + .irow::before { content: ""; position: absolute; top: 0; right: 0; left: 16px; height: 0.5px; background: var(--sep); }
+.read-doc { padding: 16px var(--text-inset) 18px; }
+/* Phones: every sheet is a bottom sheet, inset from the screen edges with corners that follow them;
+   pull its header down to close it. Alerts stay centred. */
+@media (max-width: 743px) {
+  .edit-root.open { place-items: end center; }
+  .edit-host { width: 100%; display: flex; justify-content: center; }
+  .edit-card { width: calc(100vw - 12px); margin-bottom: calc(6px + env(safe-area-inset-bottom)); transform: translateY(105%); opacity: 1; transition: transform 340ms var(--ease-ios); }
+  .edit-root.shown .edit-card { transform: none; }
+  .edit-card.tall > .card-content { max-height: calc(100svh - 64px); }
+  .edit-card.tall:has(.tk-editor) > .card-content, .edit-card.tall > .tk-editor { height: calc(100svh - 64px); }
+  .edit-card > .card-content { max-height: calc(100svh - 64px); }
+  .edit-card .q-head { touch-action: none; cursor: grab; }
+  .edit-card.alert-card { width: min(340px, calc(100vw - 48px)); margin: auto; transform: none; }
+  .edit-root.open:has(.alert-card:only-child) { place-items: center; }
+}
+@media (max-width: 743px) { .edit-card.over { position: fixed; inset: 0; margin: auto; height: fit-content; } }
+/* ───────── Pushed pages (UI.push) ─────────
+   A full page above the current one, below the bottom bar. On a page, groups are white like every list. */
+.pushed { position: fixed; inset: 0; z-index: 41; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); scrollbar-width: none; }
+.pushed::-webkit-scrollbar { display: none; }
+.has-pushed body { overflow: hidden; }
+.pstack { margin-top: 18px; display: flex; flex-direction: column; gap: 14px; }
+.pstack > * { flex-shrink: 0; }
+.pstack .grp, .pstack .f-seg, .page .acts { background: var(--surface); }
+.pstack .sub-head { margin: 8px 0 -6px; }
+.pstack .f-note { margin-top: -6px; }
+.pstack .tl-box { --box: var(--surface); }
+.pstack .tl-file { background: var(--fill-soft); }
+.pstack .tk-compose { display: flex; gap: 8px; }
+.pstack .tk-input { background: var(--surface); }
+
+/* Segmented controls: one thumb that slides (and follows a drag), the labels above it */
+.seg { position: relative; }
+.seg > button { position: relative; z-index: 1; background: none !important; box-shadow: none !important; }
+.seg-thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / var(--n, 2)); border-radius: 999px; background: var(--surface); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 0 0 0.5px rgba(0, 0, 0, 0.04); transform: translateX(calc(var(--i, 0) * 100%)); transition: transform 300ms var(--ease-ios); pointer-events: none; }
+.mode-seg .seg-thumb { background: var(--fill); box-shadow: none; }
+.seg.dragging .seg-thumb { transform: translateX(var(--dx)) scale(1.04); transition: none; }
+.seg.dragging { cursor: grabbing; }
+.f-seg, .mode-seg { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+/* Switch knob follows a drag */
+.sw { touch-action: pan-y; }
+.sw.dragging::after { transform: translateX(var(--kx)) scale(1.18, 1.3) !important; transition: none; }
+/* Bottom sheets: the pill closes on tap and pulls the sheet down; no ✕ on phones */
+.sheet-grab { display: none; }
+@media (max-width: 743px) {
+  .sheet-grab { display: block; position: absolute; top: 0; left: 50%; z-index: 3; width: 80px; height: 22px; margin-left: -40px; touch-action: none; cursor: grab; }
+  .sheet-grab::before { content: ""; position: absolute; left: 50%; top: 7px; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: var(--label-4); }
+  .edit-card:not(.alert-card) .q-close { display: none; }
+  .edit-card { position: relative; }
+}

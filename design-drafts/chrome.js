@@ -207,7 +207,6 @@
           <button type="button" class="sw" role="switch" id="modeSwitch" aria-label="${o.modes[1].label}" aria-checked="${o.mode === o.modes[1].id}"></button>
         </label>
         <div class="mode-seg glass" role="tablist" aria-label="Bereich" id="modeSeg">
-          <span class="mode-thumb"></span>
           ${o.modes.map((m) => `<button type="button" role="tab" data-mode="${m.id}">${m.label}</button>`).join('')}
         </div>` : ''}
       </div>`;
@@ -309,7 +308,6 @@
         sw.setAttribute('aria-checked', String(id === o.modes[1].id));
         name.textContent = o.modes.find((m) => m.id === id).label;
         seg.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === id)));
-        seg.classList.toggle('second', id === o.modes[1].id);
         if (animate) name.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
       };
       const go = (id) => { if (id === current) return; mark(id, true); o.onMode(id); };
@@ -609,6 +607,7 @@
     editing = { id, snap: Cards.snapshot(id), root };
     root.querySelector('.q-close').addEventListener('click', cancelEditor);
     root.querySelector('.card-cta').addEventListener('click', saveEditor);
+    dragToClose(card, cancelEditor);
     const er = $('editRoot');
     er.classList.add('open');
     void er.offsetWidth;
@@ -647,7 +646,10 @@
      results) covers it, and closing it shows the one below again. */
   let modalOpen = false;
   const modals = [];
-  const SHEET_IN = [{ opacity: 0, transform: 'translateY(12px) scale(0.96)' }, { opacity: 1, transform: 'none' }];
+  // Phones: sheets come up from the bottom. Wider screens: a centred card. Alerts are centred everywhere.
+  const sheetIn = (over) => (over || isWide()
+    ? [{ opacity: 0, transform: 'translateY(12px) scale(0.96)' }, { opacity: 1, transform: 'none' }]
+    : [{ transform: 'translateY(105%)' }, { transform: 'none' }]);
   const EASE_IOS = 'cubic-bezier(0.32, 0.72, 0, 1)';
   function showModal(content, { over = false } = {}) {
     const host = $('editHost');
@@ -665,7 +667,8 @@
       if (over) card.classList.add('over');
       host.appendChild(card);
       modals.push(card);
-      card.animate(SHEET_IN, { duration: 300, easing: EASE_IOS });
+      card.animate(sheetIn(over), { duration: over ? 240 : 340, easing: EASE_IOS });
+      dragToClose(card);
       return;
     }
     host.innerHTML = '';
@@ -673,6 +676,7 @@
     modals.length = 0;
     modals.push(card);
     modalOpen = true;
+    dragToClose(card);
     er.classList.add('open');
     void er.offsetWidth;
     er.classList.add('shown');
@@ -693,6 +697,48 @@
     const er = $('editRoot');
     er.classList.remove('shown');
     setTimeout(() => { if (!editing && !modalOpen) { er.classList.remove('open'); $('editHost').innerHTML = ''; } }, 300);
+  }
+  // A bottom sheet follows a pull down on its header and closes past ~1/4 of its height (or on a flick).
+  function dragToClose(card, close = closeModal) {
+    const head = card.querySelector('.q-head');
+    if (!head || card.classList.contains('alert-card')) return;
+    const grab = document.createElement('button');
+    grab.type = 'button';
+    grab.className = 'sheet-grab';
+    grab.setAttribute('aria-label', 'Schließen');
+    card.prepend(grab);
+    let dragged = false;
+    grab.addEventListener('click', () => { if (!dragged) close(); dragged = false; });
+    let y0 = null, dy = 0, t0 = 0;
+    const down = (el) => (e) => {
+      if (isWide() || (el === head && e.target.closest('button, input, textarea, a'))) return;
+      y0 = e.clientY; dy = 0; t0 = performance.now(); dragged = false;
+      el.setPointerCapture(e.pointerId);
+      card.style.transition = 'none';
+    };
+    const move = (e) => {
+      if (y0 == null) return;
+      dy = Math.max(0, e.clientY - y0);
+      if (dy > 4) dragged = true;
+      card.style.transform = `translateY(${dy}px)`;
+    };
+    [head, grab].forEach((el) => { el.addEventListener('pointerdown', down(el)); el.addEventListener('pointermove', move); });
+    const end = () => {
+      if (y0 == null) return;
+      const fast = dy / Math.max(1, performance.now() - t0) > 0.6;
+      y0 = null;
+      if (!dragged) { card.style.transition = ''; card.style.transform = ''; return; }
+      card.style.transition = '';
+      if (dy > card.offsetHeight / 4 || (fast && dy > 30)) {
+        card.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(105%)' }], { duration: 220, easing: 'ease-in' }).onfinish = () => { card.style.transform = ''; };
+        card.style.transform = 'translateY(105%)';
+        close();
+      } else {
+        card.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 260, easing: EASE_IOS });
+        card.style.transform = '';
+      }
+    };
+    [head, grab].forEach((el) => { el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); });
   }
   function closeAllModals() {
     while (modals.length > 1) modals.pop().remove();
@@ -719,6 +765,78 @@
     if (focus) setTimeout(() => { const f = root.querySelector(focus); if (f) { f.focus(); if (f.select) f.select(); } }, 320);
     return root;
   }
+  /* A page pushed onto the current one (iOS navigation push): it slides in from the right with a back
+     button and a large title that moves into the bar as you scroll; the bottom bar stays. Used for
+     everything you open to look at (results, a ticket, a contribution, a person); tasks stay sheets.
+     push({ title, sub, render(host, page) }) → page { el, host, setTitle, setSub, repaint, close }.
+     The browser's back button closes it too. */
+  const pages = [];
+  function push({ title, sub = '', render }) {
+    closeMenu();
+    closePop();
+    if (isPanelOpen()) closePanel();
+    const el = document.createElement('div');
+    el.className = 'pushed';
+    el.innerHTML = `
+      <div class="top-chrome pushed-top">
+        <div class="edge-top"><div class="pblur"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="top-row"><button type="button" class="back-btn glass" aria-label="Zurück">${ICONS.back}</button><span class="inline-title"></span></div>
+      </div>
+      <main>
+        <header class="page hero"><h1 class="large-title"></h1><p class="hero-sub"></p></header>
+        <div class="page pushed-host"></div>
+      </main>`;
+    const tint = document.createElement('div');
+    tint.className = 'edge-tint';
+    tint.style.webkitMaskImage = tint.style.maskImage = `url(${edgeTint()})`;
+    el.querySelector('.edge-top').appendChild(tint);
+    document.body.append(el);
+    document.documentElement.classList.add('has-pushed');
+    const host = el.querySelector('.pushed-host');
+    const page = {
+      el,
+      host,
+      setTitle(t) { el.querySelector('.large-title').textContent = t; el.querySelector('.inline-title').textContent = t; },
+      setSub(t) { const s = el.querySelector('.hero-sub'); s.textContent = t; s.hidden = !t; },
+      repaint() { render(host, page); },
+      close: () => popPage(),
+    };
+    page.setTitle(title);
+    page.setSub(sub);
+    render(host, page);
+    const top = el.querySelector('.pushed-top');
+    const big = el.querySelector('.large-title');
+    const edge = el.querySelector('.edge-top');
+    const onScroll = () => {
+      const y = el.scrollTop;
+      top.classList.toggle('collapsed', big.getBoundingClientRect().bottom < 62);
+      const h = 58 + 50 * Math.min(1, y / (isWide() ? 90 : 24));
+      edge.style.height = `calc(${h.toFixed(1)}px + env(safe-area-inset-top))`;
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    el.querySelector('.back-btn').addEventListener('click', () => history.back());
+    pages.push(el);
+    history.pushState({ pushed: pages.length }, '');
+    el.animate([{ transform: 'translateX(100%)' }, { transform: 'none' }], { duration: 340, easing: EASE_IOS });
+    const below = pages[pages.length - 2];
+    if (below) below.animate([{ transform: 'none' }, { transform: 'translateX(-24%)' }], { duration: 340, easing: EASE_IOS });
+    return page;
+  }
+  function popTop() {
+    const el = pages.pop();
+    if (!el) return;
+    const below = pages[pages.length - 1];
+    if (below) below.animate([{ transform: 'translateX(-24%)' }, { transform: 'none' }], { duration: 300, easing: EASE_IOS });
+    el.animate([{ transform: 'none' }, { transform: 'translateX(100%)' }], { duration: 280, easing: EASE_IOS }).onfinish = () => {
+      el.remove();
+      if (!pages.length) document.documentElement.classList.remove('has-pushed');
+    };
+  }
+  // Closing from code (after deleting what the page showed) goes through history like the back button.
+  function popPage() { if (pages.length) history.back(); }
+  window.addEventListener('popstate', () => { if (modalOpen) closeAllModals(); popTop(); });
+
   /* A question before something that cannot be undone. Resolves true for the second button. */
   function confirmDialog({ title, text = '', ok, cancel = 'Abbrechen', destructive = false }) {
     return new Promise((resolve) => {
@@ -841,6 +959,8 @@
     closeModal,
     closeAllModals,
     confirm: confirmDialog,
+    push,
+    pop: popPage,
     sheet,
     shake,
     popMenu,
@@ -848,6 +968,108 @@
     refreshTop: () => window.dispatchEvent(new Event('scroll')),
     overlayOpen: () => modalOpen || !!pop || isEditorOpen() || isPanelOpen() || $('accountMenu').classList.contains('open'),
   };
+
+  /* ─────────── Draggable controls ───────────
+     Segmented controls (the mode tab bar, Art, filters) get a sliding thumb you can also drag; switches
+     have a knob you can drag. A tap works as before. Wired automatically for every control on the page,
+     also ones rendered later; call sites only render buttons with aria-checked / aria-selected. */
+  const segLast = new Map(); // aria-label → last index, so a re-rendered control still slides
+  const segBtns = (seg) => [...seg.children].filter((b) => b.tagName === 'BUTTON');
+  const segIndex = (seg) => Math.max(0, segBtns(seg).findIndex((b) => b.getAttribute('aria-checked') === 'true' || b.getAttribute('aria-selected') === 'true'));
+  function wireSeg(seg) {
+    if (seg.dataset.seg) return;
+    seg.dataset.seg = '1';
+    seg.classList.add('seg');
+    const thumb = document.createElement('span');
+    thumb.className = 'seg-thumb';
+    seg.prepend(thumb);
+    seg.style.setProperty('--n', segBtns(seg).length);
+    const key = seg.getAttribute('aria-label') || '';
+    const now = segIndex(seg);
+    const from = segLast.has(key) ? segLast.get(key) : now;
+    seg.style.setProperty('--i', from);
+    if (from !== now) requestAnimationFrame(() => requestAnimationFrame(() => seg.style.setProperty('--i', now)));
+    segLast.set(key, now);
+    new MutationObserver(() => { const i = segIndex(seg); seg.style.setProperty('--i', i); segLast.set(key, i); })
+      .observe(seg, { subtree: true, attributes: true, attributeFilter: ['aria-checked', 'aria-selected'] });
+    let x0 = null, moved = false, w = 0, left = 0, start = 0;
+    seg.addEventListener('pointerdown', (e) => {
+      if (e.button > 0) return;
+      const r = seg.getBoundingClientRect();
+      w = (r.width - 6) / segBtns(seg).length;
+      left = r.left + 3;
+      start = segIndex(seg) * w;
+      x0 = e.clientX;
+      moved = false;
+    });
+    seg.addEventListener('pointermove', (e) => {
+      if (x0 == null) return;
+      if (!moved && Math.abs(e.clientX - x0) < 5) return;
+      if (!moved) { moved = true; seg.setPointerCapture(e.pointerId); seg.classList.add('dragging'); }
+      const dx = clamp(start + e.clientX - x0, 0, w * (segBtns(seg).length - 1));
+      seg.style.setProperty('--dx', `${dx}px`);
+    });
+    const end = (e) => {
+      if (x0 == null) return;
+      x0 = null;
+      if (!moved) return;
+      seg.classList.remove('dragging');
+      const dx = parseFloat(seg.style.getPropertyValue('--dx')) || 0;
+      const i = Math.round(dx / w);
+      suppressClick(seg);
+      if (i !== segIndex(seg)) segBtns(seg)[i].click();
+      else seg.style.setProperty('--i', i);
+      if (e && e.pointerId != null && seg.hasPointerCapture(e.pointerId)) seg.releasePointerCapture(e.pointerId);
+    };
+    seg.addEventListener('pointerup', end);
+    seg.addEventListener('pointercancel', end);
+  }
+  // After a drag, the click the browser sends at pointerup must not count as a tap.
+  function suppressClick(el) {
+    const stop = (ev) => { if (!ev.isTrusted) return; ev.stopPropagation(); ev.preventDefault(); };
+    el.addEventListener('click', stop, true);
+    setTimeout(() => el.removeEventListener('click', stop, true), 0);
+  }
+  function wireSwitch(sw) {
+    if (sw.dataset.drag) return;
+    sw.dataset.drag = '1';
+    let x0 = null, moved = false, start = 0;
+    sw.addEventListener('pointerdown', (e) => {
+      if (sw.disabled || e.button > 0) return;
+      x0 = e.clientX;
+      moved = false;
+      start = sw.getAttribute('aria-checked') === 'true' ? 22 : 0;
+    });
+    sw.addEventListener('pointermove', (e) => {
+      if (x0 == null) return;
+      if (!moved && Math.abs(e.clientX - x0) < 4) return;
+      if (!moved) { moved = true; sw.setPointerCapture(e.pointerId); sw.classList.add('dragging'); }
+      sw.style.setProperty('--kx', `${clamp(start + e.clientX - x0, 0, 22)}px`);
+    });
+    const end = () => {
+      if (x0 == null) return;
+      x0 = null;
+      if (!moved) return;
+      sw.classList.remove('dragging');
+      const on = (parseFloat(sw.style.getPropertyValue('--kx')) || 0) > 11;
+      suppressClick(sw);
+      if (on !== (sw.getAttribute('aria-checked') === 'true')) sw.click();
+    };
+    sw.addEventListener('pointerup', end);
+    sw.addEventListener('pointercancel', end);
+  }
+  function wireControls(root = document) {
+    root.querySelectorAll('.f-seg, .mode-seg').forEach(wireSeg);
+    root.querySelectorAll('.sw').forEach(wireSwitch);
+  }
+  new MutationObserver((list) => {
+    for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1) {
+      if (n.matches('.f-seg, .mode-seg')) wireSeg(n);
+      if (n.matches('.sw')) wireSwitch(n);
+      if (n.querySelector) wireControls(n);
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('DOMContentLoaded', () => wireControls());
 
   const gesture = { moved: false };
 

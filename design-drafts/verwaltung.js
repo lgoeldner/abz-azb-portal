@@ -47,55 +47,45 @@
     paint();
   }
 
+  // A person's page: e-mail, role, access, year group or guest, managed Sammlungen, delete.
   function openPerson(a, onChange) {
     const self = a.id === 'me';
-    const root = document.createElement('div');
-    root.className = 'card-content q sheet';
-    root.innerHTML = `
-      <header class="q-head">
-        <button type="button" class="q-close" data-modal-close aria-label="Schließen">${ICONS.xmark}</button>
-        <h3 class="q-title">${esc(a.name)}</h3>
-      </header>
-      <div class="q-body"><div class="scroll-fade sheet-scroll"></div></div>`;
-    UI.showModal(root);
-    root.parentElement.classList.add('tall');
-    const sc = root.querySelector('.sheet-scroll');
-    window.P.scrollFade(sc);
-    const paint = () => {
-      const grantNames = a.grants.map((g) => (D.COLLECTIONS.find((c) => c.id === g) || D.POLLS.find((p) => p.id === g) || {}).name).filter(Boolean);
-      sc.innerHTML = `
-        <div class="grp">
-          <div class="row f-row"><span class="f-k">E-Mail</span><span class="f-v">${esc(a.email)}</span></div>
-        </div>
-        <div class="grp acts">
-          <button type="button" class="row f-row act nav" data-role${self ? ' disabled' : ''}><span class="f-k">Rolle</span><span class="f-v">${ROLE[a.role]}</span>${self ? '' : Pl.I.chevs}</button>
-          <div class="row f-row"><span class="f-k">Zugang freigegeben</span><button type="button" class="sw" role="switch" aria-checked="${a.admitted}" data-admit aria-label="Zugang freigegeben"${self ? ' disabled' : ''}></button></div>
-          <div class="row f-row"><span class="f-k">Gehört zum Jahrgang</span><button type="button" class="sw" role="switch" aria-checked="${a.cohort}" data-cohort aria-label="Gehört zum Jahrgang"></button></div>
-        </div>
-        <p class="f-note">${a.cohort ? 'Kann abstimmen, steht in Personenwahlen zur Wahl und zählt bei der Beteiligung.' : 'Gast: kann alles lesen und beitragen, aber nicht abstimmen und steht nicht zur Wahl.'}${self ? ' Deine eigene Rolle und deinen Zugang kann nur eine andere Person ändern.' : ''}</p>
-        ${a.role === 'manager' ? `<div class="grp acts"><button type="button" class="row f-row act nav" data-grants><span class="f-k">Verwaltet</span><span class="f-v">${grantNames.length ? `${grantNames.length} ${grantNames.length === 1 ? 'Sammlung' : 'Sammlungen'}` : 'Keine'}</span>${chev}</button></div>
-          <p class="f-note">Wer eine Sammlung verwaltet, kann sie bearbeiten und Anmerkungen schreiben. Lesen kann die Redaktion alles.</p>` : ''}
-        <div data-del></div>`;
-      const role = sc.querySelector('[data-role]:not([disabled])');
-      if (role) role.addEventListener('click', () => UI.popMenu(role, Object.entries(ROLE).map(([k, v]) => ({ label: v, checked: a.role === k, fn: () => changeRole(a, k, paint, onChange) }))));
-      const adm = sc.querySelector('[data-admit]:not([disabled])');
-      if (adm) adm.addEventListener('click', async () => {
-        if (a.admitted) {
-          if (a.role === 'admin' && admins().length < 2) { UI.toast('Die letzte Administration kann nicht gesperrt werden'); return; }
-          const ok = await UI.confirm({ title: `Zugang von ${a.name} sperren?`, text: 'Die Person wird sofort abgemeldet und kommt erst nach erneuter Freigabe wieder ins Portal. Beiträge und Stimmen bleiben erhalten.', ok: 'Sperren', destructive: true });
-          if (!ok) return;
-        }
-        a.admitted = !a.admitted;
-        paint();
-        onChange();
-        UI.toast(a.admitted ? 'Zugang freigegeben' : 'Zugang gesperrt');
-      });
-      sc.querySelector('[data-cohort]').addEventListener('click', () => { a.cohort = !a.cohort; paint(); onChange(); });
-      const gr = sc.querySelector('[data-grants]');
-      if (gr) gr.addEventListener('click', () => pickGrants(a, () => { paint(); onChange(); }));
-      if (!self) Pl.actionRows(sc.querySelector('[data-del]'), [[{ label: 'Person löschen', destructive: true, fn: () => deletePerson(a, onChange) }]]);
-    };
-    paint();
+    UI.push({
+      title: a.name,
+      sub: a.email,
+      render(host, page) {
+        const paint = () => { page.repaint(); onChange(); };
+        const grantNames = a.grants.map((g) => (D.COLLECTIONS.find((c) => c.id === g) || D.POLLS.find((p) => p.id === g) || {}).name).filter(Boolean);
+        host.innerHTML = `<div class="pstack">
+          <div class="grp acts">
+            <button type="button" class="row f-row act nav" data-role${self ? ' disabled' : ''}><span class="f-k">Rolle</span><span class="f-v">${ROLE[a.role]}</span>${self ? '' : Pl.I.chevs}</button>
+            <div class="row f-row"><span class="f-k">Zugang freigegeben</span><button type="button" class="sw" role="switch" aria-checked="${a.admitted}" data-admit aria-label="Zugang freigegeben"${self ? ' disabled' : ''}></button></div>
+            <div class="row f-row"><span class="f-k">Gehört zum Jahrgang</span><button type="button" class="sw" role="switch" aria-checked="${a.cohort}" data-cohort aria-label="Gehört zum Jahrgang"></button></div>
+          </div>
+          <p class="f-note">${a.cohort ? 'Kann abstimmen, steht in Personenwahlen zur Wahl und zählt bei der Beteiligung.' : 'Gast: kann lesen und beitragen, aber nicht abstimmen und steht nicht zur Wahl.'}${self ? ' Deine eigene Rolle und deinen Zugang kann nur eine andere Person aus der Administration ändern.' : ''}</p>
+          ${a.role === 'manager' ? `<div class="grp acts"><button type="button" class="row f-row act nav" data-grants><span class="f-k">Verwaltet</span><span class="f-v">${grantNames.length ? `${grantNames.length} ${grantNames.length === 1 ? 'Sammlung' : 'Sammlungen'}` : 'Keine'}</span>${chev}</button></div>
+            <p class="f-note">Wer eine Sammlung verwaltet, kann sie bearbeiten und Anmerkungen schreiben. Lesen kann die Redaktion alles.</p>` : ''}
+          <div data-del></div>
+        </div>`;
+        const role = host.querySelector('[data-role]:not([disabled])');
+        if (role) role.addEventListener('click', () => UI.popMenu(role, Object.entries(ROLE).map(([k, v]) => ({ label: v, checked: a.role === k, fn: () => changeRole(a, k, paint, () => {}) }))));
+        const adm = host.querySelector('[data-admit]:not([disabled])');
+        if (adm) adm.addEventListener('click', async () => {
+          if (a.admitted) {
+            if (a.role === 'admin' && admins().length < 2) { UI.toast('Die letzte Administration kann nicht gesperrt werden'); return; }
+            const ok = await UI.confirm({ title: `Zugang von ${a.name} sperren?`, text: 'Die Person wird sofort abgemeldet und kommt erst nach erneuter Freigabe wieder ins Portal. Beiträge und Stimmen bleiben erhalten.', ok: 'Sperren', destructive: true });
+            if (!ok) return;
+          }
+          a.admitted = !a.admitted;
+          paint();
+          UI.toast(a.admitted ? 'Zugang freigegeben' : 'Zugang gesperrt');
+        });
+        host.querySelector('[data-cohort]').addEventListener('click', () => { a.cohort = !a.cohort; paint(); });
+        const gr = host.querySelector('[data-grants]');
+        if (gr) gr.addEventListener('click', () => pickGrants(a, paint));
+        if (!self) Pl.actionRows(host.querySelector('[data-del]'), [[{ label: 'Person löschen', destructive: true, fn: () => deletePerson(a, onChange) }]]);
+      },
+    });
   }
   async function changeRole(a, role, paint, onChange) {
     if (role === a.role) return;
@@ -133,7 +123,7 @@
     const ok = await UI.confirm({ title: `${a.name} löschen?`, text: 'Das Konto wird dauerhaft entfernt. Das kann nicht rückgängig gemacht werden.', ok: 'Löschen', destructive: true });
     if (!ok) return;
     D.ACCOUNTS.splice(D.ACCOUNTS.indexOf(a), 1);
-    UI.closeAllModals();
+    UI.pop();
     onChange();
     UI.toast('Person gelöscht');
   }
@@ -227,19 +217,18 @@
     paintLog();
   }
   function openMessage(m) {
-    const root = document.createElement('div');
-    root.className = 'card-content q sheet';
-    root.innerHTML = `
-      <header class="q-head"><button type="button" class="q-close" data-modal-close aria-label="Schließen">${ICONS.xmark}</button><h3 class="q-title">${esc(m.to)}</h3></header>
-      <div class="q-body"><div class="scroll-fade sheet-scroll">
-        <div class="grp">
-          <div class="row f-row"><span class="f-k">Art</span><span class="f-v">${KIND[m.kind]}</span></div>
-          <div class="row f-row"><span class="f-k">Status</span><span class="f-v">${MSTATUS[m.status]}</span></div>
-        </div>
-        <h4 class="sub-head">Versandversuche</h4>
-        <div class="grp">${m.attempts.map(([what, t]) => `<div class="row f-row"><span class="f-k">${esc(what)}</span><span class="f-v">${esc(t)}</span></div>`).join('')}</div>
-      </div></div>`;
-    UI.showModal(root);
+    UI.push({
+      title: m.to,
+      sub: `${KIND[m.kind]} · ${m.when}`,
+      render(host) {
+        host.innerHTML = `<div class="pstack">
+          <div class="grp"><div class="row f-row"><span class="f-k">Status</span><span class="f-v">${MSTATUS[m.status]}</span></div></div>
+          <h4 class="sub-head">Versandversuche</h4>
+          <div class="grp">${m.attempts.map(([what, t]) => `<div class="row f-row"><span class="f-k">${esc(what)}</span><span class="f-v">${esc(t)}</span></div>`).join('')}</div>
+          <p class="f-note">Nur gekürzte Empfänger und Zustellmeldungen, keine Inhalte.</p>
+        </div>`;
+      },
+    });
   }
 
   /* ─────────── Bereiche ─────────── */

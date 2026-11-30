@@ -188,42 +188,37 @@
       </div>`).join('')}</div>`;
   };
 
+  // Your own contribution as a page: what you handed in, its state, notes, and what you can still do.
   function openOwn(s, onChange) {
     const c = cat(s.cat);
     const k = c.kind;
-    const root = document.createElement('div');
-    root.className = 'card-content q sheet';
-    const editable = s.status === 'pending' && isOpen(c);
-    root.innerHTML = `
-      <header class="q-head">
-        <button type="button" class="q-close" data-modal-close aria-label="Schließen">${ICONS.xmark}</button>
-        <h3 class="q-title">${k === 'quote' ? 'Dein Zitat' : esc(s.title)}</h3>
-      </header>
-      <div class="q-body"><div class="scroll-fade sheet-scroll">
-        ${contentHTML(s)}
-        <div class="grp">
-          <div class="row f-row"><span class="f-k">Sammlung</span><span class="f-v">${esc(c.name)}</span></div>
-          <div class="row f-row"><span class="f-k">Status</span><span class="f-v">${STATUS[s.status]} · ${esc(s.when)}</span></div>
-        </div>
-        ${notesHTML(s, false)}
-        <div data-acts></div>
-      </div></div>`;
-    UI.showModal(root);
-    root.parentElement.classList.add('tall');
-    window.P.scrollFade(root.querySelector('.sheet-scroll'));
-    const acts = [];
-    if (editable) acts.push({ label: 'Bearbeiten', fn: () => openComposer(c, s, () => { onChange(); }) });
-    if (!editable && s.status !== 'withdrawn') acts.push({ label: 'Korrekturwunsch senden', fn: () => requestFix(s, onChange) });
-    if ((s.revisions || []).length) acts.push({ label: 'Verlauf', detail: `${s.revisions.length + 1} Fassungen`, nav: true, fn: () => openVersions(s) });
-    const del = editable ? [{ label: 'Zurückziehen', destructive: true, fn: () => withdraw(s, onChange) }] : [];
-    Pl.actionRows(root.querySelector('[data-acts]'), [acts, del]);
-    root.querySelectorAll('.read-ph').forEach((fig) => fig.addEventListener('click', () => fig.classList.toggle('zoom')));
+    UI.push({
+      title: k === 'quote' ? 'Dein Zitat' : s.title,
+      sub: c.name,
+      render(host, page) {
+        const editable = s.status === 'pending' && isOpen(c);
+        if (k !== 'quote') page.setTitle(s.title);
+        host.innerHTML = `<div class="pstack">
+          ${contentHTML(s)}
+          <div class="grp"><div class="row f-row"><span class="f-k">Status</span><span class="f-v">${STATUS[s.status]} · ${esc(s.when)}</span></div></div>
+          ${notesHTML(s, false)}
+          <div data-acts></div>
+        </div>`;
+        const again = () => { onChange(); page.repaint(); };
+        const acts = [];
+        if (editable) acts.push({ label: 'Bearbeiten', fn: () => openComposer(c, s, again) });
+        if (!editable && s.status !== 'withdrawn') acts.push({ label: 'Korrekturwunsch senden', fn: () => requestFix(s, again) });
+        if ((s.revisions || []).length) acts.push({ label: 'Verlauf', detail: `${s.revisions.length + 1} Fassungen`, nav: true, fn: () => openVersions(s) });
+        const del = editable ? [{ label: 'Zurückziehen', destructive: true, fn: () => withdraw(s, again) }] : [];
+        Pl.actionRows(host.querySelector('[data-acts]'), [acts, del]);
+        host.querySelectorAll('.read-ph').forEach((fig) => fig.addEventListener('click', () => fig.classList.toggle('zoom')));
+      },
+    });
   }
   async function withdraw(s, onChange) {
     const ok = await UI.confirm({ title: 'Beitrag zurückziehen?', text: 'Die Redaktion verwendet ihn dann nicht. Das lässt sich nicht selbst rückgängig machen.', ok: 'Zurückziehen', destructive: true });
     if (!ok) return;
     s.status = 'withdrawn';
-    UI.closeAllModals();
     onChange();
     UI.toast('Zurückgezogen');
   }
@@ -239,7 +234,7 @@
         const v = r.querySelector('textarea').value.trim();
         if (!v) { UI.shake(r); return; }
         (s.notes = s.notes || []).push({ id: `n${Date.now()}`, kind: 'request', who: 'me', when: 'gerade eben', text: v, resolved: false });
-        UI.closeAllModals();
+        UI.closeModal();
         onChange();
         UI.toast('Korrekturwunsch gesendet');
       },
@@ -251,72 +246,57 @@
   // Every earlier version, newest first; the current one on top.
   function openVersions(s) {
     const all = [{ version: (s.revisions || []).length + 1, when: s.when, title: s.title, body: s.body, context: s.context, current: true }, ...[...(s.revisions || [])].reverse()];
-    const root = document.createElement('div');
-    root.className = 'card-content q sheet';
-    root.innerHTML = `
-      <header class="q-head">
-        <button type="button" class="q-close" data-modal-close aria-label="Schließen">${ICONS.xmark}</button>
-        <h3 class="q-title">Verlauf</h3>
-      </header>
-      <div class="q-body"><div class="scroll-fade sheet-scroll">${all.map((v) => `
-        <h4 class="sub-head">${v.current ? 'Aktuell' : `Fassung ${v.version}`} · ${esc(v.when)}</h4>
-        <div class="grp read"><p class="read-k">${esc(v.title)}</p>${v.body ? `<p class="read-body">${esc(v.body)}</p>` : ''}${v.context ? `<p class="read-body muted">${esc(v.context)}</p>` : ''}</div>`).join('')}
-      </div></div>`;
-    UI.showModal(root);
-    root.parentElement.classList.add('tall');
-    window.P.scrollFade(root.querySelector('.sheet-scroll'));
+    UI.push({
+      title: 'Verlauf',
+      sub: `${all.length} Fassungen`,
+      render(host) {
+        host.innerHTML = `<div class="pstack">${all.map((v) => `
+          <h4 class="sub-head">${v.current ? 'Aktuell' : `Fassung ${v.version}`} · ${esc(v.when)}</h4>
+          <div class="grp read"><p class="read-k">${esc(v.title)}</p>${v.body ? `<p class="read-body">${esc(v.body)}</p>` : ''}${v.context ? `<p class="read-body muted">${esc(v.context)}</p>` : ''}</div>`).join('')}
+        </div>`;
+      },
+    });
   }
 
   /* ─────────── Redaktion ─────────── */
   // The reader: the original (read only), the annotations with a field to add one, the history.
   function openReader(s, onChange) {
     const c = cat(s.cat);
-    const root = document.createElement('div');
-    root.className = 'card-content q sheet tk-detail';
-    root.innerHTML = `
-      <header class="q-head">
-        <button type="button" class="q-close" data-modal-close aria-label="Schließen">${ICONS.xmark}</button>
-        <h3 class="q-title">${c.kind === 'quote' ? 'Zitat' : c.kind === 'steckbrief' ? esc(D.byId[s.author].name) : esc(s.title)}</h3>
-      </header>
-      <div class="q-body"><div class="scroll-fade sheet-scroll"></div></div>
-      <footer class="q-foot tk-compose">
-        <input class="tk-input" type="text" placeholder="Anmerkung" aria-label="Anmerkung schreiben" />
-        <button type="button" class="tk-send" aria-label="Senden" disabled>${I.up}</button>
-      </footer>`;
-    UI.showModal(root);
-    root.parentElement.classList.add('tall');
-    const sc = root.querySelector('.sheet-scroll');
-    const fade = window.P.scrollFade(sc);
-    const paint = () => {
-      sc.innerHTML = `${contentHTML(s)}
-        <div class="grp">
-          <div class="row f-row"><span class="f-k">Von</span><span class="f-v">${esc(D.byId[s.author].name)}</span></div>
-          <div class="row f-row"><span class="f-k">Eingegangen</span><span class="f-v">${esc(s.when)}</span></div>
-          <div class="row f-row"><span class="f-k">Status</span><span class="f-v">${STATUS[s.status]}</span></div>
-        </div>
-        ${notesHTML(s, true)}
-        <div data-acts></div>`;
-      sc.querySelectorAll('[data-resolve]').forEach((b) => b.addEventListener('click', () => { s.notes.find((n) => n.id === b.dataset.resolve).resolved = true; paint(); onChange(); }));
-      Pl.actionRows(sc.querySelector('[data-acts]'), [(s.revisions || []).length ? [{ label: 'Verlauf', detail: `${s.revisions.length + 1} Fassungen`, nav: true, fn: () => openVersions(s) }] : []]);
-      sc.querySelectorAll('.read-ph').forEach((fig) => fig.addEventListener('click', () => fig.classList.toggle('zoom')));
-      fade();
-    };
-    paint();
-    const input = root.querySelector('.tk-input');
-    const send = root.querySelector('.tk-send');
-    input.addEventListener('input', () => { send.disabled = !input.value.trim(); });
-    const post = () => {
-      const v = input.value.trim();
-      if (!v) return;
-      (s.notes = s.notes || []).push({ id: `n${Date.now()}`, kind: 'note', who: 'me', when: 'gerade eben', text: v, resolved: false });
-      input.value = '';
-      send.disabled = true;
-      paint();
-      onChange();
-      sc.scrollTo({ top: sc.scrollHeight, behavior: 'smooth' });
-    };
-    send.addEventListener('click', post);
-    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); post(); } });
+    UI.push({
+      title: c.kind === 'quote' ? 'Zitat' : c.kind === 'steckbrief' ? D.byId[s.author].name : s.title,
+      sub: c.kind === 'steckbrief' ? '' : `${D.byId[s.author].name} · ${s.when}`,
+      render(host, page) {
+        host.innerHTML = `<div class="pstack">
+          ${contentHTML(s)}
+          <div class="grp">
+            <div class="row f-row"><span class="f-k">Von</span><span class="f-v">${esc(D.byId[s.author].name)}</span></div>
+            <div class="row f-row"><span class="f-k">Eingegangen</span><span class="f-v">${esc(s.when)}</span></div>
+            <div class="row f-row"><span class="f-k">Status</span><span class="f-v">${STATUS[s.status]}</span></div>
+          </div>
+          ${notesHTML(s, true)}
+          <div class="tk-compose">
+            <input class="tk-input" type="text" placeholder="Anmerkung" aria-label="Anmerkung schreiben" />
+            <button type="button" class="tk-send" aria-label="Senden" disabled>${I.up}</button>
+          </div>
+          <div data-acts></div>
+        </div>`;
+        host.querySelectorAll('[data-resolve]').forEach((b) => b.addEventListener('click', () => { s.notes.find((n) => n.id === b.dataset.resolve).resolved = true; page.repaint(); onChange(); }));
+        Pl.actionRows(host.querySelector('[data-acts]'), [(s.revisions || []).length ? [{ label: 'Verlauf', detail: `${s.revisions.length + 1} Fassungen`, nav: true, fn: () => openVersions(s) }] : []]);
+        host.querySelectorAll('.read-ph').forEach((fig) => fig.addEventListener('click', () => fig.classList.toggle('zoom')));
+        const input = host.querySelector('.tk-input');
+        const send = host.querySelector('.tk-send');
+        input.addEventListener('input', () => { send.disabled = !input.value.trim(); });
+        const post = () => {
+          const v = input.value.trim();
+          if (!v) return;
+          (s.notes = s.notes || []).push({ id: `n${Date.now()}`, kind: 'note', who: 'me', when: 'gerade eben', text: v, resolved: false });
+          page.repaint();
+          onChange();
+        };
+        send.addEventListener('click', post);
+        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); post(); } });
+      },
+    });
   }
 
   // Redaktion, one kind: its Sammlungen.

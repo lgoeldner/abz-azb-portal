@@ -122,42 +122,44 @@
       <p class="f-note">Umbenennen fasst gleiche Wörter zusammen, Ausblenden nimmt ein Wort aus der Wolke. Was jemand eingegeben hat, bleibt unverändert.</p>`;
   }
 
-  function resultsCard(p) {
-    const root = document.createElement('div');
-    root.className = 'card-content q pr';
-    const multi = p.max > 1 ? ` · bis zu ${p.max} ${p.kind === 'words' ? 'Wörter' : 'Antworten'} pro Person` : '';
-    root.innerHTML = `
-      <header class="q-head">
-        <button type="button" class="q-close" data-modal-close aria-label="Schließen">${ICONS.xmark}</button>
-        <h3 class="q-title">${esc(p.name)}</h3>
-      </header>
-      <div class="q-body"><div class="scroll-fade sheet-scroll pr-scroll">
-        ${p.kind === 'words' ? '<div class="grp cloud-box"><div class="cloud"></div></div><h4 class="sub-head">Alle Wörter</h4><div data-words></div>' : barsHTML(p)}
-        <p class="f-note">${p.voted} von ${window.D.ELIGIBLE} haben abgestimmt · ${esc(when(p))}. ${KINDS[p.kind].label}${multi}. Die Ergebnisse sieht nur die Redaktion.</p>
-        <div data-acts></div>
-      </div></div>`;
-    return root;
-  }
-
+  // A poll's page: the results, then what can be done to it. A hidden poll also offers "Wieder zeigen".
   function openResults(p, onChange) {
-    const root = resultsCard(p);
-    UI.showModal(root);
-    root.parentElement.classList.add('tall');
-    const sc = root.querySelector('.pr-scroll');
-    const fade = window.P.scrollFade(sc);
-    const paintWords = () => {
-      if (p.kind !== 'words') return;
-      drawCloud(root.querySelector('.cloud'), p);
-      const host = root.querySelector('[data-words]');
-      host.innerHTML = wordRowsHTML(p);
-      host.querySelectorAll('[data-word]').forEach((b) => b.addEventListener('click', () => wordMenu(p, b, paintWords)));
-      fade();
-    };
-    requestAnimationFrame(() => {
-      root.querySelectorAll('.bar-fill').forEach((b) => b.classList.add('grown'));
-      paintWords();
+    const subline = () => `${p.voted} von ${window.D.ELIGIBLE} haben abgestimmt · ${when(p)}`;
+    UI.push({
+      title: p.name,
+      sub: subline(),
+      render(host, page) {
+        const multi = p.max > 1 ? ` · bis zu ${p.max} ${p.kind === 'words' ? 'Wörter' : 'Antworten'} pro Person` : '';
+        host.innerHTML = `<div class="pstack">
+          ${p.kind === 'words' ? '<div class="grp cloud-box"><div class="cloud"></div></div><h4 class="sub-head">Alle Wörter</h4><div data-words></div>' : barsHTML(p)}
+          <p class="f-note">${KINDS[p.kind].label}${multi}. Die Ergebnisse sieht nur die Redaktion.</p>
+          <div data-acts></div>
+        </div>`;
+        const paintWords = () => {
+          if (p.kind !== 'words') return;
+          drawCloud(host.querySelector('.cloud'), p);
+          const w = host.querySelector('[data-words]');
+          w.innerHTML = wordRowsHTML(p);
+          w.querySelectorAll('[data-word]').forEach((b) => b.addEventListener('click', () => wordMenu(p, b, paintWords)));
+        };
+        requestAnimationFrame(() => {
+          host.querySelectorAll('.bar-fill').forEach((b) => b.classList.add('grown'));
+          paintWords();
+        });
+        const again = () => { onChange(); page.setTitle(p.name); page.setSub(subline()); page.repaint(); };
+        const groups = pollActions(p, again, onChange);
+        if (p.status === 'draft') {
+          groups.unshift([{ label: 'Wieder zeigen', fn: () => {
+            p.status = p.end != null && p.end < 0 ? 'closed' : 'open';
+            p.openedBefore = false;
+            again();
+            UI.toast(`„${p.name}“ ist wieder sichtbar`);
+          } }]);
+          groups[1] = groups[1].filter((a) => a.label !== 'Verbergen' && a.label !== 'Jetzt beenden');
+        }
+        actionRows(host.querySelector('[data-acts]'), groups);
+      },
     });
-    actionRows(root.querySelector('[data-acts]'), pollActions(p, () => { onChange(); UI.closeAllModals(); openResults(p, onChange); }, onChange));
   }
 
   function wordMenu(p, el, repaint) {
@@ -226,7 +228,7 @@
     if (!ok) return;
     p.status = 'draft';
     p.openedBefore = true;
-    UI.closeAllModals();
+    UI.pop();
     onChange();
     UI.toast(`„${p.name}“ ist verborgen`);
   }
@@ -234,7 +236,7 @@
     const ok = await UI.confirm({ title: 'Umfrage löschen?', text: 'Alle Stimmen und der Abstimmungsverlauf werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.', ok: 'Löschen', destructive: true });
     if (!ok) return;
     window.D.POLLS.splice(window.D.POLLS.indexOf(p), 1);
-    UI.closeAllModals();
+    UI.pop();
     onChange();
     UI.toast(`„${p.name}“ ist gelöscht`);
   }
@@ -300,22 +302,18 @@
         if (picks[v].length < p.max && !picks[v].includes(tk)) { picks[v].push(tk); return; }
       }
     });
-    const root = document.createElement('div');
-    root.className = 'card-content q';
-    root.innerHTML = `
-      <header class="q-head">
-        <button type="button" class="q-close" data-modal-close aria-label="Schließen">${ICONS.xmark}</button>
-        <h3 class="q-title">Abstimmungsverlauf</h3>
-      </header>
-      <div class="q-body"><div class="scroll-fade sheet-scroll">
-        <div class="grp">${voters.map((v, i) => `
-          <div class="row f-row audit-row"><span class="f-k">${esc(v.name)}</span><span class="f-v">${esc(picks[i].join(', ') || '–')}</span></div>`).join('')}
-        </div>
-        <p class="f-note">Nur Admins sehen, wer was gewählt hat. Jede Änderung einer Stimme steht hier mit Zeitpunkt.</p>
-      </div></div>`;
-    UI.showModal(root);
-    root.parentElement.classList.add('tall');
-    window.P.scrollFade(root.querySelector('.sheet-scroll'));
+    UI.push({
+      title: 'Abstimmungsverlauf',
+      sub: p.name,
+      render(host) {
+        host.innerHTML = `<div class="pstack">
+          <div class="grp">${voters.map((v, i) => `
+            <div class="row f-row audit-row"><span class="f-k">${esc(v.name)}</span><span class="f-v">${esc(picks[i].join(', ') || '–')}</span></div>`).join('')}
+          </div>
+          <p class="f-note">Nur Admins sehen, wer was gewählt hat. Jede Änderung einer Stimme steht hier mit Zeitpunkt.</p>
+        </div>`;
+      },
+    });
   }
 
   /* ─────────── Shared sheet + people picker ─────────── */
@@ -578,22 +576,7 @@
     const p = window.D.POLLS.find((x) => x.id === id);
     if (!p) return;
     if (p.status === 'draft' && !p.openedBefore) openEditor(p, onChange);
-    else if (p.status === 'draft') openHidden(p, onChange);
     else openResults(p, onChange);
   }
-  // A hidden poll: its results, and "Wieder zeigen" (the definition stays locked once it has run).
-  function openHidden(p, onChange) {
-    openResults(p, onChange);
-    const root = document.querySelector('.edit-card:last-child .pr');
-    root.insertAdjacentHTML('beforeend', '<footer class="q-foot"><button type="button" class="card-cta" data-show>Wieder zeigen</button></footer>');
-    root.querySelector('[data-show]').addEventListener('click', () => {
-      p.status = p.end != null && p.end < 0 ? 'closed' : 'open';
-      p.openedBefore = false;
-      UI.closeAllModals();
-      onChange();
-      UI.toast(`„${p.name}“ ist wieder sichtbar`);
-    });
-  }
-
   window.Polls = { actionRows, KINDS, I, pollRow, draftRow, published, drafts, open, openEditor, peoplePicker, sheet, shake, esc, when, TODAY, isoDate, dateOf, fmtDate, daysUntil };
 })();
