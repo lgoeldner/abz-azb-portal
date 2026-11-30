@@ -147,8 +147,20 @@ export async function createAuth({
     );
     return result.rowCount === 1;
   }
-  // Only the binding is needed; provider tokens are never stored.
-  const withoutTokens = (account) => ({ data: { ...account, accessToken: null, refreshToken: null, idToken: null } });
+  // Only the binding and the Google address (shown in the settings) are kept; provider tokens are never stored.
+  // The ID token comes straight from Google's token endpoint, so its email claim is good enough for display.
+  const googleEmail = (idToken) => {
+    try {
+      const email = JSON.parse(Buffer.from(idToken.split(".")[1], "base64url").toString("utf8")).email;
+      return typeof email === "string" && email.length <= 254 ? email : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const withoutTokens = (account) => {
+    const email = account.idToken ? googleEmail(account.idToken) : undefined;
+    return { data: { ...account, ...(email && { email }), accessToken: null, refreshToken: null, idToken: null } };
+  };
 
   const auth = betterAuth({
     appName: "AbiZeitBetrug",
@@ -202,6 +214,7 @@ export async function createAuth({
         createdAt: "created_at",
         updatedAt: "updated_at",
       },
+      additionalFields: { email: { type: "string", required: false, input: false } },
       // enabled only for the explicit link-social route; allowUnlinkingAll because magic links have no account row.
       accountLinking: { enabled: true, disableImplicitLinking: true, allowDifferentEmails: true, allowUnlinkingAll: true },
     },

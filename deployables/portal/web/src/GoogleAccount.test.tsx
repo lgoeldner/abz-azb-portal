@@ -5,7 +5,12 @@ import { expect, it, vi } from 'vitest';
 import { GoogleAccount } from './GoogleAccount';
 
 function setup(
-  options: { accounts?: { id: string; created_at: string }[]; list?: Response; link?: Response; path?: string } = {},
+  options: {
+    accounts?: { id: string; email: string | null; created_at: string }[];
+    list?: Response;
+    link?: Response;
+    path?: string;
+  } = {},
 ) {
   let accounts = options.accounts ?? [];
   const calls: string[] = [];
@@ -44,7 +49,11 @@ it('asks for a fresh login when the session is older than an hour', async () => 
 
 it('unlinks after confirmation and reports the return from Google', async () => {
   vi.stubGlobal('confirm', () => true);
-  setup({ accounts: [{ id: 'a1', created_at: '2026-11-20T10:00:00Z' }], path: '/einstellungen?google=linked' });
+  setup({
+    accounts: [{ id: 'a1', email: 'ich@gmail.com', created_at: '2026-11-20T10:00:00Z' }],
+    path: '/einstellungen?google=linked',
+  });
+  expect(await screen.findByText('ich@gmail.com')).toBeInTheDocument();
   expect(await screen.findByText(/Google ist verknüpft/)).toBeInTheDocument();
   fireEvent.click(await screen.findByRole('button', { name: /Entfernen/ }));
   expect(await screen.findByRole('button', { name: 'Google verknüpfen' })).toBeInTheDocument();

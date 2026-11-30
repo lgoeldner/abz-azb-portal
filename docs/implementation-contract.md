@@ -169,13 +169,14 @@ Passkeys are served by the auth service (Better Auth plugin), not by Go, so thes
 | POST `/api/auth/passkey/verify-registration` `{response}` | 204; 400 `invalid_passkey` |
 | POST `/api/auth/passkey/generate-authenticate-options` | 200 options |
 | POST `/api/auth/passkey/verify-authentication` `{response}` | 204 plus session cookies; 401 `invalid_passkey` |
-| GET `/api/auth/passkey/list-user-passkeys` | 200 `[{id,name,created_at}]` for the session user |
+| GET `/api/auth/passkey/list-user-passkeys` | 200 `[{id,name,created_at}]` for the session user; `name` is the chosen name, else the provider known from the AAGUID ("Apple Passwords", "Windows Hello", …), else null |
 | POST `/api/auth/passkey/delete-passkey` `{id}` | 204; 404 for an unknown id or another user's passkey |
+| POST `/api/auth/passkey/update-passkey` `{id,name}` | 204; 400 `invalid_name` unless the trimmed name has 1 to 60 characters; 404 for an unknown id or another user's passkey |
 
 Invariants:
 
 - Every POST requires same origin; otherwise 403 `origin_denied`. Request bodies are rebuilt from the allowed fields.
-- `update-passkey` and every other `/api/auth/passkey/*` path return 404.
+- Every other `/api/auth/passkey/*` path returns 404. A name given at registration is ignored; `update-passkey` changes only the name.
 - Responses contain no profile data and no public keys.
 - Both verify calls run under identity lock 74120984.
 - A commissioned or deleted user (no login) is refused at session creation, also when signing in with a passkey. A disabled user may sign in but only reaches `GET /me` and logout.
@@ -190,7 +191,7 @@ Google sign-in is served by the auth service (Better Auth social provider), not 
 | POST `/api/auth/sign-in/social` | 200 `{url}` (Google authorization URL) plus state cookie; 429 `rate_limited` |
 | GET `/api/auth/callback/google` | 303 to `/` with session cookies, or 303 to `/auth/login?google=failed`; for a link flow 303 to `/einstellungen?google=linked` or `?google=failed` |
 | POST `/api/auth/link-social` | 200 `{url}`; needs a session at most 1 hour old; 401 `unauthorized`, 403 `session_not_fresh` |
-| GET `/api/auth/list-accounts` | 200 `[{id,created_at}]`, the session user's Google bindings |
+| GET `/api/auth/list-accounts` | 200 `[{id,email,created_at}]`, the session user's Google bindings; `email` is the Google address, null for bindings made before it was recorded until their next Google sign-in |
 | POST `/api/auth/unlink-account` `{id}` | 204; 403 `session_not_fresh`; 404 for an unknown id or another user's binding |
 
 Invariants:
@@ -199,6 +200,6 @@ Invariants:
 - Linking is explicit from an admitted, fresh session. The Google address may differ from the login email. A Google account binds to at most one user.
 - A binding is only created while the user still holds a fresh session; revocation deletes sessions, so a link started before an email change or disablement cannot finish.
 - Provider, callback and error URLs are fixed by the auth service; client values are ignored. Every POST requires same origin. The callback runs under identity lock 74120984, bounded to 10 s so a slow Google cannot block other logins.
-- Google access, refresh and ID tokens are not stored; `auth_accounts` keeps only the binding.
+- Google access, refresh and ID tokens are not stored; `auth_accounts` keeps the binding and the Google address (email claim of the ID token at link and sign-in), shown only to its owner.
 - A commissioned or deleted user is refused at session creation.
 - Bindings are deleted on login email change, on erasure and on restore, and kept across auth-mode cutovers.

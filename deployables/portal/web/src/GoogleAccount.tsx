@@ -2,9 +2,9 @@ import { Link2, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api, ApiError, json } from './api';
-import { btn, Failure, Loading, notice, panel, row, rows, useAction, useData } from './ui';
+import { btn, Failure, Loading, notice, row, rows, settingsCard, useAction, useData } from './ui';
 
-type Account = { id: string; created_at: string };
+type Account = { id: string; email: string | null; created_at: string };
 const day = (value: string) => new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' }).format(new Date(value));
 const returned = {
   linked: 'Google ist verknüpft. Du kannst dich jetzt mit Google anmelden.',
@@ -38,7 +38,7 @@ export function GoogleAccount() {
     });
   };
   return (
-    <section className={`${panel} space-y-4`} aria-labelledby="google-account">
+    <section className={`${settingsCard} space-y-4`} aria-labelledby="google-account">
       <h2 id="google-account" className="text-xl font-bold tracking-tight">
         Google
       </h2>
@@ -59,9 +59,12 @@ export function GoogleAccount() {
         <ul className={rows}>
           {accounts.data.map((account) => (
             <li key={account.id} className={row}>
-              <span className="flex items-center gap-2.5">
+              <span className="flex min-w-0 items-center gap-2.5">
                 <Link2 aria-hidden="true" className="size-4 shrink-0" />
-                Verknüpft seit {day(account.created_at)}
+                <span className="min-w-0 break-words">
+                  <span className="font-bold">{account.email ?? 'Google-Konto'}</span>
+                  <span className="text-muted"> · verknüpft seit {day(account.created_at)}</span>
+                </span>
               </span>
               <button
                 type="button"

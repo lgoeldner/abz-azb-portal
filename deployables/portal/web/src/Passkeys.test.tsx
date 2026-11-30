@@ -12,7 +12,7 @@ function setup(
     verify?: Response;
     create?: () => Promise<unknown>;
     component?: React.ReactNode;
-    keys?: { id: string; name: null; created_at: string }[];
+    keys?: { id: string; name: string | null; created_at: string }[];
   } = {},
 ) {
   let keys = options.keys ?? [{ id: 'k1', name: null, created_at: created }];
@@ -26,6 +26,11 @@ function setup(
       const res = options.verify ?? new Response(null, { status: 204 });
       if (res.ok) keys = [...keys, { id: 'k2', name: null, created_at: '2026-11-17T10:00:00Z' }];
       return res;
+    }
+    if (path === 'update-passkey') {
+      const { id, name } = JSON.parse(String(init?.body));
+      keys = keys.map((k) => (k.id === id ? { ...k, name } : k));
+      return new Response(null, { status: 204 });
     }
     if (path === 'delete-passkey') {
       keys = keys.filter((k) => k.id !== JSON.parse(String(init?.body)).id);
@@ -88,4 +93,16 @@ it('removes a passkey after confirmation and refreshes the list', async () => {
   const del = fetcher.mock.calls.find(([u]) => String(u).endsWith('delete-passkey'))!;
   expect(JSON.parse(String(del[1]?.body))).toEqual({ id: 'k1' });
   expect(screen.getByText('Du hast noch keinen Passkey.')).toBeInTheDocument();
+});
+
+it('renames a passkey and shows the chosen name', async () => {
+  const { fetcher } = setup();
+  await screen.findByText('Passkey vom 03.11.2026');
+  fireEvent.click(screen.getByRole('button', { name: /Umbenennen/ }));
+  fireEvent.change(screen.getByLabelText(/Name für/), { target: { value: '  Mein iPhone ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+  expect(await screen.findByText('Mein iPhone')).toBeInTheDocument();
+  const update = fetcher.mock.calls.find(([u]) => String(u).endsWith('update-passkey'))!;
+  expect(JSON.parse(String(update[1]?.body))).toEqual({ id: 'k1', name: 'Mein iPhone' });
+  expect(screen.getByText('Name gespeichert.')).toBeInTheDocument();
 });

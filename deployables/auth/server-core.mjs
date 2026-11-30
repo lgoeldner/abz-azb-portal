@@ -2,6 +2,7 @@ import { createHmac, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { isIP } from "node:net";
 import { hasServiceAuthorization, isUUID, normalizeEmail } from "./policy.mjs";
+import { getAuthenticatorName } from "@better-auth/passkey";
 
 const BODY_LIMIT = 16 * 1024;
 const IP_WINDOW_SECONDS = 60;
@@ -15,7 +16,9 @@ const PASSKEY_METHODS = {
   "verify-authentication": "POST",
   "list-user-passkeys": "GET",
   "delete-passkey": "POST",
+  "update-passkey": "POST",
 };
+const PASSKEY_NAME_MAX = 60;
 const GOOGLE_ORIGIN = "https://accounts.google.com";
 const SETTINGS_PATH = "/einstellungen";
 const LOGIN_FAILED = "/auth/login?google=failed";
@@ -320,7 +323,7 @@ export function createAuthHTTPServer({
     if (!listed.ok) return sessionFailure(res, listed.status);
     const accounts = (await listed.json()).filter((row) => row.providerId === "google");
     if (name === "list-accounts") {
-      return sendJSON(res, 200, accounts.map((row) => ({ id: row.id, created_at: row.createdAt })));
+      return sendJSON(res, 200, accounts.map((row) => ({ id: row.id, email: row.email ?? null, created_at: row.createdAt })));
     }
     const { id } = (await body("POST")) || {};
     if (!isUUID(id) || !accounts.some((row) => row.id === id)) return sendJSON(res, 404, { error: "not_found" });
@@ -352,7 +355,7 @@ export function createAuthHTTPServer({
   }
 
   // Passkey calls are rebuilt from validated fields only: fixed headers, fixed paths, no query, and a body
-  // containing nothing but the credential response or the passkey id.
+  // containing nothing but the credential response, the passkey id or a trimmed name.
   function passkeyCall(runtime, httpMethod, path, req, { cookie = true, body } = {}) {
     const headers = new Headers({ origin });
     for (const key of ["x-forwarded-for", "user-agent"]) if (req.headers[key]) headers.set(key, req.headers[key]);
@@ -387,15 +390,18 @@ export function createAuthHTTPServer({
       const response = await passkeyCall(runtime, "GET", name, req);
       if (!response.ok) return sessionFailure(res, response.status);
       const rows = await response.json();
-      return sendJSON(res, 200, rows.map((row) => ({ id: row.id, name: row.name ?? null, created_at: row.createdAt })));
+      // Without a chosen name, the provider known from the AAGUID ("Apple Passwords", "Windows Hello", …).
+      return sendJSON(res, 200, rows.map((row) => ({ id: row.id, name: row.name || getAuthenticatorName(row.aaguid) || null, created_at: row.createdAt })));
     }
     const body = await readJSON(req);
-    if (name === "delete-passkey") {
+    if (name === "delete-passkey" || name === "update-passkey") {
       if (!isUUID(body?.id)) return sendJSON(res, 404, { error: "not_found" });
+      const label = typeof body.name === "string" ? body.name.trim() : "";
+      if (name === "update-passkey" && (!label || label.length > PASSKEY_NAME_MAX)) return sendJSON(res, 400, { error: "invalid_name" });
       const listed = await passkeyCall(runtime, "GET", "list-user-passkeys", req);
       if (!listed.ok) return sessionFailure(res, listed.status);
       if (!(await listed.json()).some((row) => row.id === body.id)) return sendJSON(res, 404, { error: "not_found" });
-      const response = await passkeyCall(runtime, "POST", name, req, { body: { id: body.id } });
+      const response = await passkeyCall(runtime, "POST", name, req, { body: name === "update-passkey" ? { id: body.id, name: label } : { id: body.id } });
       if (response.ok) return sendJSON(res, 204, null);
       return response.status === 401 ? sessionFailure(res, 401) : sendJSON(res, 404, { error: "not_found" });
     }
@@ -558,55 +564,109 @@ function makePage(body, policy) {
   return { body: body.replaceAll("__NONCE__", nonce), nonce, policy };
 }
 
-const pageCSS = `:root{color-scheme:light dark;--paper:#f5f6ec;--card:#fff;--ink:#15181f;--muted:#5d6270;--line:#d6dac0;--pop:#c8f23c;--accent:#d81e44;--chrome:#e4e8cc}
-@media (prefers-color-scheme:dark){:root{--paper:#15181f;--card:#1f242e;--ink:#f5f6ec;--muted:#a3a99a;--line:#363c4a;--chrome:#1a1e27}}
+// Same look as the portal (docs/style-guide.md): white paper, ink, red accent; Merriweather body, Figtree subheadings and big number, Instrument Serif headline. The
+// fonts are the portal's static copies (web/public/fonts), served from the same origin. Light only, like the portal.
+const pageCSS = `@font-face{font-family:Figtree;src:url(/fonts/figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
+@font-face{font-family:Merriweather;src:url(/fonts/merriweather.woff2) format("woff2");font-weight:300 900;font-display:swap}
+@font-face{font-family:"Instrument Serif";src:url(/fonts/instrument-serif.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{color-scheme:light;--paper:#fff;--ink:#141413;--muted:#5c5750;--line:#e4e0d6;--chrome:#f4f2ed;--accent:#d41f2b;--pop:#f8dbdd}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--chrome);color:var(--ink);font:16px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--chrome);color:var(--ink);font:16px/1.5 Merriweather,Georgia,serif}
+h2,h3,.big{font-family:Figtree,"Avenir Next","Segoe UI",sans-serif}
 main{width:100%;max-width:440px;margin:0 auto;padding:16px}
 main.wide{max-width:720px}
-.panel{padding:28px;border:2px solid var(--line);border-radius:24px;background:var(--paper)}
-.brand{display:flex;align-items:center;gap:10px;margin-bottom:20px;font-weight:800;letter-spacing:-.02em}
-.mark{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--pop);color:#15181f;font-size:1.1rem;font-weight:800;transform:rotate(-6deg)}
-.badge{display:inline-block;margin-bottom:12px;padding:2px 12px;border-radius:999px;background:var(--pop);color:#15181f;font-size:.8rem;font-weight:700}
-h1{margin:0 0 8px;font-size:clamp(1.6rem,6vw,2.2rem);font-weight:800;letter-spacing:-.025em;line-height:1.15}
+.panel{padding:28px;border-radius:16px;background:var(--paper)}
+.brand{display:inline-flex;align-items:center;gap:10px;margin-bottom:24px;font:400 1.6rem/1 "Instrument Serif",Georgia,serif;letter-spacing:-.05em}
+.mark{flex:none;width:32px;height:32px}
+.badge{display:block;width:fit-content;margin-bottom:12px;padding:2px 12px;border-radius:999px;background:var(--pop);font-size:.8rem;font-weight:700}
+h1{margin:0 0 8px;font:400 2.4rem/1.05 "Instrument Serif",Georgia,serif;letter-spacing:-.012em}
+h2{margin:0;font-size:1.875rem;line-height:1.2;font-weight:700;letter-spacing:-.025em}
 .hint{margin:0 0 24px;color:var(--muted)}
 label{display:block;margin:0 0 6px;font-weight:700;font-size:.9rem}
-input{width:100%;padding:12px 14px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:inherit;font:inherit}
+input{width:100%;min-height:48px;padding:10px 16px;border:2px solid var(--line);border-radius:16px;background:var(--paper);color:inherit;font:inherit;font-size:15px}
 input:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-color:var(--ink)}
-.btn{display:block;width:100%;margin-top:14px;padding:13px 18px;border:2px solid var(--ink);border-radius:999px;background:var(--ink);color:var(--paper);font:inherit;font-weight:700;cursor:pointer;transition:transform .12s,box-shadow .12s}
-.btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 4px 0 var(--accent)}
-.btn:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.btn,.pill{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;border-radius:999px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;transition:transform .12s,background-color .12s,box-shadow .12s}
+.btn{margin-top:14px;padding:12px 24px;border:0;background:var(--ink);color:#fff}
+.btn:hover:not(:disabled){background:var(--accent);transform:translateY(-2px)}
+.pill{padding:10px 12px;border:1px solid #747775;background:#fff;color:#1f1f1f}
+.pill:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 4px 0 var(--ink)}
+.pill{height:100%}
+.pill svg{flex:none;width:20px;height:20px}
+.two{display:flex;flex-direction:column;min-width:0;text-align:left;line-height:1.25}.two small{overflow:hidden;font-size:12px;font-weight:500;color:var(--muted);white-space:nowrap;text-overflow:ellipsis}.alt-item,.pill{min-width:0}
+.btn:focus-visible,.pill:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.btn:disabled,.pill:disabled{opacity:.5;cursor:not-allowed}
 [hidden]{display:none!important}
-.btn:disabled{opacity:.5;cursor:not-allowed}
 .msg{min-height:1.5em;margin:16px 0 0;color:var(--muted);font-size:.95rem}
-.msg.ok{padding:12px 14px;border-radius:14px;background:var(--pop);color:#15181f;font-weight:600}
+.msg.ok{padding:12px 14px;border-radius:12px;background:var(--pop);color:var(--ink);font-weight:600}
 .msg.err{color:var(--accent);font-weight:600}
 .small{margin:20px 0 0;color:var(--muted);font-size:.85rem}
 .legal{display:flex;gap:16px}.legal a{color:inherit}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:12px}
-.card{display:flex;align-items:center;gap:12px;width:100%;padding:14px;border:2px solid var(--line);border-radius:16px;background:var(--card);color:inherit;font:inherit;text-align:left;cursor:pointer;transition:transform .12s,border-color .12s,box-shadow .12s}
+.card{display:flex;align-items:center;gap:12px;width:100%;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--paper);color:inherit;font:inherit;text-align:left;cursor:pointer;transition:transform .12s,border-color .12s,box-shadow .12s}
 .card:hover{border-color:var(--ink);transform:translateY(-2px);box-shadow:0 4px 0 var(--ink)}
 .card:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
-.avatar{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--pop);color:#15181f;font-weight:800;font-size:1.2rem}
+.avatar{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--pop);font-weight:800;font-size:1.2rem}
 .name{min-width:0;font-weight:700;overflow-wrap:anywhere}
-@media (prefers-reduced-motion:reduce){.card,.btn{transition:none}.card:hover,.btn:hover:not(:disabled){transform:none}}`;
+body.split{display:block}
+.split main{display:grid;max-width:none;min-height:100vh;padding:0}
+.hero{display:flex;flex-direction:column;justify-content:space-between;gap:2rem;padding:1.5rem 1.5rem 2rem;background:var(--paper)}
+.side{display:flex;align-items:center;justify-content:center;padding:1.5rem;background:var(--chrome)}
+.big{display:block;user-select:none;transform:rotate(-6deg);font-size:min(40vw,15rem);font-weight:800;line-height:.8;letter-spacing:-.05em;color:var(--accent)}
+.hero h1{margin:0;font-size:3rem;line-height:1.02;text-wrap:balance}
+.hero h1 span{color:var(--muted)}
+.lead{margin:1rem 0 0;max-width:28rem;font-size:17px;color:var(--muted)}
+.hero .brand,.foot{margin:0}
+.foot{font-size:14px;color:var(--muted)}
+.big,.lead,.foot{display:none}
+@media(min-width:768px){.split main{grid-template-columns:1.15fr 1fr}.hero h1{margin-top:2rem;font-size:4.5rem}.big,.lead{display:block}.foot{display:block}.hero,.side{padding:2.5rem}}
+@media(min-width:1024px){.hero,.side{padding:3.5rem}}
+.sheet{width:100%;max-width:28rem;padding:1.5rem;border-radius:16px;background:var(--paper)}
+@media(min-width:640px){.sheet{padding:2rem}}
+.first{margin:24px 0 8px;font-size:1rem;font-weight:700}
+.alts:not(:has(.alt-item:not([hidden]))){display:none}
+.alt{display:flex;flex-wrap:wrap;gap:10px}
+.alt-item{flex:1 1 8rem}
+@media (prefers-reduced-motion:reduce){.card,.btn,.pill{transition:none}.card:hover,.btn:hover:not(:disabled),.pill:hover:not(:disabled){transform:none}}`;
+
+// The portal's logo mark (App.tsx Mark) with fixed colours, and the wordmark.
+const brand = "<span class=\"brand\"><svg class=\"mark\" aria-hidden=\"true\" viewBox=\"0 0 40 40\"><g transform=\"rotate(-7 20 20)\"><path d=\"M5 4h30a2 2 0 0 1 2 2v28a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z\" fill=\"#141413\"/><path d=\"M37 6v11H26a2 2 0 0 1-2-2V4h11a2 2 0 0 1 2 2z\" fill=\"#d41f2b\"/><path d=\"M24 4v11a2 2 0 0 0 2 2h11\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.5\"/><text x=\"4.5\" y=\"31\" font-size=\"21\" font-weight=\"800\" letter-spacing=\"-1.5\" font-family=\"Figtree,sans-serif\" fill=\"#f8dbdd\">27</text><rect x=\"6\" y=\"9\" width=\"13\" height=\"2.4\" rx=\"1.2\" fill=\"#fff\"/></g></svg>abizeitbetrug.de</span>";
+// Lucide "fingerprint" (ISC) and the official Google "G" from Google's sign-in branding guidelines.
+const fingerprintIcon = "<svg aria-hidden=\"true\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4\"/><path d=\"M14 13.12c0 2.38 0 6.38-1 8.88\"/><path d=\"M17.29 21.02c.12-.6.43-2.3.5-3.02\"/><path d=\"M2 12a10 10 0 0 1 18-6\"/><path d=\"M2 16h.01\"/><path d=\"M21.8 16c.2-2 .131-5.354 0-6\"/><path d=\"M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2\"/><path d=\"M8.65 22c.21-.66.45-1.32.57-2\"/><path d=\"M9 6.8a6 6 0 0 1 9 5.2v2\"/></svg>";
+const googleIcon = "<svg aria-hidden=\"true\" viewBox=\"0 0 48 48\"><path fill=\"#EA4335\" d=\"M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z\"/><path fill=\"#4285F4\" d=\"M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z\"/><path fill=\"#FBBC05\" d=\"M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z\"/><path fill=\"#34A853\" d=\"M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z\"/></svg>";
+const legal = "<p class=\"small legal\"><a href=\"/impressum\">Impressum</a><a href=\"/datenschutz\">Datenschutz</a></p>";
 
 function loginPage(mode, google) {
   if (mode === "mock") {
     return makePage(
-      "<!doctype html><html lang=\"de\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Anmelden · AbiZeitBetrug</title><style nonce=\"__NONCE__\">" + pageCSS + "</style><main  class=\"wide\"><div class=\"panel\"><div class=\"brand\"><span class=\"mark\" aria-hidden=\"true\">27</span>AbiZeitBetrug</div><span class=\"badge\">Nur Entwicklung</span><h1>Entwicklungsanmeldung</h1><p class=\"hint\">Testkonto auswählen. Dies ist ein lokaler Mock ohne echte Konten.</p><div class=\"grid\" id=\"accounts\" aria-live=\"polite\">Lade Konten …</div><p id=\"message\" class=\"msg\" role=\"status\"></p><p class=\"small legal\"><a href=\"/impressum\">Impressum</a><a href=\"/datenschutz\">Datenschutz</a></p></div></main><script nonce=\"__NONCE__\">const root=document.querySelector(\"#accounts\");const message=document.querySelector(\"#message\");fetch(\"/auth/mock-users\",{credentials:\"same-origin\"}).then(r=>{if(!r.ok)throw new Error();return r.json()}).then(users=>{root.replaceChildren();for(const user of users){const button=document.createElement(\"button\");button.className=\"card\";button.type=\"button\";button.dataset.userId=user.id;const avatar=document.createElement(\"span\");avatar.className=\"avatar\";avatar.setAttribute(\"aria-hidden\",\"true\");avatar.textContent=(Array.from(user.name)[0]||\"?\").toUpperCase();const name=document.createElement(\"span\");name.className=\"name\";name.textContent=user.name;button.append(avatar,name);button.addEventListener(\"click\",async()=>{message.textContent=\"\";message.className=\"msg\";const response=await fetch(\"/auth/mock-login\",{method:\"POST\",credentials:\"same-origin\",headers:{\"content-type\":\"application/json\"},body:JSON.stringify({user_id:user.id})});if(response.ok){location.assign(\"/\")}else{message.textContent=\"Anmeldung derzeit nicht möglich.\";message.className=\"msg err\"}});root.append(button)}}).catch(()=>{root.textContent=\"Konten konnten nicht geladen werden.\"});</script></html>",
+      "<!doctype html><html lang=\"de\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Anmelden · AbiZeitBetrug</title><style nonce=\"__NONCE__\">" + pageCSS + "</style><main  class=\"wide\"><div class=\"panel\">" + brand + "<span class=\"badge\">Nur Entwicklung</span><h1>Entwicklungsanmeldung</h1><p class=\"hint\">Testkonto auswählen. Dies ist ein lokaler Mock ohne echte Konten.</p><div class=\"grid\" id=\"accounts\" aria-live=\"polite\">Lade Konten …</div><p id=\"message\" class=\"msg\" role=\"status\"></p>" + legal + "</div></main><script nonce=\"__NONCE__\">const root=document.querySelector(\"#accounts\");const message=document.querySelector(\"#message\");fetch(\"/auth/mock-users\",{credentials:\"same-origin\"}).then(r=>{if(!r.ok)throw new Error();return r.json()}).then(users=>{root.replaceChildren();for(const user of users){const button=document.createElement(\"button\");button.className=\"card\";button.type=\"button\";button.dataset.userId=user.id;const avatar=document.createElement(\"span\");avatar.className=\"avatar\";avatar.setAttribute(\"aria-hidden\",\"true\");avatar.textContent=(Array.from(user.name)[0]||\"?\").toUpperCase();const name=document.createElement(\"span\");name.className=\"name\";name.textContent=user.name;button.append(avatar,name);button.addEventListener(\"click\",async()=>{message.textContent=\"\";message.className=\"msg\";const response=await fetch(\"/auth/mock-login\",{method:\"POST\",credentials:\"same-origin\",headers:{\"content-type\":\"application/json\"},body:JSON.stringify({user_id:user.id})});if(response.ok){location.assign(\"/\")}else{message.textContent=\"Anmeldung derzeit nicht möglich.\";message.className=\"msg err\"}});root.append(button)}}).catch(()=>{root.textContent=\"Konten konnten nicht geladen werden.\"});</script></html>",
       pageCSP,
     );
   }
+  // First visit: the email link to the invitation address. Fingerprint/Face ID (passkeys) and Google work only
+  // after they were set up in the settings; the portal points there with a hint after the first email logins.
+  const googleButton = google
+    ? `<span class="alt-item"><button id="google" class="pill" type="button" aria-label="Mit Google anmelden">${googleIcon}Google</button></span>`
+    : "";
   return makePage(
-    "<!doctype html><html lang=\"de\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Anmelden · AbiZeitBetrug</title><style nonce=\"__NONCE__\">" + pageCSS + "</style><main><div class=\"panel\"><div class=\"brand\"><span class=\"mark\" aria-hidden=\"true\">27</span>AbiZeitBetrug</div><h1>Schön, dass du da bist.</h1><p class=\"hint\">Gib deine E-Mail-Adresse ein. Wir schicken dir einen Anmeldelink.</p><form id=\"login\"><label for=\"email\">E-Mail-Adresse</label><input id=\"email\" name=\"email\" type=\"email\" autocomplete=\"email webauthn\" required maxlength=\"254\" placeholder=\"name@beispiel.de\"><button id=\"submit\" class=\"btn\" type=\"submit\">Anmeldelink anfordern</button></form><button id=\"passkey\" class=\"btn\" type=\"button\" hidden>Mit Passkey anmelden</button>" + (google ? "<button id=\"google\" class=\"btn\" type=\"button\">Mit Google anmelden</button>" : "") + "<p id=\"message\" class=\"msg\" role=\"status\" aria-live=\"polite\"></p><p class=\"small\">Privater Bereich für den Jahrgang LMGU 2027. Nur zugelassene Konten erhalten einen Link.</p><p class=\"small legal\"><a href=\"/impressum\">Impressum</a><a href=\"/datenschutz\">Datenschutz</a></p></div></main><script nonce=\"__NONCE__\">document.querySelector(\"#login\").addEventListener(\"submit\",async event=>{event.preventDefault();const message=document.querySelector(\"#message\");const submit=document.querySelector(\"#submit\");const email=document.querySelector(\"#email\").value;message.className=\"msg\";message.textContent=\"Bitte warten …\";submit.disabled=true;try{const response=await fetch(\"/api/auth/sign-in/magic-link\",{method:\"POST\",credentials:\"same-origin\",headers:{\"content-type\":\"application/json\"},body:JSON.stringify({email})});if(response.status===503){message.className=\"msg err\";message.textContent=\"Der Anmeldedienst ist gerade nicht verfügbar.\";submit.disabled=false}else{message.className=\"msg ok\";message.textContent=\"Falls das Konto zugelassen ist, erhältst du einen Anmeldelink per E-Mail.\"}}catch{message.className=\"msg err\";message.textContent=\"Der Anmeldedienst ist gerade nicht verfügbar.\";submit.disabled=false}});" + passkeyScript + (google ? googleScript : "") + "</script></html>",
+    `<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Anmelden · AbiZeitBetrug</title><style nonce="__NONCE__">${pageCSS}</style><body class="split"><main>
+<section class="hero">${brand}<div><span class="big" aria-hidden="true">27</span><h1>Die beste Zeit.<br><span>Zum Festhalten.</span></h1><p class="lead">13 Jahre Schule. Unzählige Geschichten.<br>Hier entsteht unsere Abizeitung.</p></div><p class="foot">LMGU 2027. Unser Jahrgang, unsere Geschichten.</p></section>
+<section class="side"><div class="sheet">
+<h2>Anmeldung</h2>
+<h3 class="first">Zum ersten Mal hier?</h3>
+<form id="login"><label for="email">E-Mail-Adresse aus der Einladung</label><input id="email" name="email" type="email" autocomplete="email webauthn" required maxlength="254" placeholder="name@beispiel.de"><button id="submit" class="btn" type="submit">Anmeldelink anfordern</button></form>
+<div class="alts"><h3 class="first">Schon eingerichtet?</h3><div class="alt">
+<span class="alt-item" hidden><button id="passkey" class="pill" type="button" aria-label="Mit Passkey anmelden (Login mit Fingerabdruck / Face ID)">${fingerprintIcon}<span class="two">Passkey<small>Fingerabdruck / Face ID</small></span></button></span>
+${googleButton}</div></div>
+<p id="message" class="msg" role="status" aria-live="polite"></p>
+${legal}
+</div></section></main><script nonce="__NONCE__">document.querySelector("#login").addEventListener("submit",async event=>{event.preventDefault();const message=document.querySelector("#message");const submit=document.querySelector("#submit");const email=document.querySelector("#email").value;message.className="msg";message.textContent="Bitte warten …";submit.disabled=true;try{const response=await fetch("/api/auth/sign-in/magic-link",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({email})});if(response.status===503){message.className="msg err";message.textContent="Der Anmeldedienst ist gerade nicht verfügbar.";submit.disabled=false}else{message.className="msg ok";message.textContent="Falls das Konto zugelassen ist, erhältst du einen Anmeldelink per E-Mail."}}catch{message.className="msg err";message.textContent="Der Anmeldedienst ist gerade nicht verfügbar.";submit.disabled=false}});${passkeyScript}${google ? googleScript : ""}</script></body></html>`,
     pageCSP,
   );
 }
 
 function magicLinkPage() {
   return makePage(
-    "<!doctype html><html lang=\"de\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Anmeldung bestätigen · AbiZeitBetrug</title><style nonce=\"__NONCE__\">" + pageCSS + "</style><main><div class=\"panel\"><div class=\"brand\"><span class=\"mark\" aria-hidden=\"true\">27</span>AbiZeitBetrug</div><h1>Fast geschafft.</h1><p class=\"hint\">Tippe auf die Schaltfläche, um die Anmeldung abzuschließen.</p><button id=\"confirm\" class=\"btn\" type=\"button\">Anmeldung bestätigen</button><p id=\"message\" class=\"msg\" role=\"status\" aria-live=\"polite\"></p><p class=\"small legal\"><a href=\"/impressum\">Impressum</a><a href=\"/datenschutz\">Datenschutz</a></p></div></main><script nonce=\"__NONCE__\">let token=\"\";try{token=decodeURIComponent(location.hash.slice(1))}catch{}history.replaceState(null,\"\",location.pathname);const button=document.querySelector(\"#confirm\");const message=document.querySelector(\"#message\");if(!token){button.disabled=true;message.className=\"msg err\";message.textContent=\"Dieser Anmeldelink ist ungültig oder abgelaufen.\"}button.addEventListener(\"click\",async()=>{if(!token)return;button.disabled=true;message.className=\"msg\";message.textContent=\"Anmeldung wird geprüft …\";const value=token;token=\"\";try{const response=await fetch(\"/api/auth/magic-link/confirm\",{method:\"POST\",credentials:\"same-origin\",headers:{\"content-type\":\"application/json\"},body:JSON.stringify({token:value})});if(response.ok){if(!localStorage.getItem(\"abizeit-passkey\"))localStorage.setItem(\"abizeit-passkey-offer\",\"1\");location.replace(\"/\")}else{message.className=\"msg err\";message.textContent=\"Dieser Anmeldelink ist ungültig oder abgelaufen.\"}}catch{message.className=\"msg err\";message.textContent=\"Der Anmeldedienst ist gerade nicht verfügbar.\"}});</script></html>",
+    "<!doctype html><html lang=\"de\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Anmeldung bestätigen · AbiZeitBetrug</title><style nonce=\"__NONCE__\">" + pageCSS + "</style><main><div class=\"panel\">" + brand + "<h1>Fast geschafft.</h1><p class=\"hint\">Tippe auf die Schaltfläche, um die Anmeldung abzuschließen.</p><button id=\"confirm\" class=\"btn\" type=\"button\">Anmeldung bestätigen</button><p id=\"message\" class=\"msg\" role=\"status\" aria-live=\"polite\"></p>" + legal + "</div></main><script nonce=\"__NONCE__\">let token=\"\";try{token=decodeURIComponent(location.hash.slice(1))}catch{}history.replaceState(null,\"\",location.pathname);const button=document.querySelector(\"#confirm\");const message=document.querySelector(\"#message\");if(!token){button.disabled=true;message.className=\"msg err\";message.textContent=\"Dieser Anmeldelink ist ungültig oder abgelaufen.\"}button.addEventListener(\"click\",async()=>{if(!token)return;button.disabled=true;message.className=\"msg\";message.textContent=\"Anmeldung wird geprüft …\";const value=token;token=\"\";try{const response=await fetch(\"/api/auth/magic-link/confirm\",{method:\"POST\",credentials:\"same-origin\",headers:{\"content-type\":\"application/json\"},body:JSON.stringify({token:value})});if(response.ok){const logins=Number(localStorage.getItem(\"abizeit-email-logins\")||0)+1;localStorage.setItem(\"abizeit-email-logins\",String(logins));if(logins<=3&&!localStorage.getItem(\"abizeit-passkey\"))localStorage.setItem(\"abizeit-settings-hint\",\"1\");location.replace(\"/\")}else{message.className=\"msg err\";message.textContent=\"Dieser Anmeldelink ist ungültig oder abgelaufen.\"}}catch{message.className=\"msg err\";message.textContent=\"Der Anmeldedienst ist gerade nicht verfügbar.\"}});</script></html>",
     pageCSP,
   );
 }
@@ -622,7 +682,7 @@ const passkeyScript = `{
   const HINT = "abizeit-passkey";
 
   if (window.PublicKeyCredential && PublicKeyCredential.parseRequestOptionsFromJSON) {
-    button.hidden = false;
+    button.parentElement.hidden = false; // the wrapper is the flex item
     let current; // only one browser prompt may be open; starting another aborts the previous one
 
     const post = (path, body) =>
@@ -634,7 +694,7 @@ const passkeyScript = `{
 
     const showError = () => {
       message.className = "msg err";
-      message.textContent = "Anmeldung mit Passkey nicht möglich.";
+      message.textContent = "Anmeldung mit Passkey nicht möglich. Ist in den Einstellungen ein Passkey (Login mit Fingerabdruck / Face ID) eingerichtet? Sonst hilft der Anmeldelink per E-Mail.";
     };
 
     // mediation: undefined = browser dialog, "conditional" = suggestions in the email field.
@@ -728,4 +788,4 @@ function formatMockCookie(cookie) {
   return parts.join("; ");
 }
 
-const pageCSP = (nonce) => "default-src 'none'; style-src 'nonce-" + nonce + "'; script-src 'nonce-" + nonce + "'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+const pageCSP = (nonce) => "default-src 'none'; style-src 'nonce-" + nonce + "'; font-src 'self'; script-src 'nonce-" + nonce + "'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";

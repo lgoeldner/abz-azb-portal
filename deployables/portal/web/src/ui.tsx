@@ -38,6 +38,7 @@ export const btn = {
     'inline-flex items-center justify-center gap-3 rounded-full bg-redaktion px-6 py-3 text-[15px] font-bold text-white transition-transform hover:bg-redaktion-dark active:scale-95 hover:-translate-y-0.5',
   text: 'inline-flex items-center gap-2 bg-transparent p-0 text-sm font-bold text-ink underline decoration-2 underline-offset-4 decoration-accent/40 hover:decoration-accent hover:text-accent-dark',
   danger: 'inline-flex items-center gap-2 bg-transparent p-0 text-sm font-bold text-bad hover:underline',
+  icon: 'inline-flex size-11 shrink-0 items-center justify-center rounded-full text-ink hover:bg-soft active:scale-95',
   iconDanger:
     'inline-flex size-11 shrink-0 items-center justify-center rounded-full text-bad hover:bg-bad-tint active:scale-95',
 };
@@ -45,6 +46,8 @@ export const field =
   'mt-1.5 block font-normal min-h-12 w-full rounded-ui border-2 border-line bg-white px-4 py-2 text-[15px] text-ink placeholder:text-muted focus:border-ink';
 export const label = 'block text-sm font-bold';
 export const panel = 'rounded-ui bg-soft p-5 sm:p-6';
+// Settings sections: the grey of the Schüler/Redaktion switch.
+export const settingsCard = 'rounded-ui bg-pill p-5 sm:p-6';
 export const heading = 'text-xl font-bold tracking-tight';
 export const card = 'flex min-w-0 flex-col rounded-ui border border-line bg-white p-5 sm:p-6';
 export const rows = 'divide-y divide-line overflow-hidden rounded-ui border border-line bg-white';
