@@ -53,6 +53,16 @@ Appeal address on the disabled screen: `info@abizeitbetrug.de` when `ENV_LABEL=p
 
 API contract: `User.status` replaces `User.admitted`; `UserEdit.status` replaces `UserEdit.admitted`; `GET /me` gains `contact_email`. Provisioning CSV uses a `status` column instead of `admitted`/`login_enabled`.
 
+## Behaviour changes for operators
+
+- Migration 022 turns every user who was not admitted with login (pending, or blocked via `portal users disable`) into commissioned. They cannot log in until an admin clicks Freischalten, which sends the invite.
+- `portal users disable` now means status disabled and only works on active users.
+- A provisioning CSV row with a forbidden transition (e.g. active → commissioned) rolls the whole import back.
+- Disabling ends the person's sessions; they sign in again to see the appeal screen. Every non-active logged-in user sees that screen.
+- Tombstone numbers can have gaps (dry runs and failed erasures consume sequence values).
+- Delete preview route: `GET /api/v1/admin/users/{id}/deletion` → `{submissions, files, ballots}`.
+- Existing databases keep their seed rows: the fixture Pat stays `cohort_member=false` there until set by hand.
+
 ## Invariant tests
 
 - DB rejects forbidden transitions and direct writes to `admitted`/`login_enabled`.
