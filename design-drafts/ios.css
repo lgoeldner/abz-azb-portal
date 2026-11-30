@@ -1247,19 +1247,6 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .alert-title { margin: 0; font-size: 19px; line-height: 24px; font-weight: 700; letter-spacing: -0.024em; }
 .alert-sub { margin: 6px 0 0; font-size: 15px; line-height: 20px; color: var(--label-2); letter-spacing: -0.01em; }
 .card-cta.destructive { background: var(--red); color: #fff; }
-/* ⋯ next to the close button of a modal */
-.q-more {
-  float: right;
-  width: 44px; height: 44px;
-  margin: calc(var(--card-r) - 22px - var(--card-pad) - var(--text-top)) 8px 2px 10px;
-  border-radius: 50%;
-  background: var(--fill);
-  color: var(--label-2);
-  display: grid; place-items: center;
-  transition: transform 220ms var(--ease-out);
-}
-.q-more svg { width: 20px; height: 20px; }
-.q-more:active { transform: scale(0.9); }
 .pop-menu {
   position: fixed;
   right: auto; bottom: auto;
@@ -1275,7 +1262,7 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 @media (hover: hover) and (pointer: fine) {
   .card-cta.destructive:hover { background: #E52F33; }
   .menu-item:hover { background: rgba(120, 120, 128, 0.1); }
-  .q-close:hover, .q-more:hover { background: var(--fill-strong); }
+  .q-close:hover { background: var(--fill-strong); }
 }
 
 /* ───────── Forms and sheets (every editor: tickets, polls, settings) ─────────
@@ -1324,9 +1311,10 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .f-seg > button { flex: 1; min-width: 0; height: 36px; border-radius: calc(var(--inner-r) - 9px); font-size: 15px; font-weight: 600; letter-spacing: -0.012em; color: var(--label-2); transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease; }
 .f-seg > button[aria-checked="true"] { background: var(--surface); color: var(--label); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 0 0 0.5px rgba(0, 0, 0, 0.04); }
 /* Stepper: − 3 + */
-.f-stepper { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; margin: -4px 0; }
-.f-stepper button { width: 44px; height: 44px; border-radius: 50%; background: var(--fill); color: var(--label); font-size: 20px; line-height: 1; display: grid; place-items: center; transition: transform 150ms var(--ease-out); }
+.f-stepper { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.f-stepper button { position: relative; width: 32px; height: 32px; border-radius: 50%; background: var(--fill); color: var(--label); font-size: 20px; line-height: 1; display: grid; place-items: center; transition: transform 150ms var(--ease-out); }
 .f-stepper button:active { transform: scale(0.9); }
+.f-stepper button::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
 .f-stepper button:disabled { color: var(--label-3); cursor: default; }
 .f-step-n { min-width: 30px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
 /* A list you edit: options with a red − and a blue + row */
@@ -1351,3 +1339,8 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .f-pill[hidden] { display: none; }
 .f-pill-in { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0; cursor: pointer; font: inherit; }
 .f-pill-in::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+/* Actions at the bottom of a page: blue rows, a row that opens something shows value and chevron, delete is red */
+.acts .act { color: var(--blue); }
+.acts .act.nav { color: var(--label); }
+.acts .act.danger { color: var(--red); }
+.acts .act > svg { flex-shrink: 0; color: var(--label-3); }

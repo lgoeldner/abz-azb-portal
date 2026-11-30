@@ -10,15 +10,7 @@
     person: S('<circle cx="12" cy="8" r="3.75"/><path d="M5 19.5c.9-3.4 3.6-5.25 7-5.25s6.1 1.85 7 5.25"/>', 22, 'stroke-width="1.8"'),
     list: S('<path d="M9.5 7h10M9.5 12h10M9.5 17h10"/><circle cx="5" cy="7" r=".9" fill="currentColor"/><circle cx="5" cy="12" r=".9" fill="currentColor"/><circle cx="5" cy="17" r=".9" fill="currentColor"/>', 22, 'stroke-width="1.8"'),
     words: S('<path d="M4.5 18.5 9 5.5l4.5 13M6.2 13.8h5.6"/><path d="M15.5 18.5V11M15.5 14.5c0-2 1.3-3.5 3-3.5"/>', 22, 'stroke-width="1.8"'),
-    more: `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/></svg>`,
-    calendar: S('<rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>', 20, 'stroke-width="1.8"'),
-    stop: S('<rect x="6" y="6" width="12" height="12" rx="2.5"/>', 20, 'stroke-width="1.9"'),
-    play: S('<path d="M8 5.8v12.4a.8.8 0 0 0 1.2.7l10-6.2a.8.8 0 0 0 0-1.4l-10-6.2A.8.8 0 0 0 8 5.8z"/>', 20, 'stroke-width="1.8"'),
     hide: S('<path d="M3.5 12s3-6 8.5-6c1.6 0 3 .5 4.2 1.2M20.5 12s-3 6-8.5 6c-1.6 0-3-.5-4.2-1.2"/><path d="M4.5 4.5l15 15"/>', 20, 'stroke-width="1.8"'),
-    download: S('<path d="M12 4.5v10M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>', 20, 'stroke-width="1.9"'),
-    history: S('<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.2h3.2"/><path d="M12 8.2V12l2.6 1.6"/>', 20, 'stroke-width="1.8"'),
-    people: S('<circle cx="9" cy="8.5" r="3.25"/><path d="M3 18.75c.8-3 3.1-4.6 6-4.6s5.2 1.6 6 4.6"/><path d="M15.5 5.6a3 3 0 0 1 0 5.8M17.5 14.4c1.7.5 3 1.9 3.5 4.1"/>', 20, 'stroke-width="1.8"'),
-    trash: S('<path d="M5 7h14M9.5 7V5.2c0-.66.54-1.2 1.2-1.2h2.6c.66 0 1.2.54 1.2 1.2V7M7 7l.8 11.6c.07.8.73 1.4 1.53 1.4h5.34c.8 0 1.46-.6 1.53-1.4L17 7"/>', 20, 'stroke-width="1.8"'),
     pencil: S('<path d="M14.5 5.5 18.5 9.5M4.5 19.5l1-4.2L15.8 5a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L8.7 18.5z"/>', 20, 'stroke-width="1.8"'),
     eye: S('<path d="M3 12s3.2-6 9-6 9 6 9 6-3.2 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.6"/>', 20, 'stroke-width="1.8"'),
     minus: `<svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="var(--red)"/><path d="M7.5 12h9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>`,
@@ -137,13 +129,13 @@
     root.innerHTML = `
       <header class="q-head">
         <button type="button" class="q-close" data-modal-close aria-label="Schließen">${ICONS.xmark}</button>
-        <button type="button" class="q-more" data-more aria-label="Mehr">${I.more}</button>
         <h3 class="q-title">${esc(p.name)}</h3>
         <p class="q-meta"><span>${p.voted} von ${window.D.ELIGIBLE} abgestimmt</span><span class="q-sep">·</span><span>${esc(when(p))}</span></p>
       </header>
       <div class="q-body"><div class="scroll-fade sheet-scroll pr-scroll">
         ${p.kind === 'words' ? '<div class="grp cloud-box"><div class="cloud"></div></div><h4 class="sub-head">Alle Wörter</h4><div data-words></div>' : barsHTML(p)}
         <p class="f-note">${KINDS[p.kind].label}${multi}. Die Ergebnisse sieht nur die Redaktion.</p>
+        <div data-acts></div>
       </div></div>`;
     return root;
   }
@@ -166,7 +158,7 @@
       root.querySelectorAll('.bar-fill').forEach((b) => b.classList.add('grown'));
       paintWords();
     });
-    root.querySelector('[data-more]').addEventListener('click', (e) => UI.popMenu(e.currentTarget, pollMenu(p, () => { onChange(); UI.closeAllModals(); openResults(p, onChange); }, onChange)));
+    actionRows(root.querySelector('[data-acts]'), pollActions(p, () => { onChange(); UI.closeAllModals(); openResults(p, onChange); }, onChange));
   }
 
   function wordMenu(p, el, repaint) {
@@ -196,23 +188,31 @@
     });
   }
 
-  // What can be done to a poll that has been published.
-  function pollMenu(p, reopen, onChange) {
-    const items = [];
-    if (p.end != null) items.push({ label: 'Enddatum ändern', icon: I.calendar, fn: () => openEndDate(p, reopen) });
-    if (isOpen(p)) items.push({ label: 'Jetzt beenden', icon: I.stop, fn: () => endNow(p, reopen) });
-    items.push({ label: 'Verbergen', icon: I.hide, fn: () => hidePoll(p, onChange) });
-    if (p.kind === 'words') items.push({ label: 'Wörter als CSV', icon: I.download, fn: () => exportWords(p) });
-    if (ME_ADMIN) {
-      items.push('-');
-      items.push({ label: 'Verwaltet von', icon: I.people, detail: managersLabel(p), fn: () => pickManagers(p, reopen) });
-      items.push({ label: 'Abstimmungsverlauf', icon: I.history, fn: () => openAudit(p) });
-      items.push('-');
-      items.push({ label: 'Löschen', icon: I.trash, destructive: true, fn: () => deletePoll(p, onChange) });
-    }
-    return items;
+  /* Actions at the bottom of a page, as grouped rows (like iOS): groups of { label, fn, detail?, nav?, destructive? }.
+     Plain actions are blue, a row that opens a page shows its value and a chevron, deleting is red on its own. */
+  function actionRows(host, groups) {
+    const list = groups.filter((g) => g.length);
+    host.innerHTML = list.map((g, gi) => `<div class="grp acts">${g.map((a, i) => `
+      <button type="button" class="row f-row act${a.destructive ? ' danger' : ''}${a.nav ? ' nav' : ''}" data-a="${gi}-${i}">
+        <span class="f-k">${esc(a.label)}</span>${a.detail != null ? `<span class="f-v">${esc(a.detail)}</span>` : ''}${a.nav ? I.chevR : ''}
+      </button>`).join('')}</div>`).join('');
+    list.forEach((g, gi) => g.forEach((a, i) => host.querySelector(`[data-a="${gi}-${i}"]`).addEventListener('click', a.fn)));
   }
-  const managersLabel = (p) => (p.managers && p.managers.length ? String(p.managers.length) : 'Admins');
+  // What can be done to a poll that has been published.
+  function pollActions(p, reopen, onChange) {
+    const run = [];
+    if (p.end != null) run.push({ label: 'Enddatum ändern', detail: `${fmtDate(dateOf(p.end))}, ${p.time || '18:00'}`, nav: true, fn: () => openEndDate(p, reopen) });
+    if (isOpen(p)) run.push({ label: 'Jetzt beenden', fn: () => endNow(p, reopen) });
+    run.push({ label: 'Verbergen', fn: () => hidePoll(p, onChange) });
+    if (p.kind === 'words') run.push({ label: 'Wörter als CSV laden', fn: () => exportWords(p) });
+    const admin = ME_ADMIN ? [
+      { label: 'Verwaltet von', detail: managersLabel(p), nav: true, fn: () => pickManagers(p, reopen) },
+      { label: 'Abstimmungsverlauf', nav: true, fn: () => openAudit(p) },
+    ] : [];
+    const del = ME_ADMIN ? [{ label: 'Umfrage löschen', destructive: true, fn: () => deletePoll(p, onChange) }] : [];
+    return [run, admin, del];
+  }
+  const managersLabel = (p) => (p.managers && p.managers.length ? (p.managers.length === 1 ? window.D.byId[p.managers[0]].name : `${p.managers.length} Personen`) : 'Nur Admins');
 
   async function endNow(p, reopen) {
     const ok = await UI.confirm({ title: 'Umfrage jetzt beenden?', text: 'Danach kann niemand mehr abstimmen. Die Ergebnisse bleiben.', ok: 'Beenden' });
@@ -377,7 +377,8 @@
       name: p.name, desc: p.desc || '', kind: p.kind, options: [...(p.options || [])], allPeople: p.allPeople !== false,
       people: new Set(p.people || []), selfVote: !!p.selfVote, max: p.max || 1, bounded: p.end != null,
       date: isoDate(dateOf(p.end != null ? Math.max(p.end, 1) : 14)), time: p.time || '18:00', reminders: !!p.reminders, repeatable: !!p.repeatable,
-    } : { name: '', desc: '', kind: 'proposal', options: ['', ''], allPeople: true, people: new Set(), selfVote: false, max: 1, bounded: true, date: isoDate(dateOf(14)), time: '18:00', reminders: false, repeatable: false };
+      managers: new Set(p.managers || []),
+    } : { name: '', desc: '', kind: 'proposal', options: ['', ''], allPeople: true, people: new Set(), selfVote: false, max: 1, bounded: true, date: isoDate(dateOf(14)), time: '18:00', reminders: false, repeatable: false, managers: new Set() };
     const root = sheet({
       title: isNew ? 'Neue Umfrage' : 'Entwurf',
       meta: isNew ? 'Schüler sehen sie erst nach dem Veröffentlichen.' : `bearbeitet ${esc(p.edited || 'gerade eben')}`,
@@ -388,18 +389,13 @@
       body: '<div class="scroll-fade sheet-scroll pe"></div>',
       onOk: () => publish(),
     });
-    if (!isNew && ME_ADMIN) {
-      root.querySelector('.q-close').insertAdjacentHTML('afterend', `<button type="button" class="q-more" data-more aria-label="Mehr">${I.more}</button>`);
-      root.querySelector('[data-more]').addEventListener('click', (e) => UI.popMenu(e.currentTarget, [
-        { label: 'Entwurf löschen', icon: I.trash, destructive: true, fn: async () => {
-          if (!(await UI.confirm({ title: 'Entwurf löschen?', text: `„${p.name}“ wird endgültig gelöscht.`, ok: 'Löschen', destructive: true }))) return;
-          window.D.POLLS.splice(window.D.POLLS.indexOf(p), 1);
-          UI.closeAllModals();
-          onChange();
-          UI.toast('Entwurf gelöscht');
-        } },
-      ]));
-    }
+    const deleteDraft = async () => {
+      if (!(await UI.confirm({ title: 'Entwurf löschen?', text: `„${p.name}“ wird endgültig gelöscht.`, ok: 'Löschen', destructive: true }))) return;
+      window.D.POLLS.splice(window.D.POLLS.indexOf(p), 1);
+      UI.closeAllModals();
+      onChange();
+      UI.toast('Entwurf gelöscht');
+    };
     const host = root.querySelector('.pe');
     const fade = window.P.scrollFade(host);
     const people = window.D.PEOPLE;
@@ -447,8 +443,21 @@
         </div>
         <p class="f-note">${f.bounded ? 'Wer noch nicht abgestimmt hat, bekommt vor dem Ende eine E-Mail, höchstens eine am Tag.' : 'Ohne Enddatum läuft die Umfrage, bis ihr sie beendet. Erinnerungen gibt es dann nicht.'}</p>
         <div class="grp">${sw('Mehrmals abstimmen', 'repeatable', f.repeatable, !isNew)}</div>
-        <p class="f-note">${f.repeatable ? 'Jede Abgabe zählt einzeln, man kann beliebig oft abstimmen.' : 'Jede Person hat eine Stimme und kann sie ändern, solange die Umfrage läuft.'} Lässt sich nach dem Anlegen nicht mehr ändern.</p>`;
+        <p class="f-note">${f.repeatable ? 'Jede Abgabe zählt einzeln, man kann beliebig oft abstimmen.' : 'Jede Person hat eine Stimme und kann sie ändern, solange die Umfrage läuft.'} Lässt sich nach dem Anlegen nicht mehr ändern.</p>
+        ${ME_ADMIN ? `<button type="button" class="row f-row act nav" data-managers><span class="f-k">Verwaltet von</span><span class="f-v">${esc(managersLabel({ managers: [...f.managers] }))}</span>${I.chevR}</button>` : ''}
+        ${!isNew && ME_ADMIN ? '<div data-del></div>' : ''}`;
       wire();
+      const mg = host.querySelector('[data-managers]');
+      if (mg) {
+        mg.outerHTML = `<div class="grp acts">${mg.outerHTML}</div>`;
+        host.querySelector('[data-managers]').addEventListener('click', () => peoplePicker({
+          title: 'Verwaltet von', meta: 'Admins können jede Umfrage bearbeiten. Hier kommen weitere aus der Redaktion dazu.',
+          people: window.D.TEAM.filter((x) => x.role === 'manager'), selected: f.managers, cta: 'Fertig',
+          onDone: (set) => { f.managers = set; paint(); },
+        }));
+      }
+      const del = host.querySelector('[data-del]');
+      if (del) actionRows(del, [[{ label: 'Entwurf löschen', destructive: true, fn: deleteDraft }]]);
       window.P.wirePills(host);
       if (focused != null) {
         const el = host.querySelector(`[data-opt="${focused}"], [data-fname="${focused}"]`);
@@ -513,7 +522,7 @@
         name: f.name.trim(), desc: f.desc.trim(), kind: f.kind, max: f.max, end: f.bounded ? daysUntil(f.date) : null, time: f.time,
         reminders: f.bounded && f.reminders, repeatable: f.repeatable, status, edited: 'gerade eben',
         options: f.kind === 'proposal' ? f.options.map((x) => x.trim()).filter(Boolean) : [],
-        allPeople: f.allPeople, people: [...f.people], selfVote: f.selfVote,
+        allPeople: f.allPeople, people: [...f.people], selfVote: f.selfVote, managers: [...f.managers],
       };
       if (p) Object.assign(p, fields);
       else { p = Object.assign({ id: `n${Date.now()}`, voted: 0, results: [] }, fields); window.D.POLLS.push(p); }
@@ -582,5 +591,5 @@
     });
   }
 
-  window.Polls = { KINDS, I, pollRow, draftRow, published, drafts, open, openEditor, peoplePicker, sheet, shake, esc, when, TODAY, isoDate, dateOf, fmtDate, daysUntil };
+  window.Polls = { actionRows, KINDS, I, pollRow, draftRow, published, drafts, open, openEditor, peoplePicker, sheet, shake, esc, when, TODAY, isoDate, dateOf, fmtDate, daysUntil };
 })();
