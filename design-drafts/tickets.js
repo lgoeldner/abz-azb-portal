@@ -472,13 +472,14 @@
         // comments then go through a small sheet. Otherwise the bottom is the comment field.
         const mine = !!(turn(t) && onAct);
         page.setSubHTML(`<span class="hero-line">${metaParts(t)}</span><span class="hero-btns">${mine ? '<button type="button" class="small-btn hero-btn" data-comment>Kommentar</button>' : ''}${editable ? '<button type="button" class="small-btn hero-btn" data-edit>Bearbeiten</button>' : ''}</span>`);
-        host.innerHTML = `<div class="pstack fill">
-          <div class="grp tl-box tk-tl"><div class="scroll-fade tl-scroll">${timelineHTML(t, { comments: true })}</div></div>
-          ${mine ? footHTML(t) : `<div class="tk-compose">
+        // The ticket card, made big: timeline and its footer on one white card (as in the deck).
+        host.innerHTML = `<div class="pstack fill"><div class="card page-card"><div class="card-content q tk tk-page">
+          <div class="q-body"><div class="grp tl-box tk-tl"><div class="scroll-fade tl-scroll">${timelineHTML(t, { comments: true })}</div></div></div>
+          ${mine ? footHTML(t) : `<footer class="q-foot tk-compose">
             <input class="tk-input" type="text" placeholder="Kommentar" aria-label="Kommentar schreiben" />
             <button type="button" class="tk-send" aria-label="Senden" disabled>${I.up}</button>
-          </div>`}
-        </div>`;
+          </footer>`}
+        </div></div></div>`;
         if (mine) {
           wireBar(host, id);
           // Acting here does what the card's buttons do: the page closes and the card leaves the deck.

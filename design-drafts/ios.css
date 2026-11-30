@@ -1529,3 +1529,14 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .ring-card .grp, .stack-card .grp, .edit-card > .card-content:not(.sheet) .grp { background: transparent; border-radius: 0; }
 .ring-card .tl-box, .stack-card .tl-box { --box: var(--surface); }
 .ring-card .tl-file, .stack-card .tl-file { background: var(--fill-soft); }
+/* The ticket page is its card made big */
+.page-card { flex: 1 1 auto; min-height: 0; height: auto; }
+.page-card .grp { background: transparent; border-radius: 0; }
+.page-card .tl-box { --box: var(--surface); }
+.page-card .tl-file { background: var(--fill-soft); }
+.pstack .page-card .tk-input { background: var(--fill-soft); }
+/* On a card the timeline scrolls under the header and the footer and fades out there (no box clips it) */
+.ring-card .tl-box, .stack-card .tl-box, .page-card .tl-box { overflow: visible; }
+.ring-card .q-head, .page-card .q-head, .ring-card .q-foot, .page-card .q-foot { position: relative; z-index: 2; }
+.ring-card .tl-scroll, .page-card .tl-scroll { margin: -12px 0; padding: 12px 0; }
+@media (min-width: 744px) { .ring-card .tl-scroll, .page-card .tl-scroll { margin: -16px 0; padding: 16px 0; } }

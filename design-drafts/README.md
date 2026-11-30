@@ -55,9 +55,10 @@ Open `index.html` directly in a browser.
 - **Surfaces.** Everything that floats is white: deck cards, sheets, alerts, the bar's list, menus,
   the sign-in card. Groups on a white sheet are light grey; on the grey page they are white. Cards have
   no box inside: options and the timeline sit on the card with hairlines, a text tile on it is light grey.
-- **The ticket page** shows the card's own line under the title, the timeline filling the screen, and
-  at the bottom what the card's footer offers: ✕ Ändern / ✓ Passt, the hand-in bar, or (when it is
-  not your turn) the comment field.
+- **The ticket page** is its card made big: the card's line under the title, then one white card with
+  the timeline (filling the screen, scrolling inside) and the card's footer: ✕ Ändern / ✓ Passt, the
+  hand-in bar, or (when it is not your turn) the comment field. On cards the timeline scrolls under the
+  header and the footer and fades out there.
 - **Radii.** A card is `--card-r`; groups, lists, tiles and photos inside it (and lists on a page) are
   `--inner-r` (= card radius − padding); anything inset in a group by m is `--inner-r − m`; buttons,
   fields, pills and segmented controls are capsules.
