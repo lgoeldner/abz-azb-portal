@@ -153,7 +153,7 @@
       c.t = 0;
       // A theme may hold the card in place for a beat (e.g. to let a stamp land).
       const hold = (window.Theme && Theme.onDrop && Theme.onDrop(c.el, c.id)) || 0;
-      c.dur = 0.52;
+      c.dur = 0.38;
       c.caught = false;
       c.t = -hold / c.dur;
       c.from = { x: c.x, y: c.y, scale: c.scale, rot: c.rot || 0, opacity: c.opacity };
@@ -183,19 +183,27 @@
   function mount(o) {
     opts = o;
     const top = document.createElement('div');
-    top.className = 'top-chrome';
+    // Home: the logo at the left edge of the screen; for the team the mode toggle at the right edge and,
+    // in the middle, the heading of the section you have scrolled past. Where those would run into the
+    // content column (phones, small tablets), the team gets a tab bar instead and students keep the logo.
+    top.className = `top-chrome${o.brand ? ' home' : ''}${o.modes ? ' team' : ''}`;
     top.id = 'topChrome';
     top.innerHTML = `
       <div class="edge-top"><div class="pblur"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
-      <div class="top-row${o.modes ? ' has-modes' : ''}">
+      <div class="top-row">
         ${o.backHref ? `<a class="back-btn glass" href="${o.backHref}" aria-label="Zurück">${ICONS.back}</a>` : ''}
         ${o.brand
-          ? `<span class="brand">${ICONS.mark}<span class="brand-word">AbiZeit<span>Betrug</span></span></span>`
+          ? `<span class="brand">${ICONS.mark}<span class="brand-word">AbiZeit<span>Betrug</span></span></span>
+             <span class="inline-title sec-title" id="secTitle" aria-hidden="true"></span>`
           : `<span class="inline-title">${o.title}</span>`}
         ${o.modes ? `<label class="mode-sw" id="modeSw">
           <span class="mode-name" id="modeName" aria-hidden="true"></span>
           <button type="button" class="sw" role="switch" id="modeSwitch" aria-label="${o.modes[1].label}" aria-checked="${o.mode === o.modes[1].id}"></button>
-        </label>` : ''}
+        </label>
+        <div class="mode-seg glass" role="tablist" aria-label="Bereich" id="modeSeg">
+          <span class="mode-thumb"></span>
+          ${o.modes.map((m) => `<button type="button" role="tab" data-mode="${m.id}">${m.label}</button>`).join('')}
+        </div>` : ''}
       </div>`;
     document.body.prepend(top);
     const tint = document.createElement('div');
@@ -303,22 +311,24 @@
     }
 
     if (o.modes) {
-      // Off = the first mode (Schüler), on = the second (Redaktion). The current one is written next to it.
+      // Two controls for one choice: the toggle (wide; off = Schüler, on = Redaktion, the current mode
+      // written next to it) and the tab bar (narrow). Both always show the same mode.
       const sw = $('modeSwitch');
       const name = $('modeName');
+      const seg = $('modeSeg');
       let current = o.mode;
       const mark = (id, animate) => {
         current = id;
         sw.setAttribute('aria-checked', String(id === o.modes[1].id));
         name.textContent = o.modes.find((m) => m.id === id).label;
-        if (animate) name.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+        seg.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === id)));
+        seg.classList.toggle('second', id === o.modes[1].id);
+        if (animate) name.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
       };
+      const go = (id) => { if (id === current) return; mark(id, true); o.onMode(id); };
       mark(o.mode, false);
-      sw.addEventListener('click', () => {
-        const next = current === o.modes[1].id ? o.modes[0].id : o.modes[1].id;
-        mark(next, true);
-        o.onMode(next);
-      });
+      sw.addEventListener('click', () => go(current === o.modes[1].id ? o.modes[0].id : o.modes[1].id));
+      seg.addEventListener('click', (e) => { const b = e.target.closest('[data-mode]'); if (b) go(b.dataset.mode); });
     }
     if (window.Theme && Theme.mount) Theme.mount();
     wireTop();
@@ -349,14 +359,35 @@
   }
   const edgeTint = () => easedTint({ opaqueUntil: 0.12 });
 
+  // The heading of the section you are in: the last visible section heading that has scrolled under the bar.
+  function passedHeading() {
+    let last = null;
+    document.querySelectorAll('main .section-title').forEach((h) => {
+      if (h.offsetParent && h.getBoundingClientRect().bottom < 62) last = h;
+    });
+    return last ? last.textContent : '';
+  }
   function wireTop() {
     const top = $('topChrome');
     const title = document.querySelector('.large-title');
     const edge = top.querySelector('.edge-top');
+    const sec = $('secTitle');
+    let shown = '';
     const onScroll = () => {
       const y = Math.max(0, window.scrollY);
       top.classList.toggle('scrolled', y > 2);
       top.classList.toggle('collapsed', !!title && title.getBoundingClientRect().bottom < 62);
+      if (sec) {
+        const h = passedHeading();
+        if (h !== shown) {
+          shown = h;
+          if (h) {
+            sec.textContent = h;
+            sec.animate([{ opacity: 0, transform: 'translate(-50%, -30%)' }, { opacity: 1, transform: 'translate(-50%, -50%)' }], { duration: 200, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+          }
+          sec.classList.toggle('on', !!h);
+        }
+      }
       // The edge always starts at the top of the screen. At rest it only covers the bar itself (58px); as
       // content scrolls under the bar it grows to its full 108px. Pages with a large title (subpages) have
       // nothing under the bar for a while on wide screens, so there it grows over ~90px; otherwise the
@@ -433,7 +464,7 @@
       t.setAttribute('role', 'status');
       document.querySelector('.float-layer').append(t);
     }
-    t.innerHTML = `<span class="toast-text"></span>${action ? '<button class="toast-btn" type="button"></button>' : ''}`;
+    t.innerHTML = `<span class="toast-text"></span>${action ? '<button class="toast-btn hit" type="button"></button>' : ''}`;
     t.querySelector('.toast-text').textContent = text;
     const hide = () => { clearTimeout(toastTimer); t.classList.remove('shown'); };
     if (action) {
@@ -491,7 +522,7 @@
       if (!root.classList.contains('shown')) {
         panelRoots().forEach((r) => r.classList.remove('open'));
       }
-    }, 420);
+    }, 320);
   }
 
   function wirePanel() {
@@ -600,7 +631,7 @@
     const id = editing && editing.id;
     editing = null;
     er.classList.remove('shown');
-    setTimeout(() => { if (!editing) { er.classList.remove('open'); $('editHost').innerHTML = ''; } }, 260);
+    setTimeout(() => { if (!editing) { er.classList.remove('open'); $('editHost').innerHTML = ''; } }, 300);
     return id;
   }
 
@@ -622,32 +653,131 @@
     if (row) { row.classList.remove('saved'); void row.offsetWidth; row.classList.add('saved'); }
   }
 
-  // Any card-shaped content as a modal (poll results, draft preview). Same overlay as "Ändern".
+  /* Any card-shaped content as a modal (poll results, editors, sheets). Same overlay as "Ändern".
+     Modals stack: one opened from another (a ticket's text from its detail, "Enddatum ändern" from the
+     results) covers it, and closing it shows the one below again. */
   let modalOpen = false;
-  function showModal(content) {
+  const modals = [];
+  const SHEET_IN = [{ opacity: 0, transform: 'translateY(12px) scale(0.96)' }, { opacity: 1, transform: 'none' }];
+  const EASE_IOS = 'cubic-bezier(0.32, 0.72, 0, 1)';
+  function showModal(content, { over = false } = {}) {
     const host = $('editHost');
     closeMenu();
+    closePop();
     const tst = $('toast');
     if (tst) { clearTimeout(toastTimer); tst.classList.remove('shown'); }
-    host.innerHTML = '';
     const card = document.createElement('div');
     card.className = 'card edit-card';
     card.appendChild(content);
-    host.appendChild(card);
-    modalOpen = true;
     content.querySelectorAll('[data-modal-close]').forEach((b) => b.addEventListener('click', closeModal));
     const er = $('editRoot');
+    if (modals.length && modalOpen) {
+      modals[modals.length - 1].classList.add(over ? 'dimmed' : 'under');
+      if (over) card.classList.add('over');
+      host.appendChild(card);
+      modals.push(card);
+      card.animate(SHEET_IN, { duration: 300, easing: EASE_IOS });
+      return;
+    }
+    host.innerHTML = '';
+    host.appendChild(card);
+    modals.length = 0;
+    modals.push(card);
+    modalOpen = true;
     er.classList.add('open');
     void er.offsetWidth;
     er.classList.add('shown');
   }
   function closeModal() {
     if (!modalOpen) return;
+    if (modals.length > 1) {
+      const gone = modals.pop();
+      gone.remove();
+      const below = modals[modals.length - 1];
+      if (gone.classList.contains('over')) { below.classList.remove('dimmed'); return; }
+      below.classList.remove('under');
+      below.animate([{ opacity: 0.4, transform: 'scale(0.98)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: EASE_IOS });
+      return;
+    }
+    modals.length = 0;
     modalOpen = false;
     const er = $('editRoot');
     er.classList.remove('shown');
-    setTimeout(() => { if (!editing && !modalOpen) { er.classList.remove('open'); $('editHost').innerHTML = ''; } }, 260);
+    setTimeout(() => { if (!editing && !modalOpen) { er.classList.remove('open'); $('editHost').innerHTML = ''; } }, 300);
   }
+  function closeAllModals() {
+    while (modals.length > 1) modals.pop().remove();
+    closeModal();
+  }
+
+  /* A question before something that cannot be undone. Resolves true for the second button. */
+  function confirmDialog({ title, text = '', ok, cancel = 'Abbrechen', destructive = false }) {
+    return new Promise((resolve) => {
+      const root = document.createElement('div');
+      root.className = 'card-content q alert';
+      root.innerHTML = `
+        <div class="alert-text"><h3 class="alert-title"></h3>${text ? '<p class="alert-sub"></p>' : ''}</div>
+        <footer class="q-foot pair">
+          <button type="button" class="card-cta secondary" data-no></button>
+          <button type="button" class="card-cta${destructive ? ' destructive' : ''}" data-yes></button>
+        </footer>`;
+      root.querySelector('.alert-title').textContent = title;
+      if (text) root.querySelector('.alert-sub').textContent = text;
+      root.querySelector('[data-no]').textContent = cancel;
+      root.querySelector('[data-yes]').textContent = ok;
+      let done = false;
+      const finish = (v) => { if (done) return; done = true; closeModal(); resolve(v); };
+      root.querySelector('[data-no]').addEventListener('click', () => finish(false));
+      root.querySelector('[data-yes]').addEventListener('click', () => finish(true));
+      showModal(root, { over: true });
+      root.parentElement.classList.add('alert-card');
+    });
+  }
+
+  /* A popover menu under (or above) the button it belongs to. items: { label, icon?, detail?, destructive?, fn } or '-' */
+  let pop = null;
+  function closePop() {
+    if (!pop) return;
+    const m = pop;
+    pop = null;
+    m.classList.remove('open');
+    setTimeout(() => m.remove(), 200);
+  }
+  function popMenu(anchor, items) {
+    if (pop && pop.anchor === anchor) { closePop(); return; }
+    closePop();
+    const m = document.createElement('div');
+    m.className = 'menu pop-menu' + (items.some((it) => it !== '-' && it.icon) ? '' : ' plain');
+    m.setAttribute('role', 'menu');
+    m.innerHTML = items.map((it, i) => (it === '-' ? '<div class="menu-sep"></div>' : `
+      <button class="menu-item${it.destructive ? ' destructive' : ''}${it.checked ? ' checked' : ''}" type="button" role="menuitem" data-i="${i}">
+        ${it.icon ? `<span class="mi-icon">${it.icon}</span>` : ''}<span class="mi-label"></span>${it.detail ? '<span class="mi-detail"></span>' : ''}${it.checked ? `<span class="mi-check">${ICONS.checkSmall}</span>` : ''}
+      </button>`)).join('');
+    items.forEach((it, i) => {
+      if (it === '-') return;
+      const b = m.querySelector(`[data-i="${i}"]`);
+      b.querySelector('.mi-label').textContent = it.label;
+      if (it.detail) b.querySelector('.mi-detail').textContent = it.detail;
+      b.addEventListener('click', (e) => { e.stopPropagation(); closePop(); it.fn && it.fn(); });
+    });
+    document.body.append(m);
+    const r = anchor.getBoundingClientRect();
+    const w = Math.min(260, window.innerWidth - 32);
+    const left = clamp(r.right - w, 16, window.innerWidth - 16 - w);
+    const h = m.offsetHeight;
+    const below = r.bottom + 8 + h < window.innerHeight - 16;
+    m.style.width = w + 'px';
+    m.style.left = left + 'px';
+    m.style.top = (below ? r.bottom + 8 : r.top - 8 - h) + 'px';
+    m.style.transformOrigin = `${(r.left + r.width / 2 - left).toFixed(0)}px ${below ? '-8px' : `${h + 8}px`}`;
+    m.anchor = anchor;
+    pop = m;
+    requestAnimationFrame(() => m.classList.add('open'));
+  }
+  document.addEventListener('pointerdown', (e) => { if (pop && !e.target.closest('.pop-menu') && !(pop.anchor && pop.anchor.contains(e.target))) closePop(); }, true);
+  document.addEventListener('keydown', (e) => { if (pop && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closePop(); } }, true);
+  window.addEventListener('resize', closePop);
+  window.addEventListener('scroll', closePop, { passive: true });
 
   function wireEditor() {
     $('editScrim').addEventListener('click', () => { if (modalOpen) closeModal(); else cancelEditor(); });
@@ -700,10 +830,35 @@
     toast,
     showModal,
     closeModal,
-    overlayOpen: () => modalOpen || isEditorOpen() || isPanelOpen() || $('accountMenu').classList.contains('open'),
+    closeAllModals,
+    confirm: confirmDialog,
+    popMenu,
+    closePop,
+    refreshTop: () => window.dispatchEvent(new Event('scroll')),
+    overlayOpen: () => modalOpen || !!pop || isEditorOpen() || isPanelOpen() || $('accountMenu').classList.contains('open'),
   };
 
   const gesture = { moved: false };
+
+  /* Date and time as iOS-style pills: German text on a grey capsule, the native picker on tap.
+     pill('date', '2026-12-14', 'data-x') → HTML; wirePills(root) keeps the text in step with the value. */
+  const pillText = (type, v) => {
+    if (!v) return type === 'date' ? 'Datum' : 'Uhrzeit';
+    if (type === 'time') return v;
+    return new Date(`${v}T00:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' });
+  };
+  const pill = (type, value, attrs = '') =>
+    `<span class="f-pill"><span class="f-pill-t">${pillText(type, value)}</span><input class="f-pill-in" type="${type}" value="${value}" ${attrs} /></span>`;
+  function wirePills(root) {
+    root.querySelectorAll('.f-pill-in').forEach((inp) => {
+      if (inp.dataset.wired) return;
+      inp.dataset.wired = '1';
+      const t = inp.previousElementSibling;
+      inp.addEventListener('input', () => { t.textContent = pillText(inp.type, inp.value); });
+      inp.addEventListener('change', () => { t.textContent = pillText(inp.type, inp.value); });
+      inp.addEventListener('click', () => { try { inp.showPicker(); } catch (e) { /* older browsers open it themselves */ } });
+    });
+  }
 
   // Fade a scroll container's edges only where there is more content beyond them.
   function scrollFade(el, { top = true, bottom = true, max = 28 } = {}) {
@@ -739,5 +894,5 @@
       },
     };
   }
-  window.P = { gesture, makeVelocity, scrollFade, $, clamp, lerp, smoothstep, rubberBand, springStep, easeInOutCubic, isWide, CommitPill, Drop, UI, ICONS };
+  window.P = { pill, wirePills, gesture, makeVelocity, scrollFade, $, clamp, lerp, smoothstep, rubberBand, springStep, easeInOutCubic, isWide, CommitPill, Drop, UI, ICONS };
 })();

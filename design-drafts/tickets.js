@@ -56,6 +56,7 @@
        approved  { who, when }              ✓ passt
        changes   { who, when, text }        ✕ what should change
        finished  { who, when, note, doc }   done without review
+       reopened  { who, when }              a "Passt" taken back: checking again
        comment   { who, when, text }        only in the detail */
   const para = (...ps) => ps.map((p) => (p.startsWith('<') ? p : `<p>${p}</p>`)).join('');
   const T = {
@@ -178,7 +179,7 @@
   function stage(t) {
     const l = lastStep(t);
     if (l.type === 'approved' || l.type === 'finished') return 'done';
-    if (l.type === 'submitted') return 'check';
+    if (l.type === 'submitted' || l.type === 'reopened') return 'check';
     return 'work';
   }
   // What you have to do now, if anything.
@@ -231,7 +232,7 @@
     return `Aufgabe von ${first(e.who)}`;
   }
   // A text someone wrote: its own white tile. In your draft it can be removed (✕), in the history it opens (›).
-  const docTile = (doc, key, removable) => `<div class="tl-file no-drag" role="button" tabindex="0" data-doc="${key}" aria-label="${esc(doc.title)} öffnen">${I.doc}<span class="tl-file-m"><span class="tl-file-t">${esc(doc.title)}</span><span class="tl-file-n">Text · ${wordsLabel(words(doc.body))}</span></span>${removable ? `<button type="button" class="tl-file-x" data-doc-x aria-label="Text entfernen">${I.xs}</button>` : `<span class="tl-file-chev">${I.chevR}</span>`}</div>`;
+  const docTile = (doc, key, removable) => `<div class="tl-file no-drag" role="button" tabindex="0" data-doc="${key}" aria-label="${esc(doc.title)} öffnen">${I.doc}<span class="tl-file-m"><span class="tl-file-t">${esc(doc.title)}</span><span class="tl-file-n">Text · ${wordsLabel(words(doc.body))}</span></span>${removable ? `<button type="button" class="tl-file-x hit" data-doc-x aria-label="Text entfernen">${I.xs}</button>` : `<span class="tl-file-chev">${I.chevR}</span>`}</div>`;
   const handedIn = (t, e, clamp) => (e.doc ? docTile(e.doc, `ev:${t.events.indexOf(e)}`) : '')
     + (e.note ? `<p class="tl-text tl-said${clamp ? ' clamp' : ''}">${esc(e.note)}</p>` : '');
   function stepHTML(t, e, clamp) {
@@ -249,6 +250,9 @@
       return `<div class="tl-step tl-yes"><span class="tl-mark"><span class="tl-badge">${I.markYes}</span></span><div class="tl-body"><div class="tl-head"><span class="tl-title">${e.type === 'approved' ? 'Passt' : 'Erledigt'}</span>${when(`${first(e.who)} · ${e.when}`)}</div>${handedIn(t, e, clamp)}</div></div>`;
     } else if (e.type === 'changes') {
       return `<div class="tl-step tl-no"><span class="tl-mark"><span class="tl-badge">${I.markNo}</span></span><div class="tl-body"><div class="tl-head"><span class="tl-title">Änderungen</span>${when(`${first(e.who)} · ${e.when}`)}</div><p class="tl-text${clamp ? ' clamp' : ''}">${esc(e.text)}</p></div></div>`;
+    } else if (e.type === 'reopened') {
+      title = 'Wieder geöffnet';
+      return `<div class="tl-step"><span class="tl-mark">${mark}</span><div class="tl-body"><div class="tl-head"><span class="tl-title">${title}</span>${when(`${first(e.who)} · ${e.when}`)}</div></div></div>`;
     } else if (e.type === 'comment') {
       return `<div class="tl-step tl-comment"><span class="tl-mark"><span class="tl-dot small"></span></span><div class="tl-body"><div class="tl-head"><span class="tl-title">${esc(first(e.who))}</span>${when(e.when)}</div><p class="tl-text">${esc(e.text)}</p></div></div>`;
     }
@@ -280,8 +284,8 @@
     const mine = turn(t);
     if (mine === 'review') {
       return `<footer class="q-foot tl-foot pair">
-        <button type="button" class="card-cta secondary" data-act="no" aria-label="Ändern lassen">${I.no}</button>
-        <button type="button" class="card-cta" data-act="yes" aria-label="Passt">${I.yes}</button></footer>`;
+        <button type="button" class="card-cta secondary" data-act="no">${I.no}<span>Ändern</span></button>
+        <button type="button" class="card-cta" data-act="yes">${I.yes}<span>Passt</span></button></footer>`;
     }
     if (mine === 'do') {
       return `<footer class="q-foot tl-foot tk-bar">
@@ -426,11 +430,17 @@
     t.events.push({ type: 'changes', who: 'me', when: 'gerade eben', text });
     return `${names(others(t))} ${plural(others(t), 'ändert', 'ändern')} es jetzt`;
   }
-  // Take back what you handed in, as long as nobody has checked it.
-  const canTakeBack = (id) => stage(T[id]) === 'check' && lastStep(T[id]).who === 'me' && T[id].from !== 'me';
+  // Zurückholen: what you handed in, as long as nobody has checked it; and a "Passt" you gave, at any time
+  // (it reopens the check, so approving is never final).
+  const canTakeBack = (id) => {
+    const t = T[id];
+    const l = lastStep(t);
+    return (l.type === 'submitted' && l.who === 'me' && t.from !== 'me') || (l.type === 'approved' && l.who === 'me');
+  };
   function takeBack(id) {
     const t = T[id];
     const e = lastStep(t);
+    if (e.type === 'approved') { t.events.push({ type: 'reopened', who: 'me', when: 'gerade eben' }); return; }
     t.events.splice(t.events.lastIndexOf(e), 1);
     DR[id] = { note: e.note || '', doc: e.doc || null };
   }
@@ -443,7 +453,7 @@
     const doneText = (t) => { const l = lastStep(t); return `${l.type === 'approved' ? 'Passt' : 'Erledigt'} · ${first(l.who)}, ${l.when}`; };
     return [
       { label: 'Bei anderen', rows: waiting.map((id) => row(id, 'clock', waitingText(T[id]), canTakeBack(id) && back && { label: 'Zurückholen', fn: back })) },
-      { label: 'Fertig', rows: finished.map((id) => row(id, 'check', doneText(T[id]))) },
+      { label: 'Fertig', rows: finished.map((id) => row(id, 'check', doneText(T[id]), canTakeBack(id) && back && { label: 'Zurückholen', fn: back })) },
     ];
   }
 
@@ -453,7 +463,7 @@
     const root = document.createElement('div');
     root.className = 'card-content q tk tk-detail';
     const me = (ks) => names(ks).replace(/^Du\b/, 'Ich');
-    const fact = (key, val) => `<div class="row tk-fact"><span class="tk-fact-k">${key}</span><span class="tk-fact-v">${val}</span></div>`;
+    const fact = (key, val) => `<div class="row f-row"><span class="f-k">${key}</span><span class="f-v">${val}</span></div>`;
     const editable = t.from === 'me' && stage(t) !== 'done';
     root.innerHTML = `
       <header class="q-head">
@@ -462,12 +472,12 @@
         <p class="q-meta">${esc(t.area)}</p>
       </header>
       <div class="q-body">
-        <div class="scroll-fade tk-scroll">
+        <div class="scroll-fade sheet-scroll">
           <div class="grp tk-facts">
             ${fact('Von', esc(me([t.from])))}
             ${fact('Für', esc(me(t.to)))}
             ${fact('Prüft', t.review ? esc(me([t.from])) : 'Niemand')}
-            ${editable ? '<button type="button" class="row tk-edit" data-edit>Ticket bearbeiten</button>' : ''}
+            ${editable ? '<button type="button" class="row f-action" data-edit>Ticket bearbeiten</button>' : ''}
           </div>
           <div class="grp tl-box tk-tl"></div>
         </div>
@@ -478,7 +488,7 @@
       </footer>`;
     UI.showModal(root);
     root.parentElement.classList.add('tall');
-    const sc = root.querySelector('.tk-scroll');
+    const sc = root.querySelector('.sheet-scroll');
     const fade = window.P.scrollFade(sc);
     const paint = () => {
       root.querySelector('.tk-tl').innerHTML = timelineHTML(t, { comments: true });
@@ -506,7 +516,7 @@
   /* ─────────── Sheets ─────────── */
   function sheet({ title, meta, body, cta, ready, onOk, tall }) {
     const root = document.createElement('div');
-    root.className = 'card-content q tk tk-form';
+    root.className = 'card-content q tk sheet';
     root.innerHTML = `
       <header class="q-head">
         <button type="button" class="q-close" data-modal-close aria-label="Abbrechen">${ICONS.xmark}</button>
@@ -531,10 +541,10 @@
         <h3 class="q-title">${esc(doc.title)}</h3>
         <p class="q-meta">${esc(by)}<span class="q-sep">·</span>${wordsLabel(words(doc.body))}</p>
       </header>
-      <div class="q-body"><div class="scroll-fade tk-scroll"><div class="tk-doc">${doc.body}</div></div></div>`;
+      <div class="q-body"><div class="scroll-fade sheet-scroll"><div class="tk-doc">${doc.body}</div></div></div>`;
     UI.showModal(root);
     root.parentElement.classList.add('tall');
-    window.P.scrollFade(root.querySelector('.tk-scroll'));
+    window.P.scrollFade(root.querySelector('.sheet-scroll'));
   }
 
   // Your text for a ticket: title, a few formats (bold, italic, heading, list, quote), word count. Markdown underneath.
@@ -551,7 +561,7 @@
       tall: true,
       body: `
         <div class="grp tk-ed">
-          <div class="row tk-field"><input class="tk-in tk-in-title" type="text" placeholder="Titel" aria-label="Titel" value="${esc(had ? dr.doc.title : t.title)}" /></div>
+          <div class="row f-field"><input class="f-in f-in-title" type="text" placeholder="Titel" aria-label="Titel" value="${esc(had ? dr.doc.title : t.title)}" /></div>
           <div class="tk-ed-bar" role="toolbar" aria-label="Format">
             <button type="button" data-cmd="bold" aria-label="Fett"><b>B</b></button>
             <button type="button" data-cmd="italic" aria-label="Kursiv"><i>I</i></button>
@@ -564,7 +574,7 @@
         </div>`,
       onOk: (r) => {
         if (!words(ed.innerHTML)) { ed.focus(); return; }
-        dr.doc = { title: r.querySelector('.tk-in-title').value.trim() || t.title, body: ed.innerHTML.trim() };
+        dr.doc = { title: r.querySelector('.f-in-title').value.trim() || t.title, body: ed.innerHTML.trim() };
         UI.closeModal();
         if (onSave) onSave();
       },
@@ -611,8 +621,8 @@
       cta: `An ${esc(who)} zurück`,
       ready: false,
       body: `
-        <div class="grp"><div class="row tk-field"><textarea class="tk-in" rows="5" placeholder="Zum Beispiel: Bildunterschrift Rom fehlt noch." aria-label="Was soll ${esc(who)} ändern?"></textarea></div></div>
-        <p class="tk-note">${esc(who)} ${plural(others(t), 'sieht', 'sehen')} das als neuen Schritt auf der Karte und ${plural(others(t), 'gibt', 'geben')} danach wieder bei dir ab.</p>`,
+        <div class="grp"><div class="row f-field"><textarea class="f-in" rows="5" placeholder="Zum Beispiel: Bildunterschrift Rom fehlt noch." aria-label="Was soll ${esc(who)} ändern?"></textarea></div></div>
+        <p class="f-note">${esc(who)} ${plural(others(t), 'sieht', 'sehen')} das als neuen Schritt auf der Karte und ${plural(others(t), 'gibt', 'geben')} danach wieder bei dir ab.</p>`,
       onOk: (r) => {
         const text = r.querySelector('textarea').value.trim();
         if (!text) { r.querySelector('textarea').focus(); return; }
@@ -636,34 +646,34 @@
       ready: false,
       tall: true,
       body: `
-        <div class="scroll-fade tk-scroll">
+        <div class="scroll-fade sheet-scroll">
           <div class="grp">
-            <div class="row tk-field"><textarea class="tk-in tk-in-title" rows="2" placeholder="Was ist zu tun?" aria-label="Was ist zu tun?">${t ? esc(t.title) : ''}</textarea></div>
-            <div class="row tk-field"><textarea class="tk-in" rows="3" placeholder="Details (optional)" aria-label="Details">${esc(desc)}</textarea></div>
+            <div class="row f-field"><textarea class="f-in f-in-title" rows="2" placeholder="Was ist zu tun?" aria-label="Was ist zu tun?">${t ? esc(t.title) : ''}</textarea></div>
+            <div class="row f-field"><textarea class="f-in" rows="3" placeholder="Details (optional)" aria-label="Details">${esc(desc)}</textarea></div>
           </div>
           <div class="grp">
-            <button type="button" class="row tk-set" data-to aria-expanded="false"><span class="tk-set-k">Für</span><span class="tk-set-v" data-to-v></span>${I.chevs}</button>
-            <div class="tk-people" hidden>${PICK_ORDER.map((k) => `
-              <button type="button" class="row tk-person" data-person="${k}">${av(k)}<span class="tk-person-n">${k === 'me' ? 'Ich' : esc(PEOPLE[k])}</span><span class="tk-check">${I.check}</span></button>`).join('')}
+            <button type="button" class="row f-row" data-to aria-expanded="false"><span class="f-k">Für</span><span class="f-v" data-to-v></span>${I.chevs}</button>
+            <div class="f-pick" hidden>${PICK_ORDER.map((k) => `
+              <button type="button" class="row f-person" data-person="${k}">${av(k)}<span class="f-person-n">${k === 'me' ? 'Ich' : esc(PEOPLE[k])}</span><span class="f-check">${I.check}</span></button>`).join('')}
             </div>
-            <label class="row tk-set"><span class="tk-set-k">Bereich</span>
-              <span class="tk-select-wrap"><select class="tk-select" data-area>${AREAS.map((a) => `<option${t && a === t.area ? ' selected' : ''}>${a}</option>`).join('')}</select>${I.chevs}</span></label>
-            <div class="row tk-set"><span class="tk-set-k">Fällig</span>
-              <input class="tk-date" type="date" data-due aria-label="Fällig am" ${t && t.due ? '' : 'hidden'} value="2026-12-12" />
+            <label class="row f-row"><span class="f-k">Bereich</span>
+              <span class="f-select-wrap"><select class="f-select" data-area>${AREAS.map((a) => `<option${t && a === t.area ? ' selected' : ''}>${a}</option>`).join('')}</select>${I.chevs}</span></label>
+            <div class="row f-row"><span class="f-k">Fällig</span>
+              ${window.P.pill('date', '2026-12-12', 'data-due aria-label="Fällig am"').replace('<span class="f-pill">', `<span class="f-pill"${t && t.due ? '' : ' hidden'}>`)}
               <button type="button" class="sw" role="switch" aria-checked="${!!(t && t.due)}" data-due-sw aria-label="Fälligkeit"></button></div>
           </div>
           <div class="grp">
-            <div class="row tk-set"><span class="tk-set-k">Ich prüfe das Ergebnis</span>
+            <div class="row f-row"><span class="f-k">Ich prüfe das Ergebnis</span>
               <button type="button" class="sw" role="switch" aria-checked="${f.review}" data-review-sw aria-label="Ich prüfe das Ergebnis"></button></div>
           </div>
-          <p class="tk-note" data-review-note></p>
+          <p class="f-note" data-review-note></p>
         </div>`,
       onOk: (r) => {
         const $$ = (s) => r.querySelector(s);
-        const title = $$('.tk-in-title').value.trim();
+        const title = $$('.f-in-title').value.trim();
         const to = PICK_ORDER.filter((k) => f.to.has(k));
         if (!title || !to.length) { r.parentElement.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(7px)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(0)' }], { duration: 360 }); return; }
-        const text = r.querySelectorAll('.tk-in')[1].value.trim();
+        const text = r.querySelectorAll('.f-in')[1].value.trim();
         const dueOn = $$('[data-due-sw]').getAttribute('aria-checked') === 'true';
         const due = dueOn ? { label: `bis ${new Date($$('[data-due]').value || '2026-12-12').toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })}` } : null;
         const selfOnly = to.every((k) => k === 'me');
@@ -682,8 +692,9 @@
       },
     });
     const $$ = (s) => root.querySelector(s);
-    const fade = window.P.scrollFade($$('.tk-scroll'));
-    const people = $$('.tk-people');
+    const fade = window.P.scrollFade($$('.sheet-scroll'));
+    window.P.wirePills(root);
+    const people = $$('.f-pick');
     const update = () => {
       const to = PICK_ORDER.filter((k) => f.to.has(k));
       $$('[data-to-v]').textContent = to.length ? names(to).replace(/^Du\b/, 'Ich') : 'Auswählen';
@@ -698,7 +709,7 @@
         : f.review
           ? 'Wenn es abgegeben ist, prüfst du es: ✓ passt oder ✕ ändern lassen.'
           : 'Ohne Prüfung ist das Ticket fertig, sobald es erledigt ist.';
-      $$('[data-ok]').classList.toggle('off', !($$('.tk-in-title').value.trim() && to.length));
+      $$('[data-ok]').classList.toggle('off', !($$('.f-in-title').value.trim() && to.length));
       $$('[data-ok]').textContent = t ? 'Sichern' : selfOnly ? 'Anlegen' : 'Senden';
       requestAnimationFrame(fade);
     };
@@ -716,12 +727,12 @@
     $$('[data-due-sw]').addEventListener('click', (e) => {
       const on = e.currentTarget.getAttribute('aria-checked') !== 'true';
       e.currentTarget.setAttribute('aria-checked', String(on));
-      $$('[data-due]').hidden = !on;
+      $$('[data-due]').parentElement.hidden = !on;
     });
     $$('[data-review-sw]').addEventListener('click', (e) => { if (!e.currentTarget.disabled) { f.review = !f.review; update(); } });
-    $$('.tk-in-title').addEventListener('input', update);
+    $$('.f-in-title').addEventListener('input', update);
     update();
-    setTimeout(() => { if (!t) $$('.tk-in-title').focus(); }, 320);
+    setTimeout(() => { if (!t) $$('.f-in-title').focus(); }, 320);
   }
 
   window.Tickets = {

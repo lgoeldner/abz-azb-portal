@@ -12,7 +12,9 @@
   function start(kinds) {
     const kindOf = (m) => kinds[m];
     const params = new URLSearchParams(location.search);
-    let mode = params.get('modus') === 'redaktion' ? 'redaktion' : 'schueler';
+    // ?konto=schueler: a student account (no Redaktion, no mode switch). Default: a Redaktion member.
+    const team = params.get('konto') !== 'schueler';
+    let mode = team && params.get('modus') === 'redaktion' ? 'redaktion' : 'schueler';
 
     const S = { done: [...Cards.INITIAL.done], closed: [...Cards.INITIAL.closed], steckbriefDone: false };
     const R = { done: [...Tickets.INITIAL.done] };
@@ -164,18 +166,18 @@
       configureBar(m);
       if (animate) {
         window.scrollTo(0, 0);
-        on.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+        on.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
         const cap = $('abgBtn');
         cap.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
         const u = new URL(location.href);
         if (m === 'redaktion') u.searchParams.set('modus', 'redaktion'); else u.searchParams.delete('modus');
         history.replaceState(null, '', u);
       }
+      UI.refreshTop();
     }
 
     document.querySelector('main').innerHTML = `
       <div class="mode-pane" id="modeS" hidden>
-        <div class="page deck-head"><div class="rd-head"><h2 class="section-title">Umfragen</h2></div></div>
         <div class="deck" id="deckS"></div>
         <div class="page"><section class="section" id="sammeln"></section></div>
       </div>
@@ -188,7 +190,7 @@
 
     UI.mount({
       brand: true,
-      modes: [{ id: 'schueler', label: 'Schüler' }, { id: 'redaktion', label: 'Redaktion' }],
+      modes: team ? [{ id: 'schueler', label: 'Schüler' }, { id: 'redaktion', label: 'Redaktion' }] : null,
       mode,
       onMode: (m) => show(m, true),
       getLists: () => ({ done: S.done, closed: S.closed }),

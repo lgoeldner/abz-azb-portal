@@ -158,11 +158,11 @@
 .tk-doc ul, .tk-doc ol { padding-left: 22px; }
 .tk-doc blockquote { padding-left: 14px; box-shadow: inset 3px 0 0 var(--label-4); color: var(--label-2); }
 .tk-read .q-body { display: flex; flex-direction: column; }
-.tk-read .tk-scroll { flex: 1 1 auto; }
+.tk-read .sheet-scroll { flex: 1 1 auto; }
 .tk-read .tk-doc { padding: 0 var(--text-inset) 12px; }
 
 .edit-card.tall > .tk-editor { height: min(640px, calc(100svh - 96px)); }
-.tk-form.tk-editor .q-body { flex: 1 1 auto; }
+.sheet.tk-editor .q-body { flex: 1 1 auto; }
 .tk-ed { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .tk-ed-bar {
   position: relative;
@@ -193,19 +193,13 @@
 .tk-ed-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 12px var(--text-inset) 16px; outline: none; }
 .tk-ed-body:empty::before { content: attr(data-ph); color: var(--label-3); pointer-events: none; }
 
-/* The footer: ✕ ✓ share the bottom edge (.q-foot.pair); icons sized for a capsule */
+/* The footer: checking is ✕ Ändern (secondary) and ✓ Passt (primary), equally wide */
 .tl-foot .card-cta { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
-.tl-foot .card-cta svg { width: 22px; height: 22px; flex-shrink: 0; stroke-width: 3; }
-.tk:not(.tk-detail):not(.tk-form) { cursor: pointer; }
+.tl-foot .card-cta svg { width: 19px; height: 19px; flex-shrink: 0; stroke-width: 3; }
+.tk:not(.tk-detail):not(.sheet) { cursor: pointer; }
 
 /* Detail: facts, then the same line with comments, then a comment field */
 .tk-detail .q-body { gap: 0; }
-.tk-scroll { display: flex; flex-direction: column; gap: 14px; }
-.tk-scroll > * { flex-shrink: 0; }
-.tk-fact { min-height: 44px; padding-top: 10px; padding-bottom: 10px; --sep-inset: calc(var(--inner-r) - 11px); }
-.tk-fact-k { flex: 1; }
-.tk-fact-v { color: var(--label-2); text-align: right; }
-.tk-edit { min-height: 44px; color: var(--blue); --sep-inset: calc(var(--inner-r) - 11px); }
 .tk-compose { gap: 8px; }
 .tk-input {
   flex: 1;
@@ -227,44 +221,7 @@
 .tk-send:not(:disabled):active { transform: scale(0.92); }
 @media (hover: hover) and (pointer: fine) { .tk-send:not(:disabled):hover { background: var(--blue-press); } }
 
-/* Sheets (Abgeben, Ändern lassen, Neues Ticket) */
-.edit-card.tall > .card-content { max-height: min(640px, calc(100svh - 96px)); }
-.tk-form .q-body { flex: 0 1 auto; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-.tk-field { padding: 0; --sep-inset: calc(var(--inner-r) - 11px); }
-.tk-in {
-  width: 100%;
-  padding: 12px calc(var(--inner-r) - 11px);
-  border: 0;
-  background: transparent;
-  resize: none;
-  font: inherit;
-  font-size: 17px;
-  line-height: 22px;
-  letter-spacing: -0.02em;
-  color: var(--label);
-  outline: none;
-}
-.tk-in::placeholder { color: var(--label-3); }
-.tk-in-title { font-weight: 600; }
-.tk-set { min-height: 48px; padding-top: 8px; padding-bottom: 8px; --sep-inset: calc(var(--inner-r) - 11px); }
-.tk-set-k { flex: 1 1 auto; min-width: 0; }
-.tk-set-v { flex: 0 1 auto; color: var(--label-2); text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tk-set-v.none { color: var(--blue); }
-.tk-set > svg { flex-shrink: 0; color: var(--label-3); }
-.tk-select-wrap { position: relative; display: inline-flex; align-items: center; gap: 4px; color: var(--label-2); }
-.tk-select-wrap svg { color: var(--label-3); }
-.tk-select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; font: inherit; font-size: 17px; color: var(--label-2); text-align: right; text-align-last: right; outline: none; cursor: pointer; }
-.tk-date { height: 34px; padding: 0 10px; border: 0; border-radius: 9px; background: var(--fill); font: inherit; font-size: 17px; color: var(--blue); outline: none; }
-.tk-date[hidden] { display: none; }
-.tk-people { --sep-inset: calc(var(--inner-r) + 25px); }
-.tk-people[hidden] { display: none; }
-.tk-person { min-height: 46px; padding-top: 8px; padding-bottom: 8px; }
-.tk-person .av { width: 26px; height: 26px; font-size: 10px; }
 .av.me { background: linear-gradient(180deg, #5EB0FF, #2F8CFF); }
-.tk-person-n { flex: 1; min-width: 0; }
-.tk-check { display: grid; color: var(--blue); opacity: 0; transform: scale(0.6); transition: opacity 120ms ease, transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1); }
-.tk-person.sel .tk-check { opacity: 1; transform: none; }
-.tk-note { margin: 0; padding: 0 var(--text-inset); font-size: 13px; line-height: 18px; color: var(--label-2); }
 
 /* Rows in the bar's list that open a ticket */
 .lrow.tappable { cursor: pointer; }
@@ -332,16 +289,40 @@
 .p-num, .nav-val { flex-shrink: 0; font-size: 15px; color: var(--label-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .v-label { flex: 1; min-width: 0; font-size: 17px; line-height: 22px; letter-spacing: -0.02em; }
 
-/* Results / draft preview in the modal card */
-.res { flex: 0 1 auto; }
-.res-row { min-height: 46px; }
-.res-label { flex: 1; min-width: 0; }
-.res-n { flex-shrink: 0; font-variant-numeric: tabular-nums; color: var(--label-2); }
-.res-note { margin: 10px 0 0; padding: 0 var(--text-inset); font-size: 13px; line-height: 18px; color: var(--label-2); }
-.edit-card .q-body:has(.res) { flex: 0 1 auto; display: flex; flex-direction: column; }
 
 @media (hover: hover) and (pointer: fine) {
   button.irow:hover, a.irow:hover { background: rgba(120, 120, 128, 0.06); }
 }
 
 
+
+/* ───────── Poll results (polls.js) ───────── */
+.pr .q-body, .sheet .q-body:has(.sheet-scroll) { display: flex; flex-direction: column; }
+.pr-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+/* Bars, like a messenger poll: label and count, then a bar for the share of voters. The leader in blue. */
+.bars { padding: 14px calc(var(--inner-r) - 9px) 16px; display: flex; flex-direction: column; gap: 14px; }
+.bar-top { display: flex; align-items: baseline; gap: 12px; }
+.bar-label { flex: 1; min-width: 0; font-size: 17px; line-height: 22px; letter-spacing: -0.02em; }
+.bar-n { flex-shrink: 0; font-size: 15px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.bar-track { height: 8px; margin-top: 6px; border-radius: 4px; background: var(--fill); overflow: hidden; }
+.bar-fill { display: block; width: 0; height: 100%; border-radius: 4px; background: var(--label-3); transition: width 360ms var(--ease-out); }
+.bar-fill.grown { width: var(--w); }
+.bar-row.lead .bar-label { font-weight: 600; }
+.bar-row.lead .bar-n { color: var(--label); font-weight: 600; }
+.bar-row.lead .bar-fill { background: var(--blue); }
+/* Word cloud */
+.cloud-box { padding: 6px; }
+.cloud { position: relative; height: 250px; overflow: hidden; }
+@media (min-width: 744px) { .cloud { height: 280px; } }
+.cloud-w { position: absolute; white-space: nowrap; line-height: 1.1; font-weight: 600; letter-spacing: -0.03em; color: var(--label-2); }
+.cloud-w.mid { color: var(--label); font-weight: 700; }
+.cloud-w.top { color: var(--blue); font-weight: 800; }
+.cloud-empty { margin: 0; padding-top: 110px; text-align: center; color: var(--label-2); }
+.sub-head { margin: 6px 0 -4px; padding: 0 var(--text-inset); font-size: 15px; line-height: 20px; font-weight: 600; color: var(--label-2); }
+.w-row { min-height: 46px; padding-top: 8px; padding-bottom: 8px; --sep-inset: calc(var(--inner-r) - 11px); }
+.w-word { flex: 1; min-width: 0; }
+.w-as { margin-left: 8px; color: var(--label-2); }
+.w-n { flex-shrink: 0; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.w-row.off .w-word { color: var(--label-3); text-decoration: line-through; }
+.audit-row .f-v { white-space: normal; }
+.audit-row .f-k { flex: 0 0 auto; white-space: nowrap; }
