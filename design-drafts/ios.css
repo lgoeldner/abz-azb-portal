@@ -1562,6 +1562,7 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .page-card .corner-strip + .q-body .tl-scroll { margin-top: -40px; }
 @media (min-width: 744px) { .page-card .corner-strip + .q-body .tl-scroll { margin-top: -44px; } }
 
-/* Hover and press shade of a row (poll options, list rows): a rounded shape concentric with the box the
-   rows sit in, not a hard-edged band. The separators stay. */
-button.row, button.irow, a.irow { border-radius: var(--inner-r); }
+/* Hover and press shade of a row that has no box around it (poll options on a card): rounded, concentric
+   with the card. Rows inside a box (lists, grouped sheets) keep the box's straight band. */
+.ring-card button.row, .stack-card button.row, .page-card button.row,
+.edit-card > .card-content:not(.sheet) button.row { border-radius: var(--inner-r); }
