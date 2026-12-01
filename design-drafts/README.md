@@ -134,8 +134,8 @@ Open `index.html` directly in a browser.
 - **The bottom bar belongs to the home page.** Every other page (`Page.mount`, `dock: false`) has none,
   and pages pushed over the home page (a ticket, poll results) hide it while they are open. Every page
   scrolls by at least a pixel, so iOS's bounce answers even when everything fits.
-- **No slivers.** "Von dir" under a Sammeln form shows at least 56px of its first entry at the bottom of
-  the screen or none of it: if less would show, the section moves down until it starts just below the
+- **No slivers.** "Von dir" under a Sammeln form shows at least the design's spacing (`--inset`, 24px)
+  of its first entry at the bottom of the screen or none of it: if less would show, the section moves down until it starts just below the
   edge (checked again when the size changes and when the fonts are in).
 - **Swiping the decks** (ticket carousel, poll stack). The first few pixels of a drag decide its
   direction, and it stays locked until the finger lifts. Sideways browses (carousel) or skips (stack),

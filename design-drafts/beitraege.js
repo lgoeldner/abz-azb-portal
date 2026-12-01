@@ -90,9 +90,10 @@
   const pickHTML = (label, items) => `<div class="pick" role="radiogroup" aria-label="${label}">${items.map(([attr, text, on]) => `
     <button type="button" class="pick-w" role="radio" aria-checked="${on}" ${attr}>${esc(text)}</button>`).join('')}</div>`;
   // "Von dir" under the form shows a real part of its first entry at the bottom of the screen, or none of it:
-  // when less than PEEK px of it would show, the section moves down until it starts just below the edge.
-  const PEEK = 56;
+  // when less than the design's spacing (--inset) of it would show, the section moves down until it starts
+  // just below the edge.
   function fitPeek(host) {
+    const PEEK = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--inset')) || 24;
     const mine = host.querySelector('.mine');
     if (!mine) return;
     mine.style.marginTop = '';
