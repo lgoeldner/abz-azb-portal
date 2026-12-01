@@ -47,9 +47,14 @@
   --cta-h: 48px;
   --card-r: 40px;
   --inner-r: 24px;
+  /* Spacing and placement do not follow the visible radii, so a variant can change the radii alone:
+     --inset is the horizontal rhythm inside a group (= --inner-r here), --card-geo the corner that the
+     count pill, ✕ and corner buttons are placed around (= --card-r here). */
+  --inset: 24px;
+  --card-geo: 40px;
   /* Text is not a shape: it gets the inset of the circles inside the rows (16 + 13 = 29)
      and sits lower, so it clears the big corner by ~23px instead of ~6px. */
-  --text-inset: calc(var(--inner-r) - 11px);
+  --text-inset: calc(var(--inset) - 11px);
   --text-top: 10px; /* puts the first title line on the centre of the corner (and of the count pill) */
   --card-h: clamp(380px, calc(100svh - 290px), 460px);
 
@@ -66,6 +71,8 @@
     --cta-h: 44px;
     --card-r: 42px;
     --inner-r: 22px;
+    --inset: 22px;
+    --card-geo: 42px;
     --text-top: 8px;
     --card-h: clamp(400px, calc(100svh - 330px), 450px);
     --dock-bottom: calc(20px + env(safe-area-inset-bottom));
@@ -959,7 +966,7 @@ main {
   float: right;
   height: 28px;
   min-width: 28px;
-  margin: calc(var(--card-r) - 14px - var(--card-pad) - var(--text-top)) calc(var(--card-r) - 14px - var(--card-pad) - var(--text-inset)) 2px 10px;
+  margin: calc(var(--card-geo) - 14px - var(--card-pad) - var(--text-top)) calc(var(--card-geo) - 14px - var(--card-pad) - var(--text-inset)) 2px 10px;
   padding: 0 10px;
   border-radius: 14px;
   background: var(--fill-soft);
@@ -976,7 +983,7 @@ main {
 .q-close {
   float: right;
   width: 44px; height: 44px;
-  margin: calc(var(--card-r) - 22px - var(--card-pad) - var(--text-top)) calc(var(--card-r) - 22px - var(--card-pad) - var(--text-inset)) 2px 10px;
+  margin: calc(var(--card-geo) - 22px - var(--card-pad) - var(--text-top)) calc(var(--card-geo) - 22px - var(--card-pad) - var(--text-inset)) 2px 10px;
   border-radius: 50%;
   background: var(--fill);
   color: var(--label-2);
@@ -1023,7 +1030,7 @@ main {
   position: relative;
   width: 100%;
   min-height: 48px;
-  padding: 11px calc(var(--inner-r) - 11px) 11px calc(var(--inner-r) - 11px);
+  padding: 11px calc(var(--inset) - 11px) 11px calc(var(--inset) - 11px);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1038,7 +1045,7 @@ main {
   content: "";
   position: absolute;
   top: 0; right: 0;
-  left: var(--sep-inset, calc(var(--inner-r) + 23px));
+  left: var(--sep-inset, calc(var(--inset) + 23px));
   height: 0.5px;
   background: var(--sep);
 }
@@ -1107,7 +1114,7 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
   min-height: 0;
   display: flex;
   flex-direction: column;
-  --sep-inset: calc(var(--inner-r) + 26px);
+  --sep-inset: calc(var(--inset) + 26px);
 }
 
 /* Scrollable content in a card or sheet: at an edge with more content beyond it, the shared edge layer
@@ -1123,7 +1130,7 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .scroll-fade.overflowing { touch-action: pan-y; }
 .opts { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .q-proposal .q-body { display: flex; flex-direction: column; }
-.pp { min-height: 46px; padding-top: 8px; padding-bottom: 8px; padding-left: calc(var(--inner-r) - 14px); }
+.pp { min-height: 46px; padding-top: 8px; padding-bottom: 8px; padding-left: calc(var(--inset) - 14px); }
 .pp[hidden] { display: none; }
 .pp-name { flex: 1; min-width: 0; }
 .av {
@@ -1253,13 +1260,13 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
    .f-pick (a list of people to tick), .f-note (footnote under a group). */
 .sheet-scroll { display: flex; flex-direction: column; gap: 14px; }
 .sheet-scroll > * { flex-shrink: 0; }
-.f-action { min-height: 44px; color: var(--blue); --sep-inset: calc(var(--inner-r) - 11px); }
+.f-action { min-height: 44px; color: var(--blue); --sep-inset: calc(var(--inset) - 11px); }
 .edit-card.tall > .card-content { max-height: min(640px, calc(100svh - 96px)); }
 .sheet .q-body { flex: 0 1 auto; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-.f-field { padding: 0; --sep-inset: calc(var(--inner-r) - 11px); }
+.f-field { padding: 0; --sep-inset: calc(var(--inset) - 11px); }
 .f-in {
   width: 100%;
-  padding: 12px calc(var(--inner-r) - 11px);
+  padding: 12px calc(var(--inset) - 11px);
   border: 0;
   background: transparent;
   resize: none;
@@ -1272,7 +1279,7 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 }
 .f-in::placeholder { color: var(--label-3); }
 .f-in-title { font-weight: 600; }
-.f-row { min-height: 48px; padding-top: 8px; padding-bottom: 8px; gap: 10px; --sep-inset: calc(var(--inner-r) - 11px); }
+.f-row { min-height: 48px; padding-top: 8px; padding-bottom: 8px; gap: 10px; --sep-inset: calc(var(--inset) - 11px); }
 .f-k { flex: 1 1 auto; min-width: 0; }
 .f-v { flex: 0 1 auto; color: var(--label-2); text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .f-v.none { color: var(--blue); }
@@ -1280,7 +1287,7 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .f-select-wrap { position: relative; display: inline-flex; align-items: center; gap: 4px; color: var(--label-2); }
 .f-select-wrap svg { color: var(--label-3); }
 .f-select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; font: inherit; font-size: 17px; color: var(--label-2); text-align: right; text-align-last: right; outline: none; cursor: pointer; }
-.f-pick { --sep-inset: calc(var(--inner-r) + 25px); }
+.f-pick { --sep-inset: calc(var(--inset) + 25px); }
 .f-pick[hidden] { display: none; }
 .f-person { min-height: 46px; padding-top: 8px; padding-bottom: 8px; }
 .f-person .av { width: 26px; height: 26px; font-size: 10px; }
@@ -1300,7 +1307,7 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .f-stepper button:disabled { color: var(--label-3); cursor: default; }
 .f-step-n { min-width: 30px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
 /* A list you edit: options with a red − and a blue + row */
-.f-opt { padding-top: 0; padding-bottom: 0; gap: 0; --sep-inset: calc(var(--inner-r) + 23px); }
+.f-opt { padding-top: 0; padding-bottom: 0; gap: 0; --sep-inset: calc(var(--inset) + 23px); }
 .f-opt .f-in { padding-left: 12px; }
 .f-opt-rm { flex-shrink: 0; display: grid; transition: transform 150ms var(--ease-out); }
 .f-opt-rm:active { transform: scale(0.88); }
@@ -1548,12 +1555,12 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
    the content starts below the strip instead of dodging the button on the right. */
 .corner-strip { position: relative; z-index: 3; display: flex; justify-content: flex-end; flex-shrink: 0; }
 .corner-btn { margin: 0; }
-.page-card .corner-strip { margin: calc(var(--card-r) - 22px - var(--card-pad)) calc(var(--card-r) - 22px - var(--card-pad)) 0 0; }
+.page-card .corner-strip { margin: calc(var(--card-geo) - 22px - var(--card-pad)) calc(var(--card-geo) - 22px - var(--card-pad)) 0 0; }
 /* The reader's document is the page's big white box like the ticket card: same radius, so the button
    sits the same distance (radius - 22px) from the top and the side in both. */
 .grp.read-doc { border-radius: var(--card-r); overflow: visible; }
-.read-doc .corner-strip { margin: calc(var(--card-r) - 44px) calc(var(--card-r) - 44px) 4px 0; }
-@media (min-width: 744px) { .read-doc .corner-strip { margin: calc(var(--card-r) - 52px) calc(var(--card-r) - 58px) 4px 0; } }
+.read-doc .corner-strip { margin: calc(var(--card-geo) - 44px) calc(var(--card-geo) - 44px) 4px 0; }
+@media (min-width: 744px) { .read-doc .corner-strip { margin: calc(var(--card-geo) - 52px) calc(var(--card-geo) - 58px) 4px 0; } }
 /* Under the strip the timeline's fade zone runs up behind the button instead of adding a second gap */
 .page-card .corner-strip + .q-body .tl-scroll { margin-top: calc(-1 * var(--under) - 18px); }
 
@@ -1578,3 +1585,10 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .alert .card-cta { white-space: nowrap; }
 .alert .q-foot.stacked { flex-direction: column-reverse; } /* markup is Abbrechen, action: the action goes on top */
 .alert .q-foot.stacked .card-cta { width: 100%; flex: none; }
+
+/* Grey buttons are opaque: the grey fill laid over a white layer, so content scrolling under them (or
+   the edge blur) never shows through. They only sit on white, so they look as before. */
+.card-cta.secondary, .card-cta.off, .card-cta.off:hover, .q-close, .panel-close, .tl-file-x, .chip-btn { background: linear-gradient(var(--fill), var(--fill)) var(--surface); }
+@media (hover: hover) and (pointer: fine) {
+  .card-cta.secondary:hover, .q-close:hover, .chip-btn:hover { background: linear-gradient(var(--fill-strong), var(--fill-strong)) var(--surface); }
+}

@@ -5,9 +5,9 @@ reference for porting the UI to `deployables/portal/web` (React) and the backend
 turn these into components and connect them to the API, without new screens or copy.
 
 - **Not part of the app.** Nothing here is imported by `deployables/portal/web` or the server.
-- **On a phone:** https://abz-ui-drafts.netlify.app (Netlify site `abz-ui-drafts`, uploaded by hand, not
-  connected to the repo). Update it after a change with
-  `npx netlify-cli deploy --site abz-ui-drafts --dir design-drafts --prod --no-build`.
+- **On a phone:** https://abz-ui-drafts.netlify.app (Basis) and https://abz-ui-magazin.netlify.app (the
+  Magazin variant, same files). Both are uploaded by hand, not connected to the repo; update them after a
+  change with `npx netlify-cli deploy --site <site> --dir design-drafts --prod --no-build`.
 - **Not functional.** No backend, no auth, no API calls. People, polls, contributions and tickets are
   placeholders in `data.js`; changes live in memory until the page is reloaded (pushed pages keep them,
   since they open in the same document).
@@ -37,6 +37,7 @@ turn these into components and connect them to the API, without new screens or c
 | `dokumente.js`, `verwaltung.js`, `redaktion.js` | Documents; the admin pages; the Redaktion sections below the deck |
 | `cards.js`, `stack.js`, `carousel.js` | Poll cards and the two decks |
 | `ios.css`, `redaktion.css`, `auth.css`, `themes.css`, `themes.js` | Styles; style variants via `?v=` on the index page |
+| `variant.js`, `magazin.css` | The Magazin variant on every page: `?v=magazin` turns it on for the tab, `?v=basis` off; on by default at https://abz-ui-magazin.netlify.app. Only tokens and type change (see below) |
 
 Open `index.html` directly in a browser.
 
@@ -124,3 +125,25 @@ document with "Kopieren". Long text stops after two lines with "mehr" (blue, it 
 only as the small outcome badges. Every ticket where it is your turn is in the one carousel;
 the rest (someone else's turn, finished) is in the bar's Erledigt list, whose rows open the same
 ticket page.
+
+## Magazin (editorial variant)
+
+Same screens and components; `magazin.css` only sets tokens and type, so it can become the default by
+moving its token block into `:root`.
+
+- **Type.** Headings and controls in a heavy geometric sans: Gotham where it is installed (it is licensed,
+  not on Google Fonts; for the real app add the webfont files), else Montserrat. Everything you read
+  (rows, options, notes, documents, form fields) in Merriweather, a size smaller than SF and without
+  negative tracking. Buttons, segments and small actions are set in caps with wide tracking.
+- **Colour.** Ink on paper: warm paper page `#EEECE7`, white cards, ink `#111` as the action colour
+  (primary buttons, selection, bars, done), one red `#E0241B` for accents (section numbers, the slash in
+  captions, unread dots, the logo) and destructive actions.
+- **Shape.** Cards 20px (22px wide), boxes 8px, buttons and controls 4px; round icon buttons, ticks and the
+  switch stay round. Spacing does not move: `--inset` and `--card-geo` keep the paddings and the corner
+  placement when the radii change.
+- **Editorial details.** Section heads are numbered departments on a 2px rule (`01 TICKETS`); the line
+  under a title is a caption in small caps with a red slash between its parts; the count on a card reads
+  like a page number; a quote is a pull quote; documents are set like an article.
+- **Grey buttons** (secondary, disabled, ✕, file remove, chips) are opaque in both variants: the grey fill
+  over a white layer.
+

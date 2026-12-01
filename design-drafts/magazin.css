@@ -1,0 +1,133 @@
+/* ═════════════════ MAGAZIN — the editorial variant (variant.js turns it on) ═════════════════
+   Same screens, same components; only tokens and type change. The idea: a printed magazine.
+   - Type: a heavy geometric sans for everything that is a heading or a control (Gotham, or Montserrat
+     where Gotham is not installed), Merriweather for everything you read.
+   - Ink on paper: warm paper page, white cards, black as the action colour, one red for accents.
+   - Squarer: cards 20px, boxes 8px, buttons and controls 4px. Round icon buttons stay round.
+   - Section heads are numbered and sit on a rule, like the departments of a magazine; meta lines are
+     small caps captions with a red slash between the parts. */
+
+html.t-magazin {
+  --bg: #EEECE7;            /* paper */
+  --surface: #FFFFFF;
+  --label: #111111;         /* ink */
+  --label-2: rgba(17, 17, 17, 0.58);
+  --label-3: rgba(17, 17, 17, 0.3);
+  --label-4: rgba(17, 17, 17, 0.16);
+  --sep: rgba(17, 17, 17, 0.14);
+  --fill: rgba(17, 17, 17, 0.07);
+  --fill-soft: rgba(17, 17, 17, 0.045);
+  --fill-strong: rgba(17, 17, 17, 0.13);
+  --blue: #111111;          /* the action colour is ink */
+  --blue-press: #3A3A3A;
+  --blue-soft: rgba(17, 17, 17, 0.07);
+  --green: #111111;         /* done = inked */
+  --green-soft: rgba(17, 17, 17, 0.1);
+  --red: #E0241B;           /* the one colour: accents and destructive */
+  --accent: #E0241B;
+  --orange: #E0241B;
+
+  --glass-bg: rgba(255, 255, 255, 0.92);
+  --glass-shadow: 0 0 0 1px rgba(17, 17, 17, 0.1), 0 6px 16px -8px rgba(0, 0, 0, 0.2);
+
+  --card-r: 20px;
+  --inner-r: 8px;
+  --ctl-r: 4px;             /* buttons, segments, fields, pills */
+
+  --display: "Gotham", "Gotham SSm", "Montserrat", "Helvetica Neue", Arial, sans-serif;
+  --font: "Merriweather", Georgia, "Times New Roman", serif;
+}
+@media (min-width: 744px) { html.t-magazin { --card-r: 22px; } }
+
+/* ───── type: reading text in Merriweather (wide and tall, so a size smaller and no negative tracking) */
+html.t-magazin body { font-family: var(--font); letter-spacing: 0; }
+html.t-magazin :is(.row, .irow, .p-title, .v-label, .opt-label, .pp-name, .lrow-title, .f-in, .w-in, .search input, .f-search input, .cap-search input, .menu-item, .f-k, .f-v, .note-text, .tk-bar-in) {
+  font-size: 15px; line-height: 22px; letter-spacing: 0;
+}
+html.t-magazin :is(.p-sub, .lrow-sub, .tl-text, .alert-sub, .empty-sub, .note-who, .read-by) { font-size: 13px; line-height: 19px; letter-spacing: 0; }
+html.t-magazin :is(.f-note, .sec-foot) { font-size: 12px; line-height: 18px; letter-spacing: 0; }
+
+/* ───── type: headings and controls in the display face */
+html.t-magazin :is(.large-title, .inline-title, .section-title, .q-title, .sub-head, .alert-title, .empty-title,
+  .panel-title, .group-label, .brand-word, .cap-title, .tile-label, .card-cta, .small-btn, .row-btn, .chip-btn,
+  .f-seg > button, .mode-seg > button, .mode-name, .toast, .q-count, .p-num, .nav-val, .tile-count, .tl-head,
+  .acts .act .f-k, .bar-n, .read-quote, .tk-ed-n, .f-step-n) { font-family: var(--display); }
+
+html.t-magazin .large-title { font-size: 40px; line-height: 40px; font-weight: 900; letter-spacing: -0.045em; text-wrap: balance; }
+@media (min-width: 744px) { html.t-magazin .large-title { font-size: 56px; line-height: 54px; } }
+html.t-magazin .large-title[contenteditable]:empty::before { font-weight: 900; }
+html.t-magazin .inline-title { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; }
+
+/* captions: the line under a title, on cards and pages */
+html.t-magazin :is(.hero-sub, .q-meta) {
+  font-family: var(--display); font-size: 11.5px; line-height: 16px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.09em; color: var(--label-2);
+}
+html.t-magazin .hero-sub { margin-top: 10px; }
+html.t-magazin .q-meta { margin-top: 6px; }
+html.t-magazin .q-sep { font-size: 0; }
+html.t-magazin .q-sep::before { content: "/"; font-size: 11.5px; font-weight: 800; color: var(--accent); }
+
+/* card titles */
+html.t-magazin .q-title { font-size: 23px; line-height: 26px; font-weight: 800; letter-spacing: -0.03em; }
+@media (min-width: 744px) { html.t-magazin .q-title { font-size: 27px; line-height: 30px; } }
+/* the count is a page number now, not a pill */
+html.t-magazin .q-count { background: none; font-size: 13px; font-weight: 800; letter-spacing: 0.02em; color: var(--label); }
+
+/* section heads: numbered departments on a rule */
+html.t-magazin main { counter-reset: dept; }
+html.t-magazin .sec-head { border-top: 2px solid var(--label); padding-top: 6px; margin-bottom: 12px; }
+html.t-magazin .section-title { font-size: 14px; line-height: 20px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; }
+/* a heading without a head row (Schüler home) gets the same rule */
+html.t-magazin .section-title:not(.sec-head .section-title) { border-top: 2px solid var(--label); padding-top: 9px; margin-bottom: 12px; }
+html.t-magazin .section-title::before {
+  counter-increment: dept; content: counter(dept, decimal-leading-zero);
+  margin-right: 10px; color: var(--accent); letter-spacing: 0.04em;
+}
+html.t-magazin .sub-head, html.t-magazin .group-label, html.t-magazin .sec-label {
+  font-family: var(--display); font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: var(--label-2);
+}
+
+/* ───── shapes */
+html.t-magazin .card { box-shadow: 0 0 0 1px rgba(17, 17, 17, 0.08), 0 18px 38px -24px rgba(0, 0, 0, 0.3); }
+html.t-magazin :is(.card-cta, .small-btn, .row-btn, .chip-btn, .f-pill, .chip, .num-in, .toast-btn) { border-radius: var(--ctl-r); }
+html.t-magazin :is(.f-seg, .mode-seg, .search, .f-search, .cap-search, .page-search) { border-radius: calc(var(--ctl-r) + 3px); }
+html.t-magazin :is(.f-seg > button, .mode-seg > button, .seg-thumb) { border-radius: var(--ctl-r); }
+html.t-magazin .tk-bar-field { border-radius: calc(var(--ctl-r) + 4px); }
+html.t-magazin .tk-send, html.t-magazin .tk-plus { border-radius: var(--ctl-r); }
+
+/* buttons: inked, set in caps */
+html.t-magazin .card-cta { font-size: 13.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.09em; }
+html.t-magazin :is(.f-seg > button, .mode-seg > button) { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; }
+html.t-magazin .mode-name { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; }
+html.t-magazin :is(.small-btn, .row-btn, .chip-btn) { font-size: 12.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.07em; }
+html.t-magazin .acts .act .f-k { font-size: 15px; font-weight: 700; letter-spacing: -0.005em; }
+html.t-magazin .acts .act.nav .f-k { font-weight: 600; }
+
+/* ───── details */
+html.t-magazin .brand-word { font-weight: 900; letter-spacing: -0.03em; }
+html.t-magazin .brand-word > span { color: var(--accent); }
+html.t-magazin .tile-label { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.07em; color: var(--label); }
+html.t-magazin .tile-count { font-weight: 800; }
+html.t-magazin .tile-icon { border-radius: var(--ctl-r); }
+html.t-magazin :is(.p-num, .nav-val) { font-size: 13px; font-weight: 700; letter-spacing: 0.02em; }
+html.t-magazin .cap-title { font-weight: 800; letter-spacing: -0.01em; }
+html.t-magazin .panel-title { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; }
+html.t-magazin .alert-title { font-size: 19px; line-height: 23px; font-weight: 800; letter-spacing: -0.02em; }
+html.t-magazin .empty-title { font-size: 28px; line-height: 30px; font-weight: 900; letter-spacing: -0.04em; }
+
+/* timeline: step titles in the display face, dates as captions */
+html.t-magazin .tl-head { font-size: 14px; font-weight: 700; letter-spacing: -0.005em; }
+html.t-magazin .tl-head > :last-child:not(:first-child) { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+
+/* reading: documents and contributions set like an article */
+html.t-magazin .tk-doc { font-size: 15px; line-height: 25px; letter-spacing: 0; }
+html.t-magazin .read-doc .tk-doc, html.t-magazin .doc-ed .doc-body { font-size: 16px; line-height: 28px; }
+html.t-magazin .tk-doc h3 { font-family: var(--display); font-size: 18px; line-height: 22px; font-weight: 800; letter-spacing: -0.02em; }
+html.t-magazin .tk-doc blockquote { font-family: var(--display); font-weight: 700; font-size: 19px; line-height: 25px; letter-spacing: -0.02em; border-left: 3px solid var(--accent); padding-left: 14px; margin-left: 0; }
+/* a quote is a pull quote */
+html.t-magazin .read-quote { font-size: 25px; line-height: 30px; font-weight: 800; letter-spacing: -0.03em; }
+html.t-magazin .read-by { font-family: var(--display); font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.09em; }
+
+/* accents in red */
+html.t-magazin .unread.on::before, html.t-magazin .badge-val::before, html.t-magazin .mi-badge::before { background: var(--accent); }
