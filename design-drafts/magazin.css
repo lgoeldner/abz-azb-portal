@@ -28,7 +28,7 @@ html.t-magazin {
   --orange: #E0241B;
 
   --glass-bg: rgba(255, 255, 255, 0.92);
-  --glass-shadow: 0 0 0 1px rgba(17, 17, 17, 0.1), 0 6px 16px -8px rgba(0, 0, 0, 0.2);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 8px 22px -4px rgba(0, 0, 0, 0.1); /* like every floating piece: no outline */
 
   /* Radii by depth, not by kind: everything at the same depth has the same corners.
      18  depth 1, on the page or floating over it: cards, sheets, alerts, the list panel, menus, the bar,
@@ -85,6 +85,7 @@ html.t-magazin .q-count { background: none; font-size: 14px; font-weight: 700; l
 /* section heads: numbered departments */
 html.t-magazin main { counter-reset: dept; }
 html.t-magazin .section-title { font-size: 20px; line-height: 25px; font-weight: 800; letter-spacing: -0.02em; }
+html.t-magazin .section-title.solo::before { display: none; } /* the only heading on its page: no number */
 html.t-magazin .section-title::before {
   counter-increment: dept; content: counter(dept, decimal-leading-zero);
   margin-right: 10px; color: var(--accent);

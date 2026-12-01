@@ -210,6 +210,7 @@
         </div>` : ''}
       </div>`;
     document.body.prepend(top);
+    wireLogo(top.querySelector('.brand'));
     top.prepend(edgeLayer('edge-top'));
     top.prepend(edgeLayer('edge-top edge-status'));
 
@@ -414,10 +415,10 @@
   const INK = new Map();
   let inkN = 0;
   const STROKE_MS = 650;
-  function drawOn(ids, tries = 0) {
+  function drawOn(ids, tries = 0, ms = STROKE_MS) {
     const els = ids.map((id) => document.getElementById(id));
     if (els.some((e) => !e)) {
-      if (tries < 30) requestAnimationFrame(() => drawOn(ids, tries + 1));
+      if (tries < 30) requestAnimationFrame(() => drawOn(ids, tries + 1, ms));
       else ids.forEach((id) => INK.delete(id));
       return;
     }
@@ -428,7 +429,7 @@
       let busy = false;
       ids.forEach((id, i) => {
         const k = INK.get(id);
-        const p = Math.min(1, Math.max(0, (now - t0 - k.delay) / STROKE_MS));
+        const p = Math.min(1, Math.max(0, (now - t0 - k.delay) / ms));
         if (p < 1) busy = true;
         const n = k.S.length - 1;
         els[i].setAttribute('d', p <= 0 ? '' : inkOutline(k.S, Math.max(1, Math.round((1 - Math.pow(1 - p, 3)) * n))));
@@ -437,8 +438,9 @@
     };
     requestAnimationFrame(step);
   }
-  // strokes: [d, delay ms, red?] (a d with several M parts becomes several strokes); trails: [d, delay ms]
-  function doodle({ box: [W, H], w, strokes, trails = [], label = '', salt = 0 }) {
+  // strokes: [d, delay ms, red?] (a d with several M parts becomes several strokes); trails: [d, delay ms];
+  // ms: how long one stroke takes to draw; instant: no drawing on (shown complete at once)
+  function doodle({ box: [W, H], w, strokes, trails = [], label = '', salt = 0, ms = STROKE_MS, instant = false, cls = '' }) {
     let inner = '';
     trails.forEach(([dd, delay]) => {
       const r = rng(hash(dd) + salt), p = pathEl(dd), L = p.getTotalLength();
@@ -454,13 +456,12 @@
       dd.split(/(?=M)/).map((x) => x.trim()).filter(Boolean).forEach((sub, j) => {
         const S = inkSamples(sub, w, rng(hash(sub) + salt));
         const id = `ink${++inkN}`;
-        INK.set(id, { S, delay: delay + j * 140 });
-        ids.push(id);
+        if (!instant) { INK.set(id, { S, delay: delay + j * 140 }); ids.push(id); }
         inner += `<path id="${id}" class="ink${acc ? ' acc' : ''}" d="${inkOutline(S, S.length - 1)}"/>`;
       });
     });
-    requestAnimationFrame(() => drawOn(ids));
-    return `<svg class="doodle" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>${inner}</svg>`;
+    if (ids.length) requestAnimationFrame(() => drawOn(ids, 0, ms));
+    return `<svg class="doodle${cls ? ' ' + cls : ''}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>${inner}</svg>`;
   }
   const DOODLES = {
     // A swipe hint beside the stack: leaves the card rising a little, arcs over and drops steeply outwards
@@ -481,20 +482,202 @@
         ['M150 50 l0 10 M145 55 l10 0', 1350, true],
         ['M58 22 l0 7 M54.5 25.5 l7 0', 1550, true],
       ] }),
-    // Nothing to do: a mug having a nap, steam curling up into z's.
-    mug: () => doodle({ box: [168, 126], w: 2.6, label: 'Schlafende Tasse',
+    // Nothing to do: a mug having a nap, steam curling up into z's. Tapped, it wakes up for a moment.
+    mug: ({ awake = false, instant = false } = {}) => doodle({ box: [168, 126], w: 2.6, instant, label: awake ? 'Wache Tasse' : 'Schlafende Tasse',
       strokes: [
         ['M56 58 L104 58 L102 88 C 101 99, 92 104, 80 104 C 68 104, 59 99, 58 88 Z', 200],
         ['M103 66 C 114 63, 119 70, 117 77 C 115 84, 108 86, 102 83', 600],
         ['M42 110 C 62 115, 100 115, 122 109', 800],
-        ['M70 76 q 3.5 3.5 7 0 M85 76 q 3.5 3.5 7 0', 1000],
-        ['M76.5 86 q 4.5 3.5 9 0', 1250, true],
-        ['M72 50 c -5 -6 4 -10 -1 -17', 1350],
-        ['M86 48 c -5 -6 4 -10 -1 -17 c -4 -5 3 -8 0 -13', 1450],
-        ['M112 34 l9 0 l-9 10 l9 0', 1650],
-        ['M128 18 l7 0 l-7 8 l7 0', 1800],
+        ...(awake ? [
+          ['M73.5 75 l0.2 0.4 M88.5 75 l0.2 0.4', 0],
+          ['M78 85 c 0 -3 6 -3 6 0 c 0 3 -6 3 -6 0', 0, true],
+          ['M72 50 c -2 -6 2 -10 0 -17', 0],
+          ['M86 48 c -2 -6 2 -10 0 -17 c -2 -5 2 -8 0 -13', 0],
+          ['M118 30 l1 8 M120.5 44 l0 0.5', 0, true],
+        ] : [
+          ['M70 76 q 3.5 3.5 7 0 M85 76 q 3.5 3.5 7 0', 1000],
+          ['M76.5 86 q 4.5 3.5 9 0', 1250, true],
+          ['M72 50 c -5 -6 4 -10 -1 -17', 1350],
+          ['M86 48 c -5 -6 4 -10 -1 -17 c -4 -5 3 -8 0 -13', 1450],
+          ['M112 34 l9 0 l-9 10 l9 0', 1650],
+          ['M128 18 l7 0 l-7 8 l7 0', 1800],
+        ]),
       ] }),
+    // Nothing found: a magnifying glass with a question mark in it
+    search: () => doodle({ box: [120, 84], w: 2.4, label: 'Lupe',
+      strokes: [
+        ['M58 38 C 58 28, 50 21, 41 21 C 31 21, 24 29, 24 38 C 24 48, 32 55, 41 55 C 51 55, 58 47, 58 38', 150],
+        ['M54 51 L70 67', 600],
+        ['M35 33 C 35 27, 46 26, 46 32 C 46 36, 41 36, 41 41 M41 46.5 l0.2 0.5', 850, true],
+        ['M78 26 l7 -4 M80 36 l8 0', 1150],
+      ] }),
+    // Nothing here yet: an empty frame hanging a little crooked on its nail, a cobweb in the corner
+    frame: () => doodle({ box: [120, 84], w: 2.4, label: 'Leerer Rahmen',
+      strokes: [
+        ['M60 8 L38 28 M60 8 L82 26', 150],
+        ['M30 30 L88 26 L91 72 L33 76 Z', 450],
+        ['M37 36 L82 33 L84 66 L39 69 Z', 850],
+        ['M82 33 C 78 38, 74 39, 70 37.5 M84 42 C 79 41, 76 38, 74 34', 1200],
+        ['M59.5 7.5 l0.5 0.5', 1350, true],
+      ] }),
+    // Nothing written yet: a pencil having a nap
+    pencil: () => doodle({ box: [120, 84], w: 2.4, label: 'Schlafender Bleistift',
+      strokes: [
+        ['M24 62 L78 38 M28 71 L82 47', 150],
+        ['M78 38 L94 39 L82 47', 550],
+        ['M24 62 L19 65 C 17 67, 20 74, 23 73 L28 71', 800],
+        ['M90.5 38.8 L94 39 L91.3 41.5', 1000, true],
+        ['M92 16 l7 0 l-7 8 l7 0 M104 6 l5 0 l-5 6 l5 0', 1200],
+      ] }),
+    // A pick on a poll: a cross in the circle, as on a paper ballot
+    cross: (salt = 0) => doodle({ box: [28, 28], w: 2.4, salt, ms: 170, strokes: [['M8 8.5 L20 19.5', 0], ['M19.8 8 L8.4 20', 90]] }),
+    // A margin note beside something new
+    neu: (salt = 0) => doodle({ box: [36, 18], w: 1.7, salt, instant: true, label: 'neu', strokes: [
+      ['M3 14 L3.4 7.5 C 4 5.5, 8 5.2, 8.4 8 L8.4 14', 0, true],
+      ['M12 10.5 C 14.5 10.8, 17 10, 16.5 8 C 16 6, 12 6.3, 11.8 9.5 C 11.6 12.5, 14 14.5, 17.5 12.5', 0, true],
+      ['M20.5 7 L20.5 11.5 C 21 14.8, 25 14.8, 25.5 11 M25.5 7 L25.8 14', 0, true],
+      ['M30 3.5 L29.4 10.2 M29.2 13.4 l0.1 0.4', 0, true],
+    ] }),
+    // A small paper plane (it takes off from the button that hands something in)
+    planeSmall: () => doodle({ box: [28, 28], w: 1.8, instant: true, strokes: [
+      ['M26 3 L2 13.6 L10.2 17.2 Z', 0], ['M10.2 17.2 L12.7 26 L26 3', 0], ['M10.2 17.2 L15 16.3', 0],
+    ] }),
+    // A short red pen line under a section heading, W wide
+    underline: (W, salt) => doodle({ box: [W, 12], w: 2.3, salt, ms: 420, strokes: [
+      [`M2 6.5 C ${(W * 0.3).toFixed(1)} 4, ${(W * 0.62).toFixed(1)} 8.5, ${W - 3} 5`, 120, true],
+      [`M${(W * 0.5).toFixed(1)} 9.5 C ${(W * 0.66).toFixed(1)} 8.2, ${(W * 0.82).toFixed(1)} 9, ${(W * 0.95).toFixed(1)} 8`, 420, true],
+    ] }),
   };
+
+  // A doodle above a short line of text, for lists with nothing in them (or nothing found)
+  const emptyNote = (kind, text) => `<div class="doodle-note">${DOODLES[kind]()}<p>${text}</p></div>`;
+
+  // Handing something in: a small paper plane takes off from the button, quick and quiet
+  function flyPlane(from) {
+    if (!from || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    const r = from.getBoundingClientRect();
+    const el = document.createElement('div');
+    el.className = 'fly-plane';
+    el.innerHTML = DOODLES.planeSmall();
+    el.style.left = `${r.left + r.width / 2 - 14}px`;
+    el.style.top = `${r.top + r.height / 2 - 14}px`;
+    document.body.append(el);
+    el.animate([
+      { transform: 'translate(0, 0) rotate(4deg) scale(0.5)', opacity: 0 },
+      { transform: 'translate(8px, -20px) rotate(-4deg) scale(1)', opacity: 1, offset: 0.2 },
+      { transform: 'translate(64px, -84px) rotate(-12deg) scale(0.9)', opacity: 0.9, offset: 0.7 },
+      { transform: 'translate(112px, -140px) rotate(-18deg) scale(0.75)', opacity: 0 },
+    ], { duration: 900, easing: 'cubic-bezier(0.3, 0, 0.6, 1)' }).onfinish = () => el.remove();
+  }
+
+  // Easter egg: when the last card is done, a little ink confetti around the reward doodle
+  function confetti(host) {
+    if (!host) return;
+    const r = rng((Math.random() * 1e9) | 0);
+    const strokes = [];
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 11) * Math.PI * 2 + r() * 0.4;
+      const rad = 70 + r() * 30;
+      const x = 120 + Math.cos(a) * rad * 1.25, y = 85 + Math.sin(a) * rad * 0.75;
+      const kind = i % 3;
+      const dd = kind === 0 ? `M${x.toFixed(1)} ${y.toFixed(1)} q 3 -4 6 0 t 6 0`
+        : kind === 1 ? `M${(x - 3).toFixed(1)} ${(y - 3).toFixed(1)} l6 6 M${(x + 3).toFixed(1)} ${(y - 3).toFixed(1)} l-6 6`
+        : `M${x.toFixed(1)} ${y.toFixed(1)} l0.3 0.4`;
+      strokes.push([dd, 40 * i, i % 2 === 0]);
+    }
+    const el = document.createElement('div');
+    el.className = 'ink-confetti';
+    el.innerHTML = doodle({ box: [240, 170], w: 2.2, ms: 240, strokes });
+    host.append(el);
+  }
+
+  // Magazin: section headings are numbered only where a page shows more than one (a lone "01" says
+  // nothing): a heading that is the only visible one in its page gets .solo, which hides the number.
+  function numberSections() {
+    const shown = new Map();
+    const all = [...document.querySelectorAll('main .section-title')];
+    all.forEach((h) => {
+      if (!h.getClientRects().length) return;
+      const m = h.closest('main');
+      shown.set(m, (shown.get(m) || 0) + 1);
+    });
+    all.forEach((h) => {
+      if (!h.getClientRects().length) return;
+      const solo = shown.get(h.closest('main')) === 1;
+      if (h.classList.contains('solo') === solo) return;
+      h.classList.toggle('solo', solo);
+      const s = h.querySelector('.scribble');
+      if (s) s.remove(); // the words moved: draw the line again
+    });
+  }
+
+  // Magazin: a short red pen line under each section heading (only under the words, not the number), drawn
+  // on when it first comes into view, a little different every time. A heading whose text changes gets a
+  // new one.
+  function wireScribbles() {
+    if (!window.IntersectionObserver || !window.MutationObserver) return;
+    const watching = new WeakSet();
+    const io = new IntersectionObserver((entries) => entries.forEach((en) => {
+      if (!en.isIntersecting) return;
+      io.unobserve(en.target);
+      watching.delete(en.target);
+      scribble(en.target);
+    }), { rootMargin: '0px 0px -10% 0px' });
+    let t = null;
+    const scan = () => {
+      if (!document.documentElement.classList.contains('t-magazin')) return;
+      numberSections();
+      document.querySelectorAll('.section-title').forEach((h) => {
+        if (h.querySelector('.scribble') || watching.has(h)) return;
+        watching.add(h);
+        io.observe(h);
+      });
+    };
+    // New content, and panes shown or hidden (the two modes of the home page)
+    new MutationObserver(() => { clearTimeout(t); t = setTimeout(scan, 60); })
+      .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    scan();
+  }
+  function scribble(h) {
+    if (h.querySelector('.scribble') || !h.firstChild) return;
+    const range = document.createRange();
+    range.selectNodeContents(h);
+    const rr = range.getBoundingClientRect(), hr = h.getBoundingClientRect();
+    if (!rr.width) return;
+    const W = Math.round(rr.width + 6);
+    const s = document.createElement('span');
+    s.className = 'scribble';
+    s.setAttribute('aria-hidden', 'true');
+    s.style.left = `${(rr.left - hr.left - 3).toFixed(1)}px`;
+    s.innerHTML = DOODLES.underline(W, (Math.random() * 1e9) | 0);
+    h.append(s);
+  }
+
+  // Easter egg: tap the logo and it wobbles, with a few pen sparkles; tap it five times quickly and it spins
+  function wireLogo(brand) {
+    const mark = brand && brand.querySelector('.brand-mark');
+    if (!mark) return;
+    let taps = [];
+    brand.addEventListener('click', () => {
+      const now = Date.now();
+      taps = taps.filter((x) => now - x < 1600).concat(now);
+      const spin = taps.length >= 5;
+      if (spin) taps = [];
+      mark.animate(spin
+        ? [{ transform: 'rotate(0)' }, { transform: 'rotate(-20deg) scale(0.9)', offset: 0.15 }, { transform: 'rotate(380deg) scale(1.1)', offset: 0.8 }, { transform: 'rotate(360deg)' }]
+        : [{ transform: 'rotate(0)' }, { transform: 'rotate(-12deg)' }, { transform: 'rotate(9deg)' }, { transform: 'rotate(-5deg)' }, { transform: 'rotate(2deg)' }, { transform: 'rotate(0)' }],
+        { duration: spin ? 900 : 560, easing: 'ease-out' });
+      const sp = document.createElement('span');
+      sp.className = 'logo-sparkle';
+      sp.innerHTML = doodle({ box: [24, 24], w: 1.8, ms: 160, salt: now & 0xffff, strokes: [
+        ['M12 6 L12 1.5', 0, true], ['M16.5 9 L21 6', 70, true], ['M17.5 14.5 L22.5 15', 140, true],
+      ] });
+      brand.append(sp);
+      sp.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: 1100 }).onfinish = () => sp.remove();
+    });
+  }
+
+
 
   // One scroll edge, the same everywhere: the page header, the dock panel's header, and the top and bottom of
   // every scroll area in a card or sheet. Ten backdrop-blur layers that get stronger towards the edge, plus a
@@ -1414,5 +1597,6 @@
       },
     };
   }
-  window.P = { pill, wirePills, gesture, makeVelocity, scrollFade, $, clamp, lerp, smoothstep, rubberBand, springStep, easeInOutCubic, isWide, CommitPill, Drop, UI, ICONS, DOODLES };
+  window.P = { pill, wirePills, gesture, makeVelocity, scrollFade, $, clamp, lerp, smoothstep, rubberBand, springStep, easeInOutCubic, isWide, CommitPill, Drop, UI, ICONS, DOODLES, emptyNote, flyPlane, confetti };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireScribbles, { once: true }); else wireScribbles();
 })();

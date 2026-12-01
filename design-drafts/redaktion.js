@@ -57,7 +57,7 @@
     host.innerHTML = list.length
       ? `<section class="sec"><div class="ig">${list.map(Pl.draftRow).join('')}</div>
           <p class="sec-foot">Entwürfe und verborgene Umfragen sieht nur die Redaktion.</p></section>`
-      : '<section class="sec"><p class="sec-foot">Keine Entwürfe.</p></section>';
+      : `<section class="sec">${window.P.emptyNote('pencil', 'Keine Entwürfe.')}</section>`;
   }
 
   // One delegated handler for both the mode and the drafts page. Anything that changes a poll repaints both lists.

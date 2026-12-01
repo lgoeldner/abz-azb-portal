@@ -102,7 +102,7 @@
         <div class="ppl-list grp"><div class="scroll-fade">
           <div class="ppl-picked" aria-label="Ausgewählt"></div>
           <div class="ppl-all">${COHORT.map((n) => personRow(n, false)).join('')}</div>
-          <div class="ppl-empty">Niemand gefunden</div>
+          <div class="ppl-empty"></div>
         </div></div>
       </div>`;
     }
@@ -190,7 +190,9 @@
           if (!row.hidden) shown++;
         });
         markFirst(all);
-        list.classList.toggle('none', shown === 0);
+        const none = shown === 0;
+        if (none && !list.classList.contains('none')) list.querySelector('.ppl-empty').innerHTML = window.P.emptyNote('search', 'Niemand gefunden');
+        list.classList.toggle('none', none);
         const sc = list.querySelector('.scroll-fade');
         sc.scrollTop = 0;
         if (sc._fade) sc._fade();
@@ -230,6 +232,19 @@
     }
   }
 
+  // A pick is a hand-drawn cross in its circle, as on a paper ballot (not with the character variants of
+  // themes.js, which bring their own marks)
+  const inkPicks = () => !(window.Theme && Theme.name && Theme.name !== 'basis');
+  function syncCrosses(root) {
+    if (!inkPicks()) return;
+    root.querySelectorAll('.tick').forEach((t) => {
+      const on = t.parentElement.classList.contains('on');
+      const has = t.classList.contains('x');
+      if (on && !has) { t.classList.add('x'); t.insertAdjacentHTML('beforeend', window.P.DOODLES.cross((Math.random() * 1e9) | 0)); }
+      else if (!on && has) { t.classList.remove('x'); t.querySelectorAll('.doodle').forEach((x) => x.remove()); }
+    });
+  }
+
   function update(root, id) {
     const p = POLLS[id], a = get(id);
     root.querySelector('.q-rule').textContent = ruleText(p, a);
@@ -254,6 +269,7 @@
         inp.closest('.w-row').classList.toggle('filled', !!a[i]);
       });
     }
+    syncCrosses(root);
   }
 
   /* Picked people move to the top of the list, as ordinary rows that scroll with it: the row collapses

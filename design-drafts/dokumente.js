@@ -13,7 +13,7 @@
   const byName = (k) => (k === 'me' ? 'dir' : D.first(k));
   const row = (x) => `<button type="button" class="irow prow doc-row" data-doc="${x.id}">
       <span class="unread${x.unread ? ' on' : ''}" aria-label="${x.unread ? 'Neu' : ''}"></span>
-      <span class="p-main"><span class="p-title">${esc(x.title)}</span><span class="p-sub">${KIND[x.kind]} · ${x.by === 'me' ? 'du' : esc(D.first(x.by))}, ${esc(x.edited)}</span></span>${Pl.I.chevR}</button>`;
+      <span class="p-main"><span class="p-title">${esc(x.title)}</span><span class="p-sub">${KIND[x.kind]} · ${x.by === 'me' ? 'du' : esc(D.first(x.by))}, ${esc(x.edited)}</span></span>${x.unread ? `<span class="neu-note">${window.P.DOODLES.neu(x.id.length * 7919)}</span>` : ''}${Pl.I.chevR}</button>`;
 
   // The newest few on the Redaktion page, with a way to all of them.
   function sectionHTML() {
@@ -36,7 +36,7 @@
       const list = D.DOCUMENTS.filter((x) => (kind === 'all' || x.kind === kind) && (!q || `${x.title} ${x.body.replace(/<[^>]+>/g, ' ')}`.toLowerCase().includes(q)));
       host.querySelector('[data-head]').textContent = { all: 'Alle', meeting: 'Protokolle', note: 'Notizen' }[kind];
       const l = host.querySelector('[data-list]');
-      l.innerHTML = list.length ? `<div class="ig">${list.map(row).join('')}</div>` : `<p class="sec-foot">${q ? 'Nichts gefunden.' : 'Noch keine Dokumente.'}</p>`;
+      l.innerHTML = list.length ? `<div class="ig">${list.map(row).join('')}</div>` : window.P.emptyNote(q ? 'search' : 'pencil', q ? 'Nichts gefunden.' : 'Noch keine Dokumente.');
     };
     host.querySelector('input').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); paint(); });
     host.querySelectorAll('[data-k]').forEach((b) => b.addEventListener('click', () => {

@@ -326,7 +326,7 @@
     const drafts = list.filter((c) => c.status === 'draft');
     host.innerHTML = `<section class="sec">
         <div class="sec-head"><h2 class="section-title">Sammlungen</h2><button class="icon-btn" type="button" data-new aria-label="Neue Sammlung">${ICONS.plus}</button></div>
-        ${live.length ? `<div class="ig">${live.map(rowC).join('')}</div>` : '<p class="sec-foot">Noch keine Sammlung.</p>'}
+        ${live.length ? `<div class="ig">${live.map(rowC).join('')}</div>` : window.P.emptyNote('frame', 'Noch keine Sammlung.')}
       </section>
       ${drafts.length ? `<section class="sec"><div class="sec-head"><h2 class="section-title">Entwürfe</h2></div><div class="ig">${drafts.map(rowC).join('')}</div>
         <p class="sec-foot">Entwürfe sehen Schüler noch nicht.</p></section>` : ''}`;
@@ -344,9 +344,9 @@
       const gone = list.filter((s) => s.status === 'withdrawn');
       const res = host.querySelector('[data-list]');
       if (c.kind === 'photo') {
-        res.innerHTML = live.length ? album(live.flatMap((s) => (s.photos || []).map((p) => ({ p, sub: s })))) : `<p class="sec-foot">${q ? 'Nichts gefunden.' : 'Noch keine Fotos.'}</p>`;
+        res.innerHTML = live.length ? album(live.flatMap((s) => (s.photos || []).map((p) => ({ p, sub: s })))) : window.P.emptyNote(q ? 'search' : 'frame', q ? 'Nichts gefunden.' : 'Noch keine Fotos.');
       } else {
-        res.innerHTML = live.length ? `<div class="ig">${live.map((s) => row(s, { author: true })).join('')}</div>` : `<p class="sec-foot">${q ? 'Nichts gefunden.' : 'Noch keine Beiträge.'}</p>`;
+        res.innerHTML = live.length ? `<div class="ig">${live.map((s) => row(s, { author: true })).join('')}</div>` : window.P.emptyNote(q ? 'search' : 'frame', q ? 'Nichts gefunden.' : 'Noch keine Beiträge.');
       }
       if (gone.length) res.insertAdjacentHTML('beforeend', `<p class="sec-label">Zurückgezogen</p><div class="ig">${gone.map((s) => row(s, { author: true })).join('')}</div>`);
       res.querySelectorAll('[data-sub]').forEach((b) => b.addEventListener('click', () => openReader(D.SUBMISSIONS.find((s) => s.id === b.dataset.sub), draw)));

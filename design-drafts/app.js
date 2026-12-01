@@ -26,9 +26,26 @@
     // A card was committed (button or pull): it is on its way into the capsule.
     function landed(m, id) {
       if (m === 'schueler') S.done.unshift(id); else R.done.unshift(id);
+      // Easter egg: the last one done gets a little confetti around the reward doodle
+      setTimeout(() => {
+        const dd = document.querySelector(`#${m === 'schueler' ? 'deckS' : 'deckR'} .empty .empty-doodle`);
+        if (dd && !dd.dataset.party) { dd.dataset.party = '1'; P.confetti(dd); }
+      }, 120);
       UI.update(m === 'schueler' ? snapS() : snapR(), { defer: true });
       UI.refreshPanel();
     }
+
+    // Easter egg: tap the sleeping mug and it wakes up for a moment
+    document.addEventListener('click', (e) => {
+      const d = e.target.closest('.empty-doodle[data-wake]');
+      if (!d || d._awake) return;
+      d._awake = true;
+      const party = d.querySelector('.ink-confetti');
+      d.querySelector('.doodle').outerHTML = P.DOODLES.mug({ awake: true, instant: true });
+      d.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-6px)' }, { transform: 'translateY(0)' }], { duration: 260, easing: 'ease-out' });
+      setTimeout(() => { d.querySelector('.doodle').outerHTML = P.DOODLES.mug({ instant: true }); d._awake = false; }, 2200);
+      if (party) d.append(party);
+    });
 
     function commit(m, id, fromSwipe = false) {
       const deck = decks[m];
@@ -55,7 +72,11 @@
       const root = Tickets.render(id);
       const ids = ticketIds();
       root.querySelector('.q-count').textContent = `${ids.indexOf(id) + 1}/${ids.length}`;
-      root.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); act(id, b.dataset.act); }));
+      root.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (b.dataset.act === 'done') P.flyPlane(b); // handing in: the little plane takes off
+        act(id, b.dataset.act);
+      }));
       // A tap anywhere else on the card opens it with its comments.
       root.addEventListener('click', (e) => { if (!e.target.closest('button, a, input, textarea, .no-drag') && !P.gesture.moved) openTicket(id); });
       return root;
@@ -115,13 +136,17 @@
       const render = isS
         ? (id) => {
           const root = Cards.render(id);
-          root.querySelector('.card-cta').addEventListener('click', (e) => { e.stopPropagation(); commit(m, id); });
+          root.querySelector('.card-cta').addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (Cards.isValid(id)) P.flyPlane(e.currentTarget);
+            commit(m, id);
+          });
           return root;
         }
         : ticketCard;
       const empty = isS
         ? () => (window.Theme && Theme.emptyHTML && Theme.emptyHTML()) || `<div class="empty-doodle">${P.DOODLES.plane()}</div><div class="empty-title">Alles abgegeben</div><div class="empty-sub">Du kannst Antworten ändern, solange die Umfrage läuft.</div>`
-        : () => `<div class="empty-doodle">${P.DOODLES.mug()}</div><div class="empty-title">Nichts zu tun</div><div class="empty-sub">Wenn dir jemand ein Ticket schreibt oder etwas für dich fertig ist, steht es hier.</div>`;
+        : () => `<div class="empty-doodle" data-wake>${P.DOODLES.mug()}</div><div class="empty-title">Nichts zu tun</div><div class="empty-sub">Wenn dir jemand ein Ticket schreibt oder etwas für dich fertig ist, steht es hier.</div>`;
       if (kindOf(m) === 'stack') {
         decks[m] = Stack(host, {
           ids: isS ? Cards.INITIAL.open : Tickets.INITIAL.open,

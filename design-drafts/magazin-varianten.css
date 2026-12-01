@@ -22,6 +22,7 @@ html.t-bulletin {
 html.t-bulletin :is(.card-cta:not(.secondary):not(.off), .tk-send:not(:disabled), .on > .tick, .w-row.filled .w-num,
   .bar-row.lead .bar-fill, .chip-btn[aria-checked="true"], .tl-here::after) { background: var(--accent); }
 html.t-bulletin .tl-here { box-shadow: inset 0 0 0 2px var(--accent); }
+html.t-bulletin .tick.x { color: var(--accent); }
 html.t-bulletin .cloud-w.top { color: var(--accent); }
 html.t-bulletin :is(.large-title, .q-title, .empty-title, .alert-title, .read-quote, .tk-doc blockquote, .section-title, .panel-title, .tile-count) {
   font-style: italic;

@@ -108,7 +108,18 @@ Open `index.html` directly in a browser.
   and dropping steeply outwards; the two drawn slightly differently) says the cards can be swiped
   away; hidden with one card left and while swiping. When everything is done the deck shows a doodle as
   the reward instead of a tick: a paper plane flying off (all polls handed in), a mug having a nap
-  (no tickets).
+  (no tickets). The last card done adds a little ink confetti around it.
+- **More ink, small and quiet.**
+  - Empty lists show a doodle above their line: a magnifying glass with a red question mark (nothing
+    found), an empty frame hanging crooked with a cobweb (no collection, photos or contributions yet), a
+    pencil having a nap (no documents, no drafts).
+  - A pick on a poll is a hand-drawn cross in its circle, as on a paper ballot (not a filled tick).
+  - Handing something in (Abgeben on a poll card, ↑ on a ticket) lets a small ink paper plane take off from
+    the button and fade away.
+  - Magazin: a document changed by someone else carries a red handwritten "neu!" beside it instead of the
+    dot, and section headings get a short red pen line under the words, drawn on as they come into view.
+  - Easter eggs: the logo wobbles when tapped (with a few pen sparkles) and spins after five quick taps;
+    the sleeping mug wakes up for a moment when tapped.
 - **Picking people** in a person poll: the picked ones move to the top of the list as ordinary rows and
   scroll with it (nothing sticks above it).
 - **Motion.** Press feedback ~150ms, state changes ~220ms, opening ~300ms, a page push 340ms, a card
@@ -174,7 +185,8 @@ moving its token block into `:root`. The state below is a checkpoint: git tag `m
 - **Square buttons are quiet.** The + beside a section head and the pencil or copy button in a box's corner
   are a grey tile (the opaque grey on white), no glass, no shadow. Only the controls in the top bar (back,
   the mode switch) float in white glass, since the page scrolls under them.
-- **Editorial details.** Section heads are numbered departments (`01 Tickets`); the parts of
+- **Editorial details.** Section heads are numbered departments (`01 Tickets`) where a page has more
+  than one (a lone heading has no number); the parts of
   a meta line are split by a red slash; the count on a card reads like a page number; a quote is a pull
   quote; documents are set like an article.
 - **Grey buttons and fields** (secondary, disabled, ✕, chips, the search field on a card, the note field

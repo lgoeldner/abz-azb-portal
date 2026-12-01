@@ -390,6 +390,37 @@ main {
 .doodle .trail { opacity: 0; animation: doodleFade 600ms ease forwards; animation-delay: var(--d, 0ms); }
 @keyframes doodleFade { to { opacity: 0.5; } }
 @media (prefers-reduced-motion: reduce) { .doodle .trail { animation: none; opacity: 0.5; } }
+/* An empty list: a doodle above a short line */
+.doodle-note { display: flex; flex-direction: column; align-items: center; padding: 14px 16px 6px; text-align: center; color: var(--label); }
+.doodle-note .doodle { width: 104px; height: auto; }
+.doodle-note p { margin: 6px 0 0; font-size: 13px; line-height: 18px; color: var(--label-2); }
+.ppl-empty .doodle-note { padding-top: 22px; }
+/* The little plane that takes off from a hand-in button */
+.fly-plane { position: fixed; z-index: 70; width: 28px; height: 28px; color: var(--label); pointer-events: none; }
+/* Confetti around the reward doodle (the last card done) */
+.empty-doodle { position: relative; }
+.ink-confetti { position: absolute; left: 50%; top: 50%; width: 240px; height: 170px; transform: translate(-50%, -50%); pointer-events: none; }
+.ink-confetti .doodle { width: 100%; height: 100%; }
+.empty-doodle[data-wake] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* A pick: a hand-drawn cross in the circle (cards.js), a bit bigger than the circle, like a real one */
+.tick { position: relative; }
+.tick.x { background: none !important; box-shadow: inset 0 0 0 1.5px var(--label-3) !important; color: var(--label); }
+.tick.x > svg:not(.doodle) { display: none; }
+.tick .doodle { position: absolute; left: -3px; top: -3px; width: 28px; height: 28px; }
+/* A margin note beside something new (documents); Basis keeps its dot */
+.neu-note { display: none; flex-shrink: 0; margin: 0 2px 0 6px; color: var(--accent, var(--red)); transform: rotate(-6deg); }
+.neu-note .doodle { width: 36px; height: auto; }
+html.t-magazin .neu-note { display: block; }
+html.t-magazin .unread.on::before { visibility: hidden; }
+/* Magazin: the pen line under a section heading (chrome.js, wireScribbles) */
+html.t-magazin .section-title { position: relative; }
+.scribble { position: absolute; top: calc(100% - 3px); line-height: 0; pointer-events: none; }
+/* The logo can be tapped (an easter egg: it wobbles) */
+.brand { pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.home .brand { pointer-events: auto; position: relative; }
+.brand-mark { transform-origin: 50% 50%; }
+.logo-sparkle { position: absolute; left: 14px; top: -10px; width: 24px; height: 24px; pointer-events: none; }
+.logo-sparkle .doodle { width: 100%; height: 100%; }
 
 /* ───────── Sammeln (Reminders-style tiles) ───────── */
 .section { margin-top: 28px; }
@@ -920,17 +951,19 @@ main {
 
 /* ───────── Card stack (stack.js) ───────── */
 /* Swipe hint: a hand-drawn arrow in the margin on each side, behind the cards (they fly over it) */
-.swipe-hint { position: absolute; top: 34%; z-index: 0; color: var(--label); pointer-events: none; transition: opacity 220ms ease; }
-.swipe-hint .doodle { opacity: 0.5; } /* lighter as a whole, so the strokes do not darken where they meet */
-.swipe-hint.prev { left: -29px; }
-.swipe-hint.next { right: -29px; transform: scaleX(-1); }
-.swipe-hint .doodle { width: 26px; height: auto; }
-.stack.single .swipe-hint, .stack.swiping .swipe-hint { opacity: 0; }
-@media (min-width: 744px) {
-  .swipe-hint.prev { left: -64px; }
-  .swipe-hint.next { right: -64px; }
-  .swipe-hint .doodle { width: 40px; }
+.swipe-hint {
+  /* As big as the margin beside the stack allows (26px on a phone, up to 60px), centred on the card */
+  --hint-w: clamp(26px, calc((100vw - var(--col)) / 2 - 28px), 60px);
+  --hint-gap: clamp(2px, calc(var(--hint-w) - 26px), 18px);
+  position: absolute; top: calc(var(--card-h) / 2); z-index: 0; color: var(--label); pointer-events: none;
+  transform: translateY(-50%); transition: opacity 220ms ease;
 }
+.swipe-hint .doodle { opacity: 0.5; } /* lighter as a whole, so the strokes do not darken where they meet */
+.swipe-hint.prev { left: calc(-1 * (var(--hint-w) + var(--hint-gap))); }
+.swipe-hint.next { right: calc(-1 * (var(--hint-w) + var(--hint-gap))); transform: translateY(-50%) scaleX(-1); }
+.swipe-hint .doodle { width: var(--hint-w); height: auto; }
+.stack.single .swipe-hint, .stack.swiping .swipe-hint { opacity: 0; }
+
 .stack {
   --card-w: var(--col);
   position: relative;
