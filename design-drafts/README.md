@@ -80,9 +80,9 @@ Open `index.html` directly in a browser.
   content fades long and starts fading well behind the header and footer.
 - **The page header's edge only when something sits bare on it over the content column**: the logo
   (student accounts where it is over the column: phone, iPad portrait), the small title once the large
-  one has scrolled away, or the section you are in (Redaktion, wide). The back button and the tab pill
-  (team, phone) have their own background, and on wide screens the logo and the switch sit beside the
-  column, so content never passes under them. A home-screen app keeps a thin edge behind the status bar.
+  one has scrolled away, the section you are in (Redaktion, wide), or the tab pill (team accounts below
+  1040px; its track is see-through). The back button has its own background, and on wide screens the logo
+  and the switch sit beside the column, so content never passes under them. A home-screen app keeps a thin edge behind the status bar.
 - **Radii.** A card is `--card-r`; groups, lists, tiles and photos inside it (and lists on a page) are
   `--inner-r` (= card radius − padding); anything inset in a group by m is `--inner-r − m`; buttons,
   fields, pills and segmented controls are capsules.
@@ -190,8 +190,9 @@ moving its token block into `:root`. The state below is a checkpoint: git tag `m
   a meta line are split by a red slash; the count on a card reads like a page number; a quote is a pull
   quote; documents are set like an article.
 - **Grey buttons and fields** (secondary, disabled, ✕, chips, the search field on a card, the note field
-  and the comment field of a ticket, text tiles on a card) are opaque in both
-  variants: the grey fill over a white layer, so nothing scrolling under them shows through.
+  and the comment field of a ticket, text tiles on a card, tab bars and the search fields on a page, the
+  tab pill at the top) are opaque in both variants: the grey fill over the colour they sit on (white in a
+  card or sheet, the page colour on the page), so nothing scrolling under them shows through.
 - **A text you are about to hand in** sits on the card above the note field, as the same tile as the texts
   in the timeline (× where those have the copy button), not nested in the field.
 

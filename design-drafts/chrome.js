@@ -707,7 +707,7 @@
     const title = document.querySelector('.large-title');
     const edge = top.querySelector('.edge-top:not(.edge-status)');
     const sec = $('secTitle');
-    const bareItems = [...top.querySelectorAll('.top-row > :is(.brand, .mode-sw)')];
+    const bareItems = [...top.querySelectorAll('.top-row > :is(.brand, .mode-sw, .mode-seg)')];
     let shown = '';
     const onScroll = () => {
       const y = Math.max(0, window.scrollY);
@@ -725,10 +725,11 @@
           sec.classList.toggle('on', !!h);
         }
       }
-      // The edge only where content could run into something drawn straight on the bar: the logo, the
-      // switch and its label, a small title. The back button and the tab pill bring their own background.
-      // Only over the content column counts: on wide screens the logo and the switch sit beside it, where
-      // nothing scrolls under them.
+      // The edge only where content could run into something drawn on the bar without a solid background
+      // of its own: the logo, the switch and its label, a small title, and the tab pill (its track is a
+      // see-through grey, so content would show behind the unselected tab). The back button is solid
+      // enough. Only over the content column counts: on wide screens the logo and the switch sit beside
+      // it, where nothing scrolls under them.
       const col = [...document.querySelectorAll('main .page')].find((e) => e.getClientRects().length > 0);
       const cr = col ? col.getBoundingClientRect() : { left: 0, right: innerWidth };
       const overCol = (e) => [...e.getClientRects()].some((r) => r.width > 0 && r.right > cr.left && r.left < cr.right);

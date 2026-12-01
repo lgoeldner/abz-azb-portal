@@ -128,8 +128,8 @@ input:focus-visible { outline: none; }
   opacity: 0;
   transition: opacity 200ms ease;
 }
-/* Only while something sits bare on the bar (logo, switch, small title; see wireTop): the back button and
-   the tab pill have their own background, so content passing under them needs no edge. */
+/* Only while something sits bare on the bar (logo, switch, small title, the tab pill whose track is see-
+   through; see wireTop): the back button has its own background, so content passing under it needs no edge. */
 .top-chrome.bare .edge-top { opacity: 1; }
 /* Under the status bar (only where the page reaches under it, as a home-screen app) the edge always stays:
    the clock sits bare there. Zero high in the browser. */
@@ -414,10 +414,13 @@ html.t-magazin .neu-note { display: block; }
 html.t-magazin .unread.on::before { visibility: hidden; }
 /* Magazin: the pen line under a section heading (chrome.js, wireScribbles) */
 html.t-magazin .section-title { position: relative; }
-.scribble { position: absolute; top: calc(100% - 3px); line-height: 0; pointer-events: none; }
+/* Room for it is reserved under every heading (so nothing moves when it is drawn, and a line under the
+   heading, like a deadline, starts below it instead of being crossed out) */
+html.t-magazin .section-title { padding-bottom: 9px; }
+.scribble { position: absolute; top: calc(100% - 12px); line-height: 0; pointer-events: none; }
 /* The logo can be tapped (an easter egg: it wobbles) */
 .brand { pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.home .brand { pointer-events: auto; position: relative; }
+.home .brand { pointer-events: auto; position: relative; left: auto; top: auto; } /* relative only to hold the sparkles */
 .brand-mark { transform-origin: 50% 50%; }
 .logo-sparkle { position: absolute; left: 14px; top: -10px; width: 24px; height: 24px; pointer-events: none; }
 .logo-sparkle .doodle { width: 100%; height: 100%; }
@@ -1363,7 +1366,7 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .f-person.sel .f-check { opacity: 1; transform: none; }
 .f-note { margin: 0; padding: 0 var(--text-inset); font-size: 13px; line-height: 18px; color: var(--label-2); }
 /* Segmented control inside a form (Art: Personen / Vorschläge / Wörter) */
-.f-seg { display: flex; padding: 3px; border-radius: 999px; background: var(--fill); }
+.f-seg { display: flex; padding: 3px; border-radius: 999px; background: linear-gradient(var(--fill), var(--fill)) var(--bg); } /* opaque grey on the page */
 .f-seg > button { flex: 1; min-width: 0; height: 36px; border-radius: 999px; font-size: 15px; font-weight: 600; letter-spacing: -0.012em; color: var(--label-2); transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease; }
 .f-seg > button[aria-checked="true"] { background: var(--surface); color: var(--label); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 0 0 0.5px rgba(0, 0, 0, 0.04); }
 /* Stepper: − 3 + */
@@ -1542,7 +1545,9 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .seg > button { position: relative; z-index: 1; background: none !important; box-shadow: none !important; }
 .seg-thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / var(--n, 2)); border-radius: 999px; background: var(--surface); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 0 0 0.5px rgba(0, 0, 0, 0.04); transform: translateX(calc(var(--i, 0) * 100%)); transition: transform 300ms var(--ease-ios); pointer-events: none; }
 /* The tab bar: a translucent grey track, the selected pill solid white on top (not the other way round) */
-.mode-seg.glass { background: rgba(120, 120, 128, 0.16); box-shadow: none; }
+/* Opaque like the grey buttons: the grey laid over the page colour, so content scrolling under the bar
+   never shows behind the unselected tab (the bar also gets the scroll edge, see wireTop) */
+.mode-seg.glass { background: linear-gradient(rgba(120, 120, 128, 0.16), rgba(120, 120, 128, 0.16)) var(--bg); box-shadow: none; }
 .mode-seg .seg-thumb { background: var(--surface); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.04); }
 /* While a thumb is dragged, the label under it is the one that looks selected */
 .seg.dragging > button { color: var(--label-2) !important; }
@@ -1653,7 +1658,7 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
    so content scrolling under them (or the edge blur) never shows through. They only sit on white, so they
    look as before. (The ticket's note and comment fields, text tiles and the picked people do the same.) */
 .card-cta.secondary, .card-cta.off, .card-cta.off:hover, .q-close, .panel-close, .chip-btn,
-.card .search, .card .f-search { background: linear-gradient(var(--fill), var(--fill)) var(--surface); }
+.card .search, .card .f-search, .card .f-seg { background: linear-gradient(var(--fill), var(--fill)) var(--surface); }
 @media (hover: hover) and (pointer: fine) {
   .card-cta.secondary:hover, .q-close:hover, .chip-btn:hover { background: linear-gradient(var(--fill-strong), var(--fill-strong)) var(--surface); }
 }
