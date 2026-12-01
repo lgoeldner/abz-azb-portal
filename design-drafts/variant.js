@@ -5,9 +5,11 @@
    themes.js (?v=jahrbuch …) are separate and switch this one off for their page. */
 (function () {
   const FONTS = {
-    // Headings: Gotham where it is installed (licensed, not on Google Fonts), else Montserrat, the closest
-    // free geometric match. Text: Merriweather.
-    magazin: 'family=Montserrat:ital,wght@0,400..900;1,400..900&family=Merriweather:ital,opsz,wght@0,18..144,300..900;1,18..144,300..900',
+    // Headings and controls: Metropolis (Fontsource on jsDelivr, pinned). Text: Merriweather (Google Fonts).
+    magazin: [
+      ...[400, 500, 600, 700, 800, 900].map((w) => `https://cdn.jsdelivr.net/npm/@fontsource/metropolis@5.3.0/latin-${w}.css`),
+      'https://fonts.googleapis.com/css2?family=Merriweather:ital,opsz,wght@0,18..144,300..900;1,18..144,300..900&display=swap',
+    ],
   };
   const KEY = 'abz-variant';
   let q = null;
@@ -24,8 +26,10 @@
   else v = /magazin/.test(location.hostname) ? 'magazin' : null;
   if (!v) return;
   document.documentElement.classList.add('t-' + v);
-  const l = document.createElement('link');
-  l.rel = 'stylesheet';
-  l.href = `https://fonts.googleapis.com/css2?${FONTS[v]}&display=swap`;
-  document.head.appendChild(l);
+  FONTS[v].forEach((href) => {
+    const l = document.createElement('link');
+    l.rel = 'stylesheet';
+    l.href = href;
+    document.head.appendChild(l);
+  });
 })();

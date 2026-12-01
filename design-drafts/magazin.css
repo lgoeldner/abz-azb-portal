@@ -1,7 +1,7 @@
 /* ═════════════════ MAGAZIN — the editorial variant (variant.js turns it on) ═════════════════
    Same screens, same components; only tokens and type change. The idea: a printed magazine.
-   - Type: a heavy geometric sans for everything that is a heading or a control (Gotham, or Montserrat
-     where Gotham is not installed), Merriweather for everything you read.
+   - Type: Metropolis, a heavy geometric sans, for everything that is a heading or a control;
+     Merriweather for everything you read.
    - Ink on paper: warm paper page, white cards, black as the action colour, one red for accents.
    - Squarer: cards 20px, boxes 8px, buttons and controls 4px. Round icon buttons stay round.
    - Section heads are numbered and sit on a rule, like the departments of a magazine; meta lines are
@@ -37,7 +37,7 @@ html.t-magazin {
   --inner-r: 4px;
   --ctl-r: 4px;
 
-  --display: "Gotham", "Gotham SSm", "Montserrat", "Helvetica Neue", Arial, sans-serif;
+  --display: "Metropolis", "Helvetica Neue", Arial, sans-serif;
   --font: "Merriweather", Georgia, "Times New Roman", serif;
 }
 

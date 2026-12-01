@@ -131,8 +131,8 @@ ticket page.
 Same screens and components; `magazin.css` only sets tokens and type, so it can become the default by
 moving its token block into `:root`.
 
-- **Type.** Headings and controls in a heavy geometric sans: Gotham where it is installed (it is licensed,
-  not on Google Fonts; for the real app add the webfont files), else Montserrat. Everything you read
+- **Type.** Headings and controls in Metropolis (open licence, loaded from Fontsource on jsDelivr; the real
+  app can bundle `@fontsource/metropolis`). Everything you read
   (rows, options, notes, documents, form fields) in Merriweather, a size smaller than SF and without
   negative tracking. Buttons, segments and small actions are set in caps with wide tracking.
 - **Colour.** Ink on paper: warm paper page `#EEECE7`, white cards, ink `#111` as the action colour
