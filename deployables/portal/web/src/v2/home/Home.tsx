@@ -2,7 +2,7 @@
    at the top. Both mirror each other: a deck of cards that need you, and a bar capsule that collects what you
    have handled (Abgegeben / Erledigt). ?modus=redaktion opens the Redaktion mode. */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Outlet, useSearchParams } from 'react-router-dom';
+import { Outlet, useLocation, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, json, type Category, type Submission } from '../../api';
 import { useSession } from '../../ui';
@@ -48,7 +48,9 @@ export function Home() {
   const { user } = useSession();
   const team = user.role !== 'student';
   const [params, setParams] = useSearchParams();
-  const mode: Mode = team && params.get('modus') === 'redaktion' ? 'redaktion' : 'schueler';
+  // A ticket or a poll pushed over the home screen belongs to the Redaktion, with or without ?modus
+  const overRedaktion = /^\/(tickets|umfragen)\//.test(useLocation().pathname);
+  const mode: Mode = team && (overRedaktion || params.get('modus') === 'redaktion') ? 'redaktion' : 'schueler';
   useModeClass(mode);
   useHomeColumn();
   const panes = useRef<Record<Mode, HTMLDivElement | null>>({ schueler: null, redaktion: null });

@@ -2,7 +2,8 @@
    formats (bold, italic, subheading, list, quote). This converts exactly that subset both ways. Rendering escapes
    every piece of text and only ever emits these tags, so stored text can never inject markup. */
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const esc = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 // **bold**, *italic* / _italic_ on escaped text
 function inline(s: string) {
@@ -92,10 +93,17 @@ export function htmlToMd(html: string): string {
       if (items.length) blocks.push(items.join('\n'));
     } else if (tag === 'blockquote') {
       const t = inl(el).trim();
-      if (t) blocks.push(t.split('\n').map((l) => `> ${l}`).join('\n'));
+      if (t)
+        blocks.push(
+          t
+            .split('\n')
+            .map((l) => `> ${l}`)
+            .join('\n'),
+        );
     } else if (tag === 'p' || tag === 'div') {
       // a div holding blocks (pasted content) is walked; otherwise it is a paragraph
-      if ([...el.children].some((c) => /^(p|div|ul|ol|h[1-6]|blockquote)$/i.test(c.tagName))) el.childNodes.forEach(block);
+      if ([...el.children].some((c) => /^(p|div|ul|ol|h[1-6]|blockquote)$/i.test(c.tagName)))
+        el.childNodes.forEach(block);
       else {
         const t = inl(el).trim();
         if (t) blocks.push(t);
@@ -110,7 +118,13 @@ export function htmlToMd(html: string): string {
 }
 
 // Words in a text (for "312 Wörter")
-export const words = (text: string) => (String(text).replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').match(/[^\s#*>_-]+/g) || []).length;
+export const words = (text: string) =>
+  (
+    String(text)
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/g, ' ')
+      .match(/[^\s#*>_-]+/g) || []
+  ).length;
 export const wordsLabel = (n: number) => `${n} ${n === 1 ? 'Wort' : 'Wörter'}`;
 
 // Plain text of a Markdown text (copying): headings and list items on their own lines

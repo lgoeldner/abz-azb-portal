@@ -36,7 +36,12 @@ export function TicketPage() {
             <div className="card-content q tk tk-page">
               {editable && (
                 <div className="corner-strip">
-                  <button type="button" className="icon-btn corner-btn" aria-label="Ticket bearbeiten" onClick={() => flow.openForm(t)}>
+                  <button
+                    type="button"
+                    className="icon-btn corner-btn"
+                    aria-label="Ticket bearbeiten"
+                    onClick={() => flow.openForm(t)}
+                  >
                     <TI.pencil />
                   </button>
                 </div>

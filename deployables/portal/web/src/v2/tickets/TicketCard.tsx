@@ -6,7 +6,20 @@ import type { Ticket, TicketStep } from '../../api';
 import { useScrollFade } from '../lib/edges';
 import { S } from '../lib/icons';
 import { words, wordsLabel } from '../lib/markdown';
-import { createdTitle, draftOf, due, first, names, plural, rel, setDraft, turn, useDrafts, waitingText, type Doc } from './model';
+import {
+  createdTitle,
+  draftOf,
+  due,
+  first,
+  names,
+  plural,
+  rel,
+  setDraft,
+  turn,
+  useDrafts,
+  waitingText,
+  type Doc,
+} from './model';
 
 export const TI = {
   yes: () => (
@@ -64,7 +77,17 @@ export const TI = {
 };
 
 // A text someone wrote: its own white tile. In your draft it can be removed (✕), in the history it is copied.
-export function DocTile({ doc, onOpen, onRemove, onCopy }: { doc: Doc; onOpen: () => void; onRemove?: () => void; onCopy?: () => void }) {
+export function DocTile({
+  doc,
+  onOpen,
+  onRemove,
+  onCopy,
+}: {
+  doc: Doc;
+  onOpen: () => void;
+  onRemove?: () => void;
+  onCopy?: () => void;
+}) {
   return (
     <div
       className="tl-file no-drag"
@@ -117,7 +140,17 @@ export function DocTile({ doc, onOpen, onRemove, onCopy }: { doc: Doc; onOpen: (
 }
 
 // Long text stops after two lines with "mehr" (a tap target)
-function Clamp({ clamp, className, children, onGrow }: { clamp: boolean; className: string; children: ReactNode; onGrow?: () => void }) {
+function Clamp({
+  clamp,
+  className,
+  children,
+  onGrow,
+}: {
+  clamp: boolean;
+  className: string;
+  children: ReactNode;
+  onGrow?: () => void;
+}) {
   const ref = useRef<HTMLParagraphElement>(null);
   const [cut, setCut] = useState(false);
   const [open, setOpen] = useState(false);
@@ -151,7 +184,21 @@ function Clamp({ clamp, className, children, onGrow }: { clamp: boolean; classNa
 
 export type DocHandlers = { open: (doc: Doc, by: string) => void; copy: (doc: Doc) => void };
 
-function Step({ t, s, me, clamp, docs, onGrow }: { t: Ticket; s: TicketStep; me: string; clamp: boolean; docs: DocHandlers; onGrow?: () => void }) {
+function Step({
+  t,
+  s,
+  me,
+  clamp,
+  docs,
+  onGrow,
+}: {
+  t: Ticket;
+  s: TicketStep;
+  me: string;
+  clamp: boolean;
+  docs: DocHandlers;
+  onGrow?: () => void;
+}) {
   const when = (w: string) => <span className="tl-when">{w}</span>;
   const by = `${first(s.actor, me)} · ${rel(s.created_at)}`;
   const handedIn = (
@@ -200,7 +247,14 @@ function Step({ t, s, me, clamp, docs, onGrow }: { t: Ticket; s: TicketStep; me:
         </div>
       </div>
     );
-  const title = s.kind === 'created' ? createdTitle(t, me) : s.kind === 'submitted' ? (s.actor.id === me ? 'Du hast abgegeben' : `${first(s.actor, me)} hat abgegeben`) : 'Wieder geöffnet';
+  const title =
+    s.kind === 'created'
+      ? createdTitle(t, me)
+      : s.kind === 'submitted'
+        ? s.actor.id === me
+          ? 'Du hast abgegeben'
+          : `${first(s.actor, me)} hat abgegeben`
+        : 'Wieder geöffnet';
   return (
     <div className="tl-step">
       <span className="tl-mark">
@@ -262,7 +316,19 @@ function Pending({ t, me }: { t: Ticket; me: string }) {
   );
 }
 
-export function Timeline({ t, me, clamp = false, docs, onGrow }: { t: Ticket; me: string; clamp?: boolean; docs: DocHandlers; onGrow?: () => void }) {
+export function Timeline({
+  t,
+  me,
+  clamp = false,
+  docs,
+  onGrow,
+}: {
+  t: Ticket;
+  me: string;
+  clamp?: boolean;
+  docs: DocHandlers;
+  onGrow?: () => void;
+}) {
   return (
     <div className="tl">
       {t.steps.map((s) => (
@@ -276,8 +342,14 @@ export function Timeline({ t, me, clamp = false, docs, onGrow }: { t: Ticket; me
 // The line under the title: Bereich, due date, who else works on it
 export function MetaParts({ t, me }: { t: Ticket; me: string }) {
   const d = due(t);
-  const mates = t.assignees.some((a) => a.id === me) ? t.assignees.filter((a) => a.id !== me && a.id !== t.created_by.id) : [];
-  const parts: ReactNode[] = [<span className="q-area" key="a">{t.area_name}</span>];
+  const mates = t.assignees.some((a) => a.id === me)
+    ? t.assignees.filter((a) => a.id !== me && a.id !== t.created_by.id)
+    : [];
+  const parts: ReactNode[] = [
+    <span className="q-area" key="a">
+      {t.area_name}
+    </span>,
+  ];
   if (d)
     parts.push(
       <span className={`q-due${d.soon ? ' soon' : ''}`} key="d">
@@ -301,7 +373,17 @@ export type Act = 'yes' | 'no' | 'done';
 
 /* The card's footer, across the whole bottom edge. Checking: ✕ (secondary) and ✓ (primary). Your task: a note
    field like a message bar, + for a text, ↑ hands both in. */
-export function TicketFoot({ t, me, onAct, onWrite }: { t: Ticket; me: string; onAct: (a: Act, el: HTMLElement) => void; onWrite: () => void }) {
+export function TicketFoot({
+  t,
+  me,
+  onAct,
+  onWrite,
+}: {
+  t: Ticket;
+  me: string;
+  onAct: (a: Act, el: HTMLElement) => void;
+  onWrite: () => void;
+}) {
   useDrafts();
   const mine = turn(t, me);
   const ta = useRef<HTMLTextAreaElement>(null);
@@ -333,13 +415,7 @@ export function TicketFoot({ t, me, onAct, onWrite }: { t: Ticket; me: string; o
   return (
     <footer className={`q-foot tl-foot tk-bar${dr.doc ? ' has-doc' : ''}`}>
       <div className="tk-bar-doc">
-        {dr.doc && (
-          <DocTile
-            doc={dr.doc}
-            onOpen={onWrite}
-            onRemove={() => setDraft(t.id, { ...dr, doc: null })}
-          />
-        )}
+        {dr.doc && <DocTile doc={dr.doc} onOpen={onWrite} onRemove={() => setDraft(t.id, { ...dr, doc: null })} />}
       </div>
       <div className="tk-bar-field no-drag">
         <div className="tk-bar-row">
@@ -368,7 +444,12 @@ export function TicketFoot({ t, me, onAct, onWrite }: { t: Ticket; me: string; o
           />
         </div>
       </div>
-      <button type="button" className="tk-send" aria-label={check ? `An ${first(t.created_by, me)} geben` : 'Erledigt'} onClick={(e) => onAct('done', e.currentTarget)}>
+      <button
+        type="button"
+        className="tk-send"
+        aria-label={check ? `An ${first(t.created_by, me)} geben` : 'Erledigt'}
+        onClick={(e) => onAct('done', e.currentTarget)}
+      >
         <TI.up />
       </button>
     </footer>

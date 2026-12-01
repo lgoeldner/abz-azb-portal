@@ -87,7 +87,18 @@ export function TicketDeck({
       </button>
       <button className="paddle next glass" type="button" aria-label="Nächste Karte">
         <span style={{ display: 'contents' }}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.4" style={{ transform: 'scaleX(-1)' }} aria-hidden="true">
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="2.4"
+            style={{ transform: 'scaleX(-1)' }}
+            aria-hidden="true"
+          >
             <path d="M14.5 4.75 7.25 12l7.25 7.25" />
           </svg>
         </span>

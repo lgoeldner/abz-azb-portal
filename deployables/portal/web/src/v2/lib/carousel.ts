@@ -3,7 +3,17 @@
    page one card. Cards leave by dropping into the bar's capsule ('drop') or sinking away ('fade').
    The engine owns the card elements (.ring-card > .card); React renders their content (onCard / onCardGone).
    The host renders .sizer, .ring-viewport, the two .paddle and .dots itself. */
-import { clamp, easeInOutCubic, gesture, isWide, lerp, makeVelocity, rubberBand, smoothstep, springStep } from './motion';
+import {
+  clamp,
+  easeInOutCubic,
+  gesture,
+  isWide,
+  lerp,
+  makeVelocity,
+  rubberBand,
+  smoothstep,
+  springStep,
+} from './motion';
 
 const mod = (n: number, m: number) => ((n % m) + m) % m;
 
@@ -76,15 +86,25 @@ export class CarouselEngine {
     this.prevBtn = q('.paddle.prev');
     this.nextBtn = q('.paddle.next');
     this.open = [...o.ids];
-    const on = <K extends keyof HTMLElementEventMap>(t: HTMLElement | Window, ev: K, fn: (e: HTMLElementEventMap[K]) => void, opt?: AddEventListenerOptions) => {
+    const on = <K extends keyof HTMLElementEventMap>(
+      t: HTMLElement | Window,
+      ev: K,
+      fn: (e: HTMLElementEventMap[K]) => void,
+      opt?: AddEventListenerOptions,
+    ) => {
       t.addEventListener(ev, fn as EventListener, opt);
       this.disposers.push(() => t.removeEventListener(ev, fn as EventListener, opt));
     };
     const vp = this.viewport;
     on(vp, 'pointerdown', (e) => this.down(e));
-    on(vp, 'touchmove', (e) => {
-      if (this.pid !== null && this.dragMode && e.cancelable) e.preventDefault();
-    }, { passive: false });
+    on(
+      vp,
+      'touchmove',
+      (e) => {
+        if (this.pid !== null && this.dragMode && e.cancelable) e.preventDefault();
+      },
+      { passive: false },
+    );
     on(vp, 'pointermove', (e) => this.move(e));
     on(vp, 'pointerup', (e) => this.end(e));
     on(vp, 'pointercancel', (e) => this.end(e));
@@ -232,14 +252,20 @@ export class CarouselEngine {
     if (!c || c.mode !== 'ring' || !this.open.includes(id)) return false;
     if (mode === 'drop') {
       const capEl = document.getElementById('abgBtn');
-      const cap = capEl ? capEl.getBoundingClientRect() : { left: innerWidth / 2, width: 0, top: innerHeight, height: 0 };
+      const cap = capEl
+        ? capEl.getBoundingClientRect()
+        : { left: innerWidth / 2, width: 0, top: innerHeight, height: 0 };
       const st = this.viewport.getBoundingClientRect();
       c.mode = 'dropping';
       c.dur = 0.38;
       c.t = 0;
       c.caught = false;
       c.from = { x: c.x, y: c.y, scale: c.scale, opacity: c.opacity };
-      c.to = { x: cap.left + cap.width / 2 - (st.left + st.width / 2), y: cap.top + cap.height / 2 - (st.top + this.H / 2), scale: clamp(62 / this.H, 0.08, 0.2) };
+      c.to = {
+        x: cap.left + cap.width / 2 - (st.left + st.width / 2),
+        y: cap.top + cap.height / 2 - (st.top + this.H / 2),
+        scale: clamp(62 / this.H, 0.08, 0.2),
+      };
       c.el.style.pointerEvents = 'none';
     } else {
       c.mode = 'fading';
@@ -488,7 +514,8 @@ export class CarouselEngine {
         const base = Math.round(this.startPos);
         const moved = this.pos - base;
         let target = base;
-        if (Math.abs(velCards) > 1.1) target = base + Math.sign(velCards) * Math.max(1, Math.round(Math.abs(moved) + Math.abs(velCards) * 0.12));
+        if (Math.abs(velCards) > 1.1)
+          target = base + Math.sign(velCards) * Math.max(1, Math.round(Math.abs(moved) + Math.abs(velCards) * 0.12));
         else if (Math.abs(moved) > 0.2) target = base + Math.sign(moved) * Math.max(1, Math.round(Math.abs(moved)));
         this.posVel = velCards * 0.4;
         this.targetPos = n === 2 ? clamp(target, 0, 1) : target;

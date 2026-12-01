@@ -28,3 +28,9 @@ html.t-magazin {
   box-sizing: border-box;
   min-height: calc(100% + 1px);
 }
+
+/* Long German words (Abstimmungsverlauf) in a large title break with a hyphen instead of leaving the screen */
+.large-title {
+  hyphens: auto;
+  overflow-wrap: break-word;
+}

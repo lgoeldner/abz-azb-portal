@@ -9,7 +9,13 @@ type Cmd = 'bold' | 'italic' | 'h3' | 'insertUnorderedList' | 'blockquote';
 // The format bar of a rich-text field, wired to its contenteditable; onSync(words) after every change. It edits the
 // field's DOM on purpose (contenteditable with execCommand), which the immutability rule cannot know.
 /* eslint-disable react-hooks/immutability */
-export function FormatBar({ target, onSync }: { target: React.RefObject<HTMLDivElement | null>; onSync?: (n: number) => void }) {
+export function FormatBar({
+  target,
+  onSync,
+}: {
+  target: React.RefObject<HTMLDivElement | null>;
+  onSync?: (n: number) => void;
+}) {
   const bar = useRef<HTMLDivElement>(null);
   const [count, setCount] = useState(0);
   const [on, setOn] = useState<Record<string, boolean>>({});
@@ -54,7 +60,13 @@ export function FormatBar({ target, onSync }: { target: React.RefObject<HTMLDivE
     ed.dispatchEvent(new Event('input'));
   };
   const btn = (c: Cmd, label: string, inner: ReactNode) => (
-    <button type="button" className={on[c] ? 'on' : ''} aria-label={label} onMouseDown={(e) => e.preventDefault()} onClick={() => run(c)}>
+    <button
+      type="button"
+      className={on[c] ? 'on' : ''}
+      aria-label={label}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => run(c)}
+    >
       {inner}
     </button>
   );
@@ -66,7 +78,16 @@ export function FormatBar({ target, onSync }: { target: React.RefObject<HTMLDivE
       {btn(
         'insertUnorderedList',
         'Liste',
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.9"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
           <path d="M9.5 7h10M9.5 12h10M9.5 17h10" />
           <circle cx="5" cy="7" r="1" fill="currentColor" />
           <circle cx="5" cy="12" r="1" fill="currentColor" />
@@ -102,7 +123,16 @@ export function RichField({
   return (
     <>
       <FormatBar target={edRef} onSync={onSync} />
-      <div className={className} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label="Text" data-ph={placeholder} ref={edRef} />
+      <div
+        className={className}
+        contentEditable
+        suppressContentEditableWarning
+        role="textbox"
+        aria-multiline="true"
+        aria-label="Text"
+        data-ph={placeholder}
+        ref={edRef}
+      />
     </>
   );
 }
@@ -158,7 +188,15 @@ export function TextEditorSheet({
     >
       <div className="grp tk-ed">
         <div className="row f-field">
-          <input className="f-in f-in-title" type="text" placeholder="Titel" aria-label="Titel" maxLength={200} defaultValue={title} ref={titleIn} />
+          <input
+            className="f-in f-in-title"
+            type="text"
+            placeholder="Titel"
+            aria-label="Titel"
+            maxLength={200}
+            defaultValue={title}
+            ref={titleIn}
+          />
         </div>
         <RichField md={body} edRef={ed} onSync={setN} />
       </div>

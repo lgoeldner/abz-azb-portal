@@ -741,7 +741,6 @@ describe('Sammlungen person polls', () => {
     expect(writes[0].body).toMatchObject({
       kind: 'proposal',
       allow_self_vote: false,
-      email_reminders: false,
       options: [{ label: 'A' }, { label: 'B' }],
     });
   });

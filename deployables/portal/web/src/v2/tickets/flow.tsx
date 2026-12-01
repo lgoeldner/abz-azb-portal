@@ -12,9 +12,13 @@ import { TI, type Act, type DocHandlers } from './TicketCard';
 import { ChangesSheet, TicketForm, TicketSheet, openDocEditor, useCopyDoc } from './sheets';
 import { canTakeBack, draftOf, first, names, others, plural, setDraft, ticketApi, turn, type Doc } from './model';
 
-export const useTickets = (enabled = true) => useQuery({ queryKey: ['/tickets'], queryFn: () => api<Ticket[]>('/tickets'), enabled });
+export const useTickets = (enabled = true) =>
+  useQuery({ queryKey: ['/tickets'], queryFn: () => api<Ticket[]>('/tickets'), enabled });
 
-export function useTicketFlow({ leave, insert }: { leave?: (id: string) => boolean; insert?: (id: string) => void } = {}) {
+export function useTicketFlow({
+  leave,
+  insert,
+}: { leave?: (id: string) => boolean; insert?: (id: string) => void } = {}) {
   const { user } = useSession();
   const me = user.id;
   const ov = useOverlays();
@@ -25,7 +29,12 @@ export function useTicketFlow({ leave, insert }: { leave?: (id: string) => boole
   const docs: DocHandlers = { open: (doc, by) => setReader({ doc, by }), copy };
 
   // Done with it: the card drops into the bar; the server answers; on failure it comes back
-  async function run(t: Ticket, call: () => Promise<Ticket>, text: (saved: Ticket) => string, undoable: (saved: Ticket) => boolean) {
+  async function run(
+    t: Ticket,
+    call: () => Promise<Ticket>,
+    text: (saved: Ticket) => string,
+    undoable: (saved: Ticket) => boolean,
+  ) {
     const left = leave?.(t.id) ?? false;
     try {
       const saved = await call();
@@ -51,7 +60,13 @@ export function useTicketFlow({ leave, insert }: { leave?: (id: string) => boole
   }
 
   function act(t: Ticket, kind: Act, el?: HTMLElement | null) {
-    if (kind === 'yes') return run(t, () => ticketApi.approve(t), () => `„${t.title}“ ist fertig`, () => true);
+    if (kind === 'yes')
+      return run(
+        t,
+        () => ticketApi.approve(t),
+        () => `„${t.title}“ ist fertig`,
+        () => true,
+      );
     if (kind === 'no')
       return ov.show(
         <ChangesSheet
@@ -76,7 +91,10 @@ export function useTicketFlow({ leave, insert }: { leave?: (id: string) => boole
     return run(
       t,
       () => ticketApi.submit(t, note, doc),
-      (s) => (s.steps[s.steps.length - 1].kind === 'finished' ? `„${t.title}“ ist erledigt` : `${first(t.created_by, me)} prüft es jetzt`),
+      (s) =>
+        s.steps[s.steps.length - 1].kind === 'finished'
+          ? `„${t.title}“ ist erledigt`
+          : `${first(t.created_by, me)} prüft es jetzt`,
       (s) => canTakeBack(s, me),
     ).then((s) => {
       if (!s) setDraft(t.id, { note, doc });
@@ -107,9 +125,12 @@ export function useTicketFlow({ leave, insert }: { leave?: (id: string) => boole
   }
 
   const openForm = (t?: Ticket) => ov.show(<TicketForm t={t} me={me} onDone={written} />, { tall: true });
-  const openSheet = (t: Ticket) => ov.show(<TicketSheet t={t} me={me} docs={docs} onTakeBack={takeBack} />, { tall: true });
+  const openSheet = (t: Ticket) =>
+    ov.show(<TicketSheet t={t} me={me} docs={docs} onTakeBack={takeBack} />, { tall: true });
   const write = (t: Ticket) => openDocEditor(ov, t);
-  const readerPage: ReactNode = reader && <DocReader doc={reader.doc} by={reader.by} onBack={() => setReader(null)} copy={copy} />;
+  const readerPage: ReactNode = reader && (
+    <DocReader doc={reader.doc} by={reader.by} onBack={() => setReader(null)} copy={copy} />
+  );
   return { me, act, takeBack, openForm, openSheet, write, docs, readerPage, turn: (t: Ticket) => turn(t, me) };
 }
 

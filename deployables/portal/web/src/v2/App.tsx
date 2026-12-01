@@ -8,6 +8,7 @@ import { ConsentPage, PendingApproval, SignIn } from './auth/AuthPages';
 import { OverlayProvider } from './chrome/overlays';
 import { Home } from './home/Home';
 import { DocumentPage, DocumentsPage } from './redaktion/Documents';
+import { AuditPage, DraftsPage, PollPage } from './redaktion/Polls';
 import { TicketPage } from './tickets/TicketPage';
 import './styles/index.css';
 
@@ -62,6 +63,28 @@ export function AppV2() {
                 </Guard>
               }
             />
+            <Route
+              path="umfragen/:id"
+              element={
+                <Guard>
+                  <PollPage />
+                </Guard>
+              }
+            >
+              <Route path="verlauf" element={<AuditPage />} />
+            </Route>
+          </Route>
+          <Route
+            path="/entwuerfe"
+            element={
+              <Guard>
+                <DraftsPage />
+              </Guard>
+            }
+          >
+            <Route path=":id" element={<PollPage />}>
+              <Route path="verlauf" element={<AuditPage />} />
+            </Route>
           </Route>
           <Route
             path="/dokumente"

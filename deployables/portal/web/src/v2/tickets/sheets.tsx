@@ -49,11 +49,20 @@ export function ChangesSheet({ t, me, onDone }: { t: Ticket; me: string; onDone:
     >
       <div className="grp">
         <div className="row f-field">
-          <textarea className="f-in" rows={5} placeholder="Zum Beispiel: Bildunterschrift Rom fehlt noch." aria-label={`Was soll ${who} ändern?`} ref={ta} value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea
+            className="f-in"
+            rows={5}
+            placeholder="Zum Beispiel: Bildunterschrift Rom fehlt noch."
+            aria-label={`Was soll ${who} ändern?`}
+            ref={ta}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
         </div>
       </div>
       <p className="f-note">
-        {who} {plural(others(t, me), 'sieht', 'sehen')} das als neuen Schritt auf der Karte und {plural(others(t, me), 'gibt', 'geben')} danach wieder bei dir ab.
+        {who} {plural(others(t, me), 'sieht', 'sehen')} das als neuen Schritt auf der Karte und{' '}
+        {plural(others(t, me), 'gibt', 'geben')} danach wieder bei dir ab.
       </p>
     </Sheet>
   );
@@ -81,11 +90,21 @@ const initials = (name: string) =>
     .map((w) => w[0])
     .join('')
     .slice(0, 2);
-const Av = ({ u, me }: { u: UserRef; me: string }) => <span className={`av${u.id === me ? ' me' : ''}`}>{u.id === me ? 'Du' : initials(u.name)}</span>;
+const Av = ({ u, me }: { u: UserRef; me: string }) => (
+  <span className={`av${u.id === me ? ' me' : ''}`}>{u.id === me ? 'Du' : initials(u.name)}</span>
+);
 
 /* Neues Ticket / bearbeiten: what is to be done, details, for whom, Bereich, due date, and whether you check
    the result (a ticket only for yourself has no check). */
-export function TicketForm({ t, me, onDone }: { t?: Ticket; me: string; onDone: (saved: Ticket, isNew: boolean) => void }) {
+export function TicketForm({
+  t,
+  me,
+  onDone,
+}: {
+  t?: Ticket;
+  me: string;
+  onDone: (saved: Ticket, isNew: boolean) => void;
+}) {
   const ov = useOverlays();
   const { close } = useModal();
   const people = useQuery({ queryKey: ['/tickets/people'], queryFn: () => api<UserRef[]>('/tickets/people') });
@@ -95,7 +114,9 @@ export function TicketForm({ t, me, onDone }: { t?: Ticket; me: string; onDone: 
   const [to, setTo] = useState<Set<string>>(new Set(t ? t.assignees.map((a) => a.id) : []));
   const [areaPick, setArea] = useState(t?.area_id ?? '');
   const [dueOn, setDueOn] = useState(!!t?.due_date);
-  const [dueDate, setDueDate] = useState(() => t?.due_date ?? new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10));
+  const [dueDate, setDueDate] = useState(
+    () => t?.due_date ?? new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10),
+  );
   const [review, setReview] = useState(t ? t.review || t.assignees.length > 1 || t.assignees[0]?.id !== me : true);
   const [pick, setPick] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -110,7 +131,9 @@ export function TicketForm({ t, me, onDone }: { t?: Ticket; me: string; onDone: 
     return () => clearTimeout(tm);
   }, [t]);
   // Ich first, then everyone else by name
-  const order = [...(people.data ?? [])].sort((a, b) => (a.id === me ? -1 : b.id === me ? 1 : a.name.localeCompare(b.name, 'de')));
+  const order = [...(people.data ?? [])].sort((a, b) =>
+    a.id === me ? -1 : b.id === me ? 1 : a.name.localeCompare(b.name, 'de'),
+  );
   const chosen = order.filter((p) => to.has(p.id));
   const selfOnly = chosen.length > 0 && chosen.every((p) => p.id === me);
   const ready = !!title.trim() && chosen.length > 0 && !!area;
@@ -138,20 +161,43 @@ export function TicketForm({ t, me, onDone }: { t?: Ticket; me: string; onDone: 
     }
   };
   return (
-    <Sheet title={t ? 'Ticket bearbeiten' : 'Neues Ticket'} cta={t ? 'Sichern' : selfOnly ? 'Anlegen' : 'Senden'} ready={ready && !busy} cls="tk" onOk={save}>
+    <Sheet
+      title={t ? 'Ticket bearbeiten' : 'Neues Ticket'}
+      cta={t ? 'Sichern' : selfOnly ? 'Anlegen' : 'Senden'}
+      ready={ready && !busy}
+      cls="tk"
+      onOk={save}
+    >
       <div className="scroll-fade sheet-scroll" ref={sc}>
         <div className="grp">
           <div className="row f-field">
-            <textarea className="f-in f-in-title" rows={2} placeholder="Was ist zu tun?" aria-label="Was ist zu tun?" value={title} ref={titleRef} onChange={(e) => setTitle(e.target.value)} />
+            <textarea
+              className="f-in f-in-title"
+              rows={2}
+              placeholder="Was ist zu tun?"
+              aria-label="Was ist zu tun?"
+              value={title}
+              ref={titleRef}
+              onChange={(e) => setTitle(e.target.value)}
+            />
           </div>
           <div className="row f-field">
-            <textarea className="f-in" rows={3} placeholder="Details (optional)" aria-label="Details" value={body} onChange={(e) => setBody(e.target.value)} />
+            <textarea
+              className="f-in"
+              rows={3}
+              placeholder="Details (optional)"
+              aria-label="Details"
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+            />
           </div>
         </div>
         <div className="grp">
           <button type="button" className="row f-row" aria-expanded={pick} onClick={() => setPick(!pick)}>
             <span className="f-k">Für</span>
-            <span className={`f-v${chosen.length ? '' : ' none'}`}>{chosen.length ? names(chosen, me).replace(/^Du\b/, 'Ich') : 'Auswählen'}</span>
+            <span className={`f-v${chosen.length ? '' : ' none'}`}>
+              {chosen.length ? names(chosen, me).replace(/^Du\b/, 'Ich') : 'Auswählen'}
+            </span>
             <Icon.chevs />
           </button>
           <div className="f-pick" hidden={!pick}>
@@ -197,7 +243,12 @@ export function TicketForm({ t, me, onDone }: { t?: Ticket; me: string; onDone: 
         <div className="grp">
           <div className="row f-row">
             <span className="f-k">Ich prüfe das Ergebnis</span>
-            <Switch checked={review && !selfOnly} onChange={setReview} label="Ich prüfe das Ergebnis" disabled={selfOnly} />
+            <Switch
+              checked={review && !selfOnly}
+              onChange={setReview}
+              label="Ich prüfe das Ergebnis"
+              disabled={selfOnly}
+            />
           </div>
         </div>
         <p className="f-note">
@@ -214,7 +265,17 @@ export function TicketForm({ t, me, onDone }: { t?: Ticket; me: string; onDone: 
 
 /* A ticket from the bar's Erledigt list: its card as a bottom sheet (the line under the title, the whole
    timeline scrolling inside); Zurückholen at its foot while you still can. */
-export function TicketSheet({ t, me, docs, onTakeBack }: { t: Ticket; me: string; docs: DocHandlers; onTakeBack: (t: Ticket) => void }) {
+export function TicketSheet({
+  t,
+  me,
+  docs,
+  onTakeBack,
+}: {
+  t: Ticket;
+  me: string;
+  docs: DocHandlers;
+  onTakeBack: (t: Ticket) => void;
+}) {
   const { close } = useModal();
   const sc = useRef<HTMLDivElement>(null);
   useScrollFade(sc, {}, [t.version]);

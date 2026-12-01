@@ -68,7 +68,10 @@ export function useRedaktionHome(active: boolean): { pane: ReactNode; bar: Omit<
   const tickets = useTickets(active && projects);
   const deck = useRef<CarouselHandle>(null);
   const navigate = useNavigate();
-  const flow = useTicketFlow({ leave: (id) => deck.current?.leave(id, 'drop') ?? false, insert: (id) => deck.current?.insert(id, 0) });
+  const flow = useTicketFlow({
+    leave: (id) => deck.current?.leave(id, 'drop') ?? false,
+    insert: (id) => deck.current?.insert(id, 0),
+  });
   const me = flow.me;
   const all = useMemo(() => tickets.data ?? [], [tickets.data]);
   const open = useMemo(() => deckOrder(all, me), [all, me]);
@@ -123,7 +126,9 @@ export function useRedaktionHome(active: boolean): { pane: ReactNode; bar: Omit<
               <>
                 <WakingMug />
                 <div className="empty-title">Nichts zu tun</div>
-                <div className="empty-sub">Wenn dir jemand ein Ticket schreibt oder etwas für dich fertig ist, steht es hier.</div>
+                <div className="empty-sub">
+                  Wenn dir jemand ein Ticket schreibt oder etwas für dich fertig ist, steht es hier.
+                </div>
               </>
             }
             render={(id, count) => {
@@ -152,7 +157,14 @@ export function useRedaktionHome(active: boolean): { pane: ReactNode; bar: Omit<
   ) : null;
   return {
     pane,
-    bar: { capTitle: 'Erledigt', panelTitle: 'Erledigt', panelEmpty: 'Noch nichts erledigt.', ring: { open: open.length, done: involved.length }, catchKey, groups },
+    bar: {
+      capTitle: 'Erledigt',
+      panelTitle: 'Erledigt',
+      panelEmpty: 'Noch nichts erledigt.',
+      ring: { open: open.length, done: involved.length },
+      catchKey,
+      groups,
+    },
   };
 }
 
@@ -164,9 +176,21 @@ function RedaktionSections() {
   const cats = useCategories();
   const subs = useSubmissions();
   const users = useQuery({ queryKey: ['/admin/users'], queryFn: () => api<User[]>('/admin/users'), enabled: admin });
-  const areas = useQuery({ queryKey: ['/areas'], queryFn: () => api<{ id: string }[]>('/areas'), enabled: admin && projectsEnabled(session) });
-  const status = useQuery({ queryKey: ['/admin/email/status'], queryFn: () => api<EmailStatus>('/admin/email/status'), enabled: admin });
-  const sys = useQuery({ queryKey: ['/admin/status'], queryFn: () => api<SystemStatus>('/admin/status'), enabled: admin });
+  const areas = useQuery({
+    queryKey: ['/areas'],
+    queryFn: () => api<{ id: string }[]>('/areas'),
+    enabled: admin && projectsEnabled(session),
+  });
+  const status = useQuery({
+    queryKey: ['/admin/email/status'],
+    queryFn: () => api<EmailStatus>('/admin/email/status'),
+    enabled: admin,
+  });
+  const sys = useQuery({
+    queryKey: ['/admin/status'],
+    queryFn: () => api<SystemStatus>('/admin/status'),
+    enabled: admin,
+  });
   const all: Category[] = cats.data ?? [];
   const waitingCount = (users.data ?? []).filter((u) => !u.admitted).length;
   const eligible = (users.data ?? []).filter((u) => u.admitted && u.cohort_member).length || undefined;
@@ -187,15 +211,38 @@ function RedaktionSections() {
             <SectionTitle>Verwaltung</SectionTitle>
           </div>
           <div className="ig">
-            <NavRow icon={<RI.people />} label="Personen" to="/verwaltung/personen" value={waitingCount ? <span className="nav-val badge-val">{waitingCount} warten</span> : undefined} />
+            <NavRow
+              icon={<RI.people />}
+              label="Personen"
+              to="/verwaltung/personen"
+              value={waitingCount ? <span className="nav-val badge-val">{waitingCount} warten</span> : undefined}
+            />
             <NavRow
               icon={<RI.mail />}
               label="E-Mail"
               to="/verwaltung/email"
-              value={status.data ? <span className="nav-val">{status.data.usage.used + status.data.usage.reserved} von {status.data.policy.daily_limit} heute</span> : undefined}
+              value={
+                status.data ? (
+                  <span className="nav-val">
+                    {status.data.usage.used + status.data.usage.reserved} von {status.data.policy.daily_limit} heute
+                  </span>
+                ) : undefined
+              }
             />
-            <NavRow icon={<RI.log />} label="Protokoll" to="/verwaltung/protokoll" value={sys.data?.backup_stale ? <span className="nav-val badge-val">Sicherung prüfen</span> : undefined} />
-            {projectsEnabled(session) && <NavRow icon={<RI.tag />} label="Bereiche" to="/verwaltung/bereiche" value={<span className="nav-val">{areas.data?.length ?? ''}</span>} />}
+            <NavRow
+              icon={<RI.log />}
+              label="Protokoll"
+              to="/verwaltung/protokoll"
+              value={sys.data?.backup_stale ? <span className="nav-val badge-val">Sicherung prüfen</span> : undefined}
+            />
+            {projectsEnabled(session) && (
+              <NavRow
+                icon={<RI.tag />}
+                label="Bereiche"
+                to="/verwaltung/bereiche"
+                value={<span className="nav-val">{areas.data?.length ?? ''}</span>}
+              />
+            )}
           </div>
         </section>
       )}

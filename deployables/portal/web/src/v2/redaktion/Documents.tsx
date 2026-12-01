@@ -48,7 +48,12 @@ export function DocumentsSection() {
     <section className="sec">
       <div className="sec-head">
         <SectionTitle>Dokumente</SectionTitle>
-        <button className="icon-btn" type="button" aria-label="Neues Dokument" onClick={() => navigate('/dokumente/neu')}>
+        <button
+          className="icon-btn"
+          type="button"
+          aria-label="Neues Dokument"
+          onClick={() => navigate('/dokumente/neu')}
+        >
           <Icon.plus />
         </button>
       </div>
@@ -77,12 +82,21 @@ export function DocumentsPage() {
   const [q, setQ] = useState('');
   const [kind, setKind] = useState<'all' | 'meeting' | 'note'>('all');
   const query = q.trim().toLowerCase();
-  const list = (docs.data ?? []).filter((d) => (kind === 'all' || d.kind === kind) && (!query || `${d.title} ${d.body}`.toLowerCase().includes(query)));
+  const list = (docs.data ?? []).filter(
+    (d) => (kind === 'all' || d.kind === kind) && (!query || `${d.title} ${d.body}`.toLowerCase().includes(query)),
+  );
   return (
     <PageFrame title="Dokumente">
       <label className="f-search page-search">
         <Icon.search />
-        <input type="search" placeholder="Titel oder Text" aria-label="Dokumente durchsuchen" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input
+          type="search"
+          placeholder="Titel oder Text"
+          aria-label="Dokumente durchsuchen"
+          autoComplete="off"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
       </label>
       <Seg
         className="f-seg page-seg after-list"
@@ -98,7 +112,12 @@ export function DocumentsPage() {
       <section className="sec">
         <div className="sec-head">
           <SectionTitle>{{ all: 'Alle', meeting: 'Protokolle', note: 'Notizen' }[kind]}</SectionTitle>
-          <button className="icon-btn" type="button" aria-label="Neues Dokument" onClick={() => navigate('/dokumente/neu')}>
+          <button
+            className="icon-btn"
+            type="button"
+            aria-label="Neues Dokument"
+            onClick={() => navigate('/dokumente/neu')}
+          >
             <Icon.plus />
           </button>
         </div>
@@ -120,7 +139,11 @@ export function DocumentsPage() {
 export function DocumentPage() {
   const { id } = useParams();
   const isNew = id === 'neu';
-  const doc = useQuery({ queryKey: ['/documents', id], queryFn: () => api<Document>(`/documents/${id}`), enabled: !isNew });
+  const doc = useQuery({
+    queryKey: ['/documents', id],
+    queryFn: () => api<Document>(`/documents/${id}`),
+    enabled: !isNew,
+  });
   if (!isNew && !doc.data)
     return (
       <Pushed title="">
@@ -158,7 +181,10 @@ function DocumentEditor({ initial }: { initial: Document | null }) {
     if (!c && !t && !body) return; // nothing written yet: no document
     try {
       const saved = c
-        ? await api<Document>(`/documents/${c.id}`, json('PATCH', { title: t || 'Ohne Titel', kind: k, body, version: c.version }))
+        ? await api<Document>(
+            `/documents/${c.id}`,
+            json('PATCH', { title: t || 'Ohne Titel', kind: k, body, version: c.version }),
+          )
         : await api<Document>('/documents', json('POST', { title: t || 'Ohne Titel', kind: k, body }));
       setCur(saved);
       if (!c) navigate(`/dokumente/${saved.id}`, { replace: true });
@@ -167,7 +193,12 @@ function DocumentEditor({ initial }: { initial: Document | null }) {
       if (e instanceof ApiError && e.status === 409 && c) {
         const remote = await api<Document>(`/documents/${c.id}`);
         const who = remote.updated_by.name.split(' ')[0];
-        const mine = await ov.confirm({ title: 'Inzwischen geändert', text: `${who} hat „${c.title}“ geändert, während du geschrieben hast.`, ok: 'Meine Fassung sichern', cancel: `${who}s Fassung laden` });
+        const mine = await ov.confirm({
+          title: 'Inzwischen geändert',
+          text: `${who} hat „${c.title}“ geändert, während du geschrieben hast.`,
+          ok: 'Meine Fassung sichern',
+          cancel: `${who}s Fassung laden`,
+        });
         setCur(remote);
         curRef.current = remote;
         if (mine) await save(k);
@@ -187,13 +218,34 @@ function DocumentEditor({ initial }: { initial: Document | null }) {
   const canDelete = !!cur && (cur.created_by.id === user.id || user.role === 'admin');
   const sub = `${KIND[kind]}${cur ? ` · zuletzt von ${cur.updated_by.id === user.id ? 'dir' : cur.updated_by.name.split(' ')[0]}, ${rel(cur.updated_at)}` : ''}`;
   return (
-    <Pushed title={title} sub={sub} titleRef={big} editableTitle={{ onInput: (t) => (setTitle(t), later()), onEnter: () => ed.current?.focus(), restore: () => cur?.title ?? '' }}>
+    <Pushed
+      title={title}
+      sub={sub}
+      titleRef={big}
+      editableTitle={{
+        onInput: (t) => (setTitle(t), later()),
+        onEnter: () => ed.current?.focus(),
+        restore: () => cur?.title ?? '',
+      }}
+    >
       <div className="pstack">
         <div className="grp read-doc doc-ed">
           <FormatBar target={ed} />
-          <div className="tk-doc doc-body" contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label="Text" data-ph="Schreib los …" ref={ed} onInput={later} />
+          <div
+            className="tk-doc doc-body"
+            contentEditable
+            suppressContentEditableWarning
+            role="textbox"
+            aria-multiline="true"
+            aria-label="Text"
+            data-ph="Schreib los …"
+            ref={ed}
+            onInput={later}
+          />
         </div>
-        <p className="f-note">Alle aus der Redaktion können es lesen und bearbeiten. Änderungen werden sofort gesichert.</p>
+        <p className="f-note">
+          Alle aus der Redaktion können es lesen und bearbeiten. Änderungen werden sofort gesichert.
+        </p>
         <ActionRows
           groups={[
             [
@@ -224,10 +276,22 @@ function DocumentEditor({ initial }: { initial: Document | null }) {
                     label: 'Dokument löschen',
                     destructive: true,
                     fn: async () => {
-                      if (!cur || !(await ov.confirm({ title: 'Dokument löschen?', text: `„${cur.title}“ ist danach für alle weg.`, ok: 'Löschen', destructive: true }))) return;
+                      if (
+                        !cur ||
+                        !(await ov.confirm({
+                          title: 'Dokument löschen?',
+                          text: `„${cur.title}“ ist danach für alle weg.`,
+                          ok: 'Löschen',
+                          destructive: true,
+                        }))
+                      )
+                        return;
                       window.clearTimeout(saveT.current);
                       try {
-                        await api(`/documents/${cur.id}`, json('DELETE', { version: curRef.current?.version ?? cur.version }));
+                        await api(
+                          `/documents/${cur.id}`,
+                          json('DELETE', { version: curRef.current?.version ?? cur.version }),
+                        );
                         client.invalidateQueries({ queryKey: ['/documents'], exact: true });
                         navigate(-1);
                         ov.toast('Dokument gelöscht');

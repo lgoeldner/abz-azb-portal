@@ -32,7 +32,10 @@ export function waitingText(t: Ticket, me: string) {
     : `${names(ks, me)} ${plural(ks, 'arbeitet', 'arbeiten')} daran`;
 }
 export function createdTitle(t: Ticket, me: string) {
-  if (t.created_by.id === me) return t.assignees.length === 1 && t.assignees[0].id === me ? 'Notiz für dich' : `Aufgabe an ${names(t.assignees, me)}`;
+  if (t.created_by.id === me)
+    return t.assignees.length === 1 && t.assignees[0].id === me
+      ? 'Notiz für dich'
+      : `Aufgabe an ${names(t.assignees, me)}`;
   return `Aufgabe von ${first(t.created_by, me)}`;
 }
 // Deck: what others wait for first (your checks), then what came back, then your tasks; newest first within
@@ -45,7 +48,10 @@ export function deckOrder(ts: Ticket[], me: string) {
 // Zurückholen: what you handed in, as long as nobody has checked it; and a "Passt" you gave, at any time
 export function canTakeBack(t: Ticket, me: string) {
   const l = lastStep(t);
-  return (l.kind === 'submitted' && l.actor.id === me && t.created_by.id !== me) || (l.kind === 'approved' && l.actor.id === me);
+  return (
+    (l.kind === 'submitted' && l.actor.id === me && t.created_by.id !== me) ||
+    (l.kind === 'approved' && l.actor.id === me)
+  );
 }
 
 // "vor 20 Min.", "heute", "gestern", "21. Nov."
@@ -66,7 +72,9 @@ export function due(t: Ticket): { label: string; soon: boolean } | null {
   const [y, m, dd] = t.due_date.split('-').map(Number);
   const d = new Date(y, m - 1, dd);
   const now = new Date();
-  const days = Math.round((d.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000);
+  const days = Math.round(
+    (d.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000,
+  );
   const label =
     days < 0
       ? `seit ${d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })} fällig`
@@ -120,6 +128,7 @@ export const ticketApi = {
   submit: (t: Ticket, note: string, doc: Doc | null) =>
     api<Ticket>(`/tickets/${t.id}/submit`, json('POST', { version: t.version, note, ...(doc ? { doc } : {}) })),
   approve: (t: Ticket) => api<Ticket>(`/tickets/${t.id}/approve`, json('POST', { version: t.version })),
-  changes: (t: Ticket, text: string) => api<Ticket>(`/tickets/${t.id}/changes`, json('POST', { version: t.version, text })),
+  changes: (t: Ticket, text: string) =>
+    api<Ticket>(`/tickets/${t.id}/changes`, json('POST', { version: t.version, text })),
   takeBack: (t: Ticket) => api<Ticket>(`/tickets/${t.id}/takeback`, json('POST', { version: t.version })),
 };
