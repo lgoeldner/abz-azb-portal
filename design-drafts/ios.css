@@ -1534,6 +1534,9 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
    under them, so the transition is long and begins behind the header, not at its bottom line. */
 :root { --under: 36px; }
 @media (min-width: 744px) { :root { --under: 40px; } }
+/* The deck cards (carousel and stack) reach further under their title and footer */
+.ring-card, .stack-card { --under: 52px; }
+@media (min-width: 744px) { .ring-card, .stack-card { --under: 58px; } }
 .ring-card .tl-scroll, .page-card .tl-scroll { margin: calc(-1 * var(--under)) 0; padding: var(--under) 0; }
 
 /* Round icon buttons next to headings and in a box's corner: the same glass circle as the back chevron

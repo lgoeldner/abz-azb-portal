@@ -1192,7 +1192,7 @@
   // A scroll container's edges: the shared edge layer (see edgeLayer) at each end of a container that
   // overflows, growing with the distance to that end, up to max. The layers sit in the container's parent, so
   // they stay put while the content scrolls under them.
-  function scrollFade(el, { top = true, bottom = true, max = 84 } = {}) {
+  function scrollFade(el, { top = true, bottom = true, max = 48 } = {}) {
     const host = el.parentElement;
     if (getComputedStyle(host).position === 'static') host.classList.add('edge-host'); // the layers are placed in it
     host.querySelectorAll(':scope > .edge-scroll').forEach((x) => { if (!x._for || !x._for.isConnected) x.remove(); });
@@ -1205,11 +1205,11 @@
       el.classList.toggle('overflowing', over);
       const y = el.offsetTop;
       // The container's padding is the part under the title / footer (--under): the edge always spans it,
-      // and grows below it with the distance scrolled, up to max.
+      // and grows past it with the distance scrolled, by up to max.
       const cs = getComputedStyle(el);
       const pt = parseFloat(cs.paddingTop) || 0;
       const pb = parseFloat(cs.paddingBottom) || 0;
-      const size = (pad, d) => (over ? pad + Math.min(Math.max(0, max - pad), d) : 0);
+      const size = (pad, d) => (over ? pad + Math.min(max, d) : 0);
       if (t) { const h = size(pt, el.scrollTop); t.style.top = `${y}px`; t.style.height = `${h.toFixed(1)}px`; }
       if (b) { const h = size(pb, room - el.scrollTop); b.style.top = `${(y + el.clientHeight - h).toFixed(1)}px`; b.style.height = `${h.toFixed(1)}px`; }
     };
