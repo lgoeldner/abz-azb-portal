@@ -3,8 +3,8 @@
    - Type: Metropolis, a heavy geometric sans, for everything that is a heading or a control;
      Merriweather for everything you read. No caps, no extra caption styles: two fonts, few sizes.
    - Ink on paper: warm paper page, white cards, black as the action colour, one red for accents.
-   - Squarer: cards 20px, boxes 8px, buttons and controls 4px. Round icon buttons stay round.
-   - Section heads are numbered and sit on a rule, like the departments of a magazine; the parts of a
+   - One radius everywhere, the card's (20px); small controls become capsules, circles stay circles.
+   - Section heads are numbered, like the departments of a magazine; the parts of a
      meta line are split by a red slash. */
 
 html.t-magazin {
@@ -30,12 +30,12 @@ html.t-magazin {
   --glass-bg: rgba(255, 255, 255, 0.92);
   --glass-shadow: 0 0 0 1px rgba(17, 17, 17, 0.1), 0 6px 16px -8px rgba(0, 0, 0, 0.2);
 
-  /* Two radii, concentric: 20 for what floats (cards, sheets, alerts, the list panel, menus, toasts, the
-     bar), and 20 − 16 padding = 4 for everything inside a card or on the page (lists, groups, tiles,
-     photos, text tiles, fields, segments, buttons, pills, bars). Circles stay circles, toggles capsules. */
+  /* One radius, the card's: 20px for cards, sheets, lists, groups, tiles, photos, text tiles, fields,
+     segmented controls and buttons alike. Anything lower than 40px becomes a capsule by itself (pills,
+     chips, bars); what sits 3px inside a segmented control is 17px. Circles stay circles. */
   --card-r: 20px;
-  --inner-r: 4px;
-  --ctl-r: 4px;
+  --inner-r: 20px;
+  --ctl-r: 20px;
 
   --display: "Metropolis", "Helvetica Neue", Arial, sans-serif;
   --font: "Merriweather", Georgia, "Times New Roman", serif;
@@ -73,12 +73,9 @@ html.t-magazin .q-title { font-size: 23px; line-height: 26px; font-weight: 800; 
 /* the count is a page number now, not a pill */
 html.t-magazin .q-count { background: none; font-size: 14px; font-weight: 700; letter-spacing: 0; color: var(--label); }
 
-/* section heads: numbered departments on a rule */
+/* section heads: numbered departments */
 html.t-magazin main { counter-reset: dept; }
-html.t-magazin .sec-head { border-top: 2px solid var(--label); padding-top: 6px; margin-bottom: 12px; }
 html.t-magazin .section-title { font-size: 20px; line-height: 25px; font-weight: 800; letter-spacing: -0.02em; }
-/* a heading without a head row (Schüler home) gets the same rule */
-html.t-magazin .section-title:not(.sec-head .section-title) { border-top: 2px solid var(--label); padding-top: 9px; margin-bottom: 12px; }
 html.t-magazin .section-title::before {
   counter-increment: dept; content: counter(dept, decimal-leading-zero);
   margin-right: 10px; color: var(--accent);
@@ -93,8 +90,8 @@ html.t-magazin :is(.ig, .grp, .group, .tile, .ph, .read-ph img, .sb-empty, .sb-s
   .f-search, .cap-search, .page-search, .f-seg, .mode-seg, .card-cta, .small-btn, .row-btn, .chip-btn, .chip,
   .f-pill, .num-in, .toast-btn, .tk-send, .tk-plus, .tile-icon, .sb-slot-l, .bar-track, .bar-fill, .q-count,
   .tk-ed-bar button, .ph-add, .auth-badge) { border-radius: var(--inner-r); }
-/* inside a segmented control (3px in): the thumb and its buttons */
-html.t-magazin :is(.seg-thumb, .f-seg > button, .mode-seg > button) { border-radius: 2px; }
+/* 3px inside a segmented control: 20 − 3 */
+html.t-magazin :is(.seg-thumb, .f-seg > button, .mode-seg > button) { border-radius: 17px; }
 /* what floats */
 html.t-magazin :is(.card, .edit-card, .panel, .menu, .pop-menu, .toast, .dock-capsule, .auth-card, .grp.read-doc) { border-radius: var(--card-r); }
 html.t-magazin .doc-ed .tk-ed-bar { border-radius: var(--card-r) var(--card-r) 0 0; }

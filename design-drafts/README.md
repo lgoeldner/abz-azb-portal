@@ -137,12 +137,11 @@ moving its token block into `:root`.
 - **Colour.** Ink on paper: warm paper page `#EEECE7`, white cards, ink `#111` as the action colour
   (primary buttons, selection, bars, done), one red `#E0241B` for accents (section numbers, the slash in
   captions, unread dots, the logo) and destructive actions.
-- **Shape.** Two radii, concentric: 20px for what floats (cards, sheets, alerts, the list panel, menus,
-  toasts, the bar) and 20 − 16 padding = 4px for everything inside a card or on the page (lists, groups,
-  tiles, photos, text tiles, fields, segmented controls, buttons, pills, bars); 2px for what sits 3px
-  inside a segmented control. Circles stay circles (icon buttons, ticks, avatars, dots), toggles stay
-  capsules. Padding and spacing do not change with the radii: `--inset` and `--card-geo` keep them.
-- **Editorial details.** Section heads are numbered departments on a 2px rule (`01 Tickets`); the parts of
+- **Shape.** One radius, the card's: 20px for cards, sheets, lists, groups, tiles, photos, text tiles,
+  fields, segmented controls and buttons. Anything lower than 40px becomes a capsule by itself (pills,
+  chips, bars); 17px 3px inside a segmented control. Circles stay circles, toggles capsules. Padding and
+  spacing do not change with the radii: `--inset` and `--card-geo` keep them.
+- **Editorial details.** Section heads are numbered departments (`01 Tickets`); the parts of
   a meta line are split by a red slash; the count on a card reads like a page number; a quote is a pull
   quote; documents are set like an article.
 - **Grey buttons** (secondary, disabled, ✕, file remove, chips) are opaque in both variants: the grey fill
