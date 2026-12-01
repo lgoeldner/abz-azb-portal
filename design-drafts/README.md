@@ -5,9 +5,10 @@ reference for porting the UI to `deployables/portal/web` (React) and the backend
 turn these into components and connect them to the API, without new screens or copy.
 
 - **Not part of the app.** Nothing here is imported by `deployables/portal/web` or the server.
-- **On a phone:** https://abz-ui-drafts.netlify.app (Basis) and https://abz-ui-magazin.netlify.app (the
-  Magazin variant, same files). Both are uploaded by hand, not connected to the repo; update them after a
-  change with `npx netlify-cli deploy --site <site> --dir design-drafts --prod --no-build`.
+- **On a phone:** https://luca-bovelli.github.io/abz-ui-drafts/ (Basis) and
+  https://luca-bovelli.github.io/abz-ui-drafts/magazin/ (the Magazin variant, same files). GitHub Pages of a
+  separate repo (luca-bovelli/abz-ui-drafts), not connected to this one: after a change, copy this folder
+  to its root and to `magazin/` (without this README), add `.nojekyll`, commit and push.
 - **Not functional.** No backend, no auth, no API calls. People, polls, contributions and tickets are
   placeholders in `data.js`; changes live in memory until the page is reloaded (pushed pages keep them,
   since they open in the same document).
@@ -37,7 +38,7 @@ turn these into components and connect them to the API, without new screens or c
 | `dokumente.js`, `verwaltung.js`, `redaktion.js` | Documents; the admin pages; the Redaktion sections below the deck |
 | `cards.js`, `stack.js`, `carousel.js` | Poll cards and the two decks |
 | `ios.css`, `redaktion.css`, `auth.css`, `themes.css`, `themes.js` | Styles; style variants via `?v=` on the index page |
-| `variant.js`, `magazin.css` | The Magazin variant on every page: `?v=magazin` turns it on for the tab, `?v=basis` off; on by default at https://abz-ui-magazin.netlify.app. Only tokens and type change (see below) |
+| `variant.js`, `magazin.css` | The Magazin variant on every page: `?v=magazin` turns it on for the tab, `?v=basis` off; on by default under `/magazin/` (and on a host named *magazin*). Only tokens and type change (see below) |
 
 Open `index.html` directly in a browser.
 
