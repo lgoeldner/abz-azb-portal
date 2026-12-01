@@ -63,7 +63,10 @@ Open `index.html` directly in a browser.
   `--inner-r` (= card radius − padding); anything inset in a group by m is `--inner-r − m`; buttons,
   fields, pills and segmented controls are capsules.
 - **Next to a heading or in a box's corner** an action is a round icon button (+ for new, a pencil
-  for edit, copy), never blue text. Text buttons stay only inside list rows (Freigeben, Entfernen).
+  for edit, copy), never blue text. It is the same 44px circle with a dark glyph as every other round
+  button: glass on the grey page (like the back button), the grey fill circle inside a white box (like
+  the ✕). In a box it gets the top strip to itself, right-aligned and concentric with the corner; the
+  content starts below it. Text buttons stay only inside list rows (Freigeben, Entfernen).
 - **Buttons.** Primary (blue) and secondary (grey) capsules; side by side they share the width
   (✕ Ändern / ✓ Passt). Every tap target is at least 44px, also where the visible circle is smaller.
 - **Controls you can drag.** The tab bar thumb, every segmented control and every switch knob follow

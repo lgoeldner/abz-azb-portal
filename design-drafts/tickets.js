@@ -477,7 +477,7 @@
         const editable = t.from === 'me' && stage(t) !== 'done';
         const mine = !!(turn(t) && onAct);
         page.setSubHTML(metaParts(t));
-        host.innerHTML = `<div class="pstack fill"><div class="card page-card${editable ? ' has-corner' : ''}">${editable ? `<button type="button" class="icon-btn corner-btn" data-edit aria-label="Ticket bearbeiten">${I.pencil}</button>` : ''}<div class="card-content q tk tk-page">
+        host.innerHTML = `<div class="pstack fill"><div class="card page-card"><div class="card-content q tk tk-page">${editable ? `<div class="corner-strip"><button type="button" class="icon-btn corner-btn" data-edit aria-label="Ticket bearbeiten">${I.pencil}</button></div>` : ''}
           <div class="q-body"><div class="grp tl-box tk-tl"><div class="scroll-fade tl-scroll">${timelineHTML(t)}</div></div></div>
           ${mine ? footHTML(t) : ''}
         </div></div></div>`;
@@ -510,7 +510,7 @@
       title: doc.title,
       render(host, page) {
         page.setSubHTML(`<span>${esc(by)}</span><span class="q-sep">·</span><span>${wordsLabel(words(doc.body))}</span>`);
-        host.innerHTML = `<div class="pstack"><article class="grp read-doc"><button type="button" class="icon-btn corner-btn" data-copy aria-label="Text kopieren">${I.copy}</button><div class="tk-doc">${doc.body}</div></article></div>`;
+        host.innerHTML = `<div class="pstack"><article class="grp read-doc"><div class="corner-strip"><button type="button" class="icon-btn corner-btn" data-copy aria-label="Text kopieren">${I.copy}</button></div><div class="tk-doc">${doc.body}</div></article></div>`;
         host.querySelector('[data-copy]').addEventListener('click', () => copyDoc(doc));
       },
     });
