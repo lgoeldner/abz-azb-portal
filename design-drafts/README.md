@@ -5,10 +5,10 @@ reference for porting the UI to `deployables/portal/web` (React) and the backend
 turn these into components and connect them to the API, without new screens or copy.
 
 - **Not part of the app.** Nothing here is imported by `deployables/portal/web` or the server.
-- **On a phone:** https://luca-bovelli.github.io/abz-ui-drafts/ (Basis) and
-  https://luca-bovelli.github.io/abz-ui-drafts/magazin/ (the Magazin variant, same files). GitHub Pages of a
-  separate repo (luca-bovelli/abz-ui-drafts), not connected to this one: after a change, copy this folder
-  to its root and to `magazin/` (without this README), add `.nojekyll`, commit and push.
+- **On a phone:** https://luca-bovelli.github.io/abz-ui-drafts/ (the overview; everything opens in
+  Magazin, the other styles are listed under Stile). GitHub Pages of a separate repo
+  (luca-bovelli/abz-ui-drafts), not connected to this one: after a change, copy this folder to its root
+  (without this README), add `.nojekyll`, commit and push. `/magazin/` there only forwards to the root.
 - **Not functional.** No backend, no auth, no API calls. People, polls, contributions and tickets are
   placeholders in `data.js`; changes live in memory until the page is reloaded (pushed pages keep them,
   since they open in the same document).
@@ -38,7 +38,7 @@ turn these into components and connect them to the API, without new screens or c
 | `dokumente.js`, `verwaltung.js`, `redaktion.js` | Documents; the admin pages; the Redaktion sections below the deck |
 | `cards.js`, `stack.js`, `carousel.js` | Poll cards and the two decks |
 | `ios.css`, `redaktion.css`, `auth.css`, `themes.css`, `themes.js` | Styles; style variants via `?v=` on the index page |
-| `variant.js`, `magazin.css` | The Magazin variant on every page: `?v=magazin` turns it on for the tab, `?v=basis` off; on by default under `/magazin/` (and on a host named *magazin*). Only tokens and type change (see below) |
+| `variant.js`, `magazin.css`, `magazin-varianten.css` | The style on every page. Magazin is the default; `?v=bulletin`, `?v=cover`, `?v=spalte` (variations built on it) and `?v=basis` (without it) pick another for the rest of the tab, and the overview forgets the choice. Only tokens and type change (see below) |
 
 Open `index.html` directly in a browser.
 
@@ -134,10 +134,11 @@ only as the small outcome badges. Every ticket where it is your turn is in the o
 the rest (someone else's turn, finished) is in the bar's Erledigt list, whose rows open the same
 ticket page.
 
-## Magazin (editorial variant)
+## Magazin (editorial variant, the default)
 
-Same screens and components; `magazin.css` only sets tokens and type, so it can become the default by
-moving its token block into `:root`.
+Same screens and components; `magazin.css` only sets tokens and type, so the real app can adopt it by
+moving its token block into `:root`. The state below is a checkpoint: git tag `magazin-stand-1`
+(`magazin.css` is not changed by the variations).
 
 - **Type.** Two fonts and no extra styles: Metropolis (open licence, Fontsource on jsDelivr; the real app
   can bundle `@fontsource/metropolis`) for headings, buttons and controls, Merriweather for everything you
@@ -165,3 +166,18 @@ moving its token block into `:root`.
 - **A text you are about to hand in** sits on the card above the note field, as the same tile as the texts
   in the timeline (× where those have the copy button), not nested in the field.
 
+## Magazin variations
+
+Each one is `magazin.css` plus a section of `magazin-varianten.css` (`html.t-magazin.t-<name>`): same two
+fonts, no caps, radii by depth. Each pushes the references further in one direction, to pick from or mix.
+
+- **Bulletin** (`?v=bulletin`, the Red Bulletin spreads). Red is the brand: filled buttons, picks, the
+  leading result bar, progress and the current step are red; text actions stay ink, so red text still means
+  destructive. Heavy italic headlines set tight, the first part of a card's meta line (Bereich, rule) as a
+  red kicker, sections numbered `01/`, tile icons in black.
+- **Cover** (`?v=cover`, the 032c cover). Stark black on white: white page, very big upright headlines,
+  flat boxes framed by a hairline instead of shadows, the bottom bar and the selected tab in solid black,
+  numbers and icons in black.
+- **Spalte** (`?v=spalte`, the Merriweather sample). Grey newsprint page, flat white cards, documents and
+  step notes justified and hyphenated, the line under a page title as a bold sans subhead, lists and action
+  groups on the page without boxes, between hairlines.

@@ -1,0 +1,103 @@
+/* ═════════════════ MAGAZIN VARIATIONS — each one builds on the Magazin checkpoint (magazin.css) ═════════════════
+   variant.js turns them on: html.t-magazin plus html.t-bulletin / t-cover / t-spalte. Same two fonts, no caps,
+   radii by depth as in Magazin. Each variation takes the references further in one direction:
+   - Bulletin (the Red Bulletin spreads): red is the brand, not just an accent: filled buttons, picks and
+     progress are red (text actions stay ink); heavy italic headlines set tight; the first part of a card's meta line is a red kicker; sections
+     are numbered "01/".
+   - Cover (the 032c cover): stark black on white: white page, very big upright headlines, flat boxes framed by
+     a hairline instead of shadows, the bottom bar and the selected tab in solid black, icons in black.
+   - Spalte (the Merriweather sample): grey newsprint, flat white cards, justified and hyphenated reading text,
+     the line under a title as a bold sans subhead, lists on the page without boxes, between hairlines. */
+
+/* Page-level boxes (lists, action groups, tiles) as opposed to the same parts inside a card or sheet */
+/* (used below as :is(main, .pushed) :is(.ig, .acts, .grp) and reset inside .card / .edit-card) */
+
+/* ───────────────────────── Bulletin ───────────────────────── */
+/* Red fills, ink text: filled buttons, picks, the leading bar, progress and the current step are red;
+   text actions stay ink, so red text keeps meaning destructive */
+html.t-bulletin {
+  --green: #E0241B;         /* progress, done */
+  --green-soft: rgba(224, 36, 27, 0.16);
+}
+html.t-bulletin :is(.card-cta:not(.secondary):not(.off), .tk-send:not(:disabled), .on > .tick, .w-row.filled .w-num,
+  .bar-row.lead .bar-fill, .chip-btn[aria-checked="true"], .tl-here::after) { background: var(--accent); }
+html.t-bulletin .tl-here { box-shadow: inset 0 0 0 2px var(--accent); }
+html.t-bulletin .cloud-w.top { color: var(--accent); }
+html.t-bulletin :is(.large-title, .q-title, .empty-title, .alert-title, .read-quote, .tk-doc blockquote, .section-title, .panel-title, .tile-count) {
+  font-style: italic;
+}
+html.t-bulletin .large-title { font-size: 46px; line-height: 43px; letter-spacing: -0.04em; }
+@media (min-width: 744px) { html.t-bulletin .large-title { font-size: 66px; line-height: 60px; } }
+html.t-bulletin .q-title { font-size: 26px; line-height: 27px; font-weight: 900; letter-spacing: -0.035em; }
+@media (min-width: 744px) { html.t-bulletin .q-title { font-size: 30px; line-height: 31px; } }
+html.t-bulletin .section-title { font-size: 24px; line-height: 28px; font-weight: 900; letter-spacing: -0.03em; }
+html.t-bulletin .section-title::before { content: counter(dept, decimal-leading-zero) "/"; margin-right: 6px; }
+/* a card's meta line starts with a red kicker: the Bereich of a ticket, the rule of a poll */
+html.t-bulletin .q-meta > :first-child { font-family: var(--display); font-weight: 800; color: var(--accent); }
+html.t-bulletin .read-quote { font-size: 28px; line-height: 31px; font-weight: 900; }
+html.t-bulletin .tile-count { font-size: 30px; font-weight: 900; letter-spacing: -0.04em; }
+html.t-bulletin .tile-icon { background: #111; }
+html.t-bulletin .tk-doc blockquote { font-weight: 900; }
+
+/* ───────────────────────── Cover ───────────────────────── */
+html.t-cover {
+  --bg: #FFFFFF;
+  --sep: rgba(17, 17, 17, 0.16);
+  --frame: 0 0 0 1px rgba(17, 17, 17, 0.16);
+}
+html.t-cover .large-title { font-size: 56px; line-height: 49px; letter-spacing: -0.06em; }
+@media (min-width: 744px) { html.t-cover .large-title { font-size: 88px; line-height: 76px; } }
+html.t-cover .q-title { font-size: 30px; line-height: 29px; font-weight: 900; letter-spacing: -0.05em; }
+@media (min-width: 744px) { html.t-cover .q-title { font-size: 34px; line-height: 33px; } }
+html.t-cover .section-title { font-size: 32px; line-height: 32px; font-weight: 900; letter-spacing: -0.05em; }
+html.t-cover .section-title::before { color: var(--label); }
+html.t-cover .tile-count { font-size: 34px; font-weight: 900; letter-spacing: -0.05em; }
+html.t-cover .tile-icon { background: #111; }
+/* flat: no shadows; a hairline frame around everything that sits on the white page */
+html.t-cover .card { box-shadow: var(--frame); }
+html.t-cover :is(main, .pushed) :is(.ig, .acts, .grp, .tile, .sb-slot, .sb-empty) { box-shadow: var(--frame); }
+html.t-cover :is(.card, .edit-card) :is(.ig, .acts, .grp, .tile) { box-shadow: none; }
+html.t-cover :is(main, .pushed) :is(.search, .f-search, .cap-search, .f-seg):not(:is(.card, .edit-card) *) { background: rgba(17, 17, 17, 0.06); }
+/* solid black: the bottom bar, and the selected tab at the top */
+html.t-cover :is(.dock-capsule, .dock-circle) { background: #111; color: #FFF; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.t-cover .dock-capsule .cap-sub { color: rgba(255, 255, 255, 0.62); }
+html.t-cover .dock-capsule .cap-chev { color: rgba(255, 255, 255, 0.5); }
+html.t-cover .dock-capsule .ring { color: #FFF; }
+html.t-cover .dock-capsule .ring-track { stroke: rgba(255, 255, 255, 0.24); }
+html.t-cover .dock-capsule .ring-fill { stroke: #FFF; }
+html.t-cover .dock-capsule .ring-disc { background: #FFF; }
+html.t-cover .dock-capsule .ring.complete .ring-check { color: #111; }
+html.t-cover .mode-seg .seg-thumb { background: #111; box-shadow: none; }
+html.t-cover .mode-seg > button[aria-selected="true"] { color: #FFF; }
+
+/* ───────────────────────── Spalte ───────────────────────── */
+html.t-spalte {
+  --bg: #CDCDC8;            /* newsprint grey */
+  --label-2: rgba(17, 17, 17, 0.64);
+  --sep: rgba(17, 17, 17, 0.2);
+}
+html.t-spalte .large-title { font-size: 48px; line-height: 45px; letter-spacing: -0.05em; }
+@media (min-width: 744px) { html.t-spalte .large-title { font-size: 72px; line-height: 66px; } }
+html.t-spalte .section-title::before { color: var(--label); }
+/* flat white cards on the paper */
+html.t-spalte .card { box-shadow: none; }
+/* the line under a page title is a subhead: bold sans in ink, like the sample's first line */
+html.t-spalte .hero-sub { font-family: var(--display); font-size: 16px; line-height: 21px; font-weight: 700; letter-spacing: -0.01em; color: var(--label); margin-top: 12px; }
+html.t-spalte .hero-sub .q-sep::before { color: var(--label); }
+/* reading text (documents, notes on a step) set in justified, hyphenated columns; short captions stay ragged */
+html.t-spalte :is(.tk-doc, .tl-text, .note-text) {
+  text-align: justify; -webkit-hyphens: auto; hyphens: auto;
+}
+html.t-spalte .read-doc .tk-doc, html.t-spalte .doc-ed .doc-body { line-height: 26px; }
+/* lists on the page: no box, the rows sit on the paper between hairlines; the last one closes the list */
+html.t-spalte :is(main, .pushed) :is(.ig, .acts, .grp):not(:is(.card, .edit-card) *):not(.read-doc) {
+  --inset: 0px;
+  background: transparent; border-radius: 0; overflow: visible;
+  box-shadow: inset 0 0.5px 0 var(--sep), inset 0 -0.5px 0 var(--sep);
+}
+html.t-spalte :is(main, .pushed) :is(.ig, .acts, .grp):not(:is(.card, .edit-card) *):not(.read-doc) {
+  --sep-l: 0px; --sep-inset: 0px;
+}
+html.t-spalte :is(main, .pushed) :is(.ig, .acts, .grp):not(:is(.card, .edit-card) *):not(.read-doc) > :is(.irow, .row, .act) {
+  padding-left: 0; padding-right: 0;
+}

@@ -1,33 +1,41 @@
 'use strict';
 /* Design variants for the whole draft set (every page loads this in <head>).
-   magazin: the editorial variant (magazin.css). On for ?v=magazin and for the rest of the tab after that,
-   off again with ?v=basis (also remembered for the tab); on by default under /magazin/ (the Pages copy) and on a host
-   named *magazin*. The character variants of
-   themes.js (?v=jahrbuch …) are separate and switch this one off for their page. */
+   magazin: the editorial variant (magazin.css), the default everywhere. Its saved state is the checkpoint
+   (git tag magazin-stand-1); bulletin, cover and spalte are variations built on it (magazin-varianten.css,
+   html.t-magazin plus html.t-<name>). basis: the neutral iOS base, without either.
+   ?v=<name> picks one for the rest of the tab; the overview (index.html) forgets the choice, so its links
+   open the default. The character variants of themes.js (?v=jahrbuch …) are separate and switch this
+   one off for their page. */
 (function () {
-  const FONTS = {
-    // Headings and controls: Metropolis (Fontsource on jsDelivr, pinned). Text: Merriweather (Google Fonts).
-    magazin: [
-      ...[400, 500, 600, 700, 800, 900].map((w) => `https://cdn.jsdelivr.net/npm/@fontsource/metropolis@5.3.0/latin-${w}.css`),
-      'https://fonts.googleapis.com/css2?family=Merriweather:ital,opsz,wght@0,18..144,300..900;1,18..144,300..900&display=swap',
-    ],
+  // Headings and controls: Metropolis (Fontsource on jsDelivr, pinned). Text: Merriweather (Google Fonts).
+  const metropolis = (w, it) => `https://cdn.jsdelivr.net/npm/@fontsource/metropolis@5.3.0/latin-${w}${it ? '-italic' : ''}.css`;
+  const MAGAZIN = [
+    ...[400, 500, 600, 700, 800, 900].map((w) => metropolis(w)),
+    'https://fonts.googleapis.com/css2?family=Merriweather:ital,opsz,wght@0,18..144,300..900;1,18..144,300..900&display=swap',
+  ];
+  const VARIANTS = {
+    magazin: { classes: ['t-magazin'], fonts: MAGAZIN },
+    bulletin: { classes: ['t-magazin', 't-bulletin'], fonts: [...MAGAZIN, ...[700, 800, 900].map((w) => metropolis(w, true))] },
+    cover: { classes: ['t-magazin', 't-cover'], fonts: MAGAZIN },
+    spalte: { classes: ['t-magazin', 't-spalte'], fonts: MAGAZIN },
   };
+  const DEFAULT = 'magazin';
   const KEY = 'abz-variant';
   let q = null;
   try { q = new URLSearchParams(location.search).get('v'); } catch (e) { /* no URL API */ }
   let stored = null;
   try {
-    if (q === 'basis' || (q && FONTS[q])) sessionStorage.setItem(KEY, q); // basis is remembered too (it wins over the host)
+    if (q === 'basis' || (q && VARIANTS[q])) sessionStorage.setItem(KEY, q); // basis is remembered too
     stored = sessionStorage.getItem(KEY);
   } catch (e) { /* storage blocked: only this page */ }
-  let v = null;
-  if (q === 'basis') v = null;
-  else if (q) v = FONTS[q] ? q : null; // another kind of variant (themes.js): not this one
-  else if (stored) v = FONTS[stored] ? stored : null;
-  else v = /magazin/.test(location.hostname) || /\/magazin\//.test(location.pathname) ? 'magazin' : null;
+  let v;
+  if (q) v = VARIANTS[q] ? q : null; // basis, or another kind of variant (themes.js): not this one
+  else if (stored) v = VARIANTS[stored] ? stored : null;
+  else v = DEFAULT;
   if (!v) return;
-  document.documentElement.classList.add('t-' + v);
-  FONTS[v].forEach((href) => {
+  const V = VARIANTS[v];
+  V.classes.forEach((c) => document.documentElement.classList.add(c));
+  V.fonts.forEach((href) => {
     const l = document.createElement('link');
     l.rel = 'stylesheet';
     l.href = href;
