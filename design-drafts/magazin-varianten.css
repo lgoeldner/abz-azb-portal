@@ -113,5 +113,4 @@ html.t-pult.mode-redaktion .brand-word > span { color: #E0241B; } /* the logo is
 /* Notices are accents too, not warnings: "2 neu", "Offen" in the menu and the dot on the account button */
 html.t-pult.mode-redaktion :is(.badge-val, .mi-badge) { color: var(--accent); }
 html.t-pult.mode-redaktion :is(.badge-val, .mi-badge)::before, html.t-pult.mode-redaktion .badge-dot { background: var(--accent); }
-html.t-pult.mode-redaktion .tile-icon[style*="--orange"] { background: var(--accent) !important; } /* the quote tile's red is brand */
 html.t-pult body { transition: background-color 280ms ease; }

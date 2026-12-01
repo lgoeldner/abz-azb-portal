@@ -1,8 +1,9 @@
 'use strict';
 /* Design variants for the whole draft set (every page loads this in <head>).
-   magazin: the editorial variant (magazin.css), the default everywhere. Its saved state is the checkpoint
-   (git tag magazin-stand-1); bulletin, cover, spalte and pult are variations built on it (magazin-varianten.css,
-   html.t-magazin plus html.t-<name>). basis: the neutral iOS base, without either.
+   magazin: the editorial variant (magazin.css). Its saved state is the checkpoint (git tag magazin-stand-1);
+   bulletin, cover, spalte and pult are variations built on it (magazin-varianten.css, html.t-magazin plus
+   html.t-<name>). The default everywhere is pult: Magazin with the Redaktion's side on the desk (cooler page,
+   blue accent). basis: the neutral iOS base, without either.
    ?v=<name> picks one for the rest of the tab; the overview (index.html) forgets the choice, so its links
    open the default. The character variants of themes.js (?v=jahrbuch …) are separate and switch this
    one off for their page. */
@@ -20,7 +21,7 @@
     spalte: { classes: ['t-magazin', 't-spalte'], fonts: MAGAZIN },
     pult: { classes: ['t-magazin', 't-pult'], fonts: MAGAZIN },
   };
-  const DEFAULT = 'magazin';
+  const DEFAULT = 'pult';
   const KEY = 'abz-variant';
   let q = null;
   try { q = new URLSearchParams(location.search).get('v'); } catch (e) { /* no URL API */ }

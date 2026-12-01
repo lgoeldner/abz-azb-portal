@@ -38,7 +38,7 @@ turn these into components and connect them to the API, without new screens or c
 | `dokumente.js`, `verwaltung.js`, `redaktion.js` | Documents; the admin pages; the Redaktion sections below the deck |
 | `cards.js`, `stack.js`, `carousel.js` | Poll cards and the two decks |
 | `ios.css`, `redaktion.css`, `auth.css`, `themes.css`, `themes.js` | Styles; style variants via `?v=` on the index page |
-| `variant.js`, `magazin.css`, `magazin-varianten.css` | The style on every page. Magazin is the default; `?v=bulletin`, `?v=cover`, `?v=spalte` (variations built on it) and `?v=basis` (without it) pick another for the rest of the tab, and the overview forgets the choice. Only tokens and type change (see below) |
+| `variant.js`, `magazin.css`, `magazin-varianten.css` | The style on every page. Magazin · Pult is the default; `?v=magazin` (without Pult), `?v=bulletin`, `?v=cover`, `?v=spalte` (variations) and `?v=basis` (without Magazin) pick another for the rest of the tab, and the overview forgets the choice. Only tokens and type change (see below) |
 
 Open `index.html` directly in a browser.
 
@@ -206,7 +206,7 @@ only as the small outcome badges. Every ticket where it is your turn is in the o
 the rest (someone else's turn, finished) is in the bar's Erledigt list, whose rows open the same
 ticket page.
 
-## Magazin (editorial variant, the default)
+## Magazin (editorial variant; with Pult, the default)
 
 Same screens and components; `magazin.css` only sets tokens and type, so the real app can adopt it by
 moving its token block into `:root`. The state below is a checkpoint: git tag `magazin-stand-1`
@@ -252,9 +252,9 @@ fonts, no caps, radii by depth. Each pushes the references further in one direct
 - **Cover** (`?v=cover`, the 032c cover). Stark black on white: white page, very big upright headlines,
   flat boxes framed by a hairline instead of shadows, the bottom bar and the selected tab in solid black,
   numbers and icons in black.
-- **Pult** (`?v=pult`). The two sides look slightly different: students see the magazine (the warm paper),
+- **Pult** (`?v=pult`, the default). The two sides look slightly different: students see the magazine (the warm paper),
   the Redaktion the editorial desk (a cooler, whiter page, `#E9ECF0`, and the editor's blue pencil
-  `#2453D4` as the accent instead of the brand's red, notices like "2 neu" included; red stays for
+  `#2453D4` as the accent instead of the brand's red, notices like "2 neu" included; red stays for the kinds' own colours (the Zitate tile),
   destructive actions, deadlines running out, warnings, a request for changes and the logo). Nothing else changes; on the home
   page the page colour follows the Schüler / Redaktion switch. Every page marks its side on `html`
   (`mode-schueler` / `mode-redaktion`: `Page.mount`, and the switch on the home page).
