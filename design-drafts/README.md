@@ -91,8 +91,8 @@ Open `index.html` directly in a browser.
   and nothing scrolls along. Down on the card (anywhere, not just the header) pulls it to hand it in,
   unless a list in the card can still scroll up, which then scrolls first. Up is left to the browser: a
   list in the card scrolls, or the page. Only a list that really overflows keeps a vertical swipe to itself.
-- **Picking people** in a person poll: the picked ones move to the top of the list, into a light grey box
-  of their own, and scroll with the list (nothing sticks above it).
+- **Picking people** in a person poll: the picked ones move to the top of the list as ordinary rows and
+  scroll with it (nothing sticks above it).
 - **Motion.** Press feedback ~150ms, state changes ~220ms, opening ~300ms, a page push 340ms, a card
   flying into the bar 380ms.
 
@@ -159,7 +159,7 @@ moving its token block into `:root`.
   a meta line are split by a red slash; the count on a card reads like a page number; a quote is a pull
   quote; documents are set like an article.
 - **Grey buttons and fields** (secondary, disabled, ✕, chips, the search field on a card, the note field
-  and the comment field of a ticket, text tiles on a card, the box of picked people) are opaque in both
+  and the comment field of a ticket, text tiles on a card) are opaque in both
   variants: the grey fill over a white layer, so nothing scrolling under them shows through.
 - **A text you are about to hand in** sits on the card above the note field, as the same tile as the texts
   in the timeline (× where those have the copy button), not nested in the field.

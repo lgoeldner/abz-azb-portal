@@ -1105,9 +1105,13 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 }
 .search input::placeholder { color: var(--label-2); }
 .search input::-webkit-search-cancel-button { -webkit-appearance: none; }
-/* Picked people: their own box at the top of the list, scrolling with it (rows move between them). */
-.ppl-picked.has { padding-bottom: 8px; }
+/* Picked people: ordinary rows at the top of the list, scrolling with it (rows move between the two
+   parts). One run of rows: the first row shown below them gets its hairline only when someone is picked. */
 .ppl-all .pp.first-vis::before { display: none; }
+.ppl-picked.has + .ppl-all .pp.first-vis::before {
+  content: ""; display: block; position: absolute; top: 0; right: 0;
+  left: var(--sep-inset, calc(var(--inset) + 23px)); height: 0.5px; background: var(--sep);
+}
 .ppl-list {
   flex: 1;
   min-height: 0;
@@ -1582,9 +1586,6 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .stack-card .q-body, .stack-card .opts, .stack-card .ppl-list { overflow: visible; }
 .stack-card .opts > .scroll-fade, .stack-card .ppl-list > .scroll-fade { margin: calc(-1 * var(--under)) 0; padding: var(--under) 0; }
 .ppl .search { position: relative; z-index: 2; } /* the list scrolls up under the search field too */
-/* Picked people: a light grey box of their own at the top of the list, so what you chose stands apart
-   from everyone else (opaque, like the search field it scrolls under) */
-.card .ppl-picked .grp { background: linear-gradient(var(--fill-soft), var(--fill-soft)) var(--surface); border-radius: var(--inner-r); }
 .pstack.flat { margin-top: 0; } /* a form inside a page stack */
 .alert .card-cta { white-space: nowrap; }
 .alert .q-foot.stacked { flex-direction: column-reverse; } /* markup is Abbrechen, action: the action goes on top */

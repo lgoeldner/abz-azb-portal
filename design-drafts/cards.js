@@ -100,7 +100,7 @@
       return `<div class="ppl">
         <label class="search">${ICONS.search}<input type="search" placeholder="Suchen" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Personen suchen" /></label>
         <div class="ppl-list grp"><div class="scroll-fade">
-          <div class="ppl-picked" aria-label="Ausgewählt"><div class="grp"></div></div>
+          <div class="ppl-picked" aria-label="Ausgewählt"></div>
           <div class="ppl-all">${COHORT.map((n) => personRow(n, false)).join('')}</div>
           <div class="ppl-empty">Niemand gefunden</div>
         </div></div>
@@ -256,9 +256,8 @@
     }
   }
 
-  /* Picked people move to the top of the list, into a box of their own (like Screen Time's
-     "Always Allowed"), and scroll with it: the row collapses where it was and grows in up top, so
-     nothing ever jumps. */
+  /* Picked people move to the top of the list, as ordinary rows that scroll with it: the row collapses
+     where it was and grows in up top, so nothing ever jumps. */
   const ROW_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
   const ROW_MS = 320;
   const SHUT = { height: '0px', minHeight: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0 };
@@ -286,11 +285,9 @@
 
   function syncPicked(root, names, animate) {
     const wrap = root.querySelector('.ppl-picked');
-    const grp = wrap.firstElementChild;
     const list = root.querySelector('.ppl-list');
     const all = root.querySelector('.ppl-all');
-    const live = new Map([...grp.querySelectorAll('.pp:not(.leaving)')].map((r) => [r.dataset.name, r]));
-    const had = live.size > 0;
+    const live = new Map([...wrap.querySelectorAll('.pp:not(.leaving)')].map((r) => [r.dataset.name, r]));
     live.forEach((r, n) => {
       if (names.includes(n)) return;
       r.classList.add('leaving');
@@ -298,14 +295,10 @@
     });
     names.forEach((n) => {
       if (live.has(n)) return;
-      grp.insertAdjacentHTML('beforeend', personRow(n, true));
-      if (animate) expand(grp.lastElementChild);
+      wrap.insertAdjacentHTML('beforeend', personRow(n, true));
+      if (animate) expand(wrap.lastElementChild);
     });
-    const has = names.length > 0;
-    wrap.classList.toggle('has', has);
-    if (animate && has !== had) {
-      wrap.animate([{ paddingBottom: has ? '0px' : '8px' }, { paddingBottom: has ? '8px' : '0px' }], { duration: ROW_MS, easing: ROW_EASE });
-    }
+    wrap.classList.toggle('has', names.length > 0);
     all.querySelectorAll('.pp').forEach((row) => {
       const picked = names.includes(row.dataset.name);
       if (picked === row.classList.contains('picked')) return;
