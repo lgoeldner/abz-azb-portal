@@ -461,11 +461,11 @@ main {
   z-index: 45;
   display: flex;
   justify-content: center;
-  padding: 0 16px;
   pointer-events: none;
 }
+/* As wide as the content column (cards, lists), up to 400px on wide screens */
 .dock-row {
-  width: 100%;
+  width: var(--col);
   max-width: 400px;
   display: flex;
   align-items: center;
@@ -607,9 +607,8 @@ main {
   position: fixed;
   left: 50%;
   bottom: calc(var(--dock-bottom) + var(--dock-h) + 12px);
-  max-width: calc(100vw - 32px);
   width: max-content;
-  max-width: min(460px, calc(100vw - 32px));
+  max-width: min(460px, var(--col));
   min-height: 44px;
   padding: 6px 6px 6px 18px;
   border-radius: 22px;
