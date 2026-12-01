@@ -30,14 +30,16 @@ html.t-magazin {
   --glass-bg: rgba(255, 255, 255, 0.92);
   --glass-shadow: 0 0 0 1px rgba(17, 17, 17, 0.1), 0 6px 16px -8px rgba(0, 0, 0, 0.2);
 
+  /* Two radii, concentric: 20 for what floats (cards, sheets, alerts, the list panel, menus, toasts, the
+     bar), and 20 − 16 padding = 4 for everything inside a card or on the page (lists, groups, tiles,
+     photos, text tiles, fields, segments, buttons, pills, bars). Circles stay circles, toggles capsules. */
   --card-r: 20px;
-  --inner-r: 8px;
-  --ctl-r: 4px;             /* buttons, segments, fields, pills */
+  --inner-r: 4px;
+  --ctl-r: 4px;
 
   --display: "Gotham", "Gotham SSm", "Montserrat", "Helvetica Neue", Arial, sans-serif;
   --font: "Merriweather", Georgia, "Times New Roman", serif;
 }
-@media (min-width: 744px) { html.t-magazin { --card-r: 22px; } }
 
 /* ───── type: reading text in Merriweather (wide and tall, so a size smaller and no negative tracking) */
 html.t-magazin body { font-family: var(--font); letter-spacing: 0; }
@@ -90,11 +92,15 @@ html.t-magazin .sub-head, html.t-magazin .group-label, html.t-magazin .sec-label
 
 /* ───── shapes */
 html.t-magazin .card { box-shadow: 0 0 0 1px rgba(17, 17, 17, 0.08), 0 18px 38px -24px rgba(0, 0, 0, 0.3); }
-html.t-magazin :is(.card-cta, .small-btn, .row-btn, .chip-btn, .f-pill, .chip, .num-in, .toast-btn) { border-radius: var(--ctl-r); }
-html.t-magazin :is(.f-seg, .mode-seg, .search, .f-search, .cap-search, .page-search) { border-radius: calc(var(--ctl-r) + 3px); }
-html.t-magazin :is(.f-seg > button, .mode-seg > button, .seg-thumb) { border-radius: var(--ctl-r); }
-html.t-magazin .tk-bar-field { border-radius: calc(var(--ctl-r) + 4px); }
-html.t-magazin .tk-send, html.t-magazin .tk-plus { border-radius: var(--ctl-r); }
+html.t-magazin :is(.ig, .grp, .group, .tile, .ph, .read-ph img, .sb-empty, .sb-slot, .tl-file, .tk-bar-field, .search,
+  .f-search, .cap-search, .page-search, .f-seg, .mode-seg, .card-cta, .small-btn, .row-btn, .chip-btn, .chip,
+  .f-pill, .num-in, .toast-btn, .tk-send, .tk-plus, .tile-icon, .sb-slot-l, .bar-track, .bar-fill, .q-count,
+  .tk-ed-bar button, .ph-add, .auth-badge) { border-radius: var(--inner-r); }
+/* inside a segmented control (3px in): the thumb and its buttons */
+html.t-magazin :is(.seg-thumb, .f-seg > button, .mode-seg > button) { border-radius: 2px; }
+/* what floats */
+html.t-magazin :is(.card, .edit-card, .panel, .menu, .pop-menu, .toast, .dock-capsule, .auth-card, .grp.read-doc) { border-radius: var(--card-r); }
+html.t-magazin .doc-ed .tk-ed-bar { border-radius: var(--card-r) var(--card-r) 0 0; }
 
 /* buttons: inked, set in caps */
 html.t-magazin .card-cta { font-size: 13.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.09em; }
