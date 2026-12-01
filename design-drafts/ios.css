@@ -481,16 +481,13 @@ html.t-magazin .section-title { padding-bottom: 9px; }
 }
 
 /* ───────── Floating layer ─────────
-   One fixed layer holds every floating control (bar, menu, Abgegeben, toast). Each piece casts its own
-   plain box shadow. No filter on the layer: a filtered fixed layer is redrawn by the page instead of being
-   pinned by the browser (the bar lagged behind the scroll and snapped back on iOS), and a filter cannot
-   follow a piece while it animates (the shadow only appeared after a menu had opened). */
-.float-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  pointer-events: none;
-}
+   The floating controls (bar, menu, Abgegeben, toast) are grouped in one element, but it is not a box of
+   its own (display: contents): each piece is a plain fixed element straight on the page, above the scrim.
+   A fixed element inside another fixed one, or under a filter, is moved by the page instead of being
+   pinned by the browser, so on iOS the bar went along with the scroll and snapped back. Each piece casts
+   its own box shadow (a filter could also not follow a menu while it opens). */
+.float-layer { display: contents; }
+.float-layer > :is(.dock, .panel-root, .toast) { z-index: 50; }
 :is(.dock-capsule, .dock-circle, .menu, .panel, .toast) { box-shadow: var(--float-shadow); }
 
 /* ───────── Floating bottom bar ───────── */

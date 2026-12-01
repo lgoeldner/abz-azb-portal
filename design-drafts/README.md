@@ -64,9 +64,9 @@ Open `index.html` directly in a browser.
 - **Headers** of sheets are ✕ and the title, nothing else. A page may have one line under its title, the
   same as the card it came from (a ticket page shows the ticket card's line).
 - **Surfaces.** Everything that floats is white: deck cards, sheets, alerts, the bar's list, menus,
-  the sign-in card. The bar, its menus and the toast each cast a plain box shadow; nothing in the fixed
-  layer uses a CSS filter, so the browser pins the bar natively while scrolling and the shadow is there
-  during the opening animation. Groups on a white sheet are light grey; on the grey page they are white. Cards have
+  the sign-in card. The bar, its menus and the toast are each a plain fixed element straight on the page
+  (never inside another fixed element or under a filter, which makes iOS move them with the scroll and
+  snap them back) and each casts its own box shadow, so it is there during the opening animation. Groups on a white sheet are light grey; on the grey page they are white. Cards have
   no box inside: options and the timeline sit on the card with hairlines, a text tile on it is light grey.
 - **The ticket page** is its card made big: the card's line under the title, then one white card with
   the timeline (filling the screen, scrolling inside) and, when it is your turn, the card's footer
