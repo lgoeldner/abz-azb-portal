@@ -1223,7 +1223,7 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .edit-card.over { position: absolute; inset: 0; margin: auto; height: fit-content; z-index: 2; }
 .edit-card.dimmed { opacity: 0.55; transform: scale(0.98) !important; transition: opacity 200ms ease, transform 300ms var(--ease-ios); pointer-events: none; }
 /* An alert: a small card with the question and two buttons */
-.alert-card { width: min(400px, calc(100vw - 48px)); }
+.alert-card { width: var(--col); } /* as wide as the cards and the content column */
 .alert { gap: 18px; padding-top: 22px; }
 .alert-text { padding: 0 var(--text-inset); text-align: center; }
 .alert-title { margin: 0; font-size: 19px; line-height: 24px; font-weight: 700; letter-spacing: -0.024em; }
@@ -1447,7 +1447,7 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
   .edit-card.tall:has(.tk-editor) > .card-content, .edit-card.tall > .tk-editor { height: calc(100svh - 64px); }
   .edit-card > .card-content { max-height: calc(100svh - 64px); }
   .edit-card .q-head { touch-action: none; cursor: grab; }
-  .edit-card.alert-card { width: min(340px, calc(100vw - 48px)); margin: auto; transform: none; }
+  .edit-card.alert-card { width: var(--col); margin: auto; transform: none; }
   .edit-root.open:has(.alert-card:only-child) { place-items: center; }
 }
 @media (max-width: 743px) { .edit-card.over { position: fixed; inset: 0; margin: auto; height: fit-content; } }
