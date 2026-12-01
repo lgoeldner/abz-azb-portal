@@ -254,8 +254,8 @@ fonts, no caps, radii by depth. Each pushes the references further in one direct
   numbers and icons in black.
 - **Pult** (`?v=pult`). The two sides look slightly different: students see the magazine (the warm paper),
   the Redaktion the editorial desk (a cooler, whiter page, `#E9ECF0`, and the editor's blue pencil
-  `#2453D4` as the accent instead of the brand's red; red stays for destructive actions, deadlines running
-  out, warnings and the logo). Nothing else changes; on the home
+  `#2453D4` as the accent instead of the brand's red, notices like "2 neu" included; red stays for
+  destructive actions, deadlines running out, warnings, a request for changes and the logo). Nothing else changes; on the home
   page the page colour follows the Schüler / Redaktion switch. Every page marks its side on `html`
   (`mode-schueler` / `mode-redaktion`: `Page.mount`, and the switch on the home page).
 - **Spalte** (`?v=spalte`, the Merriweather sample). Grey newsprint page, flat white cards, documents and
