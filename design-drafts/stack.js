@@ -17,9 +17,21 @@
 
   function Stack(host, opts) {
     host.classList.add('stack');
-    // Hand-drawn arrows beside the stack say it can be swiped away (hidden with one card left, and while swiping)
+    // Hand-drawn arrows beside the stack say it can be swiped away (hidden with one card left, and while swiping).
+    // They are drawn at the size the margin allows (--hint-w), and drawn again when that changes.
     host.innerHTML = `<div class="sizer"></div><div class="commit-pill"></div>
-      <div class="swipe-hint prev">${window.P.DOODLES.arrow(1)}</div><div class="swipe-hint next">${window.P.DOODLES.arrow(2)}</div>`;
+      <div class="swipe-hint prev"></div><div class="swipe-hint next"></div>`;
+    let hintSize = 0;
+    const drawHints = () => {
+      const h = host.querySelector('.swipe-hint');
+      const size = Math.round(h.getBoundingClientRect().width);
+      if (!size || size === hintSize) return;
+      hintSize = size;
+      host.querySelector('.swipe-hint.prev').innerHTML = window.P.DOODLES.arrow(1, size);
+      host.querySelector('.swipe-hint.next').innerHTML = window.P.DOODLES.arrow(2, size);
+    };
+    requestAnimationFrame(drawHints);
+    window.addEventListener('resize', () => requestAnimationFrame(drawHints));
     const stage = host;
     const vel = makeVelocity();
     const order = opts.order || opts.ids;

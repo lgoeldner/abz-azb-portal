@@ -193,6 +193,7 @@
       configureBar(m);
       if (animate) {
         window.scrollTo(0, 0);
+        document.body.scrollTop = 0; // the page scrolls in body
         on.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
         const cap = $('abgBtn');
         cap.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
@@ -206,7 +207,7 @@
     document.querySelector('main').innerHTML = `
       <div class="mode-pane" id="modeS" hidden>
         <div class="deck" id="deckS"></div>
-        <div class="page"><section class="section" id="sammeln"><h2 class="section-title">Sammeln</h2>${Beitraege.tilesHTML('schueler')}${Beitraege.steckbriefRowHTML('schueler')}</section></div>
+        <div class="page"><section class="section" id="sammeln"><h2 class="section-title">Sammeln</h2><div data-tiles>${Beitraege.tilesHTML('schueler')}</div>${Beitraege.steckbriefRowHTML('schueler')}</section></div>
       </div>
       <div class="mode-pane" id="modeR" hidden>
         <div class="page deck-head"><div class="sec-head"><h2 class="section-title">Tickets</h2>
@@ -224,6 +225,10 @@
       describe: Cards.describe,
     });
     Redaktion.wire(null);
+    // Sammeln tiles: photos or text dropped on one go straight into its composer; the counts follow
+    const tilesHost = document.querySelector('[data-tiles]');
+    const refreshTiles = () => { tilesHost.innerHTML = Beitraege.tilesHTML('schueler'); Beitraege.wireTiles(tilesHost, refreshTiles); };
+    Beitraege.wireTiles(tilesHost, refreshTiles);
     document.addEventListener('click', (e) => { if (e.target.closest('[data-new-ticket]')) Tickets.openForm(null, written); });
     show(mode, false);
 

@@ -375,12 +375,15 @@
     return (t) => 0.6 * Math.sin(t * 5.1 + a[0]) + 0.3 * Math.sin(t * 11.3 + a[1]) + 0.1 * Math.sin(t * 23 + a[2]);
   }
   // One pen stroke along a single subpath: centre, half width and direction every ~0.7 units
-  function inkSamples(dd, w, r) {
+  // One pen for every doodle, in screen pixels, whatever its size: a doodle is drawn at the size it is shown
+  // (scale), never stretched afterwards, so a big arrow is not drawn with a fatter pen.
+  const PEN = 2.6;
+  function inkSamples(dd, w, r, k = 1) {
     const p = pathEl(dd);
-    const L = p.getTotalLength();
+    const L = p.getTotalLength() * k;
     const n = Math.max(6, Math.ceil(L / 0.7));
     const raw = [];
-    for (let i = 0; i <= n; i++) { const q = p.getPointAtLength((i / n) * L); raw.push([q.x, q.y]); }
+    for (let i = 0; i <= n; i++) { const q = p.getPointAtLength((i / n) * (L / k)); raw.push([q.x * k, q.y * k]); }
     const drift = wave(r), swell = wave(r), amp = Math.min(0.28 * w, 0.2 + 0.015 * L);
     return raw.map(([x, y], i) => {
       const a = raw[Math.max(0, i - 1)], b = raw[Math.min(n, i + 1)];
@@ -440,21 +443,23 @@
   }
   // strokes: [d, delay ms, red?] (a d with several M parts becomes several strokes); trails: [d, delay ms];
   // ms: how long one stroke takes to draw; instant: no drawing on (shown complete at once)
-  function doodle({ box: [W, H], w, strokes, trails = [], label = '', salt = 0, ms = STROKE_MS, instant = false, cls = '' }) {
+  // box: the drawing's own units; scale: how many screen pixels one unit is (the svg is box × scale big)
+  function doodle({ box: [W0, H0], scale = 1, strokes, trails = [], label = '', salt = 0, ms = STROKE_MS, instant = false, cls = '' }) {
+    const w = PEN, k = scale, W = +(W0 * k).toFixed(1), H = +(H0 * k).toFixed(1);
     let inner = '';
     trails.forEach(([dd, delay]) => {
       const r = rng(hash(dd) + salt), p = pathEl(dd), L = p.getTotalLength();
       let dots = '';
-      for (let s = 2; s < L; s += 7) {
+      for (let s = 2; s < L; s += 7 / k) {
         const q = p.getPointAtLength(s);
-        dots += `<circle cx="${(q.x + r() - 0.5).toFixed(2)}" cy="${(q.y + r() - 0.5).toFixed(2)}" r="${(w * 0.5 + r() * 0.35).toFixed(2)}"/>`;
+        dots += `<circle cx="${(q.x * k + r() - 0.5).toFixed(2)}" cy="${(q.y * k + r() - 0.5).toFixed(2)}" r="${(w * 0.5 + r() * 0.35).toFixed(2)}"/>`;
       }
       inner += `<g class="trail" style="--d:${delay}ms">${dots}</g>`;
     });
     const ids = [];
     strokes.forEach(([dd, delay, acc]) => {
       dd.split(/(?=M)/).map((x) => x.trim()).filter(Boolean).forEach((sub, j) => {
-        const S = inkSamples(sub, w, rng(hash(sub) + salt));
+        const S = inkSamples(sub, w, rng(hash(sub) + salt), k);
         const id = `ink${++inkN}`;
         if (!instant) { INK.set(id, { S, delay: delay + j * 140 }); ids.push(id); }
         inner += `<path id="${id}" class="ink${acc ? ' acc' : ''}" d="${inkOutline(S, S.length - 1)}"/>`;
@@ -466,13 +471,13 @@
   const DOODLES = {
     // A swipe hint beside the stack: leaves the card rising a little, arcs over and drops steeply outwards
     // (the left one; the right one is mirrored and drawn with another hand, salt).
-    arrow: (salt = 0) => doodle({ box: [30, 32], w: 2.4, salt, strokes: [
+    arrow: (salt = 0, size = 26) => doodle({ box: [30, 32], scale: size / 30, salt, strokes: [
       ['M28 12 C 19 8.5, 11 19, 7.5 28', 300],
       ['M7.5 28 L12.9 24.4', 760],
       ['M7.5 28 L6.6 21.6', 880],
     ] }),
     // All polls handed in: a paper plane flying off, its loop dotted behind it, a cloud and two sparkles.
-    plane: () => doodle({ box: [168, 126], w: 2.6, label: 'Papierflieger',
+    plane: () => doodle({ box: [168, 126], label: 'Papierflieger',
       trails: [['M14 104 C 34 112, 52 92, 44 78 C 36 64, 18 80, 32 90 C 48 101, 66 76, 76 62', 0]],
       strokes: [
         ['M138 24 L80 48 L100 56 Z', 250],
@@ -483,7 +488,7 @@
         ['M58 22 l0 7 M54.5 25.5 l7 0', 1550, true],
       ] }),
     // Nothing to do: a mug having a nap, steam curling up into z's. Tapped, it wakes up for a moment.
-    mug: ({ awake = false, instant = false } = {}) => doodle({ box: [168, 126], w: 2.6, instant, label: awake ? 'Wache Tasse' : 'Schlafende Tasse',
+    mug: ({ awake = false, instant = false } = {}) => doodle({ box: [168, 126], instant, label: awake ? 'Wache Tasse' : 'Schlafende Tasse',
       strokes: [
         ['M56 58 L104 58 L102 88 C 101 99, 92 104, 80 104 C 68 104, 59 99, 58 88 Z', 200],
         ['M103 66 C 114 63, 119 70, 117 77 C 115 84, 108 86, 102 83', 600],
@@ -504,7 +509,7 @@
         ]),
       ] }),
     // Nothing found: a magnifying glass with a question mark in it
-    search: () => doodle({ box: [120, 84], w: 2.4, label: 'Lupe',
+    search: () => doodle({ box: [120, 84], scale: 0.87, label: 'Lupe',
       strokes: [
         ['M58 38 C 58 28, 50 21, 41 21 C 31 21, 24 29, 24 38 C 24 48, 32 55, 41 55 C 51 55, 58 47, 58 38', 150],
         ['M54 51 L70 67', 600],
@@ -512,7 +517,7 @@
         ['M78 26 l7 -4 M80 36 l8 0', 1150],
       ] }),
     // Nothing here yet: an empty frame hanging a little crooked on its nail, a cobweb in the corner
-    frame: () => doodle({ box: [120, 84], w: 2.4, label: 'Leerer Rahmen',
+    frame: () => doodle({ box: [120, 84], scale: 0.87, label: 'Leerer Rahmen',
       strokes: [
         ['M60 8 L38 28 M60 8 L82 26', 150],
         ['M30 30 L88 26 L91 72 L33 76 Z', 450],
@@ -521,7 +526,7 @@
         ['M59.5 7.5 l0.5 0.5', 1350, true],
       ] }),
     // Nothing written yet: a pencil having a nap
-    pencil: () => doodle({ box: [120, 84], w: 2.4, label: 'Schlafender Bleistift',
+    pencil: () => doodle({ box: [120, 84], scale: 0.87, label: 'Schlafender Bleistift',
       strokes: [
         ['M24 62 L78 38 M28 71 L82 47', 150],
         ['M78 38 L94 39 L82 47', 550],
@@ -529,21 +534,28 @@
         ['M90.5 38.8 L94 39 L91.3 41.5', 1000, true],
         ['M92 16 l7 0 l-7 8 l7 0 M104 6 l5 0 l-5 6 l5 0', 1200],
       ] }),
+    // The photo drop zone (Sammeln): a photo going up. Shown complete (no drawing on: lists re-render).
+    upload: () => doodle({ box: [64, 44], instant: true, strokes: [
+      ['M9 14 L39 10 L42 36 L12 40 Z', 0],
+      ['M14 34 L22 25 L28 31 L32 27 L38 33', 0],
+      ['M32 17 l0.3 0.4', 0, true],
+      ['M53 37 L53 11', 0, true], ['M53 11 L47.5 17', 0, true], ['M53 11 L58.5 17', 0, true],
+    ] }),
     // A pick on a poll: a cross in the circle, as on a paper ballot
-    cross: (salt = 0) => doodle({ box: [28, 28], w: 2.4, salt, ms: 170, strokes: [['M8 8.5 L20 19.5', 0], ['M19.8 8 L8.4 20', 90]] }),
+    cross: (salt = 0) => doodle({ box: [32, 32], salt, ms: 170, strokes: [['M5 5.5 L27 26.5', 0], ['M26.6 5 L5.6 27', 90]] }),
     // A margin note beside something new
-    neu: (salt = 0) => doodle({ box: [36, 18], w: 1.7, salt, instant: true, label: 'neu', strokes: [
+    neu: (salt = 0) => doodle({ box: [36, 18], scale: 1.35, salt, instant: true, label: 'neu', strokes: [
       ['M3 14 L3.4 7.5 C 4 5.5, 8 5.2, 8.4 8 L8.4 14', 0, true],
       ['M12 10.5 C 14.5 10.8, 17 10, 16.5 8 C 16 6, 12 6.3, 11.8 9.5 C 11.6 12.5, 14 14.5, 17.5 12.5', 0, true],
       ['M20.5 7 L20.5 11.5 C 21 14.8, 25 14.8, 25.5 11 M25.5 7 L25.8 14', 0, true],
       ['M30 3.5 L29.4 10.2 M29.2 13.4 l0.1 0.4', 0, true],
     ] }),
     // A small paper plane (it takes off from the button that hands something in)
-    planeSmall: () => doodle({ box: [28, 28], w: 1.8, instant: true, strokes: [
+    planeSmall: () => doodle({ box: [28, 28], instant: true, strokes: [
       ['M26 3 L2 13.6 L10.2 17.2 Z', 0], ['M10.2 17.2 L12.7 26 L26 3', 0], ['M10.2 17.2 L15 16.3', 0],
     ] }),
     // A short red pen line under a section heading, W wide
-    underline: (W, salt) => doodle({ box: [W, 12], w: 2.3, salt, ms: 420, strokes: [
+    underline: (W, salt) => doodle({ box: [W, 12], salt, ms: 420, strokes: [
       [`M2 6.5 C ${(W * 0.3).toFixed(1)} 4, ${(W * 0.62).toFixed(1)} 8.5, ${W - 3} 5`, 120, true],
       [`M${(W * 0.5).toFixed(1)} 9.5 C ${(W * 0.66).toFixed(1)} 8.2, ${(W * 0.82).toFixed(1)} 9, ${(W * 0.95).toFixed(1)} 8`, 420, true],
     ] }),
@@ -587,7 +599,7 @@
     }
     const el = document.createElement('div');
     el.className = 'ink-confetti';
-    el.innerHTML = doodle({ box: [240, 170], w: 2.2, ms: 240, strokes });
+    el.innerHTML = doodle({ box: [240, 170], ms: 240, strokes });
     host.append(el);
   }
 
@@ -616,6 +628,14 @@
   // new one.
   function wireScribbles() {
     if (!window.IntersectionObserver || !window.MutationObserver) return;
+    let rt = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(rt);
+      rt = setTimeout(() => document.querySelectorAll('.section-title').forEach((h) => {
+        const s = h.querySelector('.scribble');
+        if (s && Math.round(h.getBoundingClientRect().width) !== h._scribbleW) { s.remove(); scribble(h); }
+      }), 160);
+    });
     const watching = new WeakSet();
     const io = new IntersectionObserver((entries) => entries.forEach((en) => {
       if (!en.isIntersecting) return;
@@ -638,12 +658,15 @@
       .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
     scan();
   }
+  // A heading on two lines is balanced (text-wrap: balance, so the second line is never a stub) and the line
+  // goes under its last line, as wide as the heading's words; when the width changes it is drawn again.
   function scribble(h) {
     if (h.querySelector('.scribble') || !h.firstChild) return;
     const range = document.createRange();
     range.selectNodeContents(h);
     const rr = range.getBoundingClientRect(), hr = h.getBoundingClientRect();
     if (!rr.width) return;
+    h._scribbleW = Math.round(hr.width);
     const W = Math.round(rr.width + 6);
     const s = document.createElement('span');
     s.className = 'scribble';
@@ -669,7 +692,7 @@
         { duration: spin ? 900 : 560, easing: 'ease-out' });
       const sp = document.createElement('span');
       sp.className = 'logo-sparkle';
-      sp.innerHTML = doodle({ box: [24, 24], w: 1.8, ms: 160, salt: now & 0xffff, strokes: [
+      sp.innerHTML = doodle({ box: [24, 24], ms: 160, salt: now & 0xffff, strokes: [
         ['M12 6 L12 1.5', 0, true], ['M16.5 9 L21 6', 70, true], ['M17.5 14.5 L22.5 15', 140, true],
       ] });
       brand.append(sp);
@@ -710,7 +733,7 @@
     const bareItems = [...top.querySelectorAll('.top-row > :is(.brand, .mode-sw, .mode-seg)')];
     let shown = '';
     const onScroll = () => {
-      const y = Math.max(0, window.scrollY);
+      const y = Math.max(0, window.scrollY || document.body.scrollTop); // the page scrolls in body (ios.css)
       top.classList.toggle('scrolled', y > 2);
       const collapsed = !!title && title.getBoundingClientRect().bottom < 62;
       top.classList.toggle('collapsed', collapsed);
@@ -746,6 +769,7 @@
     };
     window.addEventListener('resize', onScroll);
     window.addEventListener('scroll', onScroll, { passive: true });
+    document.body.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
   }
 
@@ -1349,6 +1373,9 @@
   document.addEventListener('keydown', (e) => { if (pop && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closePop(); } }, true);
   window.addEventListener('resize', closePop);
   window.addEventListener('scroll', closePop, { passive: true });
+  document.addEventListener('DOMContentLoaded', () => document.body.addEventListener('scroll', closePop, { passive: true }));
+  // No pinch zoom on iOS, which ignores user-scalable=no (see ios.css, html)
+  ['gesturestart', 'gesturechange'].forEach((t) => document.addEventListener(t, (e) => e.preventDefault(), { passive: false }));
 
   function wireEditor() {
     $('editScrim').addEventListener('click', () => { if (modalOpen) closeModal(); else cancelEditor(); });

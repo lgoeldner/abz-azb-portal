@@ -65,27 +65,59 @@
       ${statusChip(s)}${I.chevR}</button>`;
   }
 
+  /* ─────────── Adding ───────────
+     Photos: a drop zone. Drag them onto it, or tap it to pick them (it is the file input's label); either way
+     the composer opens with them. Texts (quotes, memories, ideas) are written, not uploaded: the form sits
+     right on the page (quickForm), its button lights up once it is complete. */
+  function dropZone(c) {
+    return `<label class="drop" data-drop="${c.id}">
+      <span class="drop-art">${window.P.DOODLES.upload()}</span>
+      <span class="drop-t"><span class="on-fine">Fotos hierher ziehen</span><span class="on-touch">Fotos hochladen</span></span>
+      <span class="drop-s"><span class="on-fine">oder klicken, um sie auszuwählen · </span><span class="on-touch">Tippen, um sie auszuwählen · </span>bis zu zehn</span>
+      <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
+    </label>`;
+  }
+  // A text contribution written on the page: the composer's own form, inline, with its submit button
+  function quickForm(q, c, onChange) {
+    q.innerHTML = `<div data-form></div><div class="quick-foot"><button type="button" class="card-cta off" data-q-ok>Einreichen</button></div>`;
+    const btn = q.querySelector('[data-q-ok]');
+    const form = openComposer(c, null, onChange, { host: q.querySelector('[data-form]'), onState: (ok) => btn.classList.toggle('off', !ok) });
+    btn.addEventListener('click', () => form.submit());
+  }
+  // Drag photos over the zone: it lights up; dropping them (or picking them) opens the composer with them
+  function wireDrop(el, c, onChange) {
+    const input = el.querySelector('input[type=file]');
+    input.addEventListener('change', () => { if (input.files.length) openComposer(c, null, onChange, null, { files: [...input.files] }); input.value = ''; });
+    let depth = 0;
+    el.addEventListener('dragenter', (e) => { e.preventDefault(); depth++; el.classList.add('over'); });
+    el.addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; el.classList.remove('over'); } });
+    el.addEventListener('dragover', (e) => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; });
+    el.addEventListener('drop', (e) => {
+      e.preventDefault();
+      depth = 0; el.classList.remove('over');
+      const dt = e.dataTransfer;
+      if (!dt) return;
+      const files = [...dt.files].filter((f) => /^image\//.test(f.type));
+      if (files.length) openComposer(c, null, onChange, null, { files });
+    });
+  }
+
   /* ─────────── Schüler: one kind, your own contributions ─────────── */
   function renderMine(host, kind) {
     const open = ofKind(kind).filter((c) => c.status !== 'draft' && isOpen(c));
     const closed = ofKind(kind).filter((c) => c.status === 'closed' || (c.status === 'open' && !isOpen(c)));
+    // Each open Sammlung: the drop zone first (while you can still add), then what you handed in
     const section = (c) => {
       const own = mine(c.id);
-      const add = canAdd(c) ? `<button class="icon-btn" type="button" data-add="${c.id}" aria-label="${kind === 'photo' ? 'Fotos' : KINDS[kind].one} hinzufügen">${ICONS.plus}</button>` : '';
-      let body;
-      if (!own.length) {
-        body = canAdd(c)
-          ? `<button type="button" class="ig empty-add" data-add="${c.id}"><span class="empty-add-t">${kind === 'photo' ? 'Fotos hinzufügen' : `${KINDS[kind].one} hinzufügen`}</span><span class="empty-add-s">${c.desc ? esc(c.desc) : 'Noch nichts von dir.'}</span></button>`
-          : '<p class="sec-foot">Von dir ist hier nichts.</p>';
-      } else if (kind === 'photo') {
-        body = album(own.flatMap((s) => (s.photos || []).map((p) => ({ p, sub: s }))));
-      } else {
-        body = `<div class="ig">${own.map((s) => row(s)).join('')}</div>`;
-      }
+      const zone = canAdd(c) ? (kind === 'photo' ? dropZone(c) : `<div class="quick" data-quick="${c.id}"></div>`) : '';
+      let body = '';
+      if (own.length && kind === 'photo') body = `<p class="sec-label">Von dir</p>${album(own.flatMap((s) => (s.photos || []).map((p) => ({ p, sub: s }))))}`;
+      else if (own.length) body = `<p class="sec-label">Von dir</p><div class="ig">${own.map((s) => row(s)).join('')}</div>`;
+      else if (!zone) body = '<p class="sec-foot">Von dir ist hier nichts.</p>';
       return `<section class="sec" data-cat="${c.id}">
-        <div class="sec-head"><div class="sec-titles"><h2 class="section-title">${esc(c.name)}</h2><p class="sec-sub">${deadline(c)}${c.repeatable ? '' : ' · ein Beitrag pro Person'}</p></div>${own.length ? add : ''}</div>
-        ${body}
-        ${own.length && c.desc ? `<p class="sec-foot">${esc(c.desc)}</p>` : ''}
+        <div class="sec-head"><div class="sec-titles"><h2 class="section-title">${esc(c.name)}</h2><p class="sec-sub">${deadline(c)}${c.repeatable ? '' : ' · ein Beitrag pro Person'}</p></div></div>
+        ${zone}${body}
+        ${c.desc ? `<p class="sec-foot">${esc(c.desc)}</p>` : ''}
       </section>`;
     };
     host.innerHTML = open.length || closed.length
@@ -95,16 +127,19 @@
             : (mine(c.id).length ? `<div class="ig">${mine(c.id).map((s) => row(s)).join('')}</div>` : '<p class="sec-foot">Von dir ist hier nichts.</p>')}`).join('')}</section>` : ''}`
       : `<section class="sec"><p class="sec-foot">Gerade sammelt die Redaktion keine ${KINDS[kind].label}.</p></section>`;
     const again = () => renderMine(host, kind);
-    host.querySelectorAll('[data-add]').forEach((b) => b.addEventListener('click', () => openComposer(cat(b.dataset.add), null, again)));
+    host.querySelectorAll('[data-drop]').forEach((z) => wireDrop(z, cat(z.dataset.drop), again));
+    host.querySelectorAll('[data-quick]').forEach((q) => quickForm(q, cat(q.dataset.quick), again));
     host.querySelectorAll('[data-sub]').forEach((b) => b.addEventListener('click', () => openOwn(D.SUBMISSIONS.find((s) => s.id === b.dataset.sub), again)));
   }
 
   /* ─────────── Composer: new (a sheet) or, while Eingereicht, the form on your contribution's page ───────────
      inline: { host, onState(canSave) }: no sheet; the page shows "Änderung sichern", which lights up once
      something changed and the form is complete. Returns { submit }. */
-  function openComposer(c, s, onChange, inline = null) {
+  // prefill: { files } (photos dropped or picked on a drop zone) or { text } (a text dropped on one)
+  function openComposer(c, s, onChange, inline = null, prefill = null) {
     const k = c.kind;
     const f = s ? { title: s.title, body: s.body, context: s.context, photos: (s.photos || []).map((p) => ({ ...p })) } : { title: '', body: '', context: '', photos: [] };
+    if (prefill && prefill.text) f.body = prefill.text.trim();
     const fields = {
       quote: () => `<div class="grp"><div class="row f-field quote-field"><textarea class="f-in" rows="3" placeholder="Dieser eine Satz …" data-f="body" aria-label="Zitat">${esc(f.body)}</textarea></div>
           <div class="row f-field"><input class="f-in" type="text" placeholder="Zitat von (Name oder Quelle)" data-f="title" aria-label="Zitat von" maxlength="200" value="${esc(f.title)}" /></div></div>`,
@@ -140,22 +175,23 @@
       host.querySelectorAll('[data-cap]').forEach((el) => el.addEventListener('input', () => { f.photos[Number(el.dataset.cap)].caption = el.value; }));
       host.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => { f.photos.splice(Number(b.dataset.rm), 1); paint(); }));
       const file = host.querySelector('input[type=file]');
-      if (file) file.addEventListener('change', () => {
-        [...file.files].slice(0, 10 - f.photos.length).forEach((fl, i) => {
-          const p = { id: `up${Date.now()}${i}`, seed: Date.now() % 97 + i, ratio: 1.33, caption: '', url: URL.createObjectURL(fl) };
-          f.photos.push(p);
-          const img = new Image();
-          img.onload = () => { p.ratio = img.naturalWidth / img.naturalHeight; paint(); };
-          img.src = p.url;
-        });
-        if (!f.title) f.title = file.files[0] ? file.files[0].name.replace(/\.[^.]+$/, '') : '';
-        paint();
-      });
+      if (file) file.addEventListener('change', () => addFiles([...file.files]));
       grow();
       validate();
       requestAnimationFrame(fade);
     }
     const grow = () => host.querySelectorAll('textarea').forEach((t) => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; });
+    function addFiles(list) {
+      list.slice(0, 10 - f.photos.length).forEach((fl, i) => {
+        const p = { id: `up${Date.now()}${i}`, seed: Date.now() % 97 + i, ratio: 1.33, caption: '', url: URL.createObjectURL(fl) };
+        f.photos.push(p);
+        const img = new Image();
+        img.onload = () => { p.ratio = img.naturalWidth / img.naturalHeight; paint(); };
+        img.src = p.url;
+      });
+      if (!f.title && list[0]) f.title = list[0].name.replace(/\.[^.]+$/, '');
+      paint();
+    }
     function submit() {
       if (!valid()) { UI.shake(inline ? host : root); return; }
       if (inline && snap() === saved) return;
@@ -170,7 +206,8 @@
       UI.toast(s ? 'Änderung gesichert' : 'Eingereicht. Danke!');
     }
     paint();
-    if (!s && k !== 'photo') setTimeout(() => { const el = host.querySelector('[data-f]'); if (el) el.focus(); }, 320);
+    if (prefill && prefill.files) addFiles(prefill.files);
+    if (!s && !inline && k !== 'photo') setTimeout(() => { const el = host.querySelector('[data-f]'); if (el) el.focus(); }, 320);
     return { submit };
   }
 
@@ -480,14 +517,39 @@
   }
 
   // The four kinds as tiles: your own count (Schüler) or everything handed in (Redaktion).
+  // Home tiles. For students each one is a place to add something: the count of what you handed in, and a
+  // dashed slot that says what you can do (Hochladen / Schreiben); photos or text dragged onto a tile go
+  // straight into the composer of the first open Sammlung of that kind (wireTiles).
+  const firstOpen = (k) => ofKind(k).find((c) => c.status !== 'draft' && canAdd(c));
   function tilesHTML(mode) {
-    return `<div class="tiles">${Object.entries(KINDS).map(([k, v]) => `
-      <a class="tile" href="${window.Page ? window.Page.link(`./${mode === 'redaktion' ? 'beitraege' : 'sammeln'}.html?art=${k}`) : '#'}">
+    const red = mode === 'redaktion';
+    return `<div class="tiles${red ? '' : ' tiles-add'}">${Object.entries(KINDS).map(([k, v]) => `
+      <a class="tile" data-kind="${k}" href="${window.Page ? window.Page.link(`./${red ? 'beitraege' : 'sammeln'}.html?art=${k}`) : '#'}">
         <span class="tile-icon" style="--c:${v.color}">${v.icon}</span>
-        <span class="tile-count">${mode === 'redaktion' ? allCount(k) : counts(k)}</span>
+        <span class="tile-count" aria-label="${red ? 'Beiträge' : 'von dir'}">${red ? allCount(k) : counts(k)}</span>
         <span class="tile-label">${v.label}</span>
+        ${red ? '' : `<span class="tile-add">${I.plus}<span>${firstOpen(k) ? (k === 'photo' ? 'Hochladen' : 'Schreiben') : 'Ansehen'}</span></span>`}
       </a>`).join('')}
     </div>`;
+  }
+  function wireTiles(root, onChange) {
+    root.querySelectorAll('.tiles-add .tile').forEach((t) => {
+      const c = firstOpen(t.dataset.kind);
+      if (!c) return;
+      let depth = 0;
+      t.addEventListener('dragenter', (e) => { e.preventDefault(); depth++; t.classList.add('over'); });
+      t.addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; t.classList.remove('over'); } });
+      t.addEventListener('dragover', (e) => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; });
+      t.addEventListener('drop', (e) => {
+        e.preventDefault();
+        depth = 0; t.classList.remove('over');
+        const dt = e.dataTransfer;
+        if (!dt) return;
+        const files = [...dt.files].filter((f) => /^image\//.test(f.type));
+        if (c.kind === 'photo' && files.length) openComposer(c, null, onChange, null, { files });
+        else if (c.kind !== 'photo' && dt.getData('text/plain')) openComposer(c, null, onChange, null, { text: dt.getData('text/plain') });
+      });
+    });
   }
 
   // The Steckbrief row under the tiles: yours (Schüler) or how many are in (Redaktion).
@@ -499,5 +561,5 @@
     return `<div class="ig after-list"><a class="irow vrow" href="${href}"><span class="picon">${ICONS.steckbrief}</span><span class="v-label">${red ? 'Steckbriefe' : 'Steckbrief'}</span>${val}${I.chevR}</a></div>`;
   }
 
-  window.Beitraege = { steckbriefRowHTML, tilesHTML, renderSteckbrief, steckbriefCount: () => subsOf('s1').length,  KINDS, STATUS, counts, allCount, renderMine, renderKind, renderCollection, openComposer, openOwn, openReader, cat, deadline };
+  window.Beitraege = { steckbriefRowHTML, tilesHTML, wireTiles, renderSteckbrief, steckbriefCount: () => subsOf('s1').length,  KINDS, STATUS, counts, allCount, renderMine, renderKind, renderCollection, openComposer, openOwn, openReader, cat, deadline };
 })();

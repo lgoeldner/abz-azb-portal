@@ -85,6 +85,7 @@ html.t-magazin .q-count { background: none; font-size: 14px; font-weight: 700; l
 /* section heads: numbered departments */
 html.t-magazin main { counter-reset: dept; }
 html.t-magazin .section-title { font-size: 20px; line-height: 25px; font-weight: 800; letter-spacing: -0.02em; }
+html.t-magazin .section-title { text-wrap: balance; } /* two lines of about the same length, never a stub */
 html.t-magazin .section-title.solo::before { display: none; } /* the only heading on its page: no number */
 html.t-magazin .section-title::before {
   counter-increment: dept; content: counter(dept, decimal-leading-zero);
@@ -134,6 +135,9 @@ html.t-magazin .brand-word > span { color: var(--accent); }
 html.t-magazin .tile-label { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; color: var(--label); }
 html.t-magazin .tile-count { font-weight: 800; }
 html.t-magazin .tile-icon { border-radius: var(--ctl-r); }
+html.t-magazin .drop { border-radius: var(--r1); }
+html.t-magazin .tile-add { border-radius: var(--r2); font-family: var(--display); font-weight: 700; }
+html.t-magazin .drop-t { font-family: var(--display); font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
 html.t-magazin :is(.p-num, .nav-val) { font-size: 14px; font-weight: 700; letter-spacing: 0; }
 html.t-magazin .cap-title { font-weight: 800; letter-spacing: -0.01em; }
 html.t-magazin .panel-title { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }

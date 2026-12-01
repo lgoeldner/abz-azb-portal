@@ -80,10 +80,19 @@
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html { -webkit-text-size-adjust: 100%; }
+/* The page scrolls inside body, not the window. The window itself never moves: no rubber band that drags
+   the whole page (bars included) down, no pull to refresh. Body keeps its own bounce at both ends, so
+   scrolling past the top or bottom still eases back instead of stopping dead. Pushed pages and lists do
+   the same (overscroll-behavior: contain).
+   No pinch or double-tap zoom on touch screens (touch-action here; chrome.js also stops iOS's gesture
+   events, and the viewport meta its zoom into small fields). Text zoom in the browser settings still works:
+   the layout reflows like on a narrower screen. */
+html { -webkit-text-size-adjust: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: pan-x pan-y; }
 body {
   margin: 0;
-  min-height: 100svh;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
   background: var(--bg);
   color: var(--label);
   font-family: var(--font);
@@ -392,7 +401,6 @@ main {
 @media (prefers-reduced-motion: reduce) { .doodle .trail { animation: none; opacity: 0.5; } }
 /* An empty list: a doodle above a short line */
 .doodle-note { display: flex; flex-direction: column; align-items: center; padding: 14px 16px 6px; text-align: center; color: var(--label); }
-.doodle-note .doodle { width: 104px; height: auto; }
 .doodle-note p { margin: 6px 0 0; font-size: 13px; line-height: 18px; color: var(--label-2); }
 .ppl-empty .doodle-note { padding-top: 22px; }
 /* The little plane that takes off from a hand-in button */
@@ -406,10 +414,9 @@ main {
 .tick { position: relative; }
 .tick.x { background: none !important; box-shadow: inset 0 0 0 1.5px var(--label-3) !important; color: var(--label); }
 .tick.x > svg:not(.doodle) { display: none; }
-.tick .doodle { position: absolute; left: -3px; top: -3px; width: 28px; height: 28px; }
+.tick .doodle { position: absolute; left: -5px; top: -5px; width: 32px; height: 32px; transform: none !important; opacity: 1 !important; } /* the cross goes past the circle */
 /* A margin note beside something new (documents); Basis keeps its dot */
 .neu-note { display: none; flex-shrink: 0; margin: 0 2px 0 6px; color: var(--accent, var(--red)); transform: rotate(-6deg); }
-.neu-note .doodle { width: 36px; height: auto; }
 html.t-magazin .neu-note { display: block; }
 html.t-magazin .unread.on::before { visibility: hidden; }
 /* Magazin: the pen line under a section heading (chrome.js, wireScribbles) */
@@ -479,6 +486,44 @@ html.t-magazin .section-title { padding-bottom: 9px; }
   color: var(--label-2);
   letter-spacing: -0.01em;
 }
+
+/* Students' tiles are places to add something: under the name a dashed slot says what you can do */
+.tiles-add .tile { height: auto; min-height: 80px; padding-right: 10px; justify-content: flex-start; }
+.tiles-add .tile-label { margin-top: 10px; }
+.tile-add {
+  margin-top: 10px; height: 34px; border-radius: 999px; border: 1.5px dashed var(--label-3);
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  font-size: 14px; font-weight: 600; color: var(--label-2); letter-spacing: -0.01em;
+  transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
+}
+.tile-add svg { width: 13px; height: 13px; }
+.tile.over .tile-add, .tile:active .tile-add { border-color: var(--label); color: var(--label); background: var(--fill-soft); }
+@media (hover: hover) and (pointer: fine) { .tile:hover .tile-add { border-color: var(--label-2); color: var(--label); } }
+
+/* Adding to a Sammlung: a drop zone, not a small + (beitraege.js, dropZone). Dashed like an empty slot,
+   it lights up while something is dragged over it; on touch screens the words say tap instead of drag. */
+.drop {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 18px 16px 18px; border-radius: var(--inner-r); border: 1.5px dashed var(--label-3);
+  text-align: center; color: var(--label); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 220ms var(--ease-out);
+}
+.drop:active { transform: scale(0.985); }
+.drop.over { border-color: var(--label); background: var(--fill-soft); }
+@media (hover: hover) and (pointer: fine) { .drop:hover { border-color: var(--label-2); background: var(--fill-soft); } }
+.drop-art { margin-bottom: 6px; }
+.drop-t { font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: -0.02em; }
+.drop-s { max-width: 320px; font-size: 13px; line-height: 18px; color: var(--label-2); }
+.drop + .sec-label, .quick + .sec-label { margin-top: 18px; }
+.quick-foot { margin-top: 12px; }
+/* Typing on a phone: iOS zooms in on any field whose text is under 16px when the keyboard opens, and does
+   not zoom back out. The viewport meta (maximum-scale=1) stops that; fields on touch screens are also
+   never smaller than 16px, so nothing can trigger it. */
+@media (pointer: coarse) {
+  :is(input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select, [contenteditable]:not([contenteditable=false])) { font-size: max(16px, 1em) !important; }
+}
+.on-touch { display: none; }
+@media (pointer: coarse) { .on-fine { display: none; } .on-touch { display: inline; } }
 
 /* ───────── Floating layer ─────────
    The floating controls (bar, menu, Abgegeben, toast) are grouped in one element, but it is not a box of
@@ -961,7 +1006,7 @@ html.t-magazin .section-title { padding-bottom: 9px; }
 .swipe-hint .doodle { opacity: 0.5; } /* lighter as a whole, so the strokes do not darken where they meet */
 .swipe-hint.prev { left: calc(-1 * (var(--hint-w) + var(--hint-gap))); }
 .swipe-hint.next { right: calc(-1 * (var(--hint-w) + var(--hint-gap))); transform: translateY(-50%) scaleX(-1); }
-.swipe-hint .doodle { width: var(--hint-w); height: auto; }
+.swipe-hint { width: var(--hint-w); } /* stack.js reads this and draws the arrow at that size */
 .stack.single .swipe-hint, .stack.swiping .swipe-hint { opacity: 0; }
 
 .stack {

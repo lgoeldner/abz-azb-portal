@@ -95,6 +95,17 @@ Open `index.html` directly in a browser.
   (✕ Ändern / ✓ Passt). Every tap target is at least 44px, also where the visible circle is smaller.
 - **Controls you can drag.** The tab bar thumb, every segmented control and every switch knob follow
   the finger and snap on release; a tap works as well.
+- **Scrolling and zoom.** The page scrolls inside body, never the window: on iOS the whole page (bars
+  included) can no longer be dragged down past the top or pulled to refresh, while the content keeps its
+  own bounce at both ends (pushed pages and lists likewise). No pinch or double-tap zoom on touch screens,
+  and no zoom when the keyboard opens (viewport maximum-scale=1, and fields there are never under 16px);
+  the browser's text size setting still works and reflows the layout like a narrower screen.
+- **Adding to a Sammlung** (Schüler). Photos are uploaded: each open photo Sammlung starts with a dashed
+  drop zone (drag photos onto it, or tap it to pick them; the composer opens with them). Quotes, memories
+  and ideas are written: their form sits right on the page, and Einreichen lights up once it is complete.
+  What you handed in follows under "Von dir". On the home page each Sammeln tile shows how many are
+  yours and a dashed "+ Hochladen" / "+ Schreiben" slot; photos or text dragged onto a tile open the
+  composer of its first open Sammlung.
 - **Swiping the decks** (ticket carousel, poll stack). The first few pixels of a drag decide its
   direction, and it stays locked until the finger lifts. Sideways browses (carousel) or skips (stack),
   and nothing scrolls along. Down on the card (anywhere, not just the header) pulls it to hand it in,
@@ -103,7 +114,9 @@ Open `index.html` directly in a browser.
 - **Hand-drawn doodles** (`DOODLES` in chrome.js): ink, not lines. Every stroke is a filled vector shape
   that swells and tapers like a pen and wanders a little off its path (no filters, so crisp at any size;
   strokes of one colour never darken where they overlap; a doodle that should look lighter gets its
-  opacity as a whole). Text colour with one red detail, drawn on stroke by stroke when they appear.
+  opacity as a whole). One pen for all of them (2.6px on screen): a doodle is drawn at the size it is
+  shown, never stretched, so a bigger arrow is not drawn with a fatter pen. Text colour with one red
+  detail, drawn on stroke by stroke when they appear.
   Beside the poll stack a hand-drawn arrow on each side (leaving the card rising a little, arcing over
   and dropping steeply outwards; the two drawn slightly differently) says the cards can be swiped
   away; hidden with one card left and while swiping. When everything is done the deck shows a doodle as
@@ -113,7 +126,8 @@ Open `index.html` directly in a browser.
   - Empty lists show a doodle above their line: a magnifying glass with a red question mark (nothing
     found), an empty frame hanging crooked with a cobweb (no collection, photos or contributions yet), a
     pencil having a nap (no documents, no drafts).
-  - A pick on a poll is a hand-drawn cross in its circle, as on a paper ballot (not a filled tick).
+  - A pick on a poll is a hand-drawn cross in its circle, as on a paper ballot (not a filled tick), a
+    bit bigger than the circle, like one made by hand on a form.
   - Handing something in (Abgeben on a poll card, ↑ on a ticket) lets a small ink paper plane take off from
     the button and fade away.
   - Magazin: a document changed by someone else carries a red handwritten "neu!" beside it instead of the
@@ -186,7 +200,8 @@ moving its token block into `:root`. The state below is a checkpoint: git tag `m
   are a grey tile (the opaque grey on white), no glass, no shadow. Only the controls in the top bar (back,
   the mode switch) float in white glass, since the page scrolls under them.
 - **Editorial details.** Section heads are numbered departments (`01 Tickets`) where a page has more
-  than one (a lone heading has no number); the parts of
+  than one (a lone heading has no number); a heading on two lines is balanced, and its pen line runs
+  under the last line, as wide as the heading; the parts of
   a meta line are split by a red slash; the count on a card reads like a page number; a quote is a pull
   quote; documents are set like an article.
 - **Grey buttons and fields** (secondary, disabled, ✕, chips, the search field on a card, the note field
