@@ -195,7 +195,6 @@
     top.className = `top-chrome${o.brand ? ' home' : ''}${o.modes ? ' team' : ''}`;
     top.id = 'topChrome';
     top.innerHTML = `
-      <div class="edge-top"><div class="pblur"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
       <div class="top-row">
         ${o.backHref ? `<a class="back-btn glass" href="${o.backHref}" aria-label="Zurück">${ICONS.back}</a>` : ''}
         ${o.brand
@@ -211,10 +210,7 @@
         </div>` : ''}
       </div>`;
     document.body.prepend(top);
-    const tint = document.createElement('div');
-    tint.className = 'edge-tint';
-    tint.style.webkitMaskImage = tint.style.maskImage = `url(${edgeTint()})`;
-    top.querySelector('.edge-top').appendChild(tint);
+    top.prepend(edgeLayer('edge-top'));
 
     const edge = document.createElement('div');
     edge.className = 'edge-bottom';
@@ -277,7 +273,6 @@
     panelRoot.innerHTML = `
       <section class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
         <div id="panelGrip">
-          <div class="panel-edge"><div class="pblur"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
           <div class="grabber"></div>
           <div class="panel-head">
             <h2 class="panel-title" id="panelTitle">Abgegeben</h2>
@@ -343,6 +338,21 @@
     return c.toDataURL('image/png');
   }
   const edgeTint = () => easedTint({ opaqueUntil: 0.12 });
+
+  // One scroll edge, the same everywhere: the page header, the dock panel's header, and the top and bottom of
+  // every scroll area in a card or sheet. Ten backdrop-blur layers that get stronger towards the edge, plus a
+  // tint in the colour of the surface behind (--edge-bg) shaped by the eased mask above. A bottom edge is the
+  // same layer flipped.
+  let tintURL = '';
+  function edgeLayer(cls) {
+    const e = document.createElement('div');
+    e.className = `edge ${cls}`;
+    e.innerHTML = `<div class="pblur">${'<i></i>'.repeat(10)}</div><div class="edge-tint"></div>`;
+    tintURL = tintURL || edgeTint();
+    const t = e.lastChild;
+    t.style.webkitMaskImage = t.style.maskImage = `url(${tintURL})`;
+    return e;
+  }
 
   // The heading of the section you are in: the last visible section heading that has scrolled under the bar.
   function passedHeading() {
@@ -518,6 +528,7 @@
     window.addEventListener('resize', () => { if (isPanelOpen()) positionPanel(); });
     const body = $('panelBody');
     body.addEventListener('scroll', () => $('panel').classList.toggle('scrolled', body.scrollTop > 2), { passive: true });
+    $('panelGrip').prepend(edgeLayer('panel-edge'));
     panelFade = scrollFade(body, { top: false });
   }
 
@@ -779,17 +790,13 @@
     el.className = `pushed${fill ? ' fill' : ''}`;
     el.innerHTML = `
       <div class="top-chrome pushed-top">
-        <div class="edge-top"><div class="pblur"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
         <div class="top-row"><button type="button" class="back-btn glass" aria-label="Zurück">${ICONS.back}</button><span class="inline-title"></span></div>
       </div>
       <main>
         <header class="page hero"><h1 class="large-title"></h1><p class="hero-sub"></p></header>
         <div class="page pushed-host"></div>
       </main>`;
-    const tint = document.createElement('div');
-    tint.className = 'edge-tint';
-    tint.style.webkitMaskImage = tint.style.maskImage = `url(${edgeTint()})`;
-    el.querySelector('.edge-top').appendChild(tint);
+    el.querySelector('.pushed-top').prepend(edgeLayer('edge-top'));
     document.body.append(el);
     document.documentElement.classList.add('has-pushed');
     const host = el.querySelector('.pushed-host');
@@ -1168,14 +1175,29 @@
     });
   }
 
-  // Fade a scroll container's edges only where there is more content beyond them.
-  function scrollFade(el, { top = true, bottom = true, max = 28 } = {}) {
+  // A scroll container's edges: the shared edge layer (see edgeLayer) at each end of a container that
+  // overflows, growing with the distance to that end, up to max. The layers sit in the container's parent, so
+  // they stay put while the content scrolls under them.
+  function scrollFade(el, { top = true, bottom = true, max = 84 } = {}) {
+    const host = el.parentElement;
+    if (getComputedStyle(host).position === 'static') host.classList.add('edge-host'); // the layers are placed in it
+    host.querySelectorAll(':scope > .edge-scroll').forEach((x) => { if (!x._for || !x._for.isConnected) x.remove(); });
+    const mk = (cls) => { const x = edgeLayer(`edge-scroll ${cls}`); x._for = el; host.append(x); return x; };
+    const t = top ? mk('edge-head') : null;
+    const b = bottom ? mk('edge-bot') : null;
     const update = () => {
       const room = el.scrollHeight - el.clientHeight;
       const over = room > 1;
       el.classList.toggle('overflowing', over);
-      if (top) el.style.setProperty('--fade-top', (over ? Math.min(max, el.scrollTop) : 0).toFixed(1) + 'px');
-      if (bottom) el.style.setProperty('--fade-bot', (over ? Math.min(max, room - el.scrollTop) : 0).toFixed(1) + 'px');
+      const y = el.offsetTop;
+      // The container's padding is the part under the title / footer (--under): the edge always spans it,
+      // and grows below it with the distance scrolled, up to max.
+      const cs = getComputedStyle(el);
+      const pt = parseFloat(cs.paddingTop) || 0;
+      const pb = parseFloat(cs.paddingBottom) || 0;
+      const size = (pad, d) => (over ? pad + Math.min(Math.max(0, max - pad), d) : 0);
+      if (t) { const h = size(pt, el.scrollTop); t.style.top = `${y}px`; t.style.height = `${h.toFixed(1)}px`; }
+      if (b) { const h = size(pb, room - el.scrollTop); b.style.top = `${(y + el.clientHeight - h).toFixed(1)}px`; b.style.height = `${h.toFixed(1)}px`; }
     };
     el.addEventListener('scroll', update, { passive: true });
     if (window.ResizeObserver) new ResizeObserver(update).observe(el);

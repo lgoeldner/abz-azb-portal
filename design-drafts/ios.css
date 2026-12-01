@@ -656,10 +656,12 @@ main {
   background: rgba(60, 60, 67, 0.28);
   flex-shrink: 0;
 }
-.edge-top .edge-tint {
+/* The shared scroll edge (edgeLayer in chrome.js): progressive blur + a tint of the surface behind it */
+.edge { pointer-events: none; }
+.edge .edge-tint {
   position: absolute;
   inset: 0;
-  background: var(--bg);
+  background: var(--edge-bg, var(--bg));
   -webkit-mask-size: 100% 100%;
   mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat;
@@ -709,13 +711,6 @@ main {
   padding: var(--grip-h, 61px) var(--panel-pad) var(--panel-pad);
 }
 .panel-body::-webkit-scrollbar { display: none; }
-/* Rows fade out (and get blurred by .panel-edge) as they scroll under the header. Masking the content
-   instead of laying a tint over it keeps flat areas pixel-exact (no dithering stripes). */
-.panel-body {
-  --fade-bot: 0px;
-  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.0000) calc(var(--grip-h, 61px) * 0.25 + var(--grip-h, 61px) * 0.75 * 0.00), rgba(0, 0, 0, 0.0086) calc(var(--grip-h, 61px) * 0.25 + var(--grip-h, 61px) * 0.75 * 0.10), rgba(0, 0, 0, 0.0579) calc(var(--grip-h, 61px) * 0.25 + var(--grip-h, 61px) * 0.75 * 0.20), rgba(0, 0, 0, 0.1631) calc(var(--grip-h, 61px) * 0.25 + var(--grip-h, 61px) * 0.75 * 0.30), rgba(0, 0, 0, 0.3174) calc(var(--grip-h, 61px) * 0.25 + var(--grip-h, 61px) * 0.75 * 0.40), rgba(0, 0, 0, 0.5000) calc(var(--grip-h, 61px) * 0.25 + var(--grip-h, 61px) * 0.75 * 0.50), rgba(0, 0, 0, 0.6826) calc(var(--grip-h, 61px) * 0.25 + var(--grip-h, 61px) * 0.75 * 0.60), rgba(0, 0, 0, 0.8369) calc(var(--grip-h, 61px) * 0.25 + var(--grip-h, 61px) * 0.75 * 0.70), rgba(0, 0, 0, 0.9421) calc(var(--grip-h, 61px) * 0.25 + var(--grip-h, 61px) * 0.75 * 0.80), rgba(0, 0, 0, 0.9914) calc(var(--grip-h, 61px) * 0.25 + var(--grip-h, 61px) * 0.75 * 0.90), rgba(0, 0, 0, 1.0000) calc(var(--grip-h, 61px) * 0.25 + var(--grip-h, 61px) * 0.75 * 1.00), rgba(0, 0, 0, 1.0000) calc(100% - var(--fade-bot) * 1.00), rgba(0, 0, 0, 0.9914) calc(100% - var(--fade-bot) * 0.90), rgba(0, 0, 0, 0.9421) calc(100% - var(--fade-bot) * 0.80), rgba(0, 0, 0, 0.8369) calc(100% - var(--fade-bot) * 0.70), rgba(0, 0, 0, 0.6826) calc(100% - var(--fade-bot) * 0.60), rgba(0, 0, 0, 0.5000) calc(100% - var(--fade-bot) * 0.50), rgba(0, 0, 0, 0.3174) calc(100% - var(--fade-bot) * 0.40), rgba(0, 0, 0, 0.1631) calc(100% - var(--fade-bot) * 0.30), rgba(0, 0, 0, 0.0579) calc(100% - var(--fade-bot) * 0.20), rgba(0, 0, 0, 0.0086) calc(100% - var(--fade-bot) * 0.10), rgba(0, 0, 0, 0.0000) calc(100% - var(--fade-bot) * 0.00));
-  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.0000) calc(var(--grip-h, 61px) * 0.25 + var(--grip-h, 61px) * 0.75 * 0.00), rgba(0, 0, 0, 0.0086) calc(var(--grip-h, 61px) * 0.25 + var(--grip-h, 61px) * 0.75 * 0.10), rgba(0, 0, 0, 0.0579) calc(var(--grip-h, 61px) * 0.25 + var(--grip-h, 61px) * 0.75 * 0.20), rgba(0, 0, 0, 0.1631) calc(var(--grip-h, 61px) * 0.25 + var(--grip-h, 61px) * 0.75 * 0.30), rgba(0, 0, 0, 0.3174) calc(var(--grip-h, 61px) * 0.25 + var(--grip-h, 61px) * 0.75 * 0.40), rgba(0, 0, 0, 0.5000) calc(var(--grip-h, 61px) * 0.25 + var(--grip-h, 61px) * 0.75 * 0.50), rgba(0, 0, 0, 0.6826) calc(var(--grip-h, 61px) * 0.25 + var(--grip-h, 61px) * 0.75 * 0.60), rgba(0, 0, 0, 0.8369) calc(var(--grip-h, 61px) * 0.25 + var(--grip-h, 61px) * 0.75 * 0.70), rgba(0, 0, 0, 0.9421) calc(var(--grip-h, 61px) * 0.25 + var(--grip-h, 61px) * 0.75 * 0.80), rgba(0, 0, 0, 0.9914) calc(var(--grip-h, 61px) * 0.25 + var(--grip-h, 61px) * 0.75 * 0.90), rgba(0, 0, 0, 1.0000) calc(var(--grip-h, 61px) * 0.25 + var(--grip-h, 61px) * 0.75 * 1.00), rgba(0, 0, 0, 1.0000) calc(100% - var(--fade-bot) * 1.00), rgba(0, 0, 0, 0.9914) calc(100% - var(--fade-bot) * 0.90), rgba(0, 0, 0, 0.9421) calc(100% - var(--fade-bot) * 0.80), rgba(0, 0, 0, 0.8369) calc(100% - var(--fade-bot) * 0.70), rgba(0, 0, 0, 0.6826) calc(100% - var(--fade-bot) * 0.60), rgba(0, 0, 0, 0.5000) calc(100% - var(--fade-bot) * 0.50), rgba(0, 0, 0, 0.3174) calc(100% - var(--fade-bot) * 0.40), rgba(0, 0, 0, 0.1631) calc(100% - var(--fade-bot) * 0.30), rgba(0, 0, 0, 0.0579) calc(100% - var(--fade-bot) * 0.20), rgba(0, 0, 0, 0.0086) calc(100% - var(--fade-bot) * 0.10), rgba(0, 0, 0, 0.0000) calc(100% - var(--fade-bot) * 0.00));
-}
 
 .grabber, .panel-close { display: none; }
 .panel {
@@ -1115,19 +1110,14 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
   --sep-inset: calc(var(--inner-r) + 26px);
 }
 
-/* Scrollable list content: the group background stays crisp, only the rows fade at an edge
-   that has more content beyond it (fade length grows with the distance to that end). */
+/* Scrollable content in a card or sheet: at an edge with more content beyond it, the shared edge layer
+   (blur + tint, see scrollFade) grows with the distance to that end. */
 .scroll-fade {
-  --fade-top: 0px;
-  --fade-bot: 0px;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  /* eased (smootherstep) ramps: no visible start or end to the fade */
-  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.0000) calc(0px + var(--fade-top) * 0.00), rgba(0, 0, 0, 0.0086) calc(0px + var(--fade-top) * 0.10), rgba(0, 0, 0, 0.0579) calc(0px + var(--fade-top) * 0.20), rgba(0, 0, 0, 0.1631) calc(0px + var(--fade-top) * 0.30), rgba(0, 0, 0, 0.3174) calc(0px + var(--fade-top) * 0.40), rgba(0, 0, 0, 0.5000) calc(0px + var(--fade-top) * 0.50), rgba(0, 0, 0, 0.6826) calc(0px + var(--fade-top) * 0.60), rgba(0, 0, 0, 0.8369) calc(0px + var(--fade-top) * 0.70), rgba(0, 0, 0, 0.9421) calc(0px + var(--fade-top) * 0.80), rgba(0, 0, 0, 0.9914) calc(0px + var(--fade-top) * 0.90), rgba(0, 0, 0, 1.0000) calc(0px + var(--fade-top) * 1.00), rgba(0, 0, 0, 1.0000) calc(100% - var(--fade-bot) * 1.00), rgba(0, 0, 0, 0.9914) calc(100% - var(--fade-bot) * 0.90), rgba(0, 0, 0, 0.9421) calc(100% - var(--fade-bot) * 0.80), rgba(0, 0, 0, 0.8369) calc(100% - var(--fade-bot) * 0.70), rgba(0, 0, 0, 0.6826) calc(100% - var(--fade-bot) * 0.60), rgba(0, 0, 0, 0.5000) calc(100% - var(--fade-bot) * 0.50), rgba(0, 0, 0, 0.3174) calc(100% - var(--fade-bot) * 0.40), rgba(0, 0, 0, 0.1631) calc(100% - var(--fade-bot) * 0.30), rgba(0, 0, 0, 0.0579) calc(100% - var(--fade-bot) * 0.20), rgba(0, 0, 0, 0.0086) calc(100% - var(--fade-bot) * 0.10), rgba(0, 0, 0, 0.0000) calc(100% - var(--fade-bot) * 0.00));
-  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.0000) calc(0px + var(--fade-top) * 0.00), rgba(0, 0, 0, 0.0086) calc(0px + var(--fade-top) * 0.10), rgba(0, 0, 0, 0.0579) calc(0px + var(--fade-top) * 0.20), rgba(0, 0, 0, 0.1631) calc(0px + var(--fade-top) * 0.30), rgba(0, 0, 0, 0.3174) calc(0px + var(--fade-top) * 0.40), rgba(0, 0, 0, 0.5000) calc(0px + var(--fade-top) * 0.50), rgba(0, 0, 0, 0.6826) calc(0px + var(--fade-top) * 0.60), rgba(0, 0, 0, 0.8369) calc(0px + var(--fade-top) * 0.70), rgba(0, 0, 0, 0.9421) calc(0px + var(--fade-top) * 0.80), rgba(0, 0, 0, 0.9914) calc(0px + var(--fade-top) * 0.90), rgba(0, 0, 0, 1.0000) calc(0px + var(--fade-top) * 1.00), rgba(0, 0, 0, 1.0000) calc(100% - var(--fade-bot) * 1.00), rgba(0, 0, 0, 0.9914) calc(100% - var(--fade-bot) * 0.90), rgba(0, 0, 0, 0.9421) calc(100% - var(--fade-bot) * 0.80), rgba(0, 0, 0, 0.8369) calc(100% - var(--fade-bot) * 0.70), rgba(0, 0, 0, 0.6826) calc(100% - var(--fade-bot) * 0.60), rgba(0, 0, 0, 0.5000) calc(100% - var(--fade-bot) * 0.50), rgba(0, 0, 0, 0.3174) calc(100% - var(--fade-bot) * 0.40), rgba(0, 0, 0, 0.1631) calc(100% - var(--fade-bot) * 0.30), rgba(0, 0, 0, 0.0579) calc(100% - var(--fade-bot) * 0.20), rgba(0, 0, 0, 0.0086) calc(100% - var(--fade-bot) * 0.10), rgba(0, 0, 0, 0.0000) calc(100% - var(--fade-bot) * 0.00));
 }
 .scroll-fade::-webkit-scrollbar { display: none; }
 .scroll-fade.overflowing { touch-action: pan-y; }
@@ -1540,8 +1530,11 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .ring-card .q-head, .page-card .q-head, .ring-card .q-foot, .page-card .q-foot { position: relative; z-index: 2; }
 /* The body must not clip: the scroll area reaches up under the title line and down under the footer */
 .ring-card .q-body, .page-card .q-body { overflow: visible; }
-.ring-card .tl-scroll, .page-card .tl-scroll { margin: -22px 0; padding: 22px 0; }
-@media (min-width: 744px) { .ring-card .tl-scroll, .page-card .tl-scroll { margin: -26px 0; padding: 26px 0; } }
+/* How far a card's scroll area reaches under its title and its footer: the edge layer starts that far
+   under them, so the transition is long and begins behind the header, not at its bottom line. */
+:root { --under: 36px; }
+@media (min-width: 744px) { :root { --under: 40px; } }
+.ring-card .tl-scroll, .page-card .tl-scroll { margin: calc(-1 * var(--under)) 0; padding: var(--under) 0; }
 
 /* Round icon buttons next to headings and in a box's corner: the same glass circle as the back chevron
    (44px, a dark glyph), wherever it sits. Every heading row is 44px tall, so the button never crowds what follows. */
@@ -1559,10 +1552,22 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .read-doc .corner-strip { margin: calc(var(--card-r) - 44px) calc(var(--card-r) - 44px) 4px 0; }
 @media (min-width: 744px) { .read-doc .corner-strip { margin: calc(var(--card-r) - 52px) calc(var(--card-r) - 58px) 4px 0; } }
 /* Under the strip the timeline's fade zone runs up behind the button instead of adding a second gap */
-.page-card .corner-strip + .q-body .tl-scroll { margin-top: -40px; }
-@media (min-width: 744px) { .page-card .corner-strip + .q-body .tl-scroll { margin-top: -44px; } }
+.page-card .corner-strip + .q-body .tl-scroll { margin-top: calc(-1 * var(--under) - 18px); }
 
 /* Hover and press shade of a row that has no box around it (poll options on a card): rounded, concentric
    with the card. Rows inside a box (lists, grouped sheets) keep the box's straight band. */
 .ring-card button.row, .stack-card button.row, .page-card button.row,
 .edit-card > .card-content:not(.sheet) button.row { border-radius: var(--inner-r); }
+
+/* Scroll edges inside a card, sheet or the panel: the layer sits over the scroll area, under the title and
+   the footer, tinted in the white of the surface; a bottom edge is the same layer flipped. */
+.card, .panel { --edge-bg: var(--surface); }
+.edge-host { position: relative; }
+.edge-scroll { position: absolute; left: 0; right: 0; top: 0; height: 0; z-index: 1; }
+.edge-scroll .pblur, .edge-scroll .edge-tint { position: absolute; inset: 0; }
+.edge-bot { transform: scaleY(-1); }
+.card .q-head, .card .q-foot, .card .tk-bar { position: relative; z-index: 2; }
+/* Poll cards like ticket cards: the options scroll up under the title and down under the footer */
+.stack-card .q-body, .stack-card .opts, .stack-card .ppl-list { overflow: visible; }
+.stack-card .opts > .scroll-fade, .stack-card .ppl-list > .scroll-fade { margin: calc(-1 * var(--under)) 0; padding: var(--under) 0; }
+.ppl .search, .ppl-picked { position: relative; z-index: 2; } /* the list scrolls up under the search field too */

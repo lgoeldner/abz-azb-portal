@@ -57,8 +57,13 @@ Open `index.html` directly in a browser.
   no box inside: options and the timeline sit on the card with hairlines, a text tile on it is light grey.
 - **The ticket page** is its card made big: the card's line under the title, then one white card with
   the timeline (filling the screen, scrolling inside) and, when it is your turn, the card's footer
-  (✕ Ändern / ✓ Passt or the hand-in bar). On cards the timeline scrolls under the header and the
-  footer and fades out there.
+  (✕ Ändern / ✓ Passt or the hand-in bar).
+- **Scroll edges** are one component (`edgeLayer` + `P.scrollFade` in chrome.js): a progressive blur
+  plus a tint of the surface behind, the same at the page header, the bar's list and every scroll area
+  in a card or sheet (a bottom edge is the same layer flipped). In a card the scroll area reaches
+  `--under` (36px, 40px wide) under the title and the footer; the edge always spans that part and grows
+  below it with the distance scrolled (up to 84px), so the content fades long and starts fading behind
+  the header and footer.
 - **Radii.** A card is `--card-r`; groups, lists, tiles and photos inside it (and lists on a page) are
   `--inner-r` (= card radius − padding); anything inset in a group by m is `--inner-r − m`; buttons,
   fields, pills and segmented controls are capsules.
