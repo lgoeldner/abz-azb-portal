@@ -1561,3 +1561,13 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 /* Under the strip the timeline's fade zone runs up behind the button instead of adding a second gap */
 .page-card .corner-strip + .q-body .tl-scroll { margin-top: -40px; }
 @media (min-width: 744px) { .page-card .corner-strip + .q-body .tl-scroll { margin-top: -44px; } }
+
+/* Hover and press shade of a row (poll options, list rows): a rounded shape concentric with the box the
+   rows sit in, not a hard-edged band; the separators touching it step out of the way, as on iOS. */
+button.row, button.irow, a.irow { border-radius: var(--inner-r); }
+button.row:active::before, button.row:active + .row::before,
+button.irow:active::before, a.irow:active::before, button.irow:active + .irow::before, a.irow:active + .irow::before { opacity: 0; }
+@media (hover: hover) and (pointer: fine) {
+  button.row:hover::before, button.row:hover + .row::before,
+  button.irow:hover::before, a.irow:hover::before, button.irow:hover + .irow::before, a.irow:hover + .irow::before { opacity: 0; }
+}
