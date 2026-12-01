@@ -86,6 +86,13 @@ Open `index.html` directly in a browser.
   (✕ Ändern / ✓ Passt). Every tap target is at least 44px, also where the visible circle is smaller.
 - **Controls you can drag.** The tab bar thumb, every segmented control and every switch knob follow
   the finger and snap on release; a tap works as well.
+- **Swiping the decks** (ticket carousel, poll stack). The first few pixels of a drag decide its
+  direction, and it stays locked until the finger lifts. Sideways browses (carousel) or skips (stack),
+  and nothing scrolls along. Down on the card (anywhere, not just the header) pulls it to hand it in,
+  unless a list in the card can still scroll up, which then scrolls first. Up is left to the browser: a
+  list in the card scrolls, or the page. Only a list that really overflows keeps a vertical swipe to itself.
+- **Picking people** in a person poll: the picked ones move to the top of the list, into a light grey box
+  of their own, and scroll with the list (nothing sticks above it).
 - **Motion.** Press feedback ~150ms, state changes ~220ms, opening ~300ms, a page push 340ms, a card
   flying into the bar 380ms.
 

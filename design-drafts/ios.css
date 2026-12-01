@@ -834,7 +834,7 @@ main {
 .ring-viewport {
   position: relative;
   height: var(--card-h);
-  touch-action: none;
+  touch-action: pan-y; /* the browser may only scroll vertically; sideways is the deck's (carousel.js) */
   user-select: none;
   -webkit-user-select: none;
   cursor: grab;
@@ -908,7 +908,7 @@ main {
   width: var(--card-w);
   height: calc(var(--card-h) + 22px);
   margin: 0 auto;
-  touch-action: none;
+  touch-action: pan-y; /* the browser may only scroll vertically; sideways is the deck's (stack.js) */
   user-select: none;
   -webkit-user-select: none;
 }
@@ -1105,10 +1105,9 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 }
 .search input::placeholder { color: var(--label-2); }
 .search input::-webkit-search-cancel-button { -webkit-appearance: none; }
-/* Picked people: their own group between the search field and the list (rows move between them). */
-.ppl-picked { flex-shrink: 0; }
+/* Picked people: their own box at the top of the list, scrolling with it (rows move between them). */
 .ppl-picked.has { padding-bottom: 8px; }
-.ppl-list .pp.first-vis::before { display: none; }
+.ppl-all .pp.first-vis::before { display: none; }
 .ppl-list {
   flex: 1;
   min-height: 0;
@@ -1123,11 +1122,13 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
   scrollbar-width: none;
 }
 .scroll-fade::-webkit-scrollbar { display: none; }
-.scroll-fade.overflowing { touch-action: pan-y; }
+/* A scroll area is a touch boundary: without this, a touch in it would ignore the deck's pan-y and pan any way */
+.scroll-fade { touch-action: pan-y; }
+/* Only a list that really scrolls keeps the finger to itself; a short one passes a vertical swipe on to the page */
+.scroll-fade.overflowing { overscroll-behavior: contain; }
 .opts { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .q-proposal .q-body { display: flex; flex-direction: column; }
 .pp { min-height: 46px; padding-top: 8px; padding-bottom: 8px; padding-left: calc(var(--inset) - 14px); }
@@ -1580,9 +1581,9 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 /* Poll cards like ticket cards: the options scroll up under the title and down under the footer */
 .stack-card .q-body, .stack-card .opts, .stack-card .ppl-list { overflow: visible; }
 .stack-card .opts > .scroll-fade, .stack-card .ppl-list > .scroll-fade { margin: calc(-1 * var(--under)) 0; padding: var(--under) 0; }
-.ppl .search, .ppl-picked { position: relative; z-index: 2; } /* the list scrolls up under the search field too */
-/* Picked people: a light grey box of their own between the search field and the list, so what you
-   chose stands apart from everyone else (opaque, like the field: the list scrolls under both) */
+.ppl .search { position: relative; z-index: 2; } /* the list scrolls up under the search field too */
+/* Picked people: a light grey box of their own at the top of the list, so what you chose stands apart
+   from everyone else (opaque, like the search field it scrolls under) */
 .card .ppl-picked .grp { background: linear-gradient(var(--fill-soft), var(--fill-soft)) var(--surface); border-radius: var(--inner-r); }
 .pstack.flat { margin-top: 0; } /* a form inside a page stack */
 .alert .card-cta { white-space: nowrap; }

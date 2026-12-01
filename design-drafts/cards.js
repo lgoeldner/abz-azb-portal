@@ -99,8 +99,9 @@
     if (p.kind === 'person') {
       return `<div class="ppl">
         <label class="search">${ICONS.search}<input type="search" placeholder="Suchen" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Personen suchen" /></label>
-        <div class="ppl-picked" aria-label="Ausgewählt"><div class="grp"></div></div>
-        <div class="ppl-list grp"><div class="scroll-fade">${COHORT.map((n) => personRow(n, false)).join('')}
+        <div class="ppl-list grp"><div class="scroll-fade">
+          <div class="ppl-picked" aria-label="Ausgewählt"><div class="grp"></div></div>
+          <div class="ppl-all">${COHORT.map((n) => personRow(n, false)).join('')}</div>
           <div class="ppl-empty">Niemand gefunden</div>
         </div></div>
       </div>`;
@@ -178,16 +179,17 @@
     if (p.kind === 'person') {
       const input = root.querySelector('.search input');
       const list = root.querySelector('.ppl-list');
+      const all = root.querySelector('.ppl-all');
       input.addEventListener('input', () => {
         const q = input.value.trim().toLocaleLowerCase('de');
         let shown = 0;
-        list.querySelectorAll('.pp').forEach((row) => {
+        all.querySelectorAll('.pp').forEach((row) => {
           const match = !q || row.dataset.name.toLocaleLowerCase('de').includes(q);
           row.classList.toggle('nomatch', !match);
           applyVis(row);
           if (!row.hidden) shown++;
         });
-        markFirst(list);
+        markFirst(all);
         list.classList.toggle('none', shown === 0);
         const sc = list.querySelector('.scroll-fade');
         sc.scrollTop = 0;
@@ -197,7 +199,7 @@
         if (e.key === 'Escape') input.blur();
         if (e.key === 'Enter') {
           e.preventDefault();
-          const first = list.querySelector('.pp:not([hidden])');
+          const first = all.querySelector('.pp:not([hidden])');
           if (first) first.click();
         }
       });
@@ -243,7 +245,7 @@
         o.setAttribute('aria-pressed', String(on));
       });
     } else if (p.kind === 'person') {
-      root.querySelectorAll('.ppl-list .pp').forEach((o) => o.classList.toggle('dim', full));
+      root.querySelectorAll('.ppl-all .pp').forEach((o) => o.classList.toggle('dim', full));
       syncPicked(root, a, !!root._ready);
     } else {
       root.querySelectorAll('.w-in').forEach((inp) => {
@@ -254,9 +256,9 @@
     }
   }
 
-  /* Picked people move out of the list into their own group above it (like Screen Time's
-     "Always Allowed"): the row collapses where it was and grows in up top, and the list box shrinks
-     by exactly that much, so nothing ever jumps. */
+  /* Picked people move to the top of the list, into a box of their own (like Screen Time's
+     "Always Allowed"), and scroll with it: the row collapses where it was and grows in up top, so
+     nothing ever jumps. */
   const ROW_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
   const ROW_MS = 320;
   const SHUT = { height: '0px', minHeight: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0 };
@@ -286,6 +288,7 @@
     const wrap = root.querySelector('.ppl-picked');
     const grp = wrap.firstElementChild;
     const list = root.querySelector('.ppl-list');
+    const all = root.querySelector('.ppl-all');
     const live = new Map([...grp.querySelectorAll('.pp:not(.leaving)')].map((r) => [r.dataset.name, r]));
     const had = live.size > 0;
     live.forEach((r, n) => {
@@ -303,17 +306,17 @@
     if (animate && has !== had) {
       wrap.animate([{ paddingBottom: has ? '0px' : '8px' }, { paddingBottom: has ? '8px' : '0px' }], { duration: ROW_MS, easing: ROW_EASE });
     }
-    list.querySelectorAll('.pp').forEach((row) => {
+    all.querySelectorAll('.pp').forEach((row) => {
       const picked = names.includes(row.dataset.name);
       if (picked === row.classList.contains('picked')) return;
       row.classList.toggle('picked', picked);
-      if (picked && animate && !row.hidden) collapse(row, () => { applyVis(row); markFirst(list); });
+      if (picked && animate && !row.hidden) collapse(row, () => { applyVis(row); markFirst(all); });
       else {
         applyVis(row);
         if (!picked && animate && !row.hidden) expand(row);
       }
     });
-    markFirst(list);
+    markFirst(all);
     const sc = list.querySelector('.scroll-fade');
     if (sc && sc._fade) { sc._fade(); setTimeout(sc._fade, ROW_MS + 20); }
   }

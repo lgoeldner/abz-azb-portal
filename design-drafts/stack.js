@@ -30,7 +30,7 @@
       dropPullY: 0,
       dropActive: false,
       dragId: null,
-      dragMode: null, // 'horiz' | 'drop' | 'scroll'
+      dragMode: null, // 'horiz' | 'drop'
     };
     const cards = new Map();
     const pill = new CommitPill(host.querySelector('.commit-pill'));
@@ -295,25 +295,26 @@
       rafId = moving ? requestAnimationFrame(stepFrame) : 0;
     }
 
-    /* Pointer: left or right = skip (the card goes to the back), down = commit, up (touch) = scroll page */
-    let pid = null, sx = 0, sy = 0, startScroll = 0, didDrag = false, ptrType = 'mouse', inScroller = false;
+    /* Pointer on the top card: left or right = skip (the card goes to the back), down = commit. The first
+       few pixels decide the direction, and it stays locked until the finger lifts: a sideways or downward
+       drag is ours alone (nothing scrolls along, see the touchmove guard), anything else (up, or down while
+       a list in the card can still scroll up) is left to the browser, which scrolls that list or the page. */
+    let pid = null, sx = 0, sy = 0, didDrag = false, scroller = null;
 
     stage.addEventListener('pointerdown', (e) => {
       if (!state.queue.length || e.target.closest('.card-cta, input, .no-drag') || e.button > 0) return;
-      inScroller = e.pointerType === 'touch' && !!e.target.closest('.is-top .scroll-fade.overflowing');
       const top = cards.get(state.queue[0]);
-      ptrType = e.pointerType;
-      const onTop = top && top.mode === 'stack' && top.el.contains(e.target);
-      if (!onTop && ptrType !== 'touch') return;
+      if (!(top && top.mode === 'stack' && top.el.contains(e.target))) return;
+      scroller = e.target.closest('.scroll-fade');
       pid = e.pointerId;
       sx = e.clientX;
       vel.reset(e.clientX);
       sy = e.clientY;
-      startScroll = window.scrollY;
       state.dragMode = null;
-      state.onTop = onTop;
       didDrag = false;
     });
+    // While a drag is ours, the browser must not scroll anything with the same finger
+    stage.addEventListener('touchmove', (e) => { if (pid !== null && state.dragMode && e.cancelable) e.preventDefault(); }, { passive: false });
 
     stage.addEventListener('pointermove', (e) => {
       if (pid !== e.pointerId) return;
@@ -324,32 +325,25 @@
 
       if (!state.dragMode) {
         if (Math.hypot(dx, dy) < 7) return;
-        if (state.onTop && Math.abs(dx) >= Math.abs(dy)) {
+        if (Math.abs(dx) >= Math.abs(dy)) {
           state.dragMode = 'horiz';
           state.dropActive = false;
-        } else if (inScroller) { pid = null; return; } // let a list inside the card scroll natively
-        else if (state.onTop && dy > 0) {
+        } else if (dy > 0 && !(scroller && scroller.scrollTop > 0)) {
           state.dragMode = 'drop';
           state.dropActive = true;
           if (pill.completing) pill.reset();
-        } else if (ptrType === 'touch' && Math.abs(dy) > Math.abs(dx)) {
-          state.dragMode = 'scroll';
-        } else { pid = null; return; }
+        } else { pid = null; return; } // the browser scrolls (the list in the card, or the page)
         didDrag = true;
         gesture.moved = true;
-        if (state.dragMode !== 'scroll') {
-          state.dragId = top.id;
-          top.el.classList.add('dragging');
-        }
+        state.dragId = top.id;
+        top.el.classList.add('dragging');
         stage.setPointerCapture(pid);
         wakeLoop();
       }
 
       vel.add(e.clientX);
 
-      if (state.dragMode === 'scroll') {
-        window.scrollTo(0, startScroll - dy);
-      } else if (state.dragMode === 'horiz') {
+      if (state.dragMode === 'horiz') {
         state.dropPullY = 0;
         if (state.queue.length <= 1) {
           const rx = rubberBand(dx, 48);

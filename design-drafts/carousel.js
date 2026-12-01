@@ -37,7 +37,7 @@
       open: [...opts.ids],
       pos: 0, posVel: 0, targetPos: 0,
       dragging: false,
-      dragMode: null, // 'pan' | 'drop' | 'scroll'
+      dragMode: null, // 'pan' | 'drop'
       dropY: 0,
       dropActive: false,
       armed: false,
@@ -317,24 +317,27 @@
       rafId = moving ? requestAnimationFrame(stepFrame) : 0;
     }
 
-    /* Pointer: horizontal = browse, down on the centre card = commit (if enabled), up (touch) = scroll page */
-    let pid = null, sx = 0, sy = 0, startPos = 0, startScroll = 0, didDrag = false, startedOnCenter = false, ptrType = 'mouse', inScroller = false;
+    /* Pointer: sideways = browse, down on the centre card = commit (if enabled). The first few pixels decide
+       the direction, and it stays locked until the finger lifts: a sideways or downward drag is ours alone
+       (nothing scrolls along, see the touchmove guard), anything else (up, or down while the timeline can
+       still scroll up) is left to the browser, which scrolls the timeline or the page. */
+    let pid = null, sx = 0, sy = 0, startPos = 0, didDrag = false, startedOnCenter = false, scroller = null;
 
     viewport.addEventListener('pointerdown', (e) => {
       if (!state.open.length || e.target.closest('.card-cta, input, .no-drag') || e.button > 0) return;
-      inScroller = e.pointerType === 'touch' && !!e.target.closest('.is-center .scroll-fade.overflowing');
       const cc = cards.get(state.open[currentIdx()]);
       startedOnCenter = !!(cc && cc.mode === 'ring' && cc.el.contains(e.target));
+      scroller = startedOnCenter ? e.target.closest('.scroll-fade') : null;
       pid = e.pointerId;
-      ptrType = e.pointerType;
       sx = e.clientX;
       sy = e.clientY;
       vel.reset(e.clientX);
       startPos = state.pos;
-      startScroll = window.scrollY;
       state.dragMode = null;
       didDrag = false;
     });
+    // While a drag is ours, the browser must not scroll anything with the same finger
+    viewport.addEventListener('touchmove', (e) => { if (pid !== null && state.dragMode && e.cancelable) e.preventDefault(); }, { passive: false });
 
     viewport.addEventListener('pointermove', (e) => {
       if (pid !== e.pointerId) return;
@@ -343,16 +346,14 @@
       if (!state.dragMode) {
         if (Math.hypot(dx, dy) < 7) return;
         if (Math.abs(dx) >= Math.abs(dy)) state.dragMode = 'pan';
-        else if (inScroller) { pid = null; return; } // let a list inside the card scroll natively
-        else if (dy > 0 && startedOnCenter && pill) {
+        else if (dy > 0 && startedOnCenter && pill && !(scroller && scroller.scrollTop > 0)) {
           state.dragMode = 'drop';
           if (pill.completing) pill.reset();
           state.dropActive = true;
-        } else if (ptrType === 'touch') state.dragMode = 'scroll';
-        else { pid = null; return; }
+        } else { pid = null; return; } // the browser scrolls (the timeline in the card, or the page)
         didDrag = true;
         gesture.moved = true;
-        state.dragging = state.dragMode !== 'scroll';
+        state.dragging = true;
         viewport.classList.add('dragging');
         host.classList.add('is-dragging');
         viewport.setPointerCapture(pid);
@@ -361,9 +362,7 @@
 
       vel.add(e.clientX);
 
-      if (state.dragMode === 'scroll') {
-        window.scrollTo(0, startScroll - dy);
-      } else if (state.dragMode === 'pan') {
+      if (state.dragMode === 'pan') {
         const n = state.open.length;
         const step = stepPx();
         if (n <= 1) state.pos = -rubberBand(dx, 48) / step;
