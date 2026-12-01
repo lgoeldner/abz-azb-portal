@@ -99,7 +99,7 @@ Open `index.html` directly in a browser.
   list in the card scrolls, or the page. Only a list that really overflows keeps a vertical swipe to itself.
 - **Hand-drawn doodles** (`DOODLES` in chrome.js): line art in the text colour with one red detail, made a
   little uneven by one SVG filter and drawn on stroke by stroke when they appear. Beside the poll stack a
-  hand-drawn arrow on each side (level at the card, pointing out and down) says the cards can be swiped
+  hand-drawn arrow on each side (leaving the card rising a little, arcing over and dropping steeply outwards) says the cards can be swiped
   away; hidden with one card left and while swiping. When everything is done the deck shows a doodle as
   the reward instead of a tick: a paper plane flying off (all polls handed in), a mug having a nap
   (no tickets).

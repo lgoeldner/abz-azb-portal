@@ -357,11 +357,11 @@
     return `<svg class="doodle" viewBox="${vb}" width="${w}" height="${h}" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><g>${inner}</g></svg>`;
   };
   const DOODLES = {
-    // A swipe hint beside the stack: leaves the card level, bends and points out and down at 45 degrees
+    // A swipe hint beside the stack: leaves the card rising a little, arcs over and drops steeply outwards
     // (the left one; mirror it for the right).
-    arrow: () => doodle('0 0 30 30', 30, 30,
-      stroke('M27 7 C 19 7, 14 15, 6 23', 300)
-      + stroke('M12.8 21.2 L6 23 L7.8 16.2', 650)),
+    arrow: () => doodle('0 0 30 32', 30, 32,
+      stroke('M28 12 C 19 8.5, 11 19, 7.5 28', 300)
+      + stroke('M12.8 24.2 L7.5 28 L6.8 21.5', 650)),
     // All polls handed in: a paper plane flying off, its loop dotted behind it, a cloud and two sparkles.
     plane: () => doodle('0 0 168 126', 168, 126,
       `<path class="fade trail" style="--d:0ms" d="M14 104 C 34 112, 52 92, 44 78 C 36 64, 18 80, 32 90 C 48 101, 66 76, 76 62"/>`
