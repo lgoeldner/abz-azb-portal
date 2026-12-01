@@ -520,12 +520,46 @@ html.t-magazin .section-title { padding-bottom: 9px; }
 @media (hover: hover) and (pointer: fine) { .drop:hover { border-color: var(--label-2); background: var(--fill-soft); } }
 .drop-art { margin-bottom: 6px; }
 .drop-t { font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: -0.02em; }
-.drop-s { max-width: 320px; font-size: 13px; line-height: 18px; color: var(--label-2); }
+.drop-s { font-size: 13px; line-height: 18px; color: var(--label-2); white-space: nowrap; } /* one line: the field never changes height */
 /* Sammeln: the form is a card (white, like every card), its button at the foot; what you handed in below */
 .compose { height: auto; margin-top: 18px; padding: var(--card-pad); display: flex; flex-direction: column; gap: 14px; transition: box-shadow 160ms ease; }
 .compose.over { box-shadow: 0 0 0 2px var(--label), 0 12px 32px -14px rgba(0, 0, 0, 0.14); }
 .compose.over .drop { border-color: var(--label); background: var(--fill-soft); }
-.compose-kinds { padding-top: 0; }
+/* Picks (a photo's tag, the kind of a memory or idea): pills. Outlined while open, filled in ink once
+   chosen; the same text as the form, so they read as part of it rather than as extra buttons. */
+.pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.pick-w {
+  position: relative; height: 36px; padding: 0 14px; border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--sep); color: var(--label);
+  font-size: 15px; line-height: 20px; -webkit-tap-highlight-color: transparent;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease, transform 160ms var(--ease-out);
+}
+.pick-w::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); } /* 44px to tap */
+.pick-w:active { transform: scale(0.96); }
+.pick-w[aria-checked="true"] { background: var(--label); color: var(--surface); box-shadow: none; }
+@media (pointer: coarse) { .pick-w { font-size: 16px; } } /* like the own-word field beside them (16px on touch, see the zoom rule) */
+@media (hover: hover) and (pointer: fine) { .pick-w:not([aria-checked="true"]):hover { background: var(--fill-soft); } }
+/* The chosen photos: one strip of fixed height under the drop field, scrolling sideways */
+.ph-strip { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.ph-strip::-webkit-scrollbar { display: none; }
+.ph-strip { height: 88px; }
+.ph-strip-item { position: relative; flex: 0 0 auto; height: 88px; }
+.ph-slot { flex: 0 0 auto; width: 88px; height: 88px; border-radius: calc(var(--inner-r) - 6px); background: var(--fill-soft); cursor: pointer; }
+/* Your own tag: an input pill at the end of the row (typing picks it) */
+.pick-in {
+  width: 150px; height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent;
+  box-shadow: inset 0 0 0 1px var(--sep); font: inherit; font-size: 15px; color: var(--label); outline: none;
+  transition: box-shadow 140ms ease;
+}
+.pick-in::placeholder { color: var(--label-2); }
+.pick-in:focus, .pick-in.on { box-shadow: inset 0 0 0 1.5px var(--label); }
+/* Text fields in the Sammeln forms: a fixed height, scrolling inside, so the card never grows */
+.f-fixed { resize: none; overflow-y: auto; overscroll-behavior: contain; }
+.f-tall { height: 240px; }
+.f-quote { height: 150px; }
+.ph-strip-item .ph { height: 88px; width: auto; border-radius: calc(var(--inner-r) - 6px); }
+.compose-due { margin-right: auto; align-self: center; font-size: 13px; color: var(--label-2); }
+.compose-foot:has(.compose-due) .card-cta { width: auto; flex: 0 0 auto; padding: 0 26px; }
 .compose-fields { display: flex; flex-direction: column; gap: 12px; }
 .compose-fields .f-note { margin: -4px 4px 0; }
 .compose-foot { display: flex; }

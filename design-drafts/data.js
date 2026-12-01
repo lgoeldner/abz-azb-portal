@@ -67,16 +67,23 @@
       edited: 'gestern', options: ['Mr. Brightside', 'Don’t Stop Me Now', 'Wonderwall', 'Atemlos'] },
   ];
 
-  /* Contribution collections (kind idea | quote | memory | photo | steckbrief) and what was handed in: one
-     per kind. Whose quote it is comes from its source (a teacher or someone from the year), not from a
-     second collection; photos carry a tag instead (one of PHOTO_TAGS, set by the Redaktion, or the
-     uploader's own). end: days from today (null = open until the Redaktion closes it). repeatable: several
-     per person. */
+  /* Contribution collections (kind idea | quote | memory | photo | steckbrief) and what was handed in.
+     Quotes and photos have one collection each: whose quote it is comes from its source (a teacher or
+     someone from the year), and photos carry a tag instead (one of PHOTO_TAGS, set by the Redaktion, or the
+     uploader's own). Memories and ideas come in several kinds (a pill picks one; short: the pill's word,
+     prompt: the text field's placeholder). end: days from today (null = open until the Redaktion closes
+     it). repeatable: several per person. */
   const COLLECTIONS = [
     { id: 'c1', name: 'Zitate', kind: 'quote', status: 'open', end: null, repeatable: true, reminders: true },
     { id: 'c3', name: 'Fotos', kind: 'photo', status: 'open', end: null, repeatable: true },
-    { id: 'c5', name: 'Erinnerungen', kind: 'memory', status: 'open', end: 25, repeatable: true, reminders: true },
-    { id: 'c7', name: 'Ideen', kind: 'idea', status: 'open', end: null, repeatable: true },
+    { id: 'c5', name: 'Schönste Erinnerung an die Oberstufe', short: 'Schönste Erinnerung', kind: 'memory', status: 'open', end: 25, repeatable: false, reminders: true,
+      prompt: 'Ein Moment, an den du dich in zehn Jahren noch erinnerst …' },
+    { id: 'c6', name: 'Peinlichste Momente', short: 'Peinlichster Moment', kind: 'memory', status: 'open', end: null, repeatable: true,
+      prompt: 'Der Moment, über den die Stufe heute noch lacht …' },
+    { id: 'c7', name: 'Ideen für die Abizeitung', short: 'Abizeitung', kind: 'idea', status: 'open', end: null, repeatable: true,
+      prompt: 'Eine Rubrik, ein Spiel, eine Seite, die nicht fehlen darf …' },
+    { id: 'c8', name: 'Abistreich', short: 'Abistreich', kind: 'idea', status: 'open', end: 9, repeatable: true,
+      prompt: 'Was machen wir am letzten Schultag mit der Schule?' },
     { id: 's1', name: 'Steckbrief', kind: 'steckbrief', status: 'open', end: 30, repeatable: false, reminders: true },
   ];
   // Tags a photo can get at upload (the Redaktion keeps this list); anyone can also type their own.
@@ -108,13 +115,13 @@
     { id: 'b14', cat: 'c3', tag: 'Mottowoche', author: 'jonas', status: 'pending', when: '15. Nov.', title: 'Kindheitshelden', body: '', context: '', photos: [ph(11, 1, 'Drei Pikachus, ein Batman')] },
     { id: 'b15', cat: 'c5', author: 'hannah', status: 'pending', when: '19. Nov.', title: 'Die Nacht vor der Mathe-Klausur', body: 'Acht Leute, ein Wohnzimmer, drei Pizzen und eine Wand voller Formeln. Gelernt haben wir vielleicht zwei Stunden, gelacht die ganze Nacht. Bestanden haben trotzdem alle.', context: 'Q2, Februar' },
     { id: 'b16', cat: 'c5', author: 'elias', status: 'pending', when: '21. Nov.', title: 'Sommerfest', body: 'Als die Lehrerband „Wonderwall“ gespielt hat und die ganze Stufe mitgesungen hat, auch die, die das Lied nicht kannten.', context: '' },
-    { id: 'b17', cat: 'c5', author: 'me', status: 'withdrawn', when: '10. Nov.', title: 'Referat mit falscher Datei', body: 'Statt der Präsentation lief zehn Sekunden lang mein Urlaubsvideo.', context: '' },
-    { id: 'b18', cat: 'c5', author: 'luis', status: 'pending', when: '18. Nov.', title: 'Der Feueralarm', body: 'Ich war es nicht. Aber ich stand am nächsten dran.', context: '' },
+    { id: 'b17', cat: 'c6', author: 'me', status: 'withdrawn', when: '10. Nov.', title: 'Referat mit falscher Datei', body: 'Statt der Präsentation lief zehn Sekunden lang mein Urlaubsvideo.', context: '' },
+    { id: 'b18', cat: 'c6', author: 'luis', status: 'pending', when: '18. Nov.', title: 'Der Feueralarm', body: 'Ich war es nicht. Aber ich stand am nächsten dran.', context: '' },
     { id: 'b19', cat: 'c7', author: 'me', status: 'accepted', when: '30. Okt.', title: 'Lehrer-Steckbriefe', body: 'Jede Lehrkraft beantwortet dieselben fünf Fragen wie wir. Am besten mit Kinderfoto.', context: 'Frau Albers fände das gut.',
       notes: [{ id: 'n2', kind: 'note', who: 'lena', when: '2. Nov.', text: 'Kommt auf die Seiten 40 bis 43.', resolved: false }, { id: 'n3', kind: 'request', who: 'me', when: '5. Nov.', text: 'Bitte noch „mit Lieblingsfach“ ergänzen.', resolved: true }] },
     { id: 'b20', cat: 'c7', author: 'greta', status: 'pending', when: '20. Nov.', title: 'Rätselseite', body: 'Ein Kreuzworträtsel nur mit Insidern aus unserer Stufe.', context: '' },
     { id: 'b21', cat: 'c7', author: 'theo', status: 'pending', when: '23. Nov.', title: 'Prognosen', body: 'Wer wird was? Jede Person bekommt eine Vorhersage, die Stufe stimmt ab.', context: '' },
-    { id: 'b22', cat: 'c7', author: 'moritz', status: 'pending', when: '27. Nov.', title: 'Schulhof als Strand', body: 'Sand, Liegestühle, Eiswagen. Die Lehrkräfte bekommen Sonnencreme.', context: '' },
+    { id: 'b22', cat: 'c8', author: 'moritz', status: 'pending', when: '27. Nov.', title: 'Schulhof als Strand', body: 'Sand, Liegestühle, Eiswagen. Die Lehrkräfte bekommen Sonnencreme.', context: '' },
     // Steckbriefe (kind steckbrief): answers by template key, photos by slot.
     { id: 'sb1', cat: 's1', author: 'lena', status: 'pending', when: '20. Nov.', title: 'Steckbrief', body: '', context: '', photos: { foto: ph(21, 0.8), kinderfoto: ph(22, 0.8) },
       answers: { name: 'Lena Fischer', spitzname: 'Leni', geburtstag: '04.03.', fehltage: 'zwölf, alle berechtigt', lieblingsfach: 'Deutsch', hassfach: 'Physik', lieblingsessen: 'Lasagne', pausensnack: 'Bäcker', lieblingsort: 'Bank vor der Bibliothek', song: 'Mr. Brightside – The Killers', typ_morgen: 'körperlich anwesend', typ_reihe: 'erste Reihe', typ_hausaufgaben: 'gemacht', in_zehn_jahren: 'Journalistin in Hamburg', ohne: 'Kaffee und Sophie', letzte_worte: 'Danke für alles, ihr Chaoten.', unterschrift: 'Lena' } },

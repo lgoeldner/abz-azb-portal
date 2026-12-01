@@ -66,49 +66,58 @@
   }
 
   /* ─────────── Schüler: Sammeln ───────────
-     One page per way of contributing, each with the form on a card and its button at the card's foot (like
-     every other card), and what you handed in under "Von dir":
-     - Fotos: upload (drag onto the card, or tap the dashed field to pick), then a tag: one of the
-       Redaktion's (D.PHOTO_TAGS) or your own.
+     One page per kind, the form on a card with its button at the card's foot (like every other card), and
+     what you handed in under "Von dir":
+     - Fotos: a drop field (drag photos onto it or onto the card, or tap it to pick); the chosen photos sit in
+       a strip of fixed height under it; then a tag: one of the Redaktion's (D.PHOTO_TAGS) or your own.
      - Zitate: the quote and who said it (name or source). Teacher or classmate follows from the source.
-     - Texts (Erinnerung, Idee, …): a pill picks which, the placeholder of the one text field follows. */
-  const TEXT_KINDS = ['memory', 'idea'];
-  const PROMPT = {
-    memory: 'Ein Moment, an den du dich in zehn Jahren noch erinnerst …',
-    idea: 'Eine Rubrik, ein Spiel, ein Abistreich: Was darf nicht fehlen?',
-  };
+     - Erinnerungen, Ideen: which kind (Schönste Erinnerung, Peinlichster Moment … : the open collections of
+       that kind) is picked above the one text field, whose placeholder follows the pick.
+     Picks are pills: outlined, the chosen one filled in ink. Students see only Eingereicht or
+     Zurückgenommen: what the Redaktion decides (accepted / rejected) stays the Redaktion's. */
   const target = (k) => ofKind(k).find((c) => c.status !== 'draft' && canAdd(c));
   const mineOfKind = (k) => ofKind(k).flatMap((c) => mine(c.id));
-  function renderMine(host, kind, onKind) {
-    const kinds = TEXT_KINDS.includes(kind) ? TEXT_KINDS : [kind];
-    let k = kind;
+  const forStudent = (s) => (s.status === 'withdrawn' ? 'Zurückgenommen' : 'Eingereicht');
+  // One of your own: the text first; under it its source or kind, or that you took it back
+  function rowMine(s) {
+    const c = cat(s.cat);
+    const main = c.kind === 'quote' ? `„${esc(s.body)}“` : esc(s.title || s.body);
+    const label = s.status === 'withdrawn' ? 'Zurückgenommen' : c.kind === 'quote' ? esc(s.title) : esc(c.short || c.name);
+    return `<button type="button" class="irow brow${s.status === 'withdrawn' ? ' muted' : ''}" data-sub="${s.id}">
+      <span class="p-main"><span class="b-text">${main}</span><span class="p-sub">${label} · ${esc(s.when)}</span></span>${I.chevR}</button>`;
+  }
+  // Picks: a row of pills, one chosen
+  const pickHTML = (label, items) => `<div class="pick" role="radiogroup" aria-label="${label}">${items.map(([attr, text, on]) => `
+    <button type="button" class="pick-w" role="radio" aria-checked="${on}" ${attr}>${esc(text)}</button>`).join('')}</div>`;
+  function renderMine(host, kind) {
+    let sel = null;
     let carry = '';
     const paint = () => {
-      const c = target(k);
-      const own = mineOfKind(k);
-      const ph = k === 'photo';
+      const open = kind === 'memory' || kind === 'idea' ? ofKind(kind).filter((c) => c.status !== 'draft' && canAdd(c)) : [target(kind)].filter(Boolean);
+      const c = open.find((x) => x.id === sel) || open[0];
+      sel = c && c.id;
+      const own = mineOfKind(kind);
+      const ph = kind === 'photo';
       host.innerHTML = `
         ${c ? `<section class="card compose" data-compose>
-          ${kinds.length > 1 ? `<div class="chips compose-kinds" role="radiogroup" aria-label="Was möchtest du schreiben?">${kinds.map((x) => `
-            <button type="button" class="chip-btn" role="radio" aria-checked="${x === k}" data-k="${x}">${KINDS[x].one}</button>`).join('')}</div>` : ''}
+          ${open.length > 1 ? pickHTML('Welche Art?', open.map((x) => [`data-c="${x.id}"`, x.short || x.name, x.id === c.id])) : ''}
           <div data-fields></div>
-          <footer class="compose-foot"><button type="button" class="card-cta off" data-send>${ph ? 'Hochladen' : 'Einreichen'}</button></footer>
-        </section>` : `<p class="sec-foot">Gerade sammelt die Redaktion keine ${KINDS[k].label}.</p>`}
+          <footer class="compose-foot">${c.end != null ? `<span class="compose-due">${deadline(c)}</span>` : ''}<button type="button" class="card-cta off" data-send>${ph ? 'Hochladen' : 'Einreichen'}</button></footer>
+        </section>` : `<p class="sec-foot">Gerade sammelt die Redaktion keine ${KINDS[kind].label}.</p>`}
         ${own.length ? `<section class="sec mine"><h2 class="sub-head">Von dir</h2>${ph
-          ? album(own.flatMap((s) => (s.photos || []).map((p) => ({ p, sub: s }))))
-          : `<div class="ig">${own.map((s) => row(s)).join('')}</div>`}</section>` : ''}`;
+          ? album(own.flatMap((s) => (s.photos || []).map((p) => ({ p: { ...p, caption: s.status === 'withdrawn' ? 'Zurückgenommen' : s.tag || '' }, sub: s }))))
+          : `<div class="ig">${own.map(rowMine).join('')}</div>`}</section>` : ''}`;
       host.querySelectorAll('[data-sub]').forEach((b) => b.addEventListener('click', () => openOwn(D.SUBMISSIONS.find((s) => s.id === b.dataset.sub), paint)));
       if (!c) return;
       const card = host.querySelector('[data-compose]');
       const btn = card.querySelector('[data-send]');
       const form = openComposer(c, null, paint, { host: card.querySelector('[data-fields]'), onState: (ok) => btn.classList.toggle('off', !ok) }, carry ? { text: carry } : null);
       btn.addEventListener('click', () => form.submit());
-      card.querySelectorAll('[data-k]').forEach((b) => b.addEventListener('click', () => {
-        if (b.dataset.k === k) return;
+      card.querySelectorAll('[data-c]').forEach((b) => b.addEventListener('click', () => {
+        if (b.dataset.c === sel) return;
         const t = card.querySelector('[data-f="body"]');
-        carry = t ? t.value : ''; // what you wrote stays when you switch
-        k = b.dataset.k;
-        if (onKind) onKind(k);
+        carry = t ? t.value : ''; // what you wrote stays when you pick another kind
+        sel = b.dataset.c;
         paint();
         carry = '';
       }));
@@ -141,34 +150,32 @@
     const saved = snap(); // before any prefill: text carried over or files dropped are changes
     if (prefill && prefill.text) f.body = prefill.text;
     let ownTag = !!f.tag && !D.PHOTO_TAGS.includes(f.tag);
-    const tagsHTML = () => `<div class="tag-pick">
-        <p class="pick-label">Wozu gehören die Fotos?</p>
-        <div class="chips" role="radiogroup" aria-label="Wozu gehören die Fotos?">${D.PHOTO_TAGS.map((t) => `
-          <button type="button" class="chip-btn" role="radio" aria-checked="${!ownTag && f.tag === t}" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}
-          <button type="button" class="chip-btn" role="radio" aria-checked="${ownTag}" data-own>Eigenes …</button></div>
-        ${ownTag ? `<div class="grp"><div class="row f-field"><input class="f-in" type="text" placeholder="Eigenes Stichwort" data-tagin aria-label="Eigenes Stichwort" maxlength="60" value="${esc(f.tag)}" /></div></div>` : ''}
-      </div>`;
     const fields = {
-      quote: () => `<div class="grp"><div class="row f-field quote-field"><textarea class="f-in" rows="3" placeholder="Zitat" data-f="body" aria-label="Zitat">${esc(f.body)}</textarea></div>
+      quote: () => `<div class="grp"><div class="row f-field quote-field"><textarea class="f-in f-fixed f-quote" placeholder="Zitat" data-f="body" aria-label="Zitat">${esc(f.body)}</textarea></div>
           <div class="row f-field"><input class="f-in" type="text" placeholder="Name oder Quelle" data-f="title" aria-label="Name oder Quelle" maxlength="200" value="${esc(f.title)}" /></div></div>`,
-      text: () => `<div class="grp"><div class="row f-field"><textarea class="f-in" rows="5" placeholder="${PROMPT[k] || 'Dein Text'}" data-f="body" aria-label="${KINDS[k].one}">${esc(f.body)}</textarea></div></div>`,
-      photo: () => `${f.photos.length ? `<div class="grp ph-pick">${f.photos.map((p, i) => `
-          <div class="ph-item">${photo(p, 'ph-thumb')}<button type="button" class="ph-rm hit" data-rm="${i}" aria-label="Foto entfernen">${I.x}</button></div>`).join('')}
-          ${f.photos.length < 10 ? `<label class="ph-add">${I.camera}<span>Weitere Fotos</span><input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden /></label>` : ''}
-        </div>` : `<label class="drop">
+      text: () => `<div class="grp"><div class="row f-field"><textarea class="f-in f-fixed f-tall" placeholder="${esc(c.prompt || 'Dein Text …')}" data-f="body" aria-label="${esc(c.short || KINDS[k].one)}">${esc(f.body)}</textarea></div></div>`,
+      // The drop field stays put; the chosen photos line up in a strip of fixed height under it
+      photo: () => `<label class="drop">
           <span class="drop-art">${window.P.DOODLES.upload()}</span>
           <span class="drop-t"><span class="on-fine">Fotos hierher ziehen</span><span class="on-touch">Fotos auswählen</span></span>
-          <span class="drop-s"><span class="on-fine">oder klicken, um sie auszuwählen · </span>bis zu zehn, je 20 MB</span>
+          <span class="drop-s">${f.photos.length ? `${f.photos.length} von 10 ausgewählt` : '<span class="on-fine">oder klicken · </span>bis zu zehn, je 20 MB'}</span>
           <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
-        </label>`}
-        ${tagsHTML()}
+        </label>
+        <div class="ph-strip">${f.photos.length ? f.photos.map((p, i) => `
+          <div class="ph-strip-item">${photo(p)}<button type="button" class="ph-rm hit" data-rm="${i}" aria-label="Foto entfernen">${I.x}</button></div>`).join('')
+          : [0, 1, 2].map(() => '<label class="ph-slot" aria-label="Fotos auswählen"><input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden /></label>').join('')}</div>
+        <div class="tag-pick">
+          <p class="pick-label">Wozu gehören die Fotos?</p>
+          ${pickHTML('Wozu gehören die Fotos?', D.PHOTO_TAGS.map((t) => [`data-tag="${esc(t)}"`, t, !ownTag && f.tag === t])).replace('</div>', `
+            <input class="pick-in${ownTag ? ' on' : ''}" type="text" placeholder="Anderes …" data-tagin aria-label="Anderes: eigenes Stichwort" maxlength="60" value="${ownTag ? esc(f.tag) : ''}" /></div>`)}
+        </div>
         <p class="f-note">Nur Fotos, die du verwenden darfst und mit denen die Abgebildeten einverstanden sind.</p>`,
     };
     inline.host.innerHTML = '<div class="compose-fields bc"></div>';
     const host = inline.host.querySelector('.bc');
     const valid = () => (k === 'photo' ? f.photos.length > 0 && !!f.tag.trim() : k === 'quote' ? f.body.trim() && f.title.trim() : f.body.trim());
     const validate = () => inline.onState(!!valid() && snap() !== saved);
-    const grow = () => host.querySelectorAll('textarea').forEach((t) => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; });
+    const grow = () => {}; // the fields keep their height and scroll inside (no layout shifts)
     function addFiles(list) {
       list.slice(0, 10 - f.photos.length).forEach((fl, i) => {
         const p = { id: `up${Date.now()}${i}`, seed: Date.now() % 97 + i, ratio: 1.33, caption: '', url: URL.createObjectURL(fl) };
@@ -178,18 +185,24 @@
         img.src = p.url;
       });
       paint();
+      const strip = host.querySelector('.ph-strip');
+      if (strip) strip.scrollLeft = strip.scrollWidth; // the newest in view
     }
     function paint() {
       host.innerHTML = (k === 'quote' ? fields.quote : k === 'photo' ? fields.photo : fields.text)();
       host.querySelectorAll('[data-f]').forEach((el) => el.addEventListener('input', () => { f[el.dataset.f] = el.value; grow(); validate(); }));
       host.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); f.photos.splice(Number(b.dataset.rm), 1); paint(); }));
       host.querySelectorAll('[data-tag]').forEach((b) => b.addEventListener('click', () => { ownTag = false; f.tag = b.dataset.tag; paint(); }));
-      const own = host.querySelector('[data-own]');
-      if (own) own.addEventListener('click', () => { if (!ownTag) { ownTag = true; f.tag = ''; paint(); host.querySelector('[data-tagin]').focus(); } });
       const tagin = host.querySelector('[data-tagin]');
-      if (tagin) tagin.addEventListener('input', () => { f.tag = tagin.value; validate(); });
-      const file = host.querySelector('input[type=file]');
-      if (file) file.addEventListener('change', () => { addFiles([...file.files]); });
+      if (tagin) tagin.addEventListener('input', () => {
+        // typing your own word picks it (and unpicks a preset); emptying it picks nothing
+        ownTag = !!tagin.value.trim();
+        f.tag = tagin.value;
+        tagin.classList.toggle('on', ownTag);
+        host.querySelectorAll('[data-tag]').forEach((b) => b.setAttribute('aria-checked', 'false'));
+        validate();
+      });
+      host.querySelectorAll('input[type=file]').forEach((file) => file.addEventListener('change', () => { addFiles([...file.files]); }));
       grow();
       validate();
     }
@@ -246,7 +259,7 @@
         // While it is Eingereicht and the Sammlung open, the page is the form: no separate edit mode.
         host.innerHTML = `<div class="pstack">
           ${editable ? '<div data-form></div>' : contentHTML(s)}
-          <div class="grp"><div class="row f-row"><span class="f-k">Status</span><span class="f-v">${STATUS[s.status]} · ${esc(s.when)}</span></div></div>
+          <div class="grp"><div class="row f-row"><span class="f-k">Status</span><span class="f-v">${forStudent(s)} · ${esc(s.when)}</span></div></div>
           ${notesHTML(s, false)}
           <div data-acts></div>
         </div>`;
@@ -256,7 +269,7 @@
         if (editable) acts.push({ label: 'Änderung sichern', disabled: true, fn: () => form && form.submit() });
         if (!editable && s.status !== 'withdrawn') acts.push({ label: 'Korrekturwunsch senden', fn: () => requestFix(s, again) });
         if ((s.revisions || []).length) acts.push({ label: 'Verlauf', detail: `${s.revisions.length + 1} Fassungen`, nav: true, fn: () => openVersions(s) });
-        const del = editable ? [{ label: 'Zurückziehen', destructive: true, fn: () => withdraw(s, again) }] : [];
+        const del = editable ? [{ label: 'Zurücknehmen', destructive: true, fn: () => withdraw(s, again) }] : [];
         Pl.actionRows(host.querySelector('[data-acts]'), [acts, del]);
         if (editable) {
           const btn = host.querySelector('[data-acts] [data-a="0-0"]');
@@ -267,7 +280,7 @@
     });
   }
   async function withdraw(s, onChange) {
-    const ok = await UI.confirm({ title: 'Beitrag zurückziehen?', text: 'Die Redaktion verwendet ihn dann nicht. Das lässt sich nicht selbst rückgängig machen.', ok: 'Zurückziehen', destructive: true });
+    const ok = await UI.confirm({ title: 'Beitrag zurücknehmen?', text: 'Die Redaktion verwendet ihn dann nicht. Das lässt sich nicht selbst rückgängig machen.', ok: 'Zurücknehmen', destructive: true });
     if (!ok) return;
     s.status = 'withdrawn';
     onChange();

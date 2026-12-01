@@ -100,17 +100,26 @@ Open `index.html` directly in a browser.
   own bounce at both ends (pushed pages and lists likewise). No pinch or double-tap zoom on touch screens,
   and no zoom when the keyboard opens (viewport maximum-scale=1, and fields there are never under 16px);
   the browser's text size setting still works and reflows the layout like a narrower screen.
-- **Sammeln** (Schüler): one Sammlung per kind, no sub-collections. Each page is a form on a white card,
-  its button at the card's foot like every other card, and what you handed in below under "Von dir".
-  - Fotos: a dashed field to drop photos on (or tap to pick them; photos dragged anywhere onto the card
-    count too), then a tag: one of the Redaktion's (`D.PHOTO_TAGS`: Abifahrt Mallorca, Mottowoche, …) or
-    your own ("Eigenes …"). The tag sorts the photos; there are no photo Sammlungen per occasion.
-  - Zitate: two fields, "Zitat" and "Name oder Quelle". Whether it was a teacher or someone from the year
-    follows from the source; there is no second quote Sammlung.
-  - Erinnerungen and Ideen share one page: pills above a single text field pick which, the placeholder
-    follows the pill (what you wrote stays when you switch); the page title and URL follow too.
-  - Your own contribution, while Eingereicht, is the same form on its page. On the home page each tile
-    shows how many are yours and a dashed "+ Hochladen" / "+ Schreiben" slot.
+- **Sammeln** (Schüler). One page per kind; on each the form is a white card with its button at the
+  card's foot, like every other card, and what you handed in follows under "Von dir".
+  - Fotos: one photo Sammlung. A dashed drop field that stays put (drag photos onto it or anywhere onto
+    the card, or tap it to pick them); under it a strip of fixed height, three faint slots to tap while
+    empty, then the chosen photos side by side. Then a tag: one of the Redaktion's (`D.PHOTO_TAGS`), or
+    your own word typed into the "Anderes …" pill at the end of the row (typing picks it). The card never
+    changes height. Under "Von dir" each photo is labelled with its tag.
+  - Zitate: one quote Sammlung, two fields, "Zitat" and "Name oder Quelle"; teacher or classmate follows
+    from the source.
+  - Erinnerungen, Ideen: their own pages. Pills above the one text field pick which kind (the open
+    Sammlungen of that kind, e.g. Schönste Erinnerung / Peinlichster Moment, Abizeitung / Abistreich);
+    the placeholder is that kind's prompt, and what you wrote stays when you switch. Under "Von dir"
+    every entry is labelled with its kind, whichever pill is picked.
+  - Picks are pills: outlined, the chosen one filled in ink.
+  - The text fields have a fixed height (taller for memories and ideas) and scroll inside, so the form
+    stays the main thing on screen and "Von dir" just below it.
+  - Students see only Eingereicht or Zurückgenommen (they took it back themselves), as the line under an
+    entry, never a pill. What the Redaktion decides (angenommen / abgelehnt) is the Redaktion's.
+  - Your own entry, while you can still change it, is the same form on its page. On the home page each
+    tile shows how many are yours and a dashed "+ Hochladen" / "+ Schreiben" slot.
 - **The bottom bar belongs to the home page.** Every other page (`Page.mount`, `dock: false`) has none,
   and pages pushed over the home page (a ticket, poll results) hide it while they are open.
 - **Swiping the decks** (ticket carousel, poll stack). The first few pixels of a drag decide its
