@@ -229,7 +229,7 @@
 
 /* The deck's heading (Umfragen / Tickets, with "Neues Ticket" on the right, like "Neue Umfrage" below) */
 .deck-head { margin-top: calc(60px + env(safe-area-inset-top)); }
-.deck-head .sec-head { margin-bottom: 8px; }
+.deck-head .sec-head { margin-bottom: 10px; }
 .deck-head + .deck { margin-top: 0; }
 @media (min-width: 744px) { .deck-head { margin-top: calc(70px + env(safe-area-inset-top)); } }
 

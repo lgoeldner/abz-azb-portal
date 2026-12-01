@@ -1341,7 +1341,7 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
    .sec: a section with .sec-head (title, optional small button right), .ig: a white inset list of .irow rows. */
 .sec { margin-top: 30px; }
 .sec-head {
-  min-height: 30px;
+  min-height: 44px; /* the row a round button needs, on every heading so they all sit alike */
   margin: 0 0 10px;
   display: flex;
   align-items: center;
@@ -1543,21 +1543,21 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .ring-card .tl-scroll, .page-card .tl-scroll { margin: -22px 0; padding: 22px 0; }
 @media (min-width: 744px) { .ring-card .tl-scroll, .page-card .tl-scroll { margin: -26px 0; padding: 26px 0; } }
 
-/* Round icon buttons next to headings and in a box's corner. The same circle as every other round button:
-   44px, a dark glyph; on the grey page it is glass like the back button, inside a white box it is the grey
-   fill circle like the close button. Next to a heading it overhangs the 30px line instead of growing it. */
-.icon-btn { position: relative; flex-shrink: 0; width: 44px; height: 44px; margin: -7px 0; border-radius: 50%; display: grid; place-items: center; color: var(--label); background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-shadow); transition: transform 260ms var(--ease-out), background-color 120ms ease; }
+/* Round icon buttons next to headings and in a box's corner: the same glass circle as the back chevron
+   (44px, a dark glyph), wherever it sits. Every heading row is 44px tall, so the button never crowds what follows. */
+.icon-btn { position: relative; flex-shrink: 0; width: 44px; height: 44px; margin: 0; border-radius: 50%; display: grid; place-items: center; color: var(--label); background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-shadow); transition: transform 260ms var(--ease-out), background-color 120ms ease; }
 .icon-btn svg { width: 20px; height: 20px; }
 .icon-btn:active { transform: scale(0.9); }
 /* In a box: the button gets the box's top strip to itself, right-aligned and concentric with the corner;
    the content starts below the strip instead of dodging the button on the right. */
 .corner-strip { position: relative; z-index: 3; display: flex; justify-content: flex-end; flex-shrink: 0; }
-.corner-btn { margin: 0; background: var(--fill); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.corner-btn svg { width: 18px; height: 18px; }
-@media (hover: hover) and (pointer: fine) { .corner-btn:hover { background: var(--fill-strong); } }
+.corner-btn { margin: 0; }
 .page-card .corner-strip { margin: calc(var(--card-r) - 22px - var(--card-pad)) calc(var(--card-r) - 22px - var(--card-pad)) 0 0; }
-.read-doc .corner-strip { margin: -12px -12px 4px 0; }
-@media (min-width: 744px) { .read-doc .corner-strip { margin: -20px -26px 4px 0; } }
+/* The reader's document is the page's big white box like the ticket card: same radius, so the button
+   sits the same distance (radius - 22px) from the top and the side in both. */
+.grp.read-doc { border-radius: var(--card-r); overflow: visible; }
+.read-doc .corner-strip { margin: calc(var(--card-r) - 44px) calc(var(--card-r) - 44px) 4px 0; }
+@media (min-width: 744px) { .read-doc .corner-strip { margin: calc(var(--card-r) - 52px) calc(var(--card-r) - 58px) 4px 0; } }
 /* Under the strip the timeline's fade zone runs up behind the button instead of adding a second gap */
 .page-card .corner-strip + .q-body .tl-scroll { margin-top: -40px; }
 @media (min-width: 744px) { .page-card .corner-strip + .q-body .tl-scroll { margin-top: -44px; } }
