@@ -8,11 +8,12 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 )
 
-const categoryCols = "id::text,name,description,kind,template,repeatable,ongoing,closes_at,status,allow_self_vote,all_people,max_choices,version,created_at,opened_at"
+const categoryCols = "id::text,name,description,kind,template,short_name,prompt,photo_tags,repeatable,ongoing,closes_at,status,allow_self_vote,all_people,max_choices,version,created_at,opened_at"
 
 func validKind(k string) bool {
 	return k == "idea" || k == "quote" || k == "memory" || k == "photo" || k == "steckbrief" || k == "person" || k == "proposal" || k == "words"
@@ -29,7 +30,7 @@ func ballotKind(k string) bool { return k == "person" || k == "proposal" || k ==
 
 func scanCategory(row pgx.Row) (Category, error) {
 	c := Category{Options: []PollOption{}, MyWords: []string{}, MyOptionIDs: []string{}}
-	e := row.Scan(&c.ID, &c.Name, &c.Description, &c.Kind, &c.Template, &c.Repeatable, &c.Ongoing, &c.ClosesAt, &c.Status, &c.AllowSelfVote, &c.AllPeople, &c.MaxChoices, &c.Version, &c.CreatedAt, &c.OpenedAt)
+	e := row.Scan(&c.ID, &c.Name, &c.Description, &c.Kind, &c.Template, &c.ShortName, &c.Prompt, &c.PhotoTags, &c.Repeatable, &c.Ongoing, &c.ClosesAt, &c.Status, &c.AllowSelfVote, &c.AllPeople, &c.MaxChoices, &c.Version, &c.CreatedAt, &c.OpenedAt)
 	if e == nil && c.Status == "open" && c.ClosesAt != nil && !c.ClosesAt.After(time.Now()) {
 		c.Status = "closed"
 	}
@@ -220,6 +221,9 @@ type categoryInput struct {
 	Description   string     `json:"description"`
 	Kind          string     `json:"kind"`
 	Template      string     `json:"template"`
+	ShortName     *string    `json:"short_name"`
+	Prompt        *string    `json:"prompt"`
+	PhotoTags     *[]string  `json:"photo_tags"`
 	Repeatable    *bool      `json:"repeatable"`
 	Ongoing       *bool      `json:"ongoing"`
 	ClosesAt      *time.Time `json:"closes_at"`
@@ -251,12 +255,59 @@ func (in *categoryInput) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// labelKind: kinds whose collections are picked by a pill and have their own placeholder.
+func labelKind(k string) bool { return k == "memory" || k == "idea" }
+
+// normalizePhotoTags trims the Stichwörter; invalid lists are rejected by validateLabels.
+func normalizePhotoTags(tags []string) []string {
+	out := make([]string, len(tags))
+	for i, t := range tags {
+		out[i] = strings.TrimSpace(t)
+	}
+	return out
+}
+
+func validateLabels(in categoryInput) error {
+	if in.ShortName != nil && (utf8.RuneCountInString(strings.TrimSpace(*in.ShortName)) > 60 || !labelKind(in.Kind) && strings.TrimSpace(*in.ShortName) != "") {
+		return bad("Kurzname nur für Erinnerungen und Ideen (max. 60 Zeichen).")
+	}
+	if in.Prompt != nil && (utf8.RuneCountInString(strings.TrimSpace(*in.Prompt)) > 300 || !labelKind(in.Kind) && strings.TrimSpace(*in.Prompt) != "") {
+		return bad("Platzhalter nur für Erinnerungen und Ideen (max. 300 Zeichen).")
+	}
+	if in.PhotoTags == nil {
+		return nil
+	}
+	tags := *in.PhotoTags
+	if in.Kind != "photo" && len(tags) > 0 {
+		return bad("Stichwörter gibt es nur für Fotosammlungen.")
+	}
+	if len(tags) > 50 {
+		return bad("Höchstens 50 Stichwörter.")
+	}
+	seen := map[string]bool{}
+	for _, t := range tags {
+		n := utf8.RuneCountInString(t)
+		if t == "" || n > 60 {
+			return bad("Ein Stichwort hat 1 bis 60 Zeichen.")
+		}
+		k := strings.ToLower(t)
+		if seen[k] {
+			return bad("Stichwörter dürfen nicht doppelt vorkommen.")
+		}
+		seen[k] = true
+	}
+	return nil
+}
+
 func validateCategory(in categoryInput) error {
 	if strings.TrimSpace(in.Name) == "" || len(in.Name) > 300 || len(in.Description) > 10000 {
 		return bad("Name erforderlich (max. 300 Zeichen); Beschreibung zu lang.")
 	}
 	if !validKind(in.Kind) {
 		return bad("Ungültiger Sammlungstyp.")
+	}
+	if e := validateLabels(in); e != nil {
+		return e
 	}
 	if in.MaxChoices != nil && (*in.MaxChoices < 1 || *in.MaxChoices > 500 || contributionKind(in.Kind) && *in.MaxChoices != 1) {
 		return bad("Maximale Auswahl muss 1 bis 500 betragen; Beitragssammlungen haben keine Mehrfachauswahl.")
@@ -324,6 +375,10 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 	if e := decode(w, r, &in); e != nil {
 		return e
 	}
+	if in.PhotoTags != nil {
+		tags := normalizePhotoTags(*in.PhotoTags)
+		in.PhotoTags = &tags
+	}
 	id := r.PathValue("id")
 	create := id == ""
 	var closesAt *time.Time
@@ -379,6 +434,27 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 		}
 		if in.Template == "" {
 			in.Template = old.Template
+		}
+		if in.ShortName == nil {
+			v := ""
+			if labelKind(in.Kind) {
+				v = old.ShortName
+			}
+			in.ShortName = &v
+		}
+		if in.Prompt == nil {
+			v := ""
+			if labelKind(in.Kind) {
+				v = old.Prompt
+			}
+			in.Prompt = &v
+		}
+		if in.PhotoTags == nil {
+			v := []string{}
+			if in.Kind == "photo" {
+				v = old.PhotoTags
+			}
+			in.PhotoTags = &v
 		}
 		if in.Ongoing == nil {
 			ongoing := old.Ongoing
@@ -476,6 +552,16 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 	}
 	rep := *in.Repeatable
 	ongoing := *in.Ongoing
+	shortName, prompt, photoTags := "", "", []string{}
+	if in.ShortName != nil {
+		shortName = strings.TrimSpace(*in.ShortName)
+	}
+	if in.Prompt != nil {
+		prompt = strings.TrimSpace(*in.Prompt)
+	}
+	if in.PhotoTags != nil {
+		photoTags = *in.PhotoTags
+	}
 	selfVote := in.AllowSelfVote && ballotKind(in.Kind)
 	allPeople := in.Kind == "person" && in.AllPeople != nil && *in.AllPeople
 	maxChoices := 1
@@ -489,12 +575,12 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 		if contributionKind(in.Kind) && ongoing {
 			status = "open"
 		}
-		_, e = tx.Exec(r.Context(), "INSERT INTO categories(id,name,description,kind,template,repeatable,ongoing,closes_at,status,allow_self_vote,all_people,max_choices,opened_at) VALUES($1,$2,$3,$4,$12,$5,$6,$7,$8,$9,$10,$11,CASE WHEN $8='open' THEN now() END)", id, name, in.Description, in.Kind, rep, ongoing, closesAt, status, selfVote, allPeople, maxChoices, in.Template)
+		_, e = tx.Exec(r.Context(), "INSERT INTO categories(id,name,description,kind,template,repeatable,ongoing,closes_at,status,allow_self_vote,all_people,max_choices,opened_at,short_name,prompt,photo_tags) VALUES($1,$2,$3,$4,$12,$5,$6,$7,$8,$9,$10,$11,CASE WHEN $8='open' THEN now() END,$13,$14,$15)", id, name, in.Description, in.Kind, rep, ongoing, closesAt, status, selfVote, allPeople, maxChoices, in.Template, shortName, prompt, photoTags)
 		if e == nil && u.Role == "manager" {
 			_, e = tx.Exec(r.Context(), "UPDATE users SET category_ids=array_append(category_ids,$2::uuid) WHERE id=$1", u.ID, id)
 		}
 	} else {
-		_, e = tx.Exec(r.Context(), "UPDATE categories SET name=$2,description=$3,kind=$4,repeatable=$5,ongoing=$6,closes_at=$7,allow_self_vote=$8,all_people=$9,max_choices=$10,version=version+1 WHERE id=$1", id, name, in.Description, in.Kind, rep, ongoing, closesAt, selfVote, allPeople, maxChoices)
+		_, e = tx.Exec(r.Context(), "UPDATE categories SET name=$2,description=$3,kind=$4,repeatable=$5,ongoing=$6,closes_at=$7,allow_self_vote=$8,all_people=$9,max_choices=$10,short_name=$11,prompt=$12,photo_tags=$13,version=version+1 WHERE id=$1", id, name, in.Description, in.Kind, rep, ongoing, closesAt, selfVote, allPeople, maxChoices, shortName, prompt, photoTags)
 		if e == nil && ballotKind(in.Kind) {
 			_, e = tx.Exec(r.Context(), "DELETE FROM poll_options WHERE poll_id=$1", id)
 		}

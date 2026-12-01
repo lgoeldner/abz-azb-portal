@@ -12,6 +12,7 @@ function category(overrides: Partial<Category> = {}): Category {
     id: 'poll-1',
     name: 'Abimotto',
     description: 'Stimme für deinen Favoriten ab.',
+    short_name: '', prompt: '', photo_tags: [],
     kind: 'proposal',
     repeatable: false,
     ongoing: true,

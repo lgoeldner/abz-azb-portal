@@ -17,6 +17,9 @@ type Category struct {
 	Description   string               `json:"description"`
 	Kind          string               `json:"kind" enum:"idea,quote,memory,photo,steckbrief,person,proposal,words"`
 	Template      string               `json:"template" required:"false" enum:",standard" description:"Steckbrief collections only: which hardcoded Steckbrief form this collection uses, fixed after creation. Empty for every other kind."`
+	ShortName     string               `json:"short_name" maxLength:"60" description:"Memory and idea collections only: the short label on the pill that picks this collection among the open ones of its kind (empty: the name). Empty for every other kind."`
+	Prompt        string               `json:"prompt" maxLength:"300" description:"Memory and idea collections only: placeholder of the text field. Empty for every other kind."`
+	PhotoTags     []string             `json:"photo_tags" description:"Photo collections only: the Stichwörter offered when uploading (kept by editors with a grant); uploaders may also give their own. Empty for every other kind."`
 	Repeatable    bool                 `json:"repeatable" description:"Allow multiple contributions or independent ballot entries per person, independently of kind. False ballots retain one changeable current selection."`
 	Ongoing       bool                 `json:"ongoing" description:"No scheduled closing when true (default); false requires a future closes_at. Stored independently of content kind and repeatability."`
 	ClosesAt      *time.Time           `json:"closes_at" description:"Automatic closing instant for bounded collections; null when ongoing. Open collections are effectively closed at this instant."`
@@ -55,6 +58,7 @@ type Submission struct {
 	Title       string       `json:"title"`
 	Body        string       `json:"body"`
 	Context     string       `json:"context"`
+	Tag         string       `json:"tag" maxLength:"60" description:"Photo contributions: the batch's Stichwort (required for new batches; empty for older ones and every other kind)."`
 	Status      string       `json:"status" enum:"pending,accepted,rejected,withdrawn"`
 	Version     int          `json:"version"`
 	CreatedAt   time.Time    `json:"created_at"`
@@ -69,6 +73,7 @@ type Revision struct {
 	Title       string       `json:"title"`
 	Body        string       `json:"body"`
 	Context     string       `json:"context"`
+	Tag         string       `json:"tag"`
 	Status      string       `json:"status" enum:"pending,accepted,rejected,withdrawn"`
 	CreatedAt   time.Time    `json:"created_at"`
 }

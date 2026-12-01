@@ -205,6 +205,10 @@ file `deployables/portal/web/src/EndDatePicker.css` :: responsive calendar grid 
 test `deployables/portal/web/src/EndDatePicker.test.tsx` :: calendar keyboard navigation, leap day, shortcuts across DST/year boundaries, local time and disabled controls [date, invariant, accessibility]
 test `deployables/portal/server/internal/portal/poll_deadline_test.go` :: grant/version/future-date checks, draft/open/expired/closed/hidden deadline edits with definition, candidates, votes and history preserved [poll, deadline, lifecycle, invariant]
 
+file `deployables/portal/server/migrations/021_collection_labels_photo_tags.sql` :: memory/idea pill label (short_name) and text-field placeholder (prompt), photo collections' Stichwort list (photo_tags), Stichwort on photo batches and their revisions (tag); additive, legacy rows empty [migration, photo, tag, stichwort, label]
+test `deployables/portal/server/internal/portal/collection_labels_test.go` :: labels only on their kinds and kept when omitted, Stichwort required on new photo batches, trimmed, versioned and never removed, untitled memories/ideas, quotes name a source, migration 021 preservation [photo, tag, label, invariant]
+rule Memory and idea collections carry short_name (pill) and prompt (placeholder); photo collections carry photo_tags (grant-controlled). New photo batches need a Stichwort (from the list or the uploader's own); an edit without one keeps it; legacy batches stay "Ohne Stichwort". Memories and ideas need no title; a quote's title is its source [photo, tag, label, submission]
+
 ## Better Auth, provisioning and email delivery
 
 dir `deployables/auth/` :: maintained Better Auth 1.7.14 service and dependency-backed synthetic development picker, complete image context [auth, node, mock]

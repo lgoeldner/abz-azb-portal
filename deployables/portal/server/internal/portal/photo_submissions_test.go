@@ -9,6 +9,7 @@ import (
 	"image"
 	"image/jpeg"
 	"io"
+	"maps"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -32,6 +33,11 @@ func photoRequest(t *testing.T, app *App, pool *pgxpool.Pool, user, path string,
 	t.Helper()
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
+	if _, ok := fields["tag"]; !ok && path == "/api/v1/submissions" {
+		// New photo batches need a Stichwort; tests about other invariants get one by default.
+		fields = maps.Clone(fields)
+		fields["tag"] = "Testfotos"
+	}
 	for field, value := range fields {
 		if err := form.WriteField(field, value); err != nil {
 			t.Fatal(err)
@@ -346,9 +352,9 @@ func TestMigration009PreservesLegacyPhotosAndHistory(t *testing.T) {
 		}
 	}
 	queries := map[string]string{
-		"submissions": "SELECT jsonb_agg(to_jsonb(s))::text FROM submissions s",
+		"submissions": "SELECT jsonb_agg(to_jsonb(s)-'tag')::text FROM submissions s",
 		"attachments": "SELECT jsonb_agg(to_jsonb(a)-'caption')::text FROM attachments a",
-		"revisions":   "SELECT jsonb_agg(to_jsonb(r)-'attachments')::text FROM revisions r",
+		"revisions":   "SELECT jsonb_agg(to_jsonb(r)-'attachments'-'tag')::text FROM revisions r",
 	}
 	before := map[string]string{}
 	for name, query := range queries {

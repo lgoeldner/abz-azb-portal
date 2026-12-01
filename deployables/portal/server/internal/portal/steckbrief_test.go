@@ -158,9 +158,9 @@ func TestSteckbriefOnePerAuthorForcedTitleAndEdit(t *testing.T) {
 	if res := authenticatedRequest(t, app, pool, AdminID, http.MethodPost, "/api/v1/submissions/"+first.ID+"/status", `{"version":3,"status":"accepted"}`); res.Code != 200 {
 		t.Fatalf("accept: %d %s", res.Code, res.Body)
 	}
-	// Other kinds still require a title.
-	if res := authenticatedRequest(t, app, pool, MiaID, http.MethodPost, "/api/v1/submissions", submissionJSON(map[string]any{"category_id": categoryID(1), "idempotency_key": "idea-notitle-0001", "title": " ", "body": "x", "context": ""})); res.Code != 400 {
-		t.Fatalf("idea without title: %d %s", res.Code, res.Body)
+	// A quote still needs to say whose it is (memories and ideas need no title: collection_labels_test.go).
+	if res := authenticatedRequest(t, app, pool, MiaID, http.MethodPost, "/api/v1/submissions", submissionJSON(map[string]any{"category_id": categoryID(2), "idempotency_key": "quote-notitle-0001", "title": " ", "body": "x", "context": ""})); res.Code != 400 {
+		t.Fatalf("quote without source: %d %s", res.Code, res.Body)
 	}
 }
 
@@ -438,7 +438,7 @@ func TestMigration016AddsSteckbriefKindWithoutChangingExistingData(t *testing.T)
 	}
 	queries := []string{
 		`SELECT COALESCE(jsonb_agg(to_jsonb(r)),'[]'::jsonb)::text FROM (SELECT id,name,description,kind,repeatable,ongoing,status,version FROM categories) r`,
-		`SELECT COALESCE(jsonb_agg(to_jsonb(r)),'[]'::jsonb)::text FROM submissions r`,
+		`SELECT COALESCE(jsonb_agg(to_jsonb(r)-'tag'),'[]'::jsonb)::text FROM submissions r`,
 	}
 	before := []string{snapshot(queries[0]), snapshot(queries[1])}
 	if err := Migrate(ctx, pool); err != nil {

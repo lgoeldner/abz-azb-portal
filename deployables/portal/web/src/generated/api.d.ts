@@ -927,8 +927,14 @@ export interface components {
             options: components["schemas"]["PollOption"][];
             /** @description Current voting participation among admitted cohort members, regardless of role. Both counts use the same population and database snapshot. Editors only; null for students and contribution categories. Preserved ballots from people no longer eligible are excluded here but remain in ballot_count. */
             participation: components["schemas"]["VotingParticipation"] | null;
+            /** @description Photo collections only: the Stichwörter offered when uploading (kept by editors with a grant); uploaders may also give their own. Empty for every other kind. */
+            photo_tags: string[];
+            /** @description Memory and idea collections only: placeholder of the text field. Empty for every other kind. */
+            prompt: string;
             /** @description Allow multiple contributions or independent ballot entries per person, independently of kind. False ballots retain one changeable current selection. */
             repeatable: boolean;
+            /** @description Memory and idea collections only: the short label on the pill that picks this collection among the open ones of its kind (empty: the name). Empty for every other kind. */
+            short_name: string;
             /**
              * @description All kinds support draft, open and closed; the closing deadline also makes open collections effectively closed. Draft means hidden from students, including previously opened polls; opened_at distinguishes editable new drafts from locked hidden polls.
              * @enum {string}
@@ -960,8 +966,14 @@ export interface components {
             ongoing?: boolean;
             /** @description Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ words. */
             options?: components["schemas"]["CategoryOption"][];
+            /** @description Photo collections only: up to 50 distinct Stichwörter (1–60 characters each) offered when uploading. Omitted on edit preserves the list; other kinds require it empty. */
+            photo_tags?: string[];
+            /** @description Memory and idea collections only: placeholder of the text field. Omitted on edit preserves it; other kinds require it empty. */
+            prompt?: string;
             /** @description Allow multiple contributions per person independently of kind. Omission defaults from kind on create and preserves the stored flag on edit. */
             repeatable?: boolean;
+            /** @description Memory and idea collections only: short pill label (empty: the name). Omitted on edit preserves it; other kinds require it empty. */
+            short_name?: string;
             /**
              * @description Fixed after creation: omitted preserves the stored value, a different value is rejected.
              * @enum {string}
@@ -988,8 +1000,14 @@ export interface components {
             ongoing?: boolean;
             /** @description Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ words. */
             options?: components["schemas"]["CategoryOption"][];
+            /** @description Photo collections only: up to 50 distinct Stichwörter (1–60 characters each) offered when uploading. Omitted on edit preserves the list; other kinds require it empty. */
+            photo_tags?: string[];
+            /** @description Memory and idea collections only: placeholder of the text field. Omitted on edit preserves it; other kinds require it empty. */
+            prompt?: string;
             /** @description Allow multiple contributions per person independently of kind. Omission defaults from kind on create and preserves the stored flag on edit. */
             repeatable?: boolean;
+            /** @description Memory and idea collections only: short pill label (empty: the name). Omitted on edit preserves it; other kinds require it empty. */
+            short_name?: string;
             /**
              * @description Steckbrief collections only; defaults to standard on creation and is fixed afterwards. Other kinds require it empty or omitted.
              * @enum {string}
@@ -1192,6 +1210,7 @@ export interface components {
             id: string;
             /** @enum {string} */
             status: "pending" | "accepted" | "rejected" | "withdrawn";
+            tag: string;
             title: string;
             version: number;
         };
@@ -1216,6 +1235,8 @@ export interface components {
             id: string;
             /** @enum {string} */
             status: "pending" | "accepted" | "rejected" | "withdrawn";
+            /** @description Photo contributions: the batch's Stichwort (required for new batches; empty for older ones and every other kind). */
+            tag: string;
             title: string;
             /** Format: date-time */
             updated_at: string;
@@ -1225,6 +1246,8 @@ export interface components {
             body: string;
             category_id: string;
             context: string;
+            /** @description Photo contributions: the Stichwort; empty or omitted keeps the stored one, so a set Stichwort is never removed. Other kinds require it empty. */
+            tag?: string;
             title: string;
             version: number;
         };
@@ -1233,6 +1256,9 @@ export interface components {
             category_id: string;
             context: string;
             idempotency_key: string;
+            /** @description Photo collections: the batch's Stichwort, required (one of the collection's photo_tags or the uploader's own). Other kinds require it empty. */
+            tag?: string;
+            /** @description Quotes: who said it (required). Memories and ideas: optional. Photos: optional (defaults to the file name for uploads). */
             title: string;
         };
         SubmissionUpload: {

@@ -24,6 +24,7 @@ function photoCategory(overrides: Partial<Category> = {}): Category {
     id: 'photos',
     name: 'Jahrgangsmomente',
     description: 'Unser Abschlussjahr',
+    short_name: '', prompt: '', photo_tags: [],
     kind: 'photo',
     repeatable: true,
     ongoing: true,
@@ -61,6 +62,7 @@ function submission(overrides: Partial<Submission> = {}): Submission {
     id: 'submission-photo',
     category_id: 'photos',
     author_id: student.id,
+    tag: '',
     author_name: student.name,
     title: 'Hofpause im Oktober',
     body: '',
@@ -78,6 +80,7 @@ function revision(overrides: Partial<Revision> = {}): Revision {
   return {
     id: 'revision-one',
     version: 1,
+    tag: '',
     actor_name: student.name,
     title: 'Hofpause im Oktober',
     body: '',

@@ -15,6 +15,9 @@ type CategoryInput struct {
 	Description   string           `json:"description"`
 	Kind          string           `json:"kind" enum:"idea,quote,memory,photo,steckbrief,person,proposal,words"`
 	Template      string           `json:"template" required:"false" enum:",standard" description:"Steckbrief collections only; defaults to standard on creation and is fixed afterwards. Other kinds require it empty or omitted."`
+	ShortName     string           `json:"short_name" required:"false" maxLength:"60" description:"Memory and idea collections only: short pill label (empty: the name). Omitted on edit preserves it; other kinds require it empty."`
+	Prompt        string           `json:"prompt" required:"false" maxLength:"300" description:"Memory and idea collections only: placeholder of the text field. Omitted on edit preserves it; other kinds require it empty."`
+	PhotoTags     []string         `json:"photo_tags" required:"false" description:"Photo collections only: up to 50 distinct Stichwörter (1–60 characters each) offered when uploading. Omitted on edit preserves the list; other kinds require it empty."`
 	Ongoing       bool             `json:"ongoing" required:"false" description:"No scheduled closing when true (default); false requires a future closes_at. Stored independently of content kind and repeatability."`
 	ClosesAt      *time.Time       `json:"closes_at" required:"false" description:"Automatic closing instant for bounded collections; null when ongoing. Open collections are effectively closed at this instant."`
 	Repeatable    bool             `json:"repeatable" required:"false" description:"Allow multiple contributions per person independently of kind. Omission defaults from kind on create and preserves the stored flag on edit."`
@@ -27,9 +30,10 @@ type CategoryInput struct {
 type SubmissionInput struct {
 	IdempotencyKey string `json:"idempotency_key"`
 	CategoryID     string `json:"category_id"`
-	Title          string `json:"title"`
+	Title          string `json:"title" description:"Quotes: who said it (required). Memories and ideas: optional. Photos: optional (defaults to the file name for uploads)."`
 	Body           string `json:"body"`
 	Context        string `json:"context"`
+	Tag            string `json:"tag" required:"false" maxLength:"60" description:"Photo collections: the batch's Stichwort, required (one of the collection's photo_tags or the uploader's own). Other kinds require it empty."`
 }
 
 type SubmissionEdit struct {
@@ -38,6 +42,7 @@ type SubmissionEdit struct {
 	Title      string `json:"title"`
 	Body       string `json:"body"`
 	Context    string `json:"context"`
+	Tag        string `json:"tag" required:"false" maxLength:"60" description:"Photo contributions: the Stichwort; empty or omitted keeps the stored one, so a set Stichwort is never removed. Other kinds require it empty."`
 }
 
 type UserEdit struct {
@@ -53,6 +58,9 @@ type CategoryEdit struct {
 	Description   string           `json:"description" required:"false"`
 	Kind          string           `json:"kind" required:"false" enum:"idea,quote,memory,photo,steckbrief,person,proposal,words"`
 	Template      string           `json:"template" required:"false" enum:",standard" description:"Fixed after creation: omitted preserves the stored value, a different value is rejected."`
+	ShortName     string           `json:"short_name" required:"false" maxLength:"60" description:"Memory and idea collections only: short pill label (empty: the name). Omitted on edit preserves it; other kinds require it empty."`
+	Prompt        string           `json:"prompt" required:"false" maxLength:"300" description:"Memory and idea collections only: placeholder of the text field. Omitted on edit preserves it; other kinds require it empty."`
+	PhotoTags     []string         `json:"photo_tags" required:"false" description:"Photo collections only: up to 50 distinct Stichwörter (1–60 characters each) offered when uploading. Omitted on edit preserves the list; other kinds require it empty."`
 	Ongoing       bool             `json:"ongoing" required:"false" description:"No scheduled closing when true (default); false requires a future closes_at. Stored independently of content kind and repeatability."`
 	ClosesAt      *time.Time       `json:"closes_at" required:"false" description:"Future closing instant. For existing bounded polls, a sparse request containing only version and closes_at changes the deadline in any lifecycle state without changing definitions, votes, history or stored status. Omitted deadlines are preserved exactly; contribution deadlines remain fixed. Extending an expired stored-open poll makes it open again; manually closed or hidden polls stay closed or hidden."`
 	Repeatable    bool             `json:"repeatable" required:"false" description:"Allow multiple contributions per person independently of kind. Omission defaults from kind on create and preserves the stored flag on edit."`

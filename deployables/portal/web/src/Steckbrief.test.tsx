@@ -10,6 +10,7 @@ const record = (change: Partial<Submission> = {}): Submission => ({
   id: 'mine',
   category_id: category.id,
   author_id: 'mia',
+  tag: '',
   author_name: 'Mia',
   title: 'Steckbrief',
   body: '{"name":"Mia"}',

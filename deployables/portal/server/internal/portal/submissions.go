@@ -14,11 +14,11 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const submissionCols = "s.id::text,s.category_id::text,s.author_id::text,u.name,s.title,s.body,s.context,s.status,s.version,s.created_at,s.updated_at"
+const submissionCols = "s.id::text,s.category_id::text,s.author_id::text,u.name,s.title,s.body,s.context,s.tag,s.status,s.version,s.created_at,s.updated_at"
 
 func scanSubmission(row pgx.Row) (Submission, error) {
 	s := Submission{Attachments: []Attachment{}}
-	e := row.Scan(&s.ID, &s.CategoryID, &s.AuthorID, &s.AuthorName, &s.Title, &s.Body, &s.Context, &s.Status, &s.Version, &s.CreatedAt, &s.UpdatedAt)
+	e := row.Scan(&s.ID, &s.CategoryID, &s.AuthorID, &s.AuthorName, &s.Title, &s.Body, &s.Context, &s.Tag, &s.Status, &s.Version, &s.CreatedAt, &s.UpdatedAt)
 	return s, e
 }
 func loadSubmission(ctx context.Context, db DB, id string, lock bool) (Submission, error) {
@@ -72,7 +72,7 @@ func (a *App) listSubmissions(w http.ResponseWriter, r *http.Request) error {
 	if len(search) > 200 {
 		return bad("Suchtext zu lang.")
 	}
-	rows, e := a.DB.Query(r.Context(), "SELECT s.id::text FROM submissions s JOIN users u ON u.id=s.author_id WHERE ($1 OR s.author_id=$2::uuid) AND ($3='' OR s.category_id::text=$3) AND ($4='' OR s.status=$4) AND ($5='' OR s.title ILIKE '%'||$5||'%' OR s.body ILIKE '%'||$5||'%' OR u.name ILIKE '%'||$5||'%') ORDER BY s.updated_at DESC,s.id", editor(u), u.ID, cat, status, search)
+	rows, e := a.DB.Query(r.Context(), "SELECT s.id::text FROM submissions s JOIN users u ON u.id=s.author_id WHERE ($1 OR s.author_id=$2::uuid) AND ($3='' OR s.category_id::text=$3) AND ($4='' OR s.status=$4) AND ($5='' OR s.title ILIKE '%'||$5||'%' OR s.body ILIKE '%'||$5||'%' OR s.tag ILIKE '%'||$5||'%' OR u.name ILIKE '%'||$5||'%') ORDER BY s.updated_at DESC,s.id", editor(u), u.ID, cat, status, search)
 	if e != nil {
 		return e
 	}
@@ -116,6 +116,7 @@ type submissionInput struct {
 	Title          string `json:"title"`
 	Body           string `json:"body"`
 	Context        string `json:"context"`
+	Tag            string `json:"tag"`
 	IdempotencyKey string `json:"idempotency_key"`
 }
 
@@ -123,8 +124,34 @@ func validateSubmission(in submissionInput) error {
 	if !validID(in.CategoryID) {
 		return bad("Kategorie erforderlich.")
 	}
-	if strings.TrimSpace(in.Title) == "" || utf8.RuneCountInString(in.Title) > 300 || len(in.Body) > 100000 || len(in.Context) > 10000 {
-		return bad("Titel erforderlich (max. 300 Zeichen); Text oder Kontext zu lang.")
+	if utf8.RuneCountInString(in.Title) > 300 || len(in.Body) > 100000 || len(in.Context) > 10000 || utf8.RuneCountInString(strings.TrimSpace(in.Tag)) > 60 {
+		return bad("Titel (max. 300 Zeichen), Text, Kontext oder Stichwort (max. 60 Zeichen) zu lang.")
+	}
+	return nil
+}
+
+// kindRules applies what a collection's kind asks of a contribution: a quote names who said it, memories
+// and ideas need no title, photo batches carry a Stichwort (new ones must; an edit without one keeps the
+// stored one, so a set Stichwort is never removed), and only photo batches have one. oldTag is the stored
+// Stichwort when editing, "" when creating.
+func kindRules(kind string, in *submissionInput, create bool, oldTag string) error {
+	in.Tag = strings.TrimSpace(in.Tag)
+	switch {
+	case kind == "photo":
+		if in.Tag == "" && !create {
+			in.Tag = oldTag
+		}
+		if in.Tag == "" && create {
+			return bad("Ein Stichwort ist erforderlich.")
+		}
+	case in.Tag != "":
+		return bad("Stichwörter gibt es nur für Fotobeiträge.")
+	}
+	if strings.TrimSpace(in.Title) == "" && kind != "memory" && kind != "idea" {
+		if kind == "quote" {
+			return bad("Bitte angeben, von wem das Zitat ist.")
+		}
+		return bad("Titel erforderlich (max. 300 Zeichen).")
 	}
 	return nil
 }
@@ -182,12 +209,12 @@ func (a *App) createSubmission(w http.ResponseWriter, r *http.Request) error {
 		case <-r.Context().Done():
 			return r.Context().Err()
 		}
-		image, e := readImageUpload(w, r, "category_id", "title", "body", "context", "idempotency_key", "caption")
+		image, e := readImageUpload(w, r, "category_id", "title", "body", "context", "tag", "idempotency_key", "caption")
 		if e != nil {
 			return e
 		}
 		upload = &image
-		in = submissionInput{CategoryID: r.FormValue("category_id"), Title: r.FormValue("title"), Body: r.FormValue("body"), Context: r.FormValue("context"), IdempotencyKey: r.FormValue("idempotency_key")}
+		in = submissionInput{CategoryID: r.FormValue("category_id"), Title: r.FormValue("title"), Body: r.FormValue("body"), Context: r.FormValue("context"), Tag: r.FormValue("tag"), IdempotencyKey: r.FormValue("idempotency_key")}
 		if strings.TrimSpace(in.Title) == "" {
 			in.Title = image.Filename
 		}
@@ -255,8 +282,11 @@ func (a *App) createSubmission(w http.ResponseWriter, r *http.Request) error {
 	} else if upload != nil {
 		return bad("Dieser Upload ist nur für Fotosammlungen vorgesehen.")
 	}
+	if e = kindRules(kind, &in, true, ""); e != nil {
+		return e
+	}
 	id := ID()
-	tag, e := tx.Exec(r.Context(), "INSERT INTO submissions(id,category_id,author_id,title,body,context,idempotency_key,request_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(author_id,idempotency_key) DO NOTHING", id, in.CategoryID, u.ID, strings.TrimSpace(in.Title), in.Body, in.Context, in.IdempotencyKey, hash)
+	tag, e := tx.Exec(r.Context(), "INSERT INTO submissions(id,category_id,author_id,title,body,context,idempotency_key,request_hash,tag) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(author_id,idempotency_key) DO NOTHING", id, in.CategoryID, u.ID, strings.TrimSpace(in.Title), in.Body, in.Context, in.IdempotencyKey, hash, in.Tag)
 	if e != nil {
 		return e
 	}
@@ -354,7 +384,10 @@ func (a *App) editSubmission(w http.ResponseWriter, r *http.Request) error {
 	if kind == "photo" && (in.Body != "" || in.CategoryID != s.CategoryID && len(s.Attachments) == 0) {
 		return bad("Fotobeiträge benötigen ein Bild und dürfen keinen Beitragstext enthalten.")
 	}
-	_, e = tx.Exec(r.Context(), "UPDATE submissions SET category_id=$2,title=$3,body=$4,context=$5,version=version+1,updated_at=now() WHERE id=$1", s.ID, in.CategoryID, strings.TrimSpace(in.Title), in.Body, in.Context)
+	if e = kindRules(kind, &in, false, s.Tag); e != nil {
+		return e
+	}
+	_, e = tx.Exec(r.Context(), "UPDATE submissions SET category_id=$2,title=$3,body=$4,context=$5,tag=$6,version=version+1,updated_at=now() WHERE id=$1", s.ID, in.CategoryID, strings.TrimSpace(in.Title), in.Body, in.Context, in.Tag)
 	if e != nil {
 		return e
 	}
@@ -426,7 +459,7 @@ func (a *App) revisions(w http.ResponseWriter, r *http.Request) error {
 	if e != nil {
 		return e
 	}
-	rows, e := a.DB.Query(r.Context(), "SELECT r.id::text,r.version,u.name,r.title,r.body,r.context,r.status,r.created_at,r.attachments FROM revisions r JOIN users u ON u.id=r.actor_id WHERE r.submission_id=$1 ORDER BY r.version DESC", s.ID)
+	rows, e := a.DB.Query(r.Context(), "SELECT r.id::text,r.version,u.name,r.title,r.body,r.context,r.tag,r.status,r.created_at,r.attachments FROM revisions r JOIN users u ON u.id=r.actor_id WHERE r.submission_id=$1 ORDER BY r.version DESC", s.ID)
 	if e != nil {
 		return e
 	}
@@ -434,7 +467,7 @@ func (a *App) revisions(w http.ResponseWriter, r *http.Request) error {
 	out := []Revision{}
 	for rows.Next() {
 		var v Revision
-		if e = rows.Scan(&v.ID, &v.Version, &v.ActorName, &v.Title, &v.Body, &v.Context, &v.Status, &v.CreatedAt, &v.Attachments); e != nil {
+		if e = rows.Scan(&v.ID, &v.Version, &v.ActorName, &v.Title, &v.Body, &v.Context, &v.Tag, &v.Status, &v.CreatedAt, &v.Attachments); e != nil {
 			return e
 		}
 		out = append(out, v)
