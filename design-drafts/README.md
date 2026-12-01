@@ -145,9 +145,15 @@ moving its token block into `:root`.
   segmented control, the send button, stepper buttons, date pills). Circles only for markers that are
   not buttons (ticks, avatars, dots, timeline points); toggles stay capsules. Padding and spacing do not
   change with the radii: `--inset` and `--card-geo` keep them.
+- **Square buttons are quiet.** The + beside a section head and the pencil or copy button in a box's corner
+  are a grey tile (the opaque grey on white), no glass, no shadow. Only the controls in the top bar (back,
+  the mode switch) float in white glass, since the page scrolls under them.
 - **Editorial details.** Section heads are numbered departments (`01 Tickets`); the parts of
   a meta line are split by a red slash; the count on a card reads like a page number; a quote is a pull
   quote; documents are set like an article.
-- **Grey buttons** (secondary, disabled, ✕, file remove, chips) are opaque in both variants: the grey fill
-  over a white layer.
+- **Grey buttons and fields** (secondary, disabled, ✕, chips, the search field on a card, the note field
+  and the comment field of a ticket, text tiles on a card, the box of picked people) are opaque in both
+  variants: the grey fill over a white layer, so nothing scrolling under them shows through.
+- **A text you are about to hand in** sits on the card above the note field, as the same tile as the texts
+  in the timeline (× where those have the copy button), not nested in the field.
 

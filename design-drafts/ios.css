@@ -1525,13 +1525,13 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
    sit on the white card with hairlines; a text tile on them is light grey. Sheets keep their groups. */
 .ring-card .grp, .stack-card .grp, .edit-card > .card-content:not(.sheet) .grp { background: transparent; border-radius: 0; }
 .ring-card .tl-box, .stack-card .tl-box { --box: var(--surface); }
-.ring-card .tl-file, .stack-card .tl-file { background: var(--fill-soft); }
+.ring-card .tl-file, .stack-card .tl-file { background: linear-gradient(var(--fill-soft), var(--fill-soft)) var(--surface); }
 /* The ticket page is its card made big */
 .page-card { flex: 1 1 auto; min-height: 0; height: auto; }
 .page-card .grp { background: transparent; border-radius: 0; }
 .page-card .tl-box { --box: var(--surface); }
-.page-card .tl-file { background: var(--fill-soft); }
-.pstack .page-card .tk-input { background: var(--fill-soft); }
+.page-card .tl-file { background: linear-gradient(var(--fill-soft), var(--fill-soft)) var(--surface); }
+.pstack .page-card .tk-input { background: linear-gradient(var(--fill-soft), var(--fill-soft)) var(--surface); }
 /* On a card the timeline scrolls under the header and the footer and fades out there (no box clips it) */
 .ring-card .tl-box, .stack-card .tl-box, .page-card .tl-box { overflow: visible; }
 .ring-card .q-head, .page-card .q-head, .ring-card .q-foot, .page-card .q-foot { position: relative; z-index: 2; }
@@ -1581,14 +1581,19 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .stack-card .q-body, .stack-card .opts, .stack-card .ppl-list { overflow: visible; }
 .stack-card .opts > .scroll-fade, .stack-card .ppl-list > .scroll-fade { margin: calc(-1 * var(--under)) 0; padding: var(--under) 0; }
 .ppl .search, .ppl-picked { position: relative; z-index: 2; } /* the list scrolls up under the search field too */
+/* Picked people: a light grey box of their own between the search field and the list, so what you
+   chose stands apart from everyone else (opaque, like the field: the list scrolls under both) */
+.card .ppl-picked .grp { background: linear-gradient(var(--fill-soft), var(--fill-soft)) var(--surface); border-radius: var(--inner-r); }
 .pstack.flat { margin-top: 0; } /* a form inside a page stack */
 .alert .card-cta { white-space: nowrap; }
 .alert .q-foot.stacked { flex-direction: column-reverse; } /* markup is Abbrechen, action: the action goes on top */
 .alert .q-foot.stacked .card-cta { width: 100%; flex: none; }
 
-/* Grey buttons are opaque: the grey fill laid over a white layer, so content scrolling under them (or
-   the edge blur) never shows through. They only sit on white, so they look as before. */
-.card-cta.secondary, .card-cta.off, .card-cta.off:hover, .q-close, .panel-close, .tl-file-x, .chip-btn { background: linear-gradient(var(--fill), var(--fill)) var(--surface); }
+/* Grey buttons and the search field on a card or sheet are opaque: the grey fill laid over a white layer,
+   so content scrolling under them (or the edge blur) never shows through. They only sit on white, so they
+   look as before. (The ticket's note and comment fields, text tiles and the picked people do the same.) */
+.card-cta.secondary, .card-cta.off, .card-cta.off:hover, .q-close, .panel-close, .chip-btn,
+.card .search, .card .f-search { background: linear-gradient(var(--fill), var(--fill)) var(--surface); }
 @media (hover: hover) and (pointer: fine) {
   .card-cta.secondary:hover, .q-close:hover, .chip-btn:hover { background: linear-gradient(var(--fill-strong), var(--fill-strong)) var(--surface); }
 }

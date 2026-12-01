@@ -86,8 +86,9 @@
 .tl-file-t { font-size: 15px; line-height: 20px; font-weight: 500; letter-spacing: -0.01em; color: var(--label); }
 .tl-file-n { font-size: 13px; line-height: 18px; color: var(--label-2); font-variant-numeric: tabular-nums; }
 .tl-file-chev { display: grid; color: var(--label-3); }
-.tl-file-x { flex-shrink: 0; width: 22px; height: 22px; margin-right: -2px; border-radius: 50%; display: grid; place-items: center; background: var(--fill); color: var(--label-2); }
-.tl-file-x svg { width: 12px; height: 12px; }
+.tl-file-x { flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: var(--label-2); transition: transform 150ms var(--ease-out), background-color 120ms ease; }
+.tl-file-x svg { width: 14px; height: 14px; }
+.tl-file-x:active { transform: scale(0.9); background: var(--fill); }
 .tl-file + .tl-said { margin-top: 6px; }
 
 /* Long text stops after two lines; "mehr" opens it in place */
@@ -106,18 +107,20 @@
 
 /* Your task: a message bar. + adds a text, the field takes a note, ↑ hands it in.
    Same parts as the comment field in the detail (.tk-input / .tk-send). */
-.tk-bar { align-items: flex-end; gap: 8px; }
+.tk-bar { align-items: flex-end; gap: 8px; flex-wrap: wrap; }
 .tk-bar-field {
   flex: 1;
   min-width: 0;
   border-radius: calc(var(--cta-h) / 2);
-  background: var(--fill-soft);
+  background: linear-gradient(var(--fill-soft), var(--fill-soft)) var(--surface); /* opaque: the timeline scrolls under it */
   display: flex;
   flex-direction: column;
 }
+/* The text you are about to hand in: the same tile as the texts in the timeline, on the card above the
+   field (not nested in it), with × where those have the copy button */
 .tk-bar-doc:empty { display: none; }
-.tk-bar-doc { padding: 5px 5px 0; }
-.tk-bar-doc .tl-file { margin-top: 0; border-radius: calc(var(--cta-h) / 2 - 5px); padding-left: 12px; }
+.tk-bar-doc { flex: 0 0 100%; min-width: 0; }
+.tk-bar-doc .tl-file { margin-top: 0; }
 .tk-bar-row { display: flex; align-items: flex-end; }
 .tk-plus {
   width: var(--cta-h);
@@ -208,7 +211,7 @@
   padding: 0 18px;
   border: 0;
   border-radius: 999px;
-  background: var(--fill-soft);
+  background: linear-gradient(var(--fill-soft), var(--fill-soft)) var(--surface);
   font: inherit;
   font-size: 17px;
   letter-spacing: -0.02em;

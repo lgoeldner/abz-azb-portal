@@ -106,7 +106,16 @@ html.t-magazin :is(.card-cta, .tl-file, .tk-bar-field, .q-close, .panel-close, .
   .ph-add, .sb-slot-l, .auth-badge) { border-radius: var(--r2); }
 html.t-magazin :is(.card, .edit-card, .panel) :is(.grp, .ig, .search, .f-search, .f-seg, .icon-btn, .tile) { border-radius: var(--r2); }
 /* depth 3: inside a depth-2 box */
-html.t-magazin :is(.tk-send, .tk-plus, .f-stepper button, .f-pill, .num-in, .tl-file-x, .ph-rm) { border-radius: var(--r3); }
+html.t-magazin :is(.tk-send, .tk-plus, .f-stepper button, .f-pill, .num-in, .tl-file-x, .tl-file-copy, .ph-rm) { border-radius: var(--r3); }
+/* The square buttons in the content (+ beside a section head, the pencil in a box's corner) are quiet:
+   a grey tile, no white glass and no shadow. Only the controls in the bar at the top (back, the mode
+   switch) float in glass, since the page scrolls under them. */
+html.t-magazin .icon-btn { background: var(--fill); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.t-magazin :is(.card, .edit-card, .panel, .grp) .icon-btn { background: linear-gradient(var(--fill), var(--fill)) var(--surface); }
+@media (hover: hover) and (pointer: fine) {
+  html.t-magazin .icon-btn:hover { background: var(--fill-strong); }
+  html.t-magazin :is(.card, .edit-card, .panel, .grp) .icon-btn:hover { background: linear-gradient(var(--fill-strong), var(--fill-strong)) var(--surface); }
+}
 html.t-magazin :is(.card, .edit-card) :is(.seg-thumb, .f-seg > button, .grp .ph, .grp .ph-add) { border-radius: var(--r3); }
 html.t-magazin .bar-track, html.t-magazin .bar-fill { border-radius: 4px; } /* 8px high */
 

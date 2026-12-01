@@ -285,8 +285,8 @@
     }
     if (mine === 'do') {
       return `<footer class="q-foot tl-foot tk-bar">
+        <div class="tk-bar-doc"></div>
         <div class="tk-bar-field no-drag">
-          <div class="tk-bar-doc"></div>
           <div class="tk-bar-row">
             <button type="button" class="tk-plus" data-write aria-label="Text schreiben">${I.plus2}</button>
             <textarea class="tk-bar-in no-drag" rows="1" placeholder="Notiz hinzufügen" aria-label="Notiz"></textarea>

@@ -1209,12 +1209,16 @@
       const cs = getComputedStyle(el);
       const pt = parseFloat(cs.paddingTop) || 0;
       const pb = parseFloat(cs.paddingBottom) || 0;
-      const size = (pad, d) => (over ? pad + Math.min(max, d) : 0);
-      if (t) { const h = size(pt, el.scrollTop); t.style.top = `${y}px`; t.style.height = `${h.toFixed(1)}px`; }
-      if (b) { const h = size(pb, room - el.scrollTop); b.style.top = `${(y + el.clientHeight - h).toFixed(1)}px`; b.style.height = `${h.toFixed(1)}px`; }
+      // Each layer also reaches a pixel past the area's outer end (offsetTop is rounded, and browsers round
+      // fractional edges differently), so no hairline of unfaded content can show at the very top or bottom.
+      const size = (pad, d) => (over ? pad + Math.max(0, Math.min(max, d)) + 1 : 0);
+      if (t) { const h = size(pt, el.scrollTop); t.style.top = `${y - 1}px`; t.style.height = `${h.toFixed(1)}px`; }
+      if (b) { const h = size(pb, room - el.scrollTop); b.style.top = `${(y + el.clientHeight + 1 - h).toFixed(1)}px`; b.style.height = `${h.toFixed(1)}px`; }
     };
     el.addEventListener('scroll', update, { passive: true });
-    if (window.ResizeObserver) new ResizeObserver(update).observe(el);
+    // Re-place on any size change of the area or its parent (fonts arriving late move the area, too)
+    if (window.ResizeObserver) { const ro = new ResizeObserver(update); ro.observe(el); ro.observe(host); }
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (el.isConnected) update(); });
     update();
     return update;
   }
