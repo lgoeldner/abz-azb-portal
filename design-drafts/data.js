@@ -173,6 +173,8 @@
     { id: 'd1', title: 'Sitzung 27. November', kind: 'meeting', by: 'jonas', edited: '27. Nov.', unread: true,
       body: '<h3>Anwesend</h3><p>Lena, Paul, Jonas, Sophie, Ben, Alex</p><h3>Beschlüsse</h3><ul><li>Abgabe aller Texte bis 15. Januar</li><li>Druckerei: Angebot von Druckhaus Weber annehmen</li><li>Fotos der Mottowoche: Sophie sortiert vor</li></ul><h3>Offen</h3><p>Wer übernimmt das Layout der Lehrerseiten?</p>' },
     { id: 'd2', title: 'Seitenplan', kind: 'note', by: 'lena', edited: '25. Nov.', unread: false,
+      // Saving it answers 409 once: Lena changed it meanwhile (shows the conflict alert)
+      remote: { by: 'lena', body: '<p>Gesamt 100 Seiten.</p><ul><li>1–4: Grußworte</li><li>5–62: Steckbriefe</li><li>63–74: Fahrten und Feste</li><li>75–90: Zitate und Rubriken</li><li>91–100: Sponsoren</li></ul>' },
       body: '<p>Gesamt 96 Seiten.</p><ul><li>1–4: Grußworte</li><li>5–60: Steckbriefe</li><li>61–72: Fahrten und Feste</li><li>73–88: Zitate und Rubriken</li><li>89–96: Sponsoren</li></ul>' },
     { id: 'd3', title: 'Sitzung 13. November', kind: 'meeting', by: 'me', edited: '13. Nov.', unread: false,
       body: '<h3>Beschlüsse</h3><ul><li>Neues Ticketsystem ausprobieren</li><li>Motto-Umfrage startet am 20. November</li></ul>' },

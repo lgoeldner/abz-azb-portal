@@ -363,3 +363,14 @@ div.sb-slot { cursor: default; }
 .read-doc .tk-doc h3 { margin-top: 26px; font-size: 21px; line-height: 27px; }
 .read-doc .tk-doc > :first-child { margin-top: 0; }
 .read-doc .tk-doc > :last-child { margin-bottom: 0; }
+
+/* A document's page is its editor: the format bar is the box's top strip (stays under the bar while
+   you scroll), the text below it; the large title is edited in place. */
+.doc-ed { padding: 0 0 26px; overflow: visible; }
+.doc-ed .tk-ed-bar { position: sticky; z-index: 3; top: calc(58px + env(safe-area-inset-top)); padding: 8px calc(var(--card-r) - 22px); background: var(--surface); border-radius: var(--card-r) var(--card-r) 0 0; }
+.doc-ed .tk-ed-bar::before { display: none; }
+.doc-ed .tk-ed-bar::after { left: 0; }
+.doc-ed .doc-body { padding: 18px 22px 0; outline: none; min-height: 40vh; }
+@media (min-width: 744px) { .doc-ed .doc-body { padding: 24px 36px 0; } }
+.doc-body:empty::before, .large-title[data-ph]:empty::before { content: attr(data-ph); color: var(--label-3); pointer-events: none; }
+.large-title[contenteditable] { outline: none; cursor: text; }

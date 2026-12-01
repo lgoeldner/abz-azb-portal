@@ -21,12 +21,12 @@ turn these into components and connect them to the API, without new screens or c
 | `steckbrief.html` | Schüler: your Steckbrief (the `standard` template: two photo slots and three parts) |
 | `beitraege.html`, `sammlung.html` | Redaktion: the Sammlungen of a kind; one Sammlung with every contribution (search, photo album) and its actions |
 | `entwuerfe.html` | Redaktion: poll drafts and hidden polls |
-| `dokumente.html` | Redaktion: all documents (Protokolle, Notizen) |
+| `dokumente.html` | Redaktion: all documents (Protokolle, Notizen); a document's page is its editor |
 | `personen.html`, `protokoll.html`, `email.html`, `bereiche.html` | Verwaltung (admins): accounts, activity and backup, mail budget and log, ticket areas |
 | `einstellungen.html` | Account: who you are, passkeys, reminder mail, consent, legal pages, sign out |
 | `anmelden.html`, `bestaetigen.html`, `einwilligung.html`, `freigabe.html` | Before the portal: sign in (link or passkey), confirm the link, consent, waiting for approval |
 | `data.js` | All placeholder data (people and roles, polls, Sammlungen, contributions, Steckbriefe, accounts, audit, mail, areas, documents) |
-| `chrome.js` | Shared UI: top bar, bottom bar and its list, toasts, sheets and alerts (`UI.sheet`, `UI.confirm`), pushed pages (`UI.push`), popover menu, text editor, date pills, draggable controls |
+| `chrome.js` | Shared UI: top bar, bottom bar and its list, toasts, sheets and alerts (`UI.sheet`, `UI.confirm`), pushed pages (`UI.push`), popover menu, text editor and its format bar (`FORMAT_BAR`, `wireFormat`), scroll edges, date pills, draggable controls |
 | `page.js` | The shell of every page besides home (back button, large title, the same bottom bar) |
 | `polls.js` | Polls: list rows, results page (bars, word cloud with renaming and hiding), actions, the Sammlung editor (polls and contribution Sammlungen) |
 | `beitraege.js` | Contributions: tiles, your own (add, edit, withdraw, correction request, history), the Redaktion reader with annotations, Sammlung pages, the Steckbrief |
@@ -41,8 +41,14 @@ Open `index.html` directly in a browser.
 
 - **Page or sheet.** Something you open to look at is a page that slides in from the right, with a back
   button and the large title (results, a ticket, a contribution, a person, a mail). Something you do is a
-  sheet with its action at the bottom (every editor, Korrekturwunsch, Enddatum, pickers). Questions
+  sheet with its action at the bottom (creating something, Korrekturwunsch, Enddatum, pickers). Questions
   before something final are centred alerts.
+- **No edit mode where none is needed.** What already has a page is edited on that page: a document
+  (title and text in place, saved a moment after typing; a 409 from someone else's save asks whose
+  version wins), a Sammlung's settings (saved as they change), your own contribution while it is
+  Eingereicht (the form is the page; "Änderung sichern" lights up once something changed, because each
+  save is a version the Redaktion sees). Only the ticket keeps a pencil and a sheet: a change is an
+  event in its timeline.
 - **Phones vs. wider screens.** Below 744px sheets are bottom sheets without ✕: the pill closes on tap
   and pulls the sheet down. From 744px they are centred cards with ✕.
 - **Top bar.** Team accounts: below 1040px a tab bar (Schüler / Redaktion); from 1040px the logo at the

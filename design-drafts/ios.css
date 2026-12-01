@@ -1571,3 +1571,4 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .stack-card .q-body, .stack-card .opts, .stack-card .ppl-list { overflow: visible; }
 .stack-card .opts > .scroll-fade, .stack-card .ppl-list > .scroll-fade { margin: calc(-1 * var(--under)) 0; padding: var(--under) 0; }
 .ppl .search, .ppl-picked { position: relative; z-index: 2; } /* the list scrolls up under the search field too */
+.pstack.flat { margin-top: 0; } /* a form inside a page stack */

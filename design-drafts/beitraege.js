@@ -99,8 +99,10 @@
     host.querySelectorAll('[data-sub]').forEach((b) => b.addEventListener('click', () => openOwn(D.SUBMISSIONS.find((s) => s.id === b.dataset.sub), again)));
   }
 
-  /* ─────────── Composer: new or edit (only while Eingereicht) ─────────── */
-  function openComposer(c, s, onChange) {
+  /* ─────────── Composer: new (a sheet) or, while Eingereicht, the form on your contribution's page ───────────
+     inline: { host, onState(canSave) }: no sheet; the page shows "Änderung sichern", which lights up once
+     something changed and the form is complete. Returns { submit }. */
+  function openComposer(c, s, onChange, inline = null) {
     const k = c.kind;
     const f = s ? { title: s.title, body: s.body, context: s.context, photos: (s.photos || []).map((p) => ({ ...p })) } : { title: '', body: '', context: '', photos: [] };
     const fields = {
@@ -115,8 +117,9 @@
         </div><p class="f-note">Bis zu zehn Fotos, je höchstens 20 MB. Nur Fotos, die du verwenden darfst und mit denen die Abgebildeten einverstanden sind.</p>
         <div class="grp"><div class="row f-field"><input class="f-in" type="text" placeholder="Titel (optional)" data-f="title" aria-label="Titel" maxlength="200" value="${esc(f.title)}" /></div></div>`,
     };
-    const root = UI.sheet({
-      title: s ? 'Bearbeiten' : k === 'photo' ? 'Fotos hinzufügen' : `${KINDS[k].one} hinzufügen`,
+    if (inline) inline.host.innerHTML = '<div class="pstack flat bc"></div>';
+    const root = inline ? inline.host : UI.sheet({
+      title: k === 'photo' ? 'Fotos hinzufügen' : `${KINDS[k].one} hinzufügen`,
       cta: s ? 'Sichern' : 'Einreichen',
       ready: false,
       tall: true,
@@ -124,9 +127,11 @@
       onOk: () => submit(),
     });
     const host = root.querySelector('.bc');
-    const fade = window.P.scrollFade(host);
+    const fade = inline ? () => {} : window.P.scrollFade(host);
     const valid = () => (k === 'photo' ? f.photos.length > 0 : f.body.trim() && (k !== 'quote' || f.title.trim()) && (k === 'quote' || f.title.trim()));
-    const validate = () => root.querySelector('[data-ok]').classList.toggle('off', !valid());
+    const snap = () => JSON.stringify([f.title.trim(), f.body.trim(), f.context.trim(), f.photos.map((p) => [p.id, (p.caption || '').trim()])]);
+    const saved = snap();
+    const validate = () => (inline ? inline.onState(!!valid() && snap() !== saved) : root.querySelector('[data-ok]').classList.toggle('off', !valid()));
     function paint() {
       host.innerHTML = `${(k === 'quote' ? fields.quote : k === 'photo' ? fields.photo : fields.text)()}
         <div class="grp"><div class="row f-field"><textarea class="f-in" rows="2" placeholder="Kontext und Hinweise (optional): Wer, wann, wo?" data-f="context" aria-label="Kontext und Hinweise" maxlength="5000">${esc(f.context)}</textarea></div></div>
@@ -152,19 +157,21 @@
     }
     const grow = () => host.querySelectorAll('textarea').forEach((t) => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; });
     function submit() {
-      if (!valid()) { UI.shake(root); return; }
+      if (!valid()) { UI.shake(inline ? host : root); return; }
+      if (inline && snap() === saved) return;
       if (s) {
         (s.revisions = s.revisions || []).push({ version: s.revisions.length + 1, when: s.when, title: s.title, body: s.body, context: s.context, photos: s.photos });
         Object.assign(s, { title: f.title.trim(), body: f.body.trim(), context: f.context.trim(), photos: k === 'photo' ? f.photos : undefined, when: 'gerade eben' });
       } else {
         D.SUBMISSIONS.push({ id: `b${Date.now()}`, cat: c.id, author: 'me', status: 'pending', when: 'gerade eben', title: f.title.trim() || 'Fotos', body: f.body.trim(), context: f.context.trim(), photos: k === 'photo' ? f.photos : undefined });
       }
-      UI.closeAllModals();
+      if (!inline) UI.closeAllModals();
       onChange();
       UI.toast(s ? 'Änderung gesichert' : 'Eingereicht. Danke!');
     }
     paint();
     if (!s && k !== 'photo') setTimeout(() => { const el = host.querySelector('[data-f]'); if (el) el.focus(); }, 320);
+    return { submit };
   }
 
   /* ─────────── Reading a contribution (yours, or as Redaktion) ─────────── */
@@ -198,19 +205,25 @@
       render(host, page) {
         const editable = s.status === 'pending' && isOpen(c);
         if (k !== 'quote') page.setTitle(s.title);
+        // While it is Eingereicht and the Sammlung open, the page is the form: no separate edit mode.
         host.innerHTML = `<div class="pstack">
-          ${contentHTML(s)}
+          ${editable ? '<div data-form></div>' : contentHTML(s)}
           <div class="grp"><div class="row f-row"><span class="f-k">Status</span><span class="f-v">${STATUS[s.status]} · ${esc(s.when)}</span></div></div>
           ${notesHTML(s, false)}
           <div data-acts></div>
         </div>`;
         const again = () => { onChange(); page.repaint(); };
         const acts = [];
-        if (editable) acts.push({ label: 'Bearbeiten', fn: () => openComposer(c, s, again) });
+        let form = null;
+        if (editable) acts.push({ label: 'Änderung sichern', disabled: true, fn: () => form && form.submit() });
         if (!editable && s.status !== 'withdrawn') acts.push({ label: 'Korrekturwunsch senden', fn: () => requestFix(s, again) });
         if ((s.revisions || []).length) acts.push({ label: 'Verlauf', detail: `${s.revisions.length + 1} Fassungen`, nav: true, fn: () => openVersions(s) });
         const del = editable ? [{ label: 'Zurückziehen', destructive: true, fn: () => withdraw(s, again) }] : [];
         Pl.actionRows(host.querySelector('[data-acts]'), [acts, del]);
+        if (editable) {
+          const btn = host.querySelector('[data-acts] [data-a="0-0"]');
+          form = openComposer(c, s, again, { host: host.querySelector('[data-form]'), onState: (ok) => { btn.disabled = !ok; } });
+        }
         host.querySelectorAll('.read-ph').forEach((fig) => fig.addEventListener('click', () => fig.classList.toggle('zoom')));
       },
     });
@@ -344,11 +357,14 @@
       <p class="hero-sub page-sub">${deadline(c)} · ${c.kind === 'steckbrief' ? `${people} von ${D.ELIGIBLE} abgegeben` : `${c.kind === 'photo' ? `${n.reduce((a, s) => a + (s.photos || []).length, 0)} Fotos` : `${n.length} Beiträge`} von ${people} ${people === 1 ? 'Person' : 'Personen'}`}</p>
       <label class="f-search page-search">${Pl.I.search}<input type="search" placeholder="${c.kind === 'photo' ? 'Bildtext, Name …' : c.kind === 'steckbrief' ? 'Name …' : 'Text, Name …'}" aria-label="Suchen" autocomplete="off" /></label>
       <section class="sec" data-list></section>
+      <section class="sec"><div class="sec-head"><h2 class="section-title">Einstellungen</h2></div><div data-settings></div></section>
       <section class="sec"><div data-acts></div></section>`;
     host.querySelector('.page-search input').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); draw(); });
     draw();
+    // No edit mode: name, description, reminders (and while a draft: kind, end date, repeatability) are
+    // edited right here and saved as they change.
+    Pl.openEditor(c, () => { if (onTitle) onTitle(c.name); }, { family: 'contribution', inline: host.querySelector('[data-settings]') });
     const acts = [
-      { label: 'Bearbeiten', nav: true, fn: () => Pl.openEditor(c, () => { again(); onTitle && onTitle(c.name); }, { family: 'contribution' }) },
       { label: 'Als ZIP laden', fn: () => UI.toast('Alle Beiträge mit Originalen und Liste als ZIP') },
     ];
     const state = [];

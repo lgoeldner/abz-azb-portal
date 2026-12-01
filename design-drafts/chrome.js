@@ -851,6 +851,46 @@
      textEditor({ sheetTitle, cta, title, body, extraHTML, onSave({ title, body, root }), allowEmpty }) */
   const words = (html) => (String(html).replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').match(/[^\s]+/g) || []).length;
   const wordsLabel = (n) => `${n} ${n === 1 ? 'Wort' : 'Wörter'}`;
+  // The format bar of a rich-text field: bold, italic, subheading, list, quote, and the word count.
+  const FORMAT_BAR = `<div class="tk-ed-bar" role="toolbar" aria-label="Format">
+            <button type="button" data-cmd="bold" aria-label="Fett"><b>B</b></button>
+            <button type="button" data-cmd="italic" aria-label="Kursiv"><i>I</i></button>
+            <button type="button" data-cmd="h3" aria-label="Zwischenüberschrift"><b>H</b></button>
+            <button type="button" data-cmd="insertUnorderedList" aria-label="Liste"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M9.5 7h10M9.5 12h10M9.5 17h10"/><circle cx="5" cy="7" r="1" fill="currentColor"/><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="5" cy="17" r="1" fill="currentColor"/></svg></button>
+            <button type="button" data-cmd="blockquote" aria-label="Zitat"><span class="qg">“</span></button>
+            <span class="tk-ed-n"></span>
+          </div>`;
+  // Wires a format bar to its field. onSync(words) runs after every change of text or selection.
+  function wireFormat(bar, ed, onSync) {
+    const block = () => String(document.queryCommandValue('formatBlock') || '').toLowerCase();
+    const sync = () => {
+      const n = words(ed.innerHTML);
+      bar.querySelector('.tk-ed-n').textContent = n ? wordsLabel(n) : '';
+      if (!ed.textContent.trim() && !ed.querySelector('li')) ed.innerHTML = '';
+      const inside = document.activeElement === ed;
+      bar.querySelectorAll('[data-cmd]').forEach((b) => {
+        const c = b.dataset.cmd;
+        b.classList.toggle('on', inside && (c === 'h3' || c === 'blockquote' ? block() === c : document.queryCommandState(c)));
+      });
+      if (onSync) onSync(n);
+    };
+    bar.querySelectorAll('[data-cmd]').forEach((b) => {
+      b.addEventListener('mousedown', (e) => e.preventDefault()); // keep the selection
+      b.addEventListener('click', () => {
+        ed.focus();
+        document.execCommand('defaultParagraphSeparator', false, 'p');
+        const c = b.dataset.cmd;
+        if (c === 'h3' || c === 'blockquote') document.execCommand('formatBlock', false, block() === c ? 'p' : c);
+        else document.execCommand(c);
+        ed.dispatchEvent(new Event('input'));
+        sync();
+      });
+    });
+    ed.addEventListener('focus', () => document.execCommand('defaultParagraphSeparator', false, 'p'));
+    ['input', 'keyup', 'mouseup', 'blur', 'focus'].forEach((ev) => ed.addEventListener(ev, sync));
+    sync();
+    return sync;
+  }
   function textEditor({ sheetTitle, cta, title = '', body = '', extraHTML = '', onSave, allowEmpty = false }) {
     let ed = null;
     const root = sheet({
@@ -862,14 +902,7 @@
       body: `
         <div class="grp tk-ed">
           <div class="row f-field"><input class="f-in f-in-title" type="text" placeholder="Titel" aria-label="Titel" maxlength="200" /></div>
-          <div class="tk-ed-bar" role="toolbar" aria-label="Format">
-            <button type="button" data-cmd="bold" aria-label="Fett"><b>B</b></button>
-            <button type="button" data-cmd="italic" aria-label="Kursiv"><i>I</i></button>
-            <button type="button" data-cmd="h3" aria-label="Zwischenüberschrift"><b>H</b></button>
-            <button type="button" data-cmd="insertUnorderedList" aria-label="Liste"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M9.5 7h10M9.5 12h10M9.5 17h10"/><circle cx="5" cy="7" r="1" fill="currentColor"/><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="5" cy="17" r="1" fill="currentColor"/></svg></button>
-            <button type="button" data-cmd="blockquote" aria-label="Zitat"><span class="qg">“</span></button>
-            <span class="tk-ed-n"></span>
-          </div>
+          ${FORMAT_BAR}
           <div class="tk-ed-body tk-doc" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Text" data-ph="Schreib hier deinen Text …"></div>
         </div>${extraHTML}`,
       onOk: (r) => {
@@ -883,32 +916,7 @@
     root.querySelector('.f-in-title').value = title;
     ed = root.querySelector('.tk-ed-body');
     ed.innerHTML = body;
-    const block = () => String(document.queryCommandValue('formatBlock') || '').toLowerCase();
-    const sync = () => {
-      const n = words(ed.innerHTML);
-      root.querySelector('.tk-ed-n').textContent = n ? wordsLabel(n) : '';
-      if (!allowEmpty) root.querySelector('[data-ok]').classList.toggle('off', !n);
-      if (!ed.textContent.trim() && !ed.querySelector('li')) ed.innerHTML = '';
-      const inside = document.activeElement === ed;
-      root.querySelectorAll('[data-cmd]').forEach((b) => {
-        const c = b.dataset.cmd;
-        b.classList.toggle('on', inside && (c === 'h3' || c === 'blockquote' ? block() === c : document.queryCommandState(c)));
-      });
-    };
-    root.querySelectorAll('[data-cmd]').forEach((b) => {
-      b.addEventListener('mousedown', (e) => e.preventDefault()); // keep the selection
-      b.addEventListener('click', () => {
-        ed.focus();
-        document.execCommand('defaultParagraphSeparator', false, 'p');
-        const c = b.dataset.cmd;
-        if (c === 'h3' || c === 'blockquote') document.execCommand('formatBlock', false, block() === c ? 'p' : c);
-        else document.execCommand(c);
-        sync();
-      });
-    });
-    ed.addEventListener('focus', () => document.execCommand('defaultParagraphSeparator', false, 'p'));
-    ['input', 'keyup', 'mouseup', 'blur'].forEach((ev) => ed.addEventListener(ev, sync));
-    sync();
+    wireFormat(root.querySelector('.tk-ed-bar'), ed, (n) => { if (!allowEmpty) root.querySelector('[data-ok]').classList.toggle('off', !n); });
     setTimeout(() => (title ? ed : root.querySelector('.f-in-title')).focus(), 320);
     return root;
   }
@@ -1036,6 +1044,8 @@
     closeAllModals,
     confirm: confirmDialog,
     textEditor,
+    FORMAT_BAR,
+    wireFormat,
     words,
     wordsLabel,
     push,

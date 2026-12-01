@@ -193,10 +193,10 @@
   function actionRows(host, groups) {
     const list = groups.filter((g) => g.length);
     host.innerHTML = list.map((g, gi) => `<div class="grp acts">${g.map((a, i) => `
-      <button type="button" class="row f-row act${a.destructive ? ' danger' : ''}${a.nav ? ' nav' : ''}" data-a="${gi}-${i}">
-        <span class="f-k">${esc(a.label)}</span>${a.detail != null ? `<span class="f-v">${esc(a.detail)}</span>` : ''}${a.nav ? I.chevR : ''}
+      <button type="button" class="row f-row act${a.destructive ? ' danger' : ''}${a.nav || a.menu ? ' nav' : ''}" data-a="${gi}-${i}"${a.disabled ? ' disabled' : ''}>
+        <span class="f-k">${esc(a.label)}</span>${a.detail != null ? `<span class="f-v">${esc(a.detail)}</span>` : ''}${a.nav ? I.chevR : a.menu ? I.chevs : ''}
       </button>`).join('')}</div>`).join('');
-    list.forEach((g, gi) => g.forEach((a, i) => host.querySelector(`[data-a="${gi}-${i}"]`).addEventListener('click', a.fn)));
+    list.forEach((g, gi) => g.forEach((a, i) => host.querySelector(`[data-a="${gi}-${i}"]`).addEventListener('click', (e) => a.fn(e))));
   }
   // What can be done to a poll that has been published.
   function pollActions(p, reopen, onChange) {
@@ -347,9 +347,11 @@
   /* ─────────── Editor: new polls and drafts ─────────── */
   /* One editor for every Sammlung. family 'ballot' (polls) or 'contribution' (Fotos, Zitate, Erinnerungen,
      Ideen; the Steckbrief keeps its kind). New and draft: Sichern + Veröffentlichen. A published contribution
-     Sammlung: only Sichern, and the end date and repeatability stay as created. */
+     Sammlung: the end date and repeatability stay as created.
+     inline: a host element on a page (a Sammlung's settings). No sheet and no button: every change is
+     saved as it happens (text after a short pause), onChange(p) is told. */
   const CKINDS = { photo: { short: 'Fotos' }, quote: { short: 'Zitate' }, memory: { short: 'Erinnerungen' }, idea: { short: 'Ideen' } };
-  function openEditor(p, onChange, { family = 'ballot', kind } = {}) {
+  function openEditor(p, onChange, { family = 'ballot', kind, inline = null } = {}) {
     const isNew = !p;
     const contrib = family === 'contribution';
     const store = contrib ? window.D.COLLECTIONS : window.D.POLLS;
@@ -365,7 +367,8 @@
       bounded: !contrib, date: isoDate(dateOf(14)), time: '18:00', reminders: false, repeatable: contrib, managers: new Set(),
     };
     const noun = contrib ? 'Sammlung' : 'Umfrage';
-    const root = sheet({
+    if (inline) inline.innerHTML = '<div class="pstack flat pe"></div>';
+    const root = inline || sheet({
       title: isNew ? `Neue ${noun}` : live ? `${noun} bearbeiten` : 'Entwurf',
       cta: live ? 'Sichern' : 'Veröffentlichen',
       ready: false,
@@ -382,8 +385,16 @@
       UI.toast('Entwurf gelöscht');
     };
     const host = root.querySelector('.pe');
-    const fade = window.P.scrollFade(host);
+    const fade = inline ? () => {} : window.P.scrollFade(host);
     const people = window.D.PEOPLE;
+    // On a page: save each change as it happens, once the first paint is done
+    let armed = false;
+    let saveT = 0;
+    const autosave = (wait) => {
+      if (!armed) return;
+      clearTimeout(saveT);
+      saveT = setTimeout(() => { if (!f.name.trim()) return; commit(p.status); onChange(p); }, wait);
+    };
     // Polls: three kinds as a segmented control. Sammlungen: four, too long for one, so a row with a menu.
     const segHTML = () => (contrib
       ? `<div class="grp acts"><button type="button" class="row f-row act nav" data-kind-menu${live || f.kind === 'steckbrief' ? ' disabled' : ''}><span class="f-k">Art</span><span class="f-v">${f.kind === 'steckbrief' ? 'Steckbrief' : CKINDS[f.kind].short}</span>${live || f.kind === 'steckbrief' ? '' : I.chevs}</button></div>`
@@ -468,12 +479,18 @@
       return true;
     };
     const validate = () => {
+      if (inline) { autosave(document.activeElement && document.activeElement.matches('.pe textarea') ? 600 : 0); return; }
       root.querySelector('[data-ok]').classList.toggle('off', !valid());
       const sv = root.querySelector('[data-save]');
       if (sv) sv.classList.toggle('off', !f.name.trim());
     };
     function wire() {
       host.querySelectorAll('[data-fname]').forEach((t) => t.addEventListener('input', () => { f[t.dataset.fname] = t.value; grow(); validate(); }));
+      // On a page the name cannot be left empty: leaving the field brings the saved one back
+      if (inline) host.querySelector('[data-fname="name"]').addEventListener('blur', (e) => {
+        if (f.name.trim()) return;
+        f.name = p.name; e.target.value = p.name; grow(); shake(e.target.closest('.grp'));
+      });
       host.querySelectorAll('[data-kind]').forEach((b) => b.addEventListener('click', () => {
         if (f.kind === b.dataset.kind) return;
         f.kind = b.dataset.kind;
@@ -540,7 +557,7 @@
       onChange();
       UI.toast('Änderungen gesichert');
     }
-    if (!live) root.querySelector('[data-save]').addEventListener('click', () => {
+    if (!live && !inline) root.querySelector('[data-save]').addEventListener('click', () => {
       if (!f.name.trim()) { shake(root); host.querySelector('[data-fname="name"]').focus(); return; }
       commit('draft');
       UI.closeModal();
@@ -548,6 +565,7 @@
       UI.toast(isNew ? 'Unter Entwürfe gesichert' : 'Entwurf gesichert');
     });
     paint();
+    armed = true;
     if (isNew) setTimeout(() => host.querySelector('[data-fname="name"]').focus(), 320);
   }
 

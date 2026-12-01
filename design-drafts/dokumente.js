@@ -1,14 +1,14 @@
 'use strict';
 /* Dokumente: shared notes of the Redaktion (kind meeting = Protokoll, note = Notiz; Markdown body).
    Everyone in the Redaktion reads and edits all of them; the writer or an admin can delete one.
-   "Neu" (unread) = changed by someone else since you last looked. API: /documents. */
+   "Neu" (unread) = changed by someone else since you last looked. No edit mode: a document's page is its
+   editor. API: /documents. */
 (function () {
   const { UI } = window.P;
   const Pl = window.Polls;
   const D = window.D;
   const esc = Pl.esc;
   const KIND = { meeting: 'Protokoll', note: 'Notiz' };
-  const plus = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5.5v13M5.5 12h13"/></svg>';
   const doc = (id) => D.DOCUMENTS.find((x) => x.id === id);
   const byName = (k) => (k === 'me' ? 'dir' : D.first(k));
   const row = (x) => `<button type="button" class="irow prow doc-row" data-doc="${x.id}">
@@ -48,58 +48,78 @@
     return paint;
   }
 
-  // A document as a page; opening it marks it read.
+  // A document as a page, and the page is the editor: the large title and the text are edited in place and
+  // saved a moment after you stop typing (PATCH with the version; a 409 means someone else saved in between).
+  // Opening it marks it read. id null: a new one, created with the first thing you type.
   function open(id, onChange) {
-    const x = doc(id);
-    x.unread = false;
-    onChange();
+    const x = id ? doc(id) : { id: null, title: '', body: '', kind: 'meeting', by: 'me', edited: '', unread: false, version: 0 };
+    if (id) { x.unread = false; onChange(); }
+    let title = x.title;
+    let body = x.body;
+    let saveT = 0;
+    const subOf = () => `${KIND[x.kind]}${x.id ? ` · zuletzt von ${byName(x.by)}, ${x.edited}` : ''}`;
     UI.push({
       title: x.title,
-      sub: `${KIND[x.kind]} · zuletzt von ${byName(x.by)}, ${x.edited}`,
+      sub: subOf(),
       render(host, page) {
-        page.setTitle(x.title);
-        page.setSub(`${KIND[x.kind]} · zuletzt von ${byName(x.by)}, ${x.edited}`);
+        const t = page.el.querySelector('.large-title');
+        const inl = page.el.querySelector('.inline-title');
+        t.contentEditable = 'plaintext-only';
+        t.spellcheck = true;
+        t.dataset.ph = 'Titel';
+        t.setAttribute('role', 'textbox');
+        t.setAttribute('aria-label', 'Titel');
+        t.textContent = title;
+        page.setSub(subOf());
         host.innerHTML = `<div class="pstack">
-          <div class="grp read-doc"><div class="tk-doc">${x.body || '<p class="muted">Noch leer.</p>'}</div></div>
-          <p class="f-note">${UI.wordsLabel(UI.words(x.body))}. Alle aus der Redaktion können es lesen und bearbeiten.</p>
+          <div class="grp read-doc doc-ed">${window.P.UI.FORMAT_BAR}<div class="tk-doc doc-body" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Text" data-ph="Schreib los …"></div></div>
+          <p class="f-note">Alle aus der Redaktion können es lesen und bearbeiten. Änderungen werden sofort gesichert.</p>
           <div data-acts></div>
         </div>`;
-        const canDelete = x.by === 'me' || D.byId.me.role === 'admin';
-        Pl.actionRows(host.querySelector('[data-acts]'), [
-          [{ label: 'Bearbeiten', fn: () => edit(x, () => { onChange(); page.repaint(); }) }],
-          canDelete ? [{ label: 'Dokument löschen', destructive: true, fn: async () => {
-            if (!(await UI.confirm({ title: 'Dokument löschen?', text: `„${x.title}“ ist danach für alle weg.`, ok: 'Löschen', destructive: true }))) return;
-            D.DOCUMENTS.splice(D.DOCUMENTS.indexOf(x), 1);
-            UI.pop();
-            onChange();
-            UI.toast('Dokument gelöscht');
-          } }] : [],
-        ]);
+        const ed = host.querySelector('.doc-body');
+        ed.innerHTML = body;
+        const save = async () => {
+          if (!x.id && !title.trim() && !UI.words(body)) return; // nothing written yet: no document
+          if (x.remote) {
+            // The server answered 409: someone else saved since this page was opened
+            const mine = await UI.confirm({ title: 'Inzwischen geändert', text: `${D.first(x.remote.by)} hat „${x.title}“ geändert, während du geschrieben hast.`, ok: 'Meine sichern', cancel: `${D.first(x.remote.by)}s laden` });
+            if (!mine) {
+              body = x.remote.body; ed.innerHTML = body;
+              Object.assign(x, { body, by: x.remote.by, edited: 'gerade eben' }); x.version += 1; delete x.remote;
+              page.setSub(subOf()); onChange(); return;
+            }
+            delete x.remote;
+          }
+          Object.assign(x, { title: title.trim() || 'Ohne Titel', body: body.trim(), by: 'me', edited: 'gerade eben' });
+          x.version = (x.version || 0) + 1;
+          if (!x.id) { x.id = `d${Date.now()}`; D.DOCUMENTS.unshift(x); paintActs(); }
+          page.setSub(subOf());
+          onChange();
+        };
+        const later = () => { clearTimeout(saveT); saveT = setTimeout(save, 700); };
+        t.addEventListener('input', () => { title = t.textContent; inl.textContent = title; later(); });
+        t.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ed.focus(); } });
+        t.addEventListener('blur', () => { if (!t.textContent.trim() && x.id) { t.textContent = x.title; title = x.title; inl.textContent = x.title; } });
+        ed.addEventListener('input', () => { body = ed.innerHTML; later(); });
+        UI.wireFormat(host.querySelector('.tk-ed-bar'), ed);
+        const paintActs = () => {
+          const canDelete = x.id && (x.by === 'me' || D.byId.me.role === 'admin' || x.createdBy === 'me');
+          Pl.actionRows(host.querySelector('[data-acts]'), [
+            [{ label: 'Art', detail: KIND[x.kind], menu: true, fn: (e) => UI.popMenu(e.currentTarget, Object.entries(KIND).map(([k, l]) => ({ label: l, checked: x.kind === k, fn: () => { x.kind = k; page.setSub(subOf()); paintActs(); if (x.id) later(); } }))) }],
+            canDelete ? [{ label: 'Dokument löschen', destructive: true, fn: async () => {
+              if (!(await UI.confirm({ title: 'Dokument löschen?', text: `„${x.title}“ ist danach für alle weg.`, ok: 'Löschen', destructive: true }))) return;
+              clearTimeout(saveT);
+              D.DOCUMENTS.splice(D.DOCUMENTS.indexOf(x), 1);
+              UI.pop();
+              onChange();
+              UI.toast('Dokument gelöscht');
+            } }] : [],
+          ]);
+        };
+        paintActs();
+        if (!x.id) setTimeout(() => t.focus(), 360);
       },
     });
-  }
-
-  // New and edit: the text editor with Protokoll / Notiz above it.
-  function edit(x, onChange) {
-    let kind = x ? x.kind : 'meeting';
-    const root = UI.textEditor({
-      sheetTitle: x ? 'Bearbeiten' : 'Neues Dokument',
-      cta: x ? 'Sichern' : 'Anlegen',
-      title: x ? x.title : '',
-      body: x ? x.body : '',
-      allowEmpty: true,
-      extraHTML: `<div class="f-seg" role="radiogroup" aria-label="Art des Dokuments">${Object.entries(KIND).map(([k, l]) => `<button type="button" role="radio" aria-checked="${k === kind}" data-dk="${k}">${l === 'Protokoll' ? 'Protokoll' : 'Notiz'}</button>`).join('')}</div>`,
-      onSave: ({ title, body }) => {
-        if (x) Object.assign(x, { title, body, kind, by: 'me', edited: 'gerade eben' });
-        else D.DOCUMENTS.unshift({ id: `d${Date.now()}`, title, body, kind, by: 'me', edited: 'gerade eben', unread: false });
-        onChange(x || D.DOCUMENTS[0]);
-        UI.toast(x ? 'Gesichert' : 'Dokument angelegt');
-      },
-    });
-    root.querySelectorAll('[data-dk]').forEach((b) => b.addEventListener('click', () => {
-      kind = b.dataset.dk;
-      root.querySelectorAll('[data-dk]').forEach((y) => y.setAttribute('aria-checked', String(y.dataset.dk === kind)));
-    }));
   }
 
   // One delegated handler for both pages: rows open, "Neues Dokument" writes one.
@@ -107,7 +127,7 @@
     document.addEventListener('click', (e) => {
       const r = e.target.closest('[data-doc]');
       if (r) { open(r.dataset.doc, refresh); return; }
-      if (e.target.closest('[data-new-doc]')) edit(null, (x) => { refresh(); open(x.id, refresh); });
+      if (e.target.closest('[data-new-doc]')) open(null, refresh);
     });
   }
 
