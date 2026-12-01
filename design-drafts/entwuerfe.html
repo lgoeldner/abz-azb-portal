@@ -30,6 +30,7 @@
   <script>
     // A page pushed from the Redaktion mode: back returns there.
     const R = { done: [...Tickets.INITIAL.done] };
+    document.documentElement.classList.add('mode-redaktion'); // the Redaktion's side
     P.UI.mount({
       title: 'Entwürfe',
       backHref: './app.html?modus=redaktion',

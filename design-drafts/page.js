@@ -16,6 +16,7 @@
   const home = (mode) => link(`./app.html${mode === 'redaktion' ? '?modus=redaktion' : ''}`);
 
   function mount({ title, mode = 'redaktion', back }) {
+    document.documentElement.classList.add(`mode-${mode}`); // which side the page belongs to (variants may show it)
     const R = { done: [...window.Tickets.INITIAL.done] };
     const S = { done: [...window.Cards.INITIAL.done], closed: [...window.Cards.INITIAL.closed] };
     UI.mount({

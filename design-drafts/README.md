@@ -252,6 +252,10 @@ fonts, no caps, radii by depth. Each pushes the references further in one direct
 - **Cover** (`?v=cover`, the 032c cover). Stark black on white: white page, very big upright headlines,
   flat boxes framed by a hairline instead of shadows, the bottom bar and the selected tab in solid black,
   numbers and icons in black.
+- **Pult** (`?v=pult`). The two sides look slightly different: students see the magazine (the warm paper),
+  the Redaktion the editorial desk (a cooler, whiter page, `#E9ECF0`). Nothing else changes; on the home
+  page the page colour follows the Schüler / Redaktion switch. Every page marks its side on `html`
+  (`mode-schueler` / `mode-redaktion`: `Page.mount`, and the switch on the home page).
 - **Spalte** (`?v=spalte`, the Merriweather sample). Grey newsprint page, flat white cards, documents and
   step notes justified and hyphenated, the line under a page title as a bold sans subhead, lists and action
   groups on the page without boxes, between hairlines.

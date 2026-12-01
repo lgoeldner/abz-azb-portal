@@ -99,3 +99,11 @@ html.t-spalte :is(main, .pushed) :is(.ig, .acts, .grp):not(:is(.card, .edit-card
 html.t-spalte :is(main, .pushed) :is(.ig, .acts, .grp):not(:is(.card, .edit-card) *):not(.read-doc) > :is(.irow, .row, .act) {
   padding-left: 0; padding-right: 0;
 }
+
+/* ───────────────────────── Pult ─────────────────────────
+   Students see the magazine, the Redaktion the editorial desk: on the Redaktion's side the page is a cooler,
+   whiter workspace instead of warm paper. Same fonts, the same red, the same components; only the page
+   colour changes (and everything that takes it: the scroll edges, the tab bar's track). On the home page
+   it changes with the Schüler / Redaktion switch. */
+html.t-pult.mode-redaktion { --bg: #E9ECF0; }
+html.t-pult body { transition: background-color 280ms ease; }

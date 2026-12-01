@@ -185,6 +185,8 @@
 
     function show(m, animate) {
       mode = m;
+      document.documentElement.classList.toggle('mode-redaktion', m === 'redaktion'); // which side (variants may show it)
+      document.documentElement.classList.toggle('mode-schueler', m === 'schueler');
       const on = $(m === 'schueler' ? 'modeS' : 'modeR');
       const off = $(m === 'schueler' ? 'modeR' : 'modeS');
       off.hidden = true;
