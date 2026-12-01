@@ -942,6 +942,10 @@
       root.querySelector('[data-yes]').addEventListener('click', () => finish(true));
       showModal(root, { over: true });
       root.parentElement.classList.add('alert-card');
+      // Side by side only while both labels fit on one line; otherwise stacked full width, as iOS does,
+      // with the action on top and Abbrechen under it.
+      const foot = root.querySelector('.q-foot');
+      if ([...foot.children].some((b) => b.scrollWidth > b.clientWidth + 1)) foot.classList.add('stacked');
     });
   }
 

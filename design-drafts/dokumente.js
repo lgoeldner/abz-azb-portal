@@ -82,7 +82,7 @@
           if (!x.id && !title.trim() && !UI.words(body)) return; // nothing written yet: no document
           if (x.remote) {
             // The server answered 409: someone else saved since this page was opened
-            const mine = await UI.confirm({ title: 'Inzwischen geändert', text: `${D.first(x.remote.by)} hat „${x.title}“ geändert, während du geschrieben hast.`, ok: 'Meine sichern', cancel: `${D.first(x.remote.by)}s laden` });
+            const mine = await UI.confirm({ title: 'Inzwischen geändert', text: `${D.first(x.remote.by)} hat „${x.title}“ geändert, während du geschrieben hast.`, ok: 'Meine Fassung sichern', cancel: `${D.first(x.remote.by)}s Fassung laden` });
             if (!mine) {
               body = x.remote.body; ed.innerHTML = body;
               Object.assign(x, { body, by: x.remote.by, edited: 'gerade eben' }); x.version += 1; delete x.remote;
