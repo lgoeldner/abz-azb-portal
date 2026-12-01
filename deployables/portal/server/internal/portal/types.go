@@ -12,30 +12,31 @@ type User struct {
 	CreatedAt    time.Time `json:"created_at"`
 }
 type Category struct {
-	ID            string               `json:"id"`
-	Name          string               `json:"name"`
-	Description   string               `json:"description"`
-	Kind          string               `json:"kind" enum:"idea,quote,memory,photo,steckbrief,person,proposal,words"`
-	Template      string               `json:"template" required:"false" enum:",standard" description:"Steckbrief collections only: which hardcoded Steckbrief form this collection uses, fixed after creation. Empty for every other kind."`
-	ShortName     string               `json:"short_name" maxLength:"60" description:"Memory and idea collections only: the short label on the pill that picks this collection among the open ones of its kind (empty: the name). Empty for every other kind."`
-	Prompt        string               `json:"prompt" maxLength:"300" description:"Memory and idea collections only: placeholder of the text field. Empty for every other kind."`
-	PhotoTags     []string             `json:"photo_tags" description:"Photo collections only: the Stichwörter offered when uploading (kept by editors with a grant); uploaders may also give their own. Empty for every other kind."`
-	Repeatable    bool                 `json:"repeatable" description:"Allow multiple contributions or independent ballot entries per person, independently of kind. False ballots retain one changeable current selection."`
-	Ongoing       bool                 `json:"ongoing" description:"No scheduled closing when true (default); false requires a future closes_at. Stored independently of content kind and repeatability."`
-	ClosesAt      *time.Time           `json:"closes_at" description:"Automatic closing instant for bounded collections; null when ongoing. Open collections are effectively closed at this instant."`
-	Status        string               `json:"status" enum:"draft,open,closed" description:"All kinds support draft, open and closed; the closing deadline also makes open collections effectively closed. Draft means hidden from students, including previously opened polls; opened_at distinguishes editable new drafts from locked hidden polls."`
-	AllowSelfVote bool                 `json:"allow_self_vote"`
-	AllPeople     bool                 `json:"all_people" description:"Person polls only: all admitted cohort members, refreshed when opening and fixed thereafter. Existing polls retain explicit candidates."`
-	MaxChoices    int                  `json:"max_choices" minimum:"1" maximum:"500" description:"Maximum selections for person/proposal polls or words per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1."`
-	Options       []PollOption         `json:"options" description:"Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ words."`
-	MyWords       []string             `json:"my_words" required:"false" description:"Only the viewer’s current original normalized words, empty for other kinds or before voting. Originals are unchanged by editorial moderation."`
-	MyOptionID    *string              `json:"my_option_id" description:"First current selection in canonical ID order (legacy compatibility), or null."`
-	MyOptionIDs   []string             `json:"my_option_ids" description:"Viewer’s complete current selection; empty for contribution categories or before voting."`
-	Version       int                  `json:"version"`
-	CreatedAt     time.Time            `json:"created_at"`
-	OpenedAt      *time.Time           `json:"opened_at" description:"Set once when a single-answer category moves from draft to open; creation time for repeatable ones."`
-	BallotCount   *int                 `json:"ballot_count" description:"Number of distinct current voters. Editors only; null for students and contribution categories."`
-	Participation *VotingParticipation `json:"participation" description:"Current voting participation among admitted cohort members, regardless of role. Both counts use the same population and database snapshot. Editors only; null for students and contribution categories. Preserved ballots from people no longer eligible are excluded here but remain in ballot_count."`
+	ID             string               `json:"id"`
+	Name           string               `json:"name"`
+	Description    string               `json:"description"`
+	Kind           string               `json:"kind" enum:"idea,quote,memory,photo,steckbrief,person,proposal,words"`
+	Template       string               `json:"template" required:"false" enum:",standard" description:"Steckbrief collections only: which hardcoded Steckbrief form this collection uses, fixed after creation. Empty for every other kind."`
+	ShortName      string               `json:"short_name" maxLength:"60" description:"Memory and idea collections only: the short label on the pill that picks this collection among the open ones of its kind (empty: the name). Empty for every other kind."`
+	Prompt         string               `json:"prompt" maxLength:"300" description:"Memory and idea collections only: placeholder of the text field. Empty for every other kind."`
+	PhotoTags      []string             `json:"photo_tags" description:"Photo collections only: the Stichwörter offered when uploading (kept by editors with a grant); uploaders may also give their own. Empty for every other kind."`
+	Repeatable     bool                 `json:"repeatable" description:"Allow multiple contributions or independent ballot entries per person, independently of kind. False ballots retain one changeable current selection."`
+	Ongoing        bool                 `json:"ongoing" description:"No scheduled closing when true (default); false requires a future closes_at. Stored independently of content kind and repeatability."`
+	ClosesAt       *time.Time           `json:"closes_at" description:"Automatic closing instant for bounded collections; null when ongoing. Open collections are effectively closed at this instant."`
+	Status         string               `json:"status" enum:"draft,open,closed" description:"All kinds support draft, open and closed; the closing deadline also makes open collections effectively closed. Draft means hidden from students, including previously opened polls; opened_at distinguishes editable new drafts from locked hidden polls."`
+	AllowSelfVote  bool                 `json:"allow_self_vote"`
+	AllPeople      bool                 `json:"all_people" description:"Person polls only: all admitted cohort members, refreshed when opening and fixed thereafter. Existing polls retain explicit candidates."`
+	MaxChoices     int                  `json:"max_choices" minimum:"1" maximum:"500" description:"Maximum selections for person/proposal polls or words per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1."`
+	EmailReminders bool                 `json:"email_reminders" description:"Bounded collections: people who have not taken part yet get reminder emails before the deadline (within the admin mail budget and their own preference). Always false when ongoing."`
+	Options        []PollOption         `json:"options" description:"Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ words."`
+	MyWords        []string             `json:"my_words" required:"false" description:"Only the viewer’s current original normalized words, empty for other kinds or before voting. Originals are unchanged by editorial moderation."`
+	MyOptionID     *string              `json:"my_option_id" description:"First current selection in canonical ID order (legacy compatibility), or null."`
+	MyOptionIDs    []string             `json:"my_option_ids" description:"Viewer’s complete current selection; empty for contribution categories or before voting."`
+	Version        int                  `json:"version"`
+	CreatedAt      time.Time            `json:"created_at"`
+	OpenedAt       *time.Time           `json:"opened_at" description:"Set once when a single-answer category moves from draft to open; creation time for repeatable ones."`
+	BallotCount    *int                 `json:"ballot_count" description:"Number of distinct current voters. Editors only; null for students and contribution categories."`
+	Participation  *VotingParticipation `json:"participation" description:"Current voting participation among admitted cohort members, regardless of role. Both counts use the same population and database snapshot. Editors only; null for students and contribution categories. Preserved ballots from people no longer eligible are excluded here but remain in ballot_count."`
 }
 type VotingParticipation struct {
 	Voted    int `json:"voted" minimum:"0" description:"Currently eligible people with a current ballot in this collection."`

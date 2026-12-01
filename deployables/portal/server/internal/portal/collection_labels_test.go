@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Memory and idea collections carry a pill label and a placeholder; photo collections a Stichwort list.
@@ -175,5 +176,40 @@ func TestMigration021KeepsExistingRows(t *testing.T) {
 	}
 	if shortName != "" || prompt != "" || len(tags) != 0 || tag != "" || revTag != "" {
 		t.Fatalf("migration 021 defaults: %q %q %q %q %q", shortName, prompt, tags, tag, revTag)
+	}
+}
+
+// Reminder emails are a per-collection opt-in: only bounded collections keep it, edits that omit it keep it,
+// and on a published poll (whose definition is locked) a sparse request changes it without touching
+// the deadline, the status or the options. Students cannot change it.
+func TestCollectionReminderOptIn(t *testing.T) {
+	app, pool := timelineApp(t)
+	future := time.Now().Add(72 * time.Hour).UTC().Format(time.RFC3339)
+	req := func(user, method, path, body string, status int) Category {
+		t.Helper()
+		return decodeCategory(t, authenticatedRequest(t, app, pool, user, method, path, body), status)
+	}
+	poll := req(AdminID, http.MethodPost, "/api/v1/categories", `{"name":"Wer wird Lehrer?","description":"","kind":"proposal","ongoing":false,"closes_at":"`+future+`","email_reminders":true,"options":[{"label":"A"},{"label":"B"}]}`, http.StatusCreated)
+	if !poll.EmailReminders {
+		t.Fatalf("bounded poll lost its reminders: %+v", poll)
+	}
+	ongoing := req(AdminID, http.MethodPost, "/api/v1/categories", `{"name":"Zitate","description":"","kind":"quote","email_reminders":true}`, http.StatusCreated)
+	if ongoing.EmailReminders {
+		t.Fatal("ongoing collection stored reminders")
+	}
+	kept := req(AdminID, http.MethodPatch, "/api/v1/categories/"+poll.ID, `{"version":1,"name":"Wer wird Lehrerin?","description":"","kind":"proposal","options":[{"label":"A"},{"label":"B"}]}`, http.StatusOK)
+	if !kept.EmailReminders {
+		t.Fatal("edit without the flag dropped the reminders")
+	}
+	open := req(AdminID, http.MethodPost, "/api/v1/categories/"+poll.ID+"/status", `{"status":"open","version":2}`, http.StatusOK)
+	if res := authenticatedRequest(t, app, pool, MiaID, http.MethodPatch, "/api/v1/categories/"+poll.ID, `{"version":3,"email_reminders":false}`); res.Code != http.StatusForbidden {
+		t.Fatalf("student changed reminders: %d %s", res.Code, res.Body)
+	}
+	off := req(AdminID, http.MethodPatch, "/api/v1/categories/"+poll.ID, `{"version":3,"email_reminders":false}`, http.StatusOK)
+	if off.EmailReminders || off.Status != "open" || !off.ClosesAt.Equal(*open.ClosesAt) || len(off.Options) != 2 || off.Name != "Wer wird Lehrerin?" {
+		t.Fatalf("sparse reminder edit changed more than the flag: %+v", off)
+	}
+	if res := authenticatedRequest(t, app, pool, AdminID, http.MethodPatch, "/api/v1/categories/"+ongoing.ID, `{"version":1,"email_reminders":true}`); res.Code != http.StatusBadRequest {
+		t.Fatalf("ongoing collection took reminders: %d %s", res.Code, res.Body)
 	}
 }

@@ -40,6 +40,7 @@ function personPoll(overrides: Partial<Category> = {}): Category {
     closes_at: null,
     status: 'open',
     allow_self_vote: false,
+    email_reminders: false,
     options: [
       { id: 'self', label: 'Mia Beispiel', user_id: student.id },
       { id: 'alice', label: 'Alice Beispiel', user_id: 'user-alice' },
@@ -100,6 +101,7 @@ function installApi(
         closes_at: null,
         status: 'draft',
         allow_self_vote: false,
+        email_reminders: false,
         options: (body?.options as Category['options'] | undefined) ?? [],
         my_option_id: null,
         my_option_ids: [],
@@ -739,6 +741,7 @@ describe('Sammlungen person polls', () => {
     expect(writes[0].body).toMatchObject({
       kind: 'proposal',
       allow_self_vote: false,
+      email_reminders: false,
       options: [{ label: 'A' }, { label: 'B' }],
     });
   });

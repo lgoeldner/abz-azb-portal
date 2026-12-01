@@ -356,6 +356,10 @@
           "description": {
             "type": "string"
           },
+          "email_reminders": {
+            "description": "Bounded collections: people who have not taken part yet get reminder emails before the deadline (within the admin mail budget and their own preference). Always false when ongoing.",
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -489,6 +493,7 @@
           "allow_self_vote",
           "all_people",
           "max_choices",
+          "email_reminders",
           "options",
           "my_option_id",
           "my_option_ids",
@@ -535,6 +540,10 @@
           },
           "description": {
             "type": "string"
+          },
+          "email_reminders": {
+            "description": "Reminder emails before the deadline to people who have not taken part. Only kept for bounded collections (false when ongoing). Defaults false on creation; omitted on edit preserves it. Together with version (and optionally closes_at) a sparse request changes it on a published bounded poll.",
+            "type": "boolean"
           },
           "kind": {
             "enum": [
@@ -627,6 +636,10 @@
           },
           "description": {
             "type": "string"
+          },
+          "email_reminders": {
+            "description": "Reminder emails before the deadline to people who have not taken part. Only kept for bounded collections (false when ongoing). Defaults false on creation; omitted on edit preserves it. Together with version (and optionally closes_at) a sparse request changes it on a published bounded poll.",
+            "type": "boolean"
           },
           "kind": {
             "enum": [

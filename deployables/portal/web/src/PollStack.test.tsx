@@ -19,6 +19,7 @@ function category(overrides: Partial<Category> = {}): Category {
     closes_at: null,
     status: 'open',
     allow_self_vote: false,
+    email_reminders: false,
     options: [{ id: 'option-1', label: 'Zusammen' }],
     my_option_id: null,
     my_option_ids: [],

@@ -33,6 +33,7 @@ const category: Category = {
   closes_at: null,
   status: 'open',
   allow_self_vote: false,
+  email_reminders: false,
   options: [],
   my_option_id: null,
   my_option_ids: [],

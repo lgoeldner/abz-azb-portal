@@ -901,6 +901,8 @@ export interface components {
             /** Format: date-time */
             created_at: string;
             description: string;
+            /** @description Bounded collections: people who have not taken part yet get reminder emails before the deadline (within the admin mail budget and their own preference). Always false when ongoing. */
+            email_reminders: boolean;
             id: string;
             /** @enum {string} */
             kind: "idea" | "quote" | "memory" | "photo" | "steckbrief" | "person" | "proposal" | "words";
@@ -954,6 +956,8 @@ export interface components {
              */
             closes_at?: null | string;
             description?: string;
+            /** @description Reminder emails before the deadline to people who have not taken part. Only kept for bounded collections (false when ongoing). Defaults false on creation; omitted on edit preserves it. Together with version (and optionally closes_at) a sparse request changes it on a published bounded poll. */
+            email_reminders?: boolean;
             /** @enum {string} */
             kind?: "idea" | "quote" | "memory" | "photo" | "steckbrief" | "person" | "proposal" | "words";
             /** @description Maximum selections for person/proposal polls or words per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1. */
@@ -988,6 +992,8 @@ export interface components {
              */
             closes_at?: null | string;
             description: string;
+            /** @description Reminder emails before the deadline to people who have not taken part. Only kept for bounded collections (false when ongoing). Defaults false on creation; omitted on edit preserves it. Together with version (and optionally closes_at) a sparse request changes it on a published bounded poll. */
+            email_reminders?: boolean;
             /** @enum {string} */
             kind: "idea" | "quote" | "memory" | "photo" | "steckbrief" | "person" | "proposal" | "words";
             /** @description Maximum selections for person/proposal polls or words per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1. */

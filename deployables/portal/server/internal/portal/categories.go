@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const categoryCols = "id::text,name,description,kind,template,short_name,prompt,photo_tags,repeatable,ongoing,closes_at,status,allow_self_vote,all_people,max_choices,version,created_at,opened_at"
+const categoryCols = "id::text,name,description,kind,template,short_name,prompt,photo_tags,repeatable,ongoing,closes_at,status,allow_self_vote,all_people,max_choices,version,created_at,opened_at,email_reminders_enabled"
 
 func validKind(k string) bool {
 	return k == "idea" || k == "quote" || k == "memory" || k == "photo" || k == "steckbrief" || k == "person" || k == "proposal" || k == "words"
@@ -26,11 +26,18 @@ func contributionKind(k string) bool {
 // (the attachment caption names the slot). Templates are code, not data: the question list lives in the frontend.
 var steckbriefSlots = map[string][]string{"standard": {"foto", "kinderfoto"}}
 
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
 func ballotKind(k string) bool { return k == "person" || k == "proposal" || k == "words" }
 
 func scanCategory(row pgx.Row) (Category, error) {
 	c := Category{Options: []PollOption{}, MyWords: []string{}, MyOptionIDs: []string{}}
-	e := row.Scan(&c.ID, &c.Name, &c.Description, &c.Kind, &c.Template, &c.ShortName, &c.Prompt, &c.PhotoTags, &c.Repeatable, &c.Ongoing, &c.ClosesAt, &c.Status, &c.AllowSelfVote, &c.AllPeople, &c.MaxChoices, &c.Version, &c.CreatedAt, &c.OpenedAt)
+	e := row.Scan(&c.ID, &c.Name, &c.Description, &c.Kind, &c.Template, &c.ShortName, &c.Prompt, &c.PhotoTags, &c.Repeatable, &c.Ongoing, &c.ClosesAt, &c.Status, &c.AllowSelfVote, &c.AllPeople, &c.MaxChoices, &c.Version, &c.CreatedAt, &c.OpenedAt, &c.EmailReminders)
 	if e == nil && c.Status == "open" && c.ClosesAt != nil && !c.ClosesAt.After(time.Now()) {
 		c.Status = "closed"
 	}
@@ -217,20 +224,21 @@ func (a *App) listCategories(w http.ResponseWriter, r *http.Request) error {
 }
 
 type categoryInput struct {
-	Name          string     `json:"name"`
-	Description   string     `json:"description"`
-	Kind          string     `json:"kind"`
-	Template      string     `json:"template"`
-	ShortName     *string    `json:"short_name"`
-	Prompt        *string    `json:"prompt"`
-	PhotoTags     *[]string  `json:"photo_tags"`
-	Repeatable    *bool      `json:"repeatable"`
-	Ongoing       *bool      `json:"ongoing"`
-	ClosesAt      *time.Time `json:"closes_at"`
-	AllowSelfVote bool       `json:"allow_self_vote"`
-	AllPeople     *bool      `json:"all_people"`
-	MaxChoices    *int       `json:"max_choices"`
-	Options       []struct {
+	Name           string     `json:"name"`
+	Description    string     `json:"description"`
+	Kind           string     `json:"kind"`
+	Template       string     `json:"template"`
+	ShortName      *string    `json:"short_name"`
+	Prompt         *string    `json:"prompt"`
+	PhotoTags      *[]string  `json:"photo_tags"`
+	Repeatable     *bool      `json:"repeatable"`
+	Ongoing        *bool      `json:"ongoing"`
+	ClosesAt       *time.Time `json:"closes_at"`
+	AllowSelfVote  bool       `json:"allow_self_vote"`
+	AllPeople      *bool      `json:"all_people"`
+	MaxChoices     *int       `json:"max_choices"`
+	EmailReminders *bool      `json:"email_reminders"`
+	Options        []struct {
 		Label  string  `json:"label"`
 		UserID *string `json:"user_id,omitempty"`
 	} `json:"options"`
@@ -250,7 +258,9 @@ func (in *categoryInput) UnmarshalJSON(data []byte) error {
 	if e := json.Unmarshal(data, &fields); e != nil {
 		return e
 	}
-	in.deadlineOnly = len(fields) == 2 && fields["version"] != nil && fields["closes_at"] != nil
+	// A sparse schedule edit: version plus the deadline and/or the reminder flag, nothing else
+	in.deadlineOnly = fields["version"] != nil && (fields["closes_at"] != nil || fields["email_reminders"] != nil) &&
+		len(fields) == 1+btoi(fields["closes_at"] != nil)+btoi(fields["email_reminders"] != nil)
 	in.hasClosesAt = fields["closes_at"] != nil
 	return nil
 }
@@ -403,12 +413,20 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 			if !ballotKind(old.Kind) || old.Ongoing {
 				return bad("Nur befristete Abstimmungen haben einen bearbeitbaren Endzeitpunkt.")
 			}
-			if in.ClosesAt == nil || !in.ClosesAt.After(time.Now()) {
-				return bad("Ein zukünftiger Endzeitpunkt ist erforderlich.")
+			closes := old.ClosesAt
+			if in.hasClosesAt {
+				if in.ClosesAt == nil || !in.ClosesAt.After(time.Now()) {
+					return bad("Ein zukünftiger Endzeitpunkt ist erforderlich.")
+				}
+				closes = in.ClosesAt
 			}
-			// Updating only the deadline preserves definitions, candidate snapshots,
+			reminders := old.EmailReminders
+			if in.EmailReminders != nil {
+				reminders = *in.EmailReminders
+			}
+			// Updating only the deadline or the reminders preserves definitions, candidate snapshots,
 			// ballots and stored status, including an automatically expired open poll.
-			if _, e = tx.Exec(r.Context(), "UPDATE categories SET closes_at=$2,version=version+1 WHERE id=$1", id, in.ClosesAt); e != nil {
+			if _, e = tx.Exec(r.Context(), "UPDATE categories SET closes_at=$2,email_reminders_enabled=$3,version=version+1 WHERE id=$1", id, closes, reminders); e != nil {
 				return e
 			}
 			if e = audit(r.Context(), tx, u, "poll.saved", id); e != nil {
@@ -427,6 +445,9 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 		if in.AllPeople == nil {
 			all := in.Kind == "person" && old.AllPeople
 			in.AllPeople = &all
+		}
+		if in.EmailReminders == nil {
+			in.EmailReminders = &old.EmailReminders
 		}
 		if in.Repeatable == nil {
 			repeatable := old.Repeatable
@@ -568,6 +589,8 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 	if in.MaxChoices != nil {
 		maxChoices = *in.MaxChoices
 	}
+	// Reminders go out before a deadline, so only bounded collections keep them
+	reminders := !ongoing && in.EmailReminders != nil && *in.EmailReminders
 	name := strings.TrimSpace(in.Name)
 	if create {
 		id = ID()
@@ -575,12 +598,12 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 		if contributionKind(in.Kind) && ongoing {
 			status = "open"
 		}
-		_, e = tx.Exec(r.Context(), "INSERT INTO categories(id,name,description,kind,template,repeatable,ongoing,closes_at,status,allow_self_vote,all_people,max_choices,opened_at,short_name,prompt,photo_tags) VALUES($1,$2,$3,$4,$12,$5,$6,$7,$8,$9,$10,$11,CASE WHEN $8='open' THEN now() END,$13,$14,$15)", id, name, in.Description, in.Kind, rep, ongoing, closesAt, status, selfVote, allPeople, maxChoices, in.Template, shortName, prompt, photoTags)
+		_, e = tx.Exec(r.Context(), "INSERT INTO categories(id,name,description,kind,template,repeatable,ongoing,closes_at,status,allow_self_vote,all_people,max_choices,opened_at,short_name,prompt,photo_tags,email_reminders_enabled) VALUES($1,$2,$3,$4,$12,$5,$6,$7,$8,$9,$10,$11,CASE WHEN $8='open' THEN now() END,$13,$14,$15,$16)", id, name, in.Description, in.Kind, rep, ongoing, closesAt, status, selfVote, allPeople, maxChoices, in.Template, shortName, prompt, photoTags, reminders)
 		if e == nil && u.Role == "manager" {
 			_, e = tx.Exec(r.Context(), "UPDATE users SET category_ids=array_append(category_ids,$2::uuid) WHERE id=$1", u.ID, id)
 		}
 	} else {
-		_, e = tx.Exec(r.Context(), "UPDATE categories SET name=$2,description=$3,kind=$4,repeatable=$5,ongoing=$6,closes_at=$7,allow_self_vote=$8,all_people=$9,max_choices=$10,short_name=$11,prompt=$12,photo_tags=$13,version=version+1 WHERE id=$1", id, name, in.Description, in.Kind, rep, ongoing, closesAt, selfVote, allPeople, maxChoices, shortName, prompt, photoTags)
+		_, e = tx.Exec(r.Context(), "UPDATE categories SET name=$2,description=$3,kind=$4,repeatable=$5,ongoing=$6,closes_at=$7,allow_self_vote=$8,all_people=$9,max_choices=$10,short_name=$11,prompt=$12,photo_tags=$13,email_reminders_enabled=$14,version=version+1 WHERE id=$1", id, name, in.Description, in.Kind, rep, ongoing, closesAt, selfVote, allPeople, maxChoices, shortName, prompt, photoTags, reminders)
 		if e == nil && ballotKind(in.Kind) {
 			_, e = tx.Exec(r.Context(), "DELETE FROM poll_options WHERE poll_id=$1", id)
 		}

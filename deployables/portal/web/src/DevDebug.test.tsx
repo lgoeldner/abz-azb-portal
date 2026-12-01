@@ -71,6 +71,7 @@ it('keeps contribution debug metadata outside its navigation link and omits priv
               repeatable: true,
               status: 'open',
               allow_self_vote: false,
+              email_reminders: false,
               options: [],
               my_option_id: null,
               my_option_ids: [],

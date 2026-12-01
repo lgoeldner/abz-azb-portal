@@ -29,6 +29,7 @@ function poll(overrides: Partial<Category> = {}): Category {
     closes_at: null,
     status: 'open',
     allow_self_vote: false,
+    email_reminders: false,
     options: [
       { id: 'option-1', label: 'Zusammen' },
       { id: 'option-2', label: 'Einmalig' },

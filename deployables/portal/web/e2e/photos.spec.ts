@@ -25,6 +25,7 @@ test('photo batches share one collection grid and new uploads return to it', asy
     ongoing: true,
     closes_at: null,
     allow_self_vote: false,
+    email_reminders: false,
     options: [],
     my_option_id: null,
     my_option_ids: [],

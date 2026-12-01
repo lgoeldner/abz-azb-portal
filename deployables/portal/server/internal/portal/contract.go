@@ -11,20 +11,21 @@ import (
 )
 
 type CategoryInput struct {
-	Name          string           `json:"name"`
-	Description   string           `json:"description"`
-	Kind          string           `json:"kind" enum:"idea,quote,memory,photo,steckbrief,person,proposal,words"`
-	Template      string           `json:"template" required:"false" enum:",standard" description:"Steckbrief collections only; defaults to standard on creation and is fixed afterwards. Other kinds require it empty or omitted."`
-	ShortName     string           `json:"short_name" required:"false" maxLength:"60" description:"Memory and idea collections only: short pill label (empty: the name). Omitted on edit preserves it; other kinds require it empty."`
-	Prompt        string           `json:"prompt" required:"false" maxLength:"300" description:"Memory and idea collections only: placeholder of the text field. Omitted on edit preserves it; other kinds require it empty."`
-	PhotoTags     []string         `json:"photo_tags" required:"false" description:"Photo collections only: up to 50 distinct Stichwörter (1–60 characters each) offered when uploading. Omitted on edit preserves the list; other kinds require it empty."`
-	Ongoing       bool             `json:"ongoing" required:"false" description:"No scheduled closing when true (default); false requires a future closes_at. Stored independently of content kind and repeatability."`
-	ClosesAt      *time.Time       `json:"closes_at" required:"false" description:"Automatic closing instant for bounded collections; null when ongoing. Open collections are effectively closed at this instant."`
-	Repeatable    bool             `json:"repeatable" required:"false" description:"Allow multiple contributions per person independently of kind. Omission defaults from kind on create and preserves the stored flag on edit."`
-	AllowSelfVote bool             `json:"allow_self_vote" required:"false"`
-	Options       []CategoryOption `json:"options" required:"false" description:"Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ words."`
-	AllPeople     bool             `json:"all_people" required:"false" description:"Person polls: all admitted cohort members instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false."`
-	MaxChoices    int              `json:"max_choices" required:"false" minimum:"1" maximum:"500" description:"Maximum selections for person/proposal polls or words per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1."`
+	Name           string           `json:"name"`
+	Description    string           `json:"description"`
+	Kind           string           `json:"kind" enum:"idea,quote,memory,photo,steckbrief,person,proposal,words"`
+	Template       string           `json:"template" required:"false" enum:",standard" description:"Steckbrief collections only; defaults to standard on creation and is fixed afterwards. Other kinds require it empty or omitted."`
+	ShortName      string           `json:"short_name" required:"false" maxLength:"60" description:"Memory and idea collections only: short pill label (empty: the name). Omitted on edit preserves it; other kinds require it empty."`
+	Prompt         string           `json:"prompt" required:"false" maxLength:"300" description:"Memory and idea collections only: placeholder of the text field. Omitted on edit preserves it; other kinds require it empty."`
+	PhotoTags      []string         `json:"photo_tags" required:"false" description:"Photo collections only: up to 50 distinct Stichwörter (1–60 characters each) offered when uploading. Omitted on edit preserves the list; other kinds require it empty."`
+	Ongoing        bool             `json:"ongoing" required:"false" description:"No scheduled closing when true (default); false requires a future closes_at. Stored independently of content kind and repeatability."`
+	ClosesAt       *time.Time       `json:"closes_at" required:"false" description:"Automatic closing instant for bounded collections; null when ongoing. Open collections are effectively closed at this instant."`
+	Repeatable     bool             `json:"repeatable" required:"false" description:"Allow multiple contributions per person independently of kind. Omission defaults from kind on create and preserves the stored flag on edit."`
+	AllowSelfVote  bool             `json:"allow_self_vote" required:"false"`
+	Options        []CategoryOption `json:"options" required:"false" description:"Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ words."`
+	AllPeople      bool             `json:"all_people" required:"false" description:"Person polls: all admitted cohort members instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false."`
+	MaxChoices     int              `json:"max_choices" required:"false" minimum:"1" maximum:"500" description:"Maximum selections for person/proposal polls or words per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1."`
+	EmailReminders bool             `json:"email_reminders" required:"false" description:"Reminder emails before the deadline to people who have not taken part. Only kept for bounded collections (false when ongoing). Defaults false on creation; omitted on edit preserves it. Together with version (and optionally closes_at) a sparse request changes it on a published bounded poll."`
 }
 
 type SubmissionInput struct {
@@ -54,21 +55,22 @@ type UserEdit struct {
 }
 
 type CategoryEdit struct {
-	Name          string           `json:"name" required:"false"`
-	Description   string           `json:"description" required:"false"`
-	Kind          string           `json:"kind" required:"false" enum:"idea,quote,memory,photo,steckbrief,person,proposal,words"`
-	Template      string           `json:"template" required:"false" enum:",standard" description:"Fixed after creation: omitted preserves the stored value, a different value is rejected."`
-	ShortName     string           `json:"short_name" required:"false" maxLength:"60" description:"Memory and idea collections only: short pill label (empty: the name). Omitted on edit preserves it; other kinds require it empty."`
-	Prompt        string           `json:"prompt" required:"false" maxLength:"300" description:"Memory and idea collections only: placeholder of the text field. Omitted on edit preserves it; other kinds require it empty."`
-	PhotoTags     []string         `json:"photo_tags" required:"false" description:"Photo collections only: up to 50 distinct Stichwörter (1–60 characters each) offered when uploading. Omitted on edit preserves the list; other kinds require it empty."`
-	Ongoing       bool             `json:"ongoing" required:"false" description:"No scheduled closing when true (default); false requires a future closes_at. Stored independently of content kind and repeatability."`
-	ClosesAt      *time.Time       `json:"closes_at" required:"false" description:"Future closing instant. For existing bounded polls, a sparse request containing only version and closes_at changes the deadline in any lifecycle state without changing definitions, votes, history or stored status. Omitted deadlines are preserved exactly; contribution deadlines remain fixed. Extending an expired stored-open poll makes it open again; manually closed or hidden polls stay closed or hidden."`
-	Repeatable    bool             `json:"repeatable" required:"false" description:"Allow multiple contributions per person independently of kind. Omission defaults from kind on create and preserves the stored flag on edit."`
-	AllowSelfVote bool             `json:"allow_self_vote" required:"false"`
-	Options       []CategoryOption `json:"options" required:"false" description:"Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ words."`
-	Version       int              `json:"version"`
-	AllPeople     bool             `json:"all_people" required:"false" description:"Person polls: all admitted cohort members instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false."`
-	MaxChoices    int              `json:"max_choices" required:"false" minimum:"1" maximum:"500" description:"Maximum selections for person/proposal polls or words per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1."`
+	Name           string           `json:"name" required:"false"`
+	Description    string           `json:"description" required:"false"`
+	Kind           string           `json:"kind" required:"false" enum:"idea,quote,memory,photo,steckbrief,person,proposal,words"`
+	Template       string           `json:"template" required:"false" enum:",standard" description:"Fixed after creation: omitted preserves the stored value, a different value is rejected."`
+	ShortName      string           `json:"short_name" required:"false" maxLength:"60" description:"Memory and idea collections only: short pill label (empty: the name). Omitted on edit preserves it; other kinds require it empty."`
+	Prompt         string           `json:"prompt" required:"false" maxLength:"300" description:"Memory and idea collections only: placeholder of the text field. Omitted on edit preserves it; other kinds require it empty."`
+	PhotoTags      []string         `json:"photo_tags" required:"false" description:"Photo collections only: up to 50 distinct Stichwörter (1–60 characters each) offered when uploading. Omitted on edit preserves the list; other kinds require it empty."`
+	Ongoing        bool             `json:"ongoing" required:"false" description:"No scheduled closing when true (default); false requires a future closes_at. Stored independently of content kind and repeatability."`
+	ClosesAt       *time.Time       `json:"closes_at" required:"false" description:"Future closing instant. For existing bounded polls, a sparse request containing only version and closes_at changes the deadline in any lifecycle state without changing definitions, votes, history or stored status. Omitted deadlines are preserved exactly; contribution deadlines remain fixed. Extending an expired stored-open poll makes it open again; manually closed or hidden polls stay closed or hidden."`
+	Repeatable     bool             `json:"repeatable" required:"false" description:"Allow multiple contributions per person independently of kind. Omission defaults from kind on create and preserves the stored flag on edit."`
+	AllowSelfVote  bool             `json:"allow_self_vote" required:"false"`
+	Options        []CategoryOption `json:"options" required:"false" description:"Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ words."`
+	Version        int              `json:"version"`
+	AllPeople      bool             `json:"all_people" required:"false" description:"Person polls: all admitted cohort members instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false."`
+	MaxChoices     int              `json:"max_choices" required:"false" minimum:"1" maximum:"500" description:"Maximum selections for person/proposal polls or words per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1."`
+	EmailReminders bool             `json:"email_reminders" required:"false" description:"Reminder emails before the deadline to people who have not taken part. Only kept for bounded collections (false when ongoing). Defaults false on creation; omitted on edit preserves it. Together with version (and optionally closes_at) a sparse request changes it on a published bounded poll."`
 }
 
 type WordModerationInput struct {
