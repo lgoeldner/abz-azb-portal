@@ -30,12 +30,12 @@
   function sectionsHTML(href) {
     draftsHref = href;
     return `
+      ${window.Dokumente ? window.Dokumente.sectionHTML() : ''}
       <section class="sec">
         <div class="sec-head"><h2 class="section-title">Umfragen</h2>
           <button class="icon-btn" type="button" data-new-poll aria-label="Neue Umfrage">${ICONS.plus}</button></div>
         <div data-polls>${pollsHTML()}</div>
       </section>
-      ${window.Dokumente ? window.Dokumente.sectionHTML() : ''}
       <section class="sec">
         <div class="sec-head"><h2 class="section-title">Beiträge</h2></div>
         ${window.Beitraege.tilesHTML('redaktion')}

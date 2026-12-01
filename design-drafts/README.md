@@ -20,7 +20,7 @@ turn these into components and connect them to the API, without new screens or c
 | File | What it is |
 | --- | --- |
 | `index.html` | Entry page: the app (Redaktion account and student account), the screens before the portal, styles |
-| `app.html`, `app.js` | Home. Schüler: polls as a stack, Sammeln tiles, the Steckbrief row. Redaktion: tickets as a carousel, Umfragen, Dokumente, Beiträge, Verwaltung. `?modus=redaktion`, `?konto=schueler` |
+| `app.html`, `app.js` | Home. Schüler: polls as a stack, Sammeln tiles, the Steckbrief row. Redaktion: tickets as a carousel, Dokumente, Umfragen, Beiträge, Verwaltung. `?modus=redaktion`, `?konto=schueler` |
 | `sammeln.html` | Schüler, one kind (`?art=photo\|quote\|memory\|idea`): open Sammlungen with your own contributions, add, finished ones below |
 | `steckbrief.html` | Schüler: your Steckbrief (the `standard` template: two photo slots and three parts) |
 | `beitraege.html`, `sammlung.html` | Redaktion: the Sammlungen of a kind; one Sammlung with every contribution (search, photo album) and its actions |
