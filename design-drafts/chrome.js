@@ -340,50 +340,160 @@
   }
   const edgeTint = () => easedTint({ opaqueUntil: 0.12 });
 
-  // Hand-drawn line art: plain strokes in the text colour, one red detail, made a little uneven by one shared
-  // SVG filter (doodleRough), and drawn on stroke by stroke when they appear (.draw: pathLength 1, a dash
-  // offset animation; --d staggers them). .fade parts (dotted trails) fade in instead.
-  function roughFilter() {
-    if (document.getElementById('doodleRough')) return;
-    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    s.setAttribute('width', '0'); s.setAttribute('height', '0'); s.setAttribute('aria-hidden', 'true');
-    s.style.position = 'absolute';
-    s.innerHTML = '<filter id="doodleRough" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="2.2" xChannelSelector="R" yChannelSelector="G"/></filter>';
-    document.body.appendChild(s);
+  // Hand-drawn line art, in ink. Every stroke is a filled shape, not a line: it swells and tapers like a pen
+  // (heavier near the start, thinning out at the end) and wanders a little off its path. Plain vectors, so
+  // they stay crisp at any size, and overlapping strokes of one colour never darken each other. One red
+  // detail per doodle. When a doodle appears its strokes are drawn on one after the other (drawOn: each
+  // shape grows along its path; --d / delay staggers them); dotted trails fade in.
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  let measurer = null;
+  function pathEl(dd) {
+    if (!measurer) {
+      const s = document.createElementNS(SVGNS, 'svg');
+      s.setAttribute('aria-hidden', 'true');
+      s.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+      measurer = document.createElementNS(SVGNS, 'path');
+      s.appendChild(measurer);
+      (document.body || document.documentElement).appendChild(s);
+    }
+    measurer.setAttribute('d', dd);
+    return measurer;
   }
-  const stroke = (dd, delay, cls = '') => `<path class="draw${cls ? ' ' + cls : ''}" pathLength="1" style="--d:${delay}ms" d="${dd}"/>`;
-  const doodle = (vb, w, h, inner, label = '') => {
-    if (document.body) roughFilter(); else document.addEventListener('DOMContentLoaded', roughFilter, { once: true });
-    return `<svg class="doodle" viewBox="${vb}" width="${w}" height="${h}" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><g>${inner}</g></svg>`;
-  };
+  const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+  function rng(seed) {
+    return () => {
+      seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  // A slow, smooth wobble between -1 and 1 (three sine waves with random phases)
+  function wave(r) {
+    const a = [r() * 6.28, r() * 6.28, r() * 6.28];
+    return (t) => 0.6 * Math.sin(t * 5.1 + a[0]) + 0.3 * Math.sin(t * 11.3 + a[1]) + 0.1 * Math.sin(t * 23 + a[2]);
+  }
+  // One pen stroke along a single subpath: centre, half width and direction every ~0.7 units
+  function inkSamples(dd, w, r) {
+    const p = pathEl(dd);
+    const L = p.getTotalLength();
+    const n = Math.max(6, Math.ceil(L / 0.7));
+    const raw = [];
+    for (let i = 0; i <= n; i++) { const q = p.getPointAtLength((i / n) * L); raw.push([q.x, q.y]); }
+    const drift = wave(r), swell = wave(r), amp = Math.min(0.28 * w, 0.2 + 0.015 * L);
+    return raw.map(([x, y], i) => {
+      const a = raw[Math.max(0, i - 1)], b = raw[Math.min(n, i + 1)];
+      let dx = b[0] - a[0], dy = b[1] - a[1];
+      const len = Math.hypot(dx, dy) || 1;
+      dx /= len; dy /= len;
+      const t = i / n;
+      const press = (0.62 + 0.38 * Math.sin(Math.PI * Math.min(1, t * 1.25 + 0.08))) * (1 - 0.3 * t) * (1 + 0.12 * swell(t));
+      const off = amp * drift(t);
+      return { x: x - dy * off, y: y + dx * off, h: (w * press) / 2, dx, dy };
+    });
+  }
+  // The filled outline of samples 0..k: along one side, round end, back along the other side, round start
+  function inkOutline(S, k) {
+    const out = [];
+    for (let i = 0; i <= k; i++) { const s = S[i]; out.push([s.x - s.dy * s.h, s.y + s.dx * s.h]); }
+    const e = S[k];
+    for (let j = 1; j < 8; j++) {
+      const a = (Math.PI * j) / 8;
+      out.push([e.x + e.h * (Math.cos(a) * -e.dy + Math.sin(a) * e.dx), e.y + e.h * (Math.cos(a) * e.dx + Math.sin(a) * e.dy)]);
+    }
+    for (let i = k; i >= 0; i--) { const s = S[i]; out.push([s.x + s.dy * s.h, s.y - s.dx * s.h]); }
+    const b = S[0];
+    for (let j = 1; j < 8; j++) {
+      const a = (Math.PI * j) / 8;
+      out.push([b.x + b.h * (Math.cos(a) * b.dy - Math.sin(a) * b.dx), b.y + b.h * (Math.cos(a) * -b.dx - Math.sin(a) * b.dy)]);
+    }
+    return `M${out.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join('L')}Z`;
+  }
+  // Draw the strokes on once they are on the page (the markup carries the finished shapes, so a doodle
+  // that is never animated still shows complete).
+  const INK = new Map();
+  let inkN = 0;
+  const STROKE_MS = 650;
+  function drawOn(ids, tries = 0) {
+    const els = ids.map((id) => document.getElementById(id));
+    if (els.some((e) => !e)) {
+      if (tries < 30) requestAnimationFrame(() => drawOn(ids, tries + 1));
+      else ids.forEach((id) => INK.delete(id));
+      return;
+    }
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) { ids.forEach((id) => INK.delete(id)); return; }
+    els.forEach((el) => el.setAttribute('d', ''));
+    const t0 = performance.now();
+    const step = (now) => {
+      let busy = false;
+      ids.forEach((id, i) => {
+        const k = INK.get(id);
+        const p = Math.min(1, Math.max(0, (now - t0 - k.delay) / STROKE_MS));
+        if (p < 1) busy = true;
+        const n = k.S.length - 1;
+        els[i].setAttribute('d', p <= 0 ? '' : inkOutline(k.S, Math.max(1, Math.round((1 - Math.pow(1 - p, 3)) * n))));
+      });
+      if (busy) requestAnimationFrame(step); else ids.forEach((id) => INK.delete(id));
+    };
+    requestAnimationFrame(step);
+  }
+  // strokes: [d, delay ms, red?] (a d with several M parts becomes several strokes); trails: [d, delay ms]
+  function doodle({ box: [W, H], w, strokes, trails = [], label = '', salt = 0 }) {
+    let inner = '';
+    trails.forEach(([dd, delay]) => {
+      const r = rng(hash(dd) + salt), p = pathEl(dd), L = p.getTotalLength();
+      let dots = '';
+      for (let s = 2; s < L; s += 7) {
+        const q = p.getPointAtLength(s);
+        dots += `<circle cx="${(q.x + r() - 0.5).toFixed(2)}" cy="${(q.y + r() - 0.5).toFixed(2)}" r="${(w * 0.5 + r() * 0.35).toFixed(2)}"/>`;
+      }
+      inner += `<g class="trail" style="--d:${delay}ms">${dots}</g>`;
+    });
+    const ids = [];
+    strokes.forEach(([dd, delay, acc]) => {
+      dd.split(/(?=M)/).map((x) => x.trim()).filter(Boolean).forEach((sub, j) => {
+        const S = inkSamples(sub, w, rng(hash(sub) + salt));
+        const id = `ink${++inkN}`;
+        INK.set(id, { S, delay: delay + j * 140 });
+        ids.push(id);
+        inner += `<path id="${id}" class="ink${acc ? ' acc' : ''}" d="${inkOutline(S, S.length - 1)}"/>`;
+      });
+    });
+    requestAnimationFrame(() => drawOn(ids));
+    return `<svg class="doodle" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>${inner}</svg>`;
+  }
   const DOODLES = {
     // A swipe hint beside the stack: leaves the card rising a little, arcs over and drops steeply outwards
-    // (the left one; mirror it for the right).
-    arrow: () => doodle('0 0 30 32', 30, 32,
-      stroke('M28 12 C 19 8.5, 11 19, 7.5 28', 300)
-      + stroke('M12.8 24.2 L7.5 28 L6.8 21.5', 650)),
+    // (the left one; the right one is mirrored and drawn with another hand, salt).
+    arrow: (salt = 0) => doodle({ box: [30, 32], w: 2.4, salt, strokes: [
+      ['M28 12 C 19 8.5, 11 19, 7.5 28', 300],
+      ['M7.5 28 L12.9 24.4', 760],
+      ['M7.5 28 L6.6 21.6', 880],
+    ] }),
     // All polls handed in: a paper plane flying off, its loop dotted behind it, a cloud and two sparkles.
-    plane: () => doodle('0 0 168 126', 168, 126,
-      `<path class="fade trail" style="--d:0ms" d="M14 104 C 34 112, 52 92, 44 78 C 36 64, 18 80, 32 90 C 48 101, 66 76, 76 62"/>`
-      + stroke('M138 24 L80 48 L100 56 Z', 250)
-      + stroke('M100 56 L106 76 L138 24', 600)
-      + stroke('M100 56 L112 54', 900)
-      + stroke('M110 104 c -1 -7 8 -10 12 -5 c 2 -7 13 -7 14 1 c 7 -1 9 8 2 9 l -24 0 c -5 0 -7 -4 -4 -5', 1000)
-      + stroke('M150 50 l0 10 M145 55 l10 0', 1300, 'acc')
-      + stroke('M58 22 l0 7 M54.5 25.5 l7 0', 1450, 'acc'),
-      'Papierflieger'),
+    plane: () => doodle({ box: [168, 126], w: 2.6, label: 'Papierflieger',
+      trails: [['M14 104 C 34 112, 52 92, 44 78 C 36 64, 18 80, 32 90 C 48 101, 66 76, 76 62', 0]],
+      strokes: [
+        ['M138 24 L80 48 L100 56 Z', 250],
+        ['M100 56 L106 76 L138 24', 650],
+        ['M100 56 L112 54', 950],
+        ['M110 104 c -1 -7 8 -10 12 -5 c 2 -7 13 -7 14 1 c 7 -1 9 8 2 9 l -24 0 c -5 0 -7 -4 -4 -5', 1050],
+        ['M150 50 l0 10 M145 55 l10 0', 1350, true],
+        ['M58 22 l0 7 M54.5 25.5 l7 0', 1550, true],
+      ] }),
     // Nothing to do: a mug having a nap, steam curling up into z's.
-    mug: () => doodle('0 0 168 126', 168, 126,
-      stroke('M56 58 L104 58 L102 88 C 101 99, 92 104, 80 104 C 68 104, 59 99, 58 88 Z', 200)
-      + stroke('M103 66 C 114 63, 119 70, 117 77 C 115 84, 108 86, 102 83', 550)
-      + stroke('M42 110 C 62 115, 100 115, 122 109', 750)
-      + stroke('M70 76 q 3.5 3.5 7 0 M85 76 q 3.5 3.5 7 0', 950)
-      + stroke('M76.5 86 q 4.5 3.5 9 0', 1100, 'acc')
-      + stroke('M72 50 c -5 -6 4 -10 -1 -17', 1200)
-      + stroke('M86 48 c -5 -6 4 -10 -1 -17 c -4 -5 3 -8 0 -13', 1300)
-      + stroke('M112 34 l9 0 l-9 10 l9 0', 1500)
-      + stroke('M128 18 l7 0 l-7 8 l7 0', 1650),
-      'Schlafende Tasse'),
+    mug: () => doodle({ box: [168, 126], w: 2.6, label: 'Schlafende Tasse',
+      strokes: [
+        ['M56 58 L104 58 L102 88 C 101 99, 92 104, 80 104 C 68 104, 59 99, 58 88 Z', 200],
+        ['M103 66 C 114 63, 119 70, 117 77 C 115 84, 108 86, 102 83', 600],
+        ['M42 110 C 62 115, 100 115, 122 109', 800],
+        ['M70 76 q 3.5 3.5 7 0 M85 76 q 3.5 3.5 7 0', 1000],
+        ['M76.5 86 q 4.5 3.5 9 0', 1250, true],
+        ['M72 50 c -5 -6 4 -10 -1 -17', 1350],
+        ['M86 48 c -5 -6 4 -10 -1 -17 c -4 -5 3 -8 0 -13', 1450],
+        ['M112 34 l9 0 l-9 10 l9 0', 1650],
+        ['M128 18 l7 0 l-7 8 l7 0', 1800],
+      ] }),
   };
 
   // One scroll edge, the same everywhere: the page header, the dock panel's header, and the top and bottom of

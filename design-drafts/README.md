@@ -64,7 +64,9 @@ Open `index.html` directly in a browser.
 - **Headers** of sheets are ✕ and the title, nothing else. A page may have one line under its title, the
   same as the card it came from (a ticket page shows the ticket card's line).
 - **Surfaces.** Everything that floats is white: deck cards, sheets, alerts, the bar's list, menus,
-  the sign-in card. Groups on a white sheet are light grey; on the grey page they are white. Cards have
+  the sign-in card. The bar, its menus and the toast each cast a plain box shadow; nothing in the fixed
+  layer uses a CSS filter, so the browser pins the bar natively while scrolling and the shadow is there
+  during the opening animation. Groups on a white sheet are light grey; on the grey page they are white. Cards have
   no box inside: options and the timeline sit on the card with hairlines, a text tile on it is light grey.
 - **The ticket page** is its card made big: the card's line under the title, then one white card with
   the timeline (filling the screen, scrolling inside) and, when it is your turn, the card's footer
@@ -98,9 +100,12 @@ Open `index.html` directly in a browser.
   and nothing scrolls along. Down on the card (anywhere, not just the header) pulls it to hand it in,
   unless a list in the card can still scroll up, which then scrolls first. Up is left to the browser: a
   list in the card scrolls, or the page. Only a list that really overflows keeps a vertical swipe to itself.
-- **Hand-drawn doodles** (`DOODLES` in chrome.js): line art in the text colour with one red detail, made a
-  little uneven by one SVG filter and drawn on stroke by stroke when they appear. Beside the poll stack a
-  hand-drawn arrow on each side (leaving the card rising a little, arcing over and dropping steeply outwards) says the cards can be swiped
+- **Hand-drawn doodles** (`DOODLES` in chrome.js): ink, not lines. Every stroke is a filled vector shape
+  that swells and tapers like a pen and wanders a little off its path (no filters, so crisp at any size;
+  strokes of one colour never darken where they overlap; a doodle that should look lighter gets its
+  opacity as a whole). Text colour with one red detail, drawn on stroke by stroke when they appear.
+  Beside the poll stack a hand-drawn arrow on each side (leaving the card rising a little, arcing over
+  and dropping steeply outwards; the two drawn slightly differently) says the cards can be swiped
   away; hidden with one card left and while swiping. When everything is done the deck shows a doodle as
   the reward instead of a tick: a paper plane flying off (all polls handed in), a mug having a nap
   (no tickets).

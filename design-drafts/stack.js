@@ -19,7 +19,7 @@
     host.classList.add('stack');
     // Hand-drawn arrows beside the stack say it can be swiped away (hidden with one card left, and while swiping)
     host.innerHTML = `<div class="sizer"></div><div class="commit-pill"></div>
-      <div class="swipe-hint prev">${window.P.DOODLES.arrow()}</div><div class="swipe-hint next">${window.P.DOODLES.arrow()}</div>`;
+      <div class="swipe-hint prev">${window.P.DOODLES.arrow(1)}</div><div class="swipe-hint next">${window.P.DOODLES.arrow(2)}</div>`;
     const stage = host;
     const vel = makeVelocity();
     const order = opts.order || opts.ids;

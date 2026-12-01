@@ -23,8 +23,8 @@
   --indigo: #6155F5;
 
   --glass-bg: rgba(255, 255, 255, 0.74);
-  /* The floating layer (bar, menu, Abgegeben) is plain white and casts one shadow as a whole. */
-  --float-shadow: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.05)) drop-shadow(0 8px 22px rgba(0, 0, 0, 0.09));
+  /* Shadow of every floating piece (bar, menu, Abgegeben, toast): a box shadow each, see .float-layer */
+  --float-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 8px 22px -4px rgba(0, 0, 0, 0.1);
   --glass-blur: blur(18px) saturate(190%);
   --glass-shadow:
     inset 0 0 0 0.5px rgba(255, 255, 255, 0.85),
@@ -383,17 +383,13 @@ main {
 /* The reward when everything is done: a little hand-drawn doodle instead of a tick (DOODLES in chrome.js) */
 .empty-doodle { margin-bottom: 10px; color: var(--label); }
 
-/* Doodles: line art in the text colour with one red detail, slightly uneven (doodleRough), drawn on when shown */
+/* Doodles: ink shapes in the text colour with one red detail (DOODLES in chrome.js draws them on) */
 .doodle { display: block; overflow: visible; }
-.doodle g { filter: url(#doodleRough); }
-.doodle path { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.doodle .acc { stroke: var(--accent, var(--red)); }
-.doodle .trail { stroke-dasharray: 0.5 6.5; stroke-width: 2.4; opacity: 0.55; }
-.doodle .draw { stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: doodleDraw 650ms cubic-bezier(0.4, 0, 0.2, 1) forwards; animation-delay: var(--d, 0ms); }
-.doodle .fade { opacity: 0; animation: doodleFade 600ms ease forwards; animation-delay: var(--d, 0ms); }
-@keyframes doodleDraw { to { stroke-dashoffset: 0; } }
-@keyframes doodleFade { to { opacity: 0.55; } }
-@media (prefers-reduced-motion: reduce) { .doodle .draw, .doodle .fade { animation: none; stroke-dashoffset: 0; opacity: 0.55; } .doodle .draw { opacity: 1; } }
+.doodle .ink, .doodle .trail { fill: currentColor; }
+.doodle .ink.acc { fill: var(--accent, var(--red)); }
+.doodle .trail { opacity: 0; animation: doodleFade 600ms ease forwards; animation-delay: var(--d, 0ms); }
+@keyframes doodleFade { to { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .doodle .trail { animation: none; opacity: 0.5; } }
 
 /* ───────── Sammeln (Reminders-style tiles) ───────── */
 .section { margin-top: 28px; }
@@ -451,17 +447,17 @@ main {
 }
 
 /* ───────── Floating layer ─────────
-   One fixed layer holds every floating control. Its children are opaque white and the layer itself
-   carries the shadow (a filter on the union of their shapes), so overlapping or adjacent pieces read
-   as one sheet of material instead of stacked cards shading each other. */
+   One fixed layer holds every floating control (bar, menu, Abgegeben, toast). Each piece casts its own
+   plain box shadow. No filter on the layer: a filtered fixed layer is redrawn by the page instead of being
+   pinned by the browser (the bar lagged behind the scroll and snapped back on iOS), and a filter cannot
+   follow a piece while it animates (the shadow only appeared after a menu had opened). */
 .float-layer {
   position: fixed;
   inset: 0;
   z-index: 50;
   pointer-events: none;
-  -webkit-filter: var(--float-shadow);
-  filter: var(--float-shadow);
 }
+:is(.dock-capsule, .dock-circle, .menu, .panel, .toast) { box-shadow: var(--float-shadow); }
 
 /* ───────── Floating bottom bar ───────── */
 .edge-bottom {
@@ -924,7 +920,8 @@ main {
 
 /* ───────── Card stack (stack.js) ───────── */
 /* Swipe hint: a hand-drawn arrow in the margin on each side, behind the cards (they fly over it) */
-.swipe-hint { position: absolute; top: 34%; z-index: 0; color: var(--label-2); pointer-events: none; transition: opacity 220ms ease; }
+.swipe-hint { position: absolute; top: 34%; z-index: 0; color: var(--label); pointer-events: none; transition: opacity 220ms ease; }
+.swipe-hint .doodle { opacity: 0.5; } /* lighter as a whole, so the strokes do not darken where they meet */
 .swipe-hint.prev { left: -29px; }
 .swipe-hint.next { right: -29px; transform: scaleX(-1); }
 .swipe-hint .doodle { width: 26px; height: auto; }
