@@ -1418,7 +1418,7 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 @media (min-width: 744px) { .edit-card .q-body > .scroll-fade:first-child { margin-top: -16px; padding-top: 16px; } }
 /* Action rows straight on a page are white like every list there */
 .sec .acts { background: var(--surface); }
-.sec .acts + .acts { margin-top: 14px; }
+.acts + .acts { margin-top: 14px; } /* separate groups, the same gap as between boxes on a page */
 .acts .act[disabled] { cursor: default; }
 .acts .act[disabled] .f-v { color: var(--label-2); }
 /* "Offen": the same red dot as on the account button */
