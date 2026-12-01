@@ -15,6 +15,7 @@ export type BallotAudit = components['schemas']['BallotAudit'];
 export type MyBallot = components['schemas']['MyBallot'];
 export type AuditEvent = components['schemas']['AuditEvent'];
 export type SystemStatus = components['schemas']['SystemStatus'];
+export type EmailStatus = components['schemas']['EmailStatus'];
 export type UserRef = components['schemas']['UserRef'];
 export type Area = components['schemas']['Area'];
 export type Ticket = components['schemas']['Ticket'];

@@ -25,7 +25,7 @@ import {
 } from '../student/PollCard';
 import { PollDeck, type DeckHandle } from '../student/PollDeck';
 import { SteckbriefRow, Tiles } from '../student/Tiles';
-import { RedaktionPane, useRedaktionBar } from './RedaktionPane';
+import { useRedaktionHome } from './RedaktionPane';
 
 // Narrower column on phones so the ticket carousel's neighbours can peek in; both modes share it.
 function useHomeColumn() {
@@ -70,8 +70,8 @@ export function Home() {
     );
   };
   const student = useStudentHome(mode === 'schueler');
-  const redaktion = useRedaktionBar(team && mode === 'redaktion');
-  const bar = mode === 'schueler' ? student.bar : redaktion;
+  const redaktion = useRedaktionHome(team && mode === 'redaktion');
+  const bar = mode === 'schueler' ? student.bar : redaktion.bar;
   return (
     <>
       <TopChrome brand modes={team ? { mode, onMode: setMode } : null} />
@@ -95,7 +95,7 @@ export function Home() {
               panes.current.redaktion = el;
             }}
           >
-            {mode === 'redaktion' && <RedaktionPane />}
+            {redaktion.pane}
           </div>
         )}
       </main>

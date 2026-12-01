@@ -552,6 +552,7 @@ function PanelGroupView({ g, icons }: { g: PanelGroup; icons: Record<PanelRow['i
 /* A page pushed onto the current one (iOS navigation push): it slides in from the right with a back button and
    a large title that moves into the bar as you scroll. Used for everything you open to look at (results, a
    ticket, a contribution, a person); tasks stay sheets. The page below stays mounted. */
+let pushedOpen = 0;
 export function Pushed({
   title,
   sub,
@@ -559,6 +560,8 @@ export function Pushed({
   fill,
   onBack,
   children,
+  titleRef,
+  editableTitle,
 }: {
   title: string;
   sub?: ReactNode;
@@ -566,20 +569,31 @@ export function Pushed({
   fill?: boolean;
   onBack?: () => void;
   children: ReactNode;
+  // the large title as an editable field (a document's page is its editor)
+  titleRef?: React.RefObject<HTMLHeadingElement | null>;
+  editableTitle?: { onInput: (t: string) => void; onEnter: () => void; restore: () => string };
 }) {
   const navigate = useNavigate();
   const el = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
-  const big = useRef<HTMLHeadingElement>(null);
+  const ownBig = useRef<HTMLHeadingElement>(null);
+  const big = titleRef ?? ownBig;
+  // An editable title is the page's own text: set once, then left to the person typing
+  useLayoutEffect(() => {
+    if (editableTitle && big.current) big.current.textContent = title;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const edge = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
+    pushedOpen++;
     document.documentElement.classList.add('has-pushed');
     el.current?.animate?.([{ transform: 'translateX(100%)' }, { transform: 'none' }], {
       duration: 340,
       easing: EASE_IOS,
     });
     return () => {
-      if (!document.querySelector('.pushed:not(.leaving)')) document.documentElement.classList.remove('has-pushed');
+      pushedOpen--;
+      if (!pushedOpen) document.documentElement.classList.remove('has-pushed');
     };
   }, []);
   useEffect(() => {
@@ -596,7 +610,7 @@ export function Pushed({
     p.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
     return () => p.removeEventListener('scroll', onScroll);
-  }, []);
+  }, [big]);
   const back = onBack ?? (() => navigate(-1));
   return createPortal(
     <div className={`pushed${fill ? ' fill' : ''}`} ref={el}>
@@ -612,9 +626,38 @@ export function Pushed({
       </div>
       <main>
         <header className="page hero">
-          <h1 className="large-title" ref={big}>
-            {title}
-          </h1>
+          {editableTitle ? (
+            <h1
+              className="large-title"
+              ref={big}
+              contentEditable="plaintext-only"
+              suppressContentEditableWarning
+              spellCheck
+              data-ph="Titel"
+              role="textbox"
+              aria-label="Titel"
+              onInput={(e) => editableTitle.onInput(e.currentTarget.textContent ?? '')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  editableTitle.onEnter();
+                }
+              }}
+              onBlur={(e) => {
+                if (!e.currentTarget.textContent?.trim()) {
+                  const t = editableTitle.restore();
+                  if (t) {
+                    e.currentTarget.textContent = t;
+                    editableTitle.onInput(t);
+                  }
+                }
+              }}
+            />
+          ) : (
+            <h1 className="large-title" ref={big}>
+              {title}
+            </h1>
+          )}
           {sub ? <p className={`hero-sub${subMeta ? ' q-meta' : ''}`}>{sub}</p> : null}
         </header>
         <div className="page pushed-host">{children}</div>

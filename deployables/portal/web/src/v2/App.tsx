@@ -7,6 +7,8 @@ import { Session, useData, useSession, projectsEnabled } from '../ui';
 import { ConsentPage, PendingApproval, SignIn } from './auth/AuthPages';
 import { OverlayProvider } from './chrome/overlays';
 import { Home } from './home/Home';
+import { DocumentPage, DocumentsPage } from './redaktion/Documents';
+import { TicketPage } from './tickets/TicketPage';
 import './styles/index.css';
 
 function useDraftStyle() {
@@ -51,7 +53,26 @@ export function AppV2() {
     <Session.Provider value={me.data}>
       <OverlayProvider>
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<Home />}>
+            <Route
+              path="tickets/:id"
+              element={
+                <Guard projects>
+                  <TicketPage />
+                </Guard>
+              }
+            />
+          </Route>
+          <Route
+            path="/dokumente"
+            element={
+              <Guard projects>
+                <DocumentsPage />
+              </Guard>
+            }
+          >
+            <Route path=":id" element={<DocumentPage />} />
+          </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </OverlayProvider>
