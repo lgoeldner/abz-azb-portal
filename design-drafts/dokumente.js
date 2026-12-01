@@ -13,7 +13,7 @@
   const byName = (k) => (k === 'me' ? 'dir' : D.first(k));
   const row = (x) => `<button type="button" class="irow prow doc-row" data-doc="${x.id}">
       <span class="unread${x.unread ? ' on' : ''}" aria-label="${x.unread ? 'Neu' : ''}"></span>
-      <span class="p-main"><span class="p-title">${esc(x.title)}</span><span class="p-sub">${KIND[x.kind]} · ${x.by === 'me' ? 'du' : esc(D.first(x.by))}, ${esc(x.edited)}</span></span>${x.unread ? `<span class="neu-note">${window.P.DOODLES.neu(x.id.length * 7919)}</span>` : ''}${Pl.I.chevR}</button>`;
+      <span class="p-main"><span class="p-title">${esc(x.title)}</span><span class="p-sub">${KIND[x.kind]} · ${x.by === 'me' ? 'du' : esc(D.first(x.by))}, ${esc(x.edited)}</span></span>${Pl.I.chevR}</button>`;
 
   // The newest few on the Redaktion page, with a way to all of them.
   function sectionHTML() {

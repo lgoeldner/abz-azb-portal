@@ -301,7 +301,12 @@ main {
 }
 /* The bottom bar is the home page's only (chrome.js mount): other pages have none, and pages pushed over the
    home page hide it while they are open */
-html.no-dock :is(.dock, .edge-bottom) { display: none; }
+html.no-dock .dock { display: none; }
+/* Pages without the bar keep a short bottom edge: content leaving the screen fades out instead of being cut
+   off (a row peeking in by a pixel disappears in it) */
+html.no-dock .edge-bottom { height: calc(36px + env(safe-area-inset-bottom)); }
+/* The page always scrolls by at least a pixel, so iOS's bounce answers even when everything fits */
+body > main, .pushed > main { box-sizing: border-box; min-height: calc(100% + 1px); }
 html.no-dock main { padding-bottom: calc(48px + env(safe-area-inset-bottom)); }
 :is(.dock, .edge-bottom) { transition: opacity 220ms ease, visibility 0s; }
 .has-pushed :is(.dock, .edge-bottom) { opacity: 0; visibility: hidden; transition: opacity 220ms ease, visibility 0s 220ms; }
@@ -422,10 +427,6 @@ html.no-dock main { padding-bottom: calc(48px + env(safe-area-inset-bottom)); }
 .tick.x { background: none !important; box-shadow: inset 0 0 0 1.5px var(--label-3) !important; color: var(--label); }
 .tick.x > svg:not(.doodle) { display: none; }
 .tick .doodle { position: absolute; left: -5px; top: -5px; width: 32px; height: 32px; transform: none !important; opacity: 1 !important; } /* the cross goes past the circle */
-/* A margin note beside something new (documents); Basis keeps its dot */
-.neu-note { display: none; flex-shrink: 0; margin: 0 2px 0 6px; color: var(--accent, var(--red)); transform: rotate(-6deg); }
-html.t-magazin .neu-note { display: block; }
-html.t-magazin .unread.on::before { visibility: hidden; }
 /* Magazin: the pen line under a section heading (chrome.js, wireScribbles) */
 html.t-magazin .section-title { position: relative; }
 /* Room for it is reserved under every heading (so nothing moves when it is drawn, and a line under the
@@ -536,6 +537,13 @@ html.t-magazin .section-title { padding-bottom: 9px; }
 }
 .pick-w::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); } /* 44px to tap */
 .pick-w:active { transform: scale(0.96); }
+.pick-w:disabled { cursor: default; transform: none; }
+.pick-w:disabled:not([aria-checked="true"]) { display: none; } /* reading a Steckbrief: only the answer */
+.sb-row .pick { padding-top: 6px; }
+/* Steckbrief photo slots while filling in: drop fields (drag a photo onto it, or tap to pick) */
+.sb-slot.drop { display: flex; flex-direction: column; align-items: center; gap: 2px; aspect-ratio: 0.8; padding: 12px; justify-content: center; }
+.sb-slot.drop .drop-s { white-space: normal; }
+.sb-slot.over { outline: 2px solid var(--label); outline-offset: 2px; }
 .pick-w[aria-checked="true"] { background: var(--label); color: var(--surface); box-shadow: none; }
 @media (pointer: coarse) { .pick-w { font-size: 16px; } } /* like the own-word field beside them (16px on touch, see the zoom rule) */
 @media (hover: hover) and (pointer: fine) { .pick-w:not([aria-checked="true"]):hover { background: var(--fill-soft); } }
@@ -544,15 +552,10 @@ html.t-magazin .section-title { padding-bottom: 9px; }
 .ph-strip::-webkit-scrollbar { display: none; }
 .ph-strip { height: 88px; }
 .ph-strip-item { position: relative; flex: 0 0 auto; height: 88px; }
-.ph-slot { flex: 0 0 auto; width: 88px; height: 88px; border-radius: calc(var(--inner-r) - 6px); background: var(--fill-soft); cursor: pointer; }
-/* Your own tag: an input pill at the end of the row (typing picks it) */
-.pick-in {
-  width: 150px; height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent;
-  box-shadow: inset 0 0 0 1px var(--sep); font: inherit; font-size: 15px; color: var(--label); outline: none;
-  transition: box-shadow 140ms ease;
-}
-.pick-in::placeholder { color: var(--label-2); }
-.pick-in:focus, .pick-in.on { box-shadow: inset 0 0 0 1.5px var(--label); }
+/* The drop field keeps one height; with nothing chosen yet it also takes the strip's room, so the card
+   keeps its height either way */
+.compose .drop { height: 132px; justify-content: center; }
+.compose .drop.solo { height: calc(132px + 88px + 12px); }
 /* Text fields in the Sammeln forms: a fixed height, scrolling inside, so the card never grows */
 .f-fixed { resize: none; overflow-y: auto; overscroll-behavior: contain; }
 .f-tall { height: 240px; }
@@ -564,7 +567,10 @@ html.t-magazin .section-title { padding-bottom: 9px; }
 .compose-fields .f-note { margin: -4px 4px 0; }
 .compose-foot { display: flex; }
 .pick-label { margin: 2px 4px 8px; font-size: 13px; line-height: 18px; color: var(--label-2); }
-.tag-pick .grp { margin-top: 10px; }
+.tag-pick .grp { margin-top: 10px; } /* your own word: a plain field under the pills, always there */
+/* The ticket sheet (Erledigt): the timeline on the white sheet, as on the card */
+.tk-sheet .tl-box { background: transparent; border-radius: 0; --box: var(--surface); }
+.tk-sheet-meta { margin: -6px 0 4px; }
 .mine { margin-top: 28px; }
 .mine .sub-head { margin-bottom: 8px; }
 /* Typing on a phone: iOS zooms in on any field whose text is under 16px when the keyboard opens, and does
@@ -1603,12 +1609,14 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .quota-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: 13px; color: var(--label-2); }
 .quota + .irow::before { content: ""; position: absolute; top: 0; right: 0; left: 16px; height: 0.5px; background: var(--sep); }
 .read-doc { padding: 16px var(--text-inset) 18px; }
-/* Phones: every sheet is a bottom sheet, inset from the screen edges with corners that follow them;
-   pull its header down to close it. Alerts stay centred. */
+/* Phones: every sheet is a bottom sheet, edge to edge and down to the bottom of the screen like on iOS:
+   rounded at the top only, the home indicator's strip inside it; pull its header down to close it.
+   Alerts stay centred. */
 @media (max-width: 743px) {
   .edit-root.open { place-items: end center; }
   .edit-host { width: 100%; display: flex; justify-content: center; }
-  .edit-card { width: calc(100vw - 12px); margin-bottom: calc(6px + env(safe-area-inset-bottom)); transform: translateY(105%); opacity: 1; transition: transform 340ms var(--ease-ios); }
+  .edit-card { width: 100vw; margin-bottom: 0; padding-bottom: env(safe-area-inset-bottom); transform: translateY(105%); opacity: 1; transition: transform 340ms var(--ease-ios); }
+  html:root .edit-card:not(.alert-card) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
   .edit-root.shown .edit-card { transform: none; }
   .edit-card.tall > .card-content { max-height: calc(100svh - 64px); }
   .edit-card.tall:has(.tk-editor) > .card-content, .edit-card.tall > .tk-editor { height: calc(100svh - 64px); }

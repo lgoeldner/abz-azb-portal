@@ -103,10 +103,11 @@ Open `index.html` directly in a browser.
 - **Sammeln** (Schüler). One page per kind; on each the form is a white card with its button at the
   card's foot, like every other card, and what you handed in follows under "Von dir".
   - Fotos: one photo Sammlung. A dashed drop field that stays put (drag photos onto it or anywhere onto
-    the card, or tap it to pick them); under it a strip of fixed height, three faint slots to tap while
-    empty, then the chosen photos side by side. Then a tag: one of the Redaktion's (`D.PHOTO_TAGS`), or
-    your own word typed into the "Anderes …" pill at the end of the row (typing picks it). The card never
-    changes height. Under "Von dir" each photo is labelled with its tag.
+    the card, or tap it to pick them). While nothing is chosen it reaches down to the tags; once photos
+    are chosen they line up in a strip of fixed height under it. Then a tag: one of the Redaktion's
+    (`D.PHOTO_TAGS`) as pills, or your own word in the plain field under them (typing in it unpicks the
+    pill, picking a pill empties it). The card never changes height. Under "Von dir" each photo is
+    labelled with its tag.
   - Zitate: one quote Sammlung, two fields, "Zitat" and "Name oder Quelle"; teacher or classmate follows
     from the source.
   - Erinnerungen, Ideen: their own pages. Pills above the one text field pick which kind (the open
@@ -120,8 +121,20 @@ Open `index.html` directly in a browser.
     entry, never a pill. What the Redaktion decides (angenommen / abgelehnt) is the Redaktion's.
   - Your own entry, while you can still change it, is the same form on its page. On the home page each
     tile shows how many are yours and a dashed "+ Hochladen" / "+ Schreiben" slot.
+- **Steckbrief**: its picks are the same pills; the two photo slots (Heute, Damals) are drop fields like
+  every upload (drag a photo onto one, or tap to pick).
+- **Redaktion, Beiträge**: Zitate and Fotos open their one Sammlung directly (no list of one). Photos are
+  grouped by tag, and the Sammlung keeps the tag list students pick from (Stichwörter: add, remove).
+  Erinnerungen and Ideen list their kinds (Sammlungen); a new one becomes a pill for students, with its
+  description as the placeholder. "Zurückgenommen" on both sides; the Redaktion still moderates
+  (angenommen / abgelehnt), students never see it.
+- **Bottom sheets** on phones are edge to edge and reach the bottom of the screen, rounded at the top
+  only, like on iOS. A ticket in the bar's Erledigt list opens as one (its timeline, Zurückholen at the
+  foot while you still can), like a handed-in poll does for students.
 - **The bottom bar belongs to the home page.** Every other page (`Page.mount`, `dock: false`) has none,
-  and pages pushed over the home page (a ticket, poll results) hide it while they are open.
+  and pages pushed over the home page (a ticket, poll results) hide it while they are open. Pages without
+  it keep a short bottom scroll edge, so content leaving the screen fades instead of being cut off. Every
+  page scrolls by at least a pixel, so iOS's bounce answers even when everything fits.
 - **Swiping the decks** (ticket carousel, poll stack). The first few pixels of a drag decide its
   direction, and it stays locked until the finger lifts. Sideways browses (carousel) or skips (stack),
   and nothing scrolls along. Down on the card (anywhere, not just the header) pulls it to hand it in,
@@ -146,8 +159,7 @@ Open `index.html` directly in a browser.
     bit bigger than the circle, like one made by hand on a form.
   - Handing something in (Abgeben on a poll card, ↑ on a ticket) lets a small ink paper plane take off from
     the button and fade away.
-  - Magazin: a document changed by someone else carries a red handwritten "neu!" beside it instead of the
-    dot, and section headings get a short red pen line under the words, drawn on as they come into view.
+  - Magazin: section headings get a short red pen line under the words, drawn on as they come into view.
   - Easter eggs: the logo wobbles when tapped (with a few pen sparkles) and spins after five quick taps;
     the sleeping mug wakes up for a moment when tapped.
 - **Picking people** in a person poll: the picked ones move to the top of the list as ordinary rows and

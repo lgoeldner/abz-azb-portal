@@ -133,9 +133,6 @@ html.t-magazin .drop { border-radius: var(--r1); }
 html.t-magazin .ph-strip-item .ph { border-radius: var(--r2); } /* depth 2: in the card */
 html.t-magazin .pick-w { border-radius: var(--r2); box-shadow: inset 0 0 0 1px rgba(17, 17, 17, 0.2); }
 html.t-magazin .pick-w[aria-checked="true"] { box-shadow: none; }
-html.t-magazin .pick-in { border-radius: var(--r2); box-shadow: inset 0 0 0 1px rgba(17, 17, 17, 0.2); }
-html.t-magazin :is(.pick-in:focus, .pick-in.on) { box-shadow: inset 0 0 0 1.5px var(--label); }
-html.t-magazin .ph-slot { border-radius: var(--r2); }
 html.t-magazin .tile-add { border-radius: var(--r2); font-family: var(--display); font-weight: 700; }
 html.t-magazin .drop-t { font-family: var(--display); font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
 html.t-magazin :is(.p-num, .nav-val) { font-size: 14px; font-weight: 700; letter-spacing: 0; }

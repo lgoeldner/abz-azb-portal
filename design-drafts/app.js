@@ -177,7 +177,7 @@
         UI.configure({
           capTitle: 'Erledigt', panelTitle: 'Erledigt', themed: false, panelEmpty: 'Noch nichts erledigt.',
           getLists: () => ({ done: R.done, closed: [] }),
-          panelGroups: () => Tickets.groups(R.done, { takeBack, open: openTicket }),
+          panelGroups: () => Tickets.groups(R.done, { takeBack, open: (id) => Tickets.openSheet(id, { takeBack }) }),
         });
         UI.update(snapR());
       }

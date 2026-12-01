@@ -464,6 +464,22 @@
     ];
   }
 
+  /* A ticket from the bar's Erledigt list: its card as a bottom sheet, like a handed-in poll (the line under
+     the title, the whole timeline scrolling inside); Zurückholen at its foot while you still can. */
+  function openSheet(id, { takeBack } = {}) {
+    const t = T[id];
+    const back = !!(takeBack && canTakeBack(id));
+    const root = UI.sheet({
+      title: esc(t.title),
+      body: `<p class="q-meta tk-sheet-meta">${metaParts(t)}</p><div class="grp tl-box"><div class="scroll-fade tl-scroll">${timelineHTML(t)}</div></div>`,
+      cta: back ? 'Zurückholen' : null,
+      cls: 'tk-sheet',
+      tall: true,
+      onOk: () => { UI.closeAllModals(); takeBack(id); },
+    });
+    window.P.scrollFade(root.querySelector('.tl-scroll'));
+  }
+
   /* ─────────── The ticket page: its card made big ─────────── */
   // The card's line under the title, then one white card: the whole timeline (scrolling inside, newest at
   // the bottom) and, when it is your turn, the card's footer. Editing the ticket is a sheet.
@@ -653,7 +669,7 @@
     setTimeout(() => { if (!t) $$('.f-in-title').focus(); }, 320);
   }
 
-  window.Tickets = {
+  window.Tickets = { openSheet,
     T, INITIAL, ORDER: INITIAL.open, I, names, render, groups, turn: (id) => turn(T[id]), label: (id) => T[id].title,
     submit, approve, requestChanges, takeBack, canTakeBack, restore, openDetail, openForm, openChanges, openReader,
     timelineHTML: (id, o) => timelineHTML(T[id], o),

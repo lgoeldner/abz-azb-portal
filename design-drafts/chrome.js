@@ -546,13 +546,6 @@
     ] }),
     // A pick on a poll: a cross in the circle, as on a paper ballot
     cross: (salt = 0) => doodle({ box: [32, 32], salt, ms: 170, strokes: [['M5 5.5 L27 26.5', 0], ['M26.6 5 L5.6 27', 90]] }),
-    // A margin note beside something new
-    neu: (salt = 0) => doodle({ box: [36, 18], scale: 1.35, salt, instant: true, label: 'neu', strokes: [
-      ['M3 14 L3.4 7.5 C 4 5.5, 8 5.2, 8.4 8 L8.4 14', 0, true],
-      ['M12 10.5 C 14.5 10.8, 17 10, 16.5 8 C 16 6, 12 6.3, 11.8 9.5 C 11.6 12.5, 14 14.5, 17.5 12.5', 0, true],
-      ['M20.5 7 L20.5 11.5 C 21 14.8, 25 14.8, 25.5 11 M25.5 7 L25.8 14', 0, true],
-      ['M30 3.5 L29.4 10.2 M29.2 13.4 l0.1 0.4', 0, true],
-    ] }),
     // A small paper plane (it takes off from the button that hands something in)
     planeSmall: () => doodle({ box: [28, 28], instant: true, strokes: [
       ['M26 3 L2 13.6 L10.2 17.2 Z', 0], ['M10.2 17.2 L12.7 26 L26 3', 0], ['M10.2 17.2 L15 16.3', 0],
@@ -1128,10 +1121,10 @@
         <h3 class="q-title">${title}</h3>
       </header>
       <div class="q-body">${body}</div>
-      <footer class="q-foot${foot ? ' pair' : ''}">${foot || ''}<button type="button" class="card-cta${ready ? '' : ' off'}" data-ok>${cta}</button></footer>`;
+      ${cta ? `<footer class="q-foot${foot ? ' pair' : ''}">${foot || ''}<button type="button" class="card-cta${ready ? '' : ' off'}" data-ok>${cta}</button></footer>` : ''}`;
     showModal(root);
     if (tall) root.parentElement.classList.add('tall');
-    root.querySelector('[data-ok]').addEventListener('click', () => onOk(root));
+    if (cta) root.querySelector('[data-ok]').addEventListener('click', () => onOk(root));
     if (focus) setTimeout(() => { const f = root.querySelector(focus); if (f) { f.focus(); if (f.select) f.select(); } }, 320);
     return root;
   }

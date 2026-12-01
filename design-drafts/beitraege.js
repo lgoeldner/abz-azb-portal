@@ -24,7 +24,7 @@
     memory: { label: 'Erinnerungen', one: 'Erinnerung', icon: ICONS.sparkle, color: 'var(--purple)' },
     idea: { label: 'Ideen', one: 'Idee', icon: ICONS.bulb, color: 'var(--green)' },
   };
-  const STATUS = { pending: 'Eingereicht', accepted: 'Angenommen', rejected: 'Abgelehnt', withdrawn: 'Zurückgezogen' };
+  const STATUS = { pending: 'Eingereicht', accepted: 'Angenommen', rejected: 'Abgelehnt', withdrawn: 'Zurückgenommen' };
   const cat = (id) => D.COLLECTIONS.find((c) => c.id === id);
   const subsOf = (catId) => D.SUBMISSIONS.filter((s) => s.cat === catId);
   const mine = (catId) => subsOf(catId).filter((s) => s.author === 'me');
@@ -153,21 +153,21 @@
     const fields = {
       quote: () => `<div class="grp"><div class="row f-field quote-field"><textarea class="f-in f-fixed f-quote" placeholder="Zitat" data-f="body" aria-label="Zitat">${esc(f.body)}</textarea></div>
           <div class="row f-field"><input class="f-in" type="text" placeholder="Name oder Quelle" data-f="title" aria-label="Name oder Quelle" maxlength="200" value="${esc(f.title)}" /></div></div>`,
-      text: () => `<div class="grp"><div class="row f-field"><textarea class="f-in f-fixed f-tall" placeholder="${esc(c.prompt || 'Dein Text …')}" data-f="body" aria-label="${esc(c.short || KINDS[k].one)}">${esc(f.body)}</textarea></div></div>`,
+      text: () => `<div class="grp"><div class="row f-field"><textarea class="f-in f-fixed f-tall" placeholder="${esc(c.prompt || c.desc || 'Dein Text …')}" data-f="body" aria-label="${esc(c.short || KINDS[k].one)}">${esc(f.body)}</textarea></div></div>`,
       // The drop field stays put; the chosen photos line up in a strip of fixed height under it
-      photo: () => `<label class="drop">
+      // The drop field stays; while nothing is chosen it also takes the strip's room (same total height)
+      photo: () => `<label class="drop${f.photos.length ? '' : ' solo'}">
           <span class="drop-art">${window.P.DOODLES.upload()}</span>
           <span class="drop-t"><span class="on-fine">Fotos hierher ziehen</span><span class="on-touch">Fotos auswählen</span></span>
           <span class="drop-s">${f.photos.length ? `${f.photos.length} von 10 ausgewählt` : '<span class="on-fine">oder klicken · </span>bis zu zehn, je 20 MB'}</span>
           <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
         </label>
-        <div class="ph-strip">${f.photos.length ? f.photos.map((p, i) => `
-          <div class="ph-strip-item">${photo(p)}<button type="button" class="ph-rm hit" data-rm="${i}" aria-label="Foto entfernen">${I.x}</button></div>`).join('')
-          : [0, 1, 2].map(() => '<label class="ph-slot" aria-label="Fotos auswählen"><input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden /></label>').join('')}</div>
+        ${f.photos.length ? `<div class="ph-strip">${f.photos.map((p, i) => `
+          <div class="ph-strip-item">${photo(p)}<button type="button" class="ph-rm hit" data-rm="${i}" aria-label="Foto entfernen">${I.x}</button></div>`).join('')}</div>` : ''}
         <div class="tag-pick">
           <p class="pick-label">Wozu gehören die Fotos?</p>
-          ${pickHTML('Wozu gehören die Fotos?', D.PHOTO_TAGS.map((t) => [`data-tag="${esc(t)}"`, t, !ownTag && f.tag === t])).replace('</div>', `
-            <input class="pick-in${ownTag ? ' on' : ''}" type="text" placeholder="Anderes …" data-tagin aria-label="Anderes: eigenes Stichwort" maxlength="60" value="${ownTag ? esc(f.tag) : ''}" /></div>`)}
+          ${pickHTML('Wozu gehören die Fotos?', D.PHOTO_TAGS.map((t) => [`data-tag="${esc(t)}"`, t, !ownTag && f.tag === t]))}
+          <div class="grp"><div class="row f-field"><input class="f-in" type="text" placeholder="Oder ein eigenes Stichwort" data-tagin aria-label="Eigenes Stichwort" maxlength="60" value="${ownTag ? esc(f.tag) : ''}" /></div></div>
         </div>
         <p class="f-note">Nur Fotos, die du verwenden darfst und mit denen die Abgebildeten einverstanden sind.</p>`,
     };
@@ -198,7 +198,6 @@
         // typing your own word picks it (and unpicks a preset); emptying it picks nothing
         ownTag = !!tagin.value.trim();
         f.tag = tagin.value;
-        tagin.classList.toggle('on', ownTag);
         host.querySelectorAll('[data-tag]').forEach((b) => b.setAttribute('aria-checked', 'false'));
         validate();
       });
@@ -335,6 +334,7 @@
           <div class="grp">
             <div class="row f-row"><span class="f-k">Von</span><span class="f-v">${esc(D.byId[s.author].name)}</span></div>
             <div class="row f-row"><span class="f-k">Eingegangen</span><span class="f-v">${esc(s.when)}</span></div>
+            ${s.tag ? `<div class="row f-row"><span class="f-k">Stichwort</span><span class="f-v">${esc(s.tag)}</span></div>` : ''}
             <div class="row f-row"><span class="f-k">Status</span><span class="f-v">${STATUS[s.status]}</span></div>
           </div>
           ${notesHTML(s, true)}
@@ -366,6 +366,9 @@
   // Redaktion, one kind: its Sammlungen.
   function renderKind(host, kind) {
     const list = ofKind(kind);
+    // Quotes and photos have one Sammlung each (whose quote: its source; which occasion: a photo's tag), so
+    // their page is that Sammlung. Memories and ideas come in kinds: their page lists them.
+    if ((kind === 'quote' || kind === 'photo') && list.length) { renderCollection(host, list[0].id); return; }
     const rowC = (c) => {
       const n = subsOf(c.id).filter((s) => s.status !== 'withdrawn');
       const count = kind === 'photo' ? n.reduce((a, s) => a + (s.photos || []).length, 0) : n.length;
@@ -390,28 +393,45 @@
     let q = '';
     const again = () => renderCollection(host, id, onTitle);
     const draw = () => {
-      const list = subsOf(id).filter((s) => !q || `${s.title} ${s.body} ${D.byId[s.author].name} ${Array.isArray(s.photos) ? s.photos.map((p) => p.caption).join(' ') : ''}`.toLowerCase().includes(q));
+      const list = subsOf(id).filter((s) => !q || `${s.title} ${s.body} ${s.tag || ''} ${D.byId[s.author].name} ${Array.isArray(s.photos) ? s.photos.map((p) => p.caption).join(' ') : ''}`.toLowerCase().includes(q));
       const live = list.filter((s) => s.status !== 'withdrawn');
       const gone = list.filter((s) => s.status === 'withdrawn');
       const res = host.querySelector('[data-list]');
       if (c.kind === 'photo') {
-        res.innerHTML = live.length ? album(live.flatMap((s) => (s.photos || []).map((p) => ({ p, sub: s })))) : window.P.emptyNote(q ? 'search' : 'frame', q ? 'Nichts gefunden.' : 'Noch keine Fotos.');
+        // grouped by tag, in the order of the tag list, own words after
+        const tags = [...new Set([...D.PHOTO_TAGS, ...live.map((s) => s.tag || 'Ohne Stichwort')])];
+        res.innerHTML = live.length ? tags.map((t) => {
+          const items = live.filter((s) => (s.tag || 'Ohne Stichwort') === t).flatMap((s) => (s.photos || []).map((p) => ({ p, sub: s })));
+          return items.length ? `<p class="sec-label">${esc(t)} · ${items.length}</p>${album(items)}` : '';
+        }).join('') : window.P.emptyNote(q ? 'search' : 'frame', q ? 'Nichts gefunden.' : 'Noch keine Fotos.');
       } else {
         res.innerHTML = live.length ? `<div class="ig">${live.map((s) => row(s, { author: true })).join('')}</div>` : window.P.emptyNote(q ? 'search' : 'frame', q ? 'Nichts gefunden.' : 'Noch keine Beiträge.');
       }
-      if (gone.length) res.insertAdjacentHTML('beforeend', `<p class="sec-label">Zurückgezogen</p><div class="ig">${gone.map((s) => row(s, { author: true })).join('')}</div>`);
+      if (gone.length) res.insertAdjacentHTML('beforeend', `<p class="sec-label">Zurückgenommen</p><div class="ig">${gone.map((s) => row(s, { author: true })).join('')}</div>`);
       res.querySelectorAll('[data-sub]').forEach((b) => b.addEventListener('click', () => openReader(D.SUBMISSIONS.find((s) => s.id === b.dataset.sub), draw)));
     };
     const n = subsOf(id).filter((s) => s.status !== 'withdrawn');
     const people = new Set(n.map((s) => s.author)).size;
     host.innerHTML = `
       <p class="hero-sub page-sub">${deadline(c)} · ${c.kind === 'steckbrief' ? `${people} von ${D.ELIGIBLE} abgegeben` : `${c.kind === 'photo' ? `${n.reduce((a, s) => a + (s.photos || []).length, 0)} Fotos` : `${n.length} Beiträge`} von ${people} ${people === 1 ? 'Person' : 'Personen'}`}</p>
-      <label class="f-search page-search">${Pl.I.search}<input type="search" placeholder="${c.kind === 'photo' ? 'Bildtext, Name …' : c.kind === 'steckbrief' ? 'Name …' : 'Text, Name …'}" aria-label="Suchen" autocomplete="off" /></label>
+      <label class="f-search page-search">${Pl.I.search}<input type="search" placeholder="${c.kind === 'photo' ? 'Stichwort, Name …' : c.kind === 'steckbrief' ? 'Name …' : c.kind === 'quote' ? 'Zitat, Quelle, Name …' : 'Text, Name …'}" aria-label="Suchen" autocomplete="off" /></label>
       <section class="sec" data-list></section>
+      ${c.kind === 'photo' ? '<section class="sec"><div class="sec-head"><h2 class="section-title">Stichwörter</h2></div><div data-tags></div><p class="sec-foot">Daraus wählen Schüler beim Hochladen; eigene Wörter gehen immer.</p></section>' : ''}
       <section class="sec"><div class="sec-head"><h2 class="section-title">Einstellungen</h2></div><div data-settings></div></section>
       <section class="sec"><div data-acts></div></section>`;
     host.querySelector('.page-search input').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); draw(); });
     draw();
+    // Photos: the tags students pick from (D.PHOTO_TAGS), kept here
+    const tagsHost = host.querySelector('[data-tags]');
+    const paintTags = () => {
+      tagsHost.innerHTML = `<div class="ig">${D.PHOTO_TAGS.map((t, i) => `<div class="irow"><span class="v-label">${esc(t)}</span><button type="button" class="row-btn" data-untag="${i}">Entfernen</button></div>`).join('')}
+        <div class="irow"><input class="f-in" type="text" placeholder="Neues Stichwort" data-newtag maxlength="60" aria-label="Neues Stichwort" /><button type="button" class="row-btn" data-addtag>Hinzufügen</button></div></div>`;
+      tagsHost.querySelectorAll('[data-untag]').forEach((b) => b.addEventListener('click', () => { D.PHOTO_TAGS.splice(Number(b.dataset.untag), 1); paintTags(); draw(); }));
+      const add = () => { const v = tagsHost.querySelector('[data-newtag]').value.trim(); if (v && !D.PHOTO_TAGS.includes(v)) { D.PHOTO_TAGS.push(v); paintTags(); draw(); } };
+      tagsHost.querySelector('[data-addtag]').addEventListener('click', add);
+      tagsHost.querySelector('[data-newtag]').addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
+    };
+    if (tagsHost) paintTags();
     // No edit mode: name, description, reminders (and while a draft: kind, end date, repeatability) are
     // edited right here and saved as they change.
     Pl.openEditor(c, () => { if (onTitle) onTitle(c.name); }, { family: 'contribution', inline: host.querySelector('[data-settings]') });
@@ -462,16 +482,22 @@
 
   // Fill in (edit = true) or read. answers: { key: text }; photos: { slot: photo }.
   function steckbriefHTML(answers, photos, edit) {
+    // Filling in: each slot is a drop field (drag a photo onto it, or tap to pick one), like every upload
     const slot = (sl) => {
       const p = photos[sl.k];
-      return `<${edit ? 'label' : 'div'} class="sb-slot${p ? ' has' : ''}">${p ? photo(Object.assign({ ratio: 0.8 }, p)) : `<span class="sb-empty">${I.camera}</span>`}
+      if (edit && !p) {
+        return `<label class="sb-slot drop" data-slotbox="${sl.k}"><span class="drop-art">${window.P.DOODLES.upload()}</span>
+          <span class="drop-t">${sl.label}</span><span class="drop-s"><span class="on-fine">Foto hierher ziehen</span><span class="on-touch">Foto auswählen</span></span>
+          <input type="file" accept="image/jpeg,image/png,image/webp" data-slot="${sl.k}" hidden /></label>`;
+      }
+      return `<${edit ? 'label' : 'div'} class="sb-slot${p ? ' has' : ''}"${edit ? ` data-slotbox="${sl.k}"` : ''}>${p ? photo(Object.assign({ ratio: 0.8 }, p)) : `<span class="sb-empty">${I.camera}</span>`}
         <span class="sb-slot-l">${sl.label}</span>${edit ? `<input type="file" accept="image/jpeg,image/png,image/webp" data-slot="${sl.k}" hidden />` : ''}</${edit ? 'label' : 'div'}>`;
     };
     const field = (x) => {
       const v = answers[x.k] || '';
       if (x.pick) {
-        return `<div class="row sb-row"><span class="sb-k">${esc(x.label)}</span><span class="chips" role="radiogroup" aria-label="${esc(x.label)}">${x.pick.map((o) => `
-          <button type="button" class="chip-btn" role="radio" aria-checked="${v === o}" data-pick="${x.k}" data-v="${esc(o)}"${edit ? '' : ' disabled'}>${esc(o)}</button>`).join('')}</span></div>`;
+        return `<div class="row sb-row"><span class="sb-k">${esc(x.label)}</span><span class="pick" role="radiogroup" aria-label="${esc(x.label)}">${x.pick.map((o) => `
+          <button type="button" class="pick-w" role="radio" aria-checked="${v === o}" data-pick="${x.k}" data-v="${esc(o)}"${edit ? '' : ' disabled'}>${esc(o)}</button>`).join('')}</span></div>`;
       }
       if (!edit) return v ? `<div class="row sb-row"><span class="sb-k">${esc(x.label)}</span><span class="sb-v">${esc(v)}</span></div>` : '';
       return `<label class="row sb-row"><span class="sb-k">${esc(x.label)}</span>${x.long
@@ -511,14 +537,24 @@
       host.querySelectorAll(`[data-pick="${k}"]`).forEach((x) => x.setAttribute('aria-checked', String(x.dataset.v === a[k])));
       sub.textContent = status();
     }));
-    host.querySelectorAll('[data-slot]').forEach((inp) => inp.addEventListener('change', () => {
-      const f = inp.files[0];
-      if (!f) return;
-      pics[inp.dataset.slot] = { seed: 3, ratio: 0.8, url: URL.createObjectURL(f) };
-      const lab = inp.closest('.sb-slot');
-      lab.classList.add('has');
-      lab.querySelector('.sb-empty, .ph').outerHTML = photo(Object.assign({ ratio: 0.8 }, pics[inp.dataset.slot]));
-    }));
+    // A photo for a slot: picked, or dropped onto it; the slot is drawn again with the photo in it
+    const wireSlots = () => host.querySelectorAll('[data-slotbox]').forEach((box) => {
+      const k = box.dataset.slotbox;
+      const set = (f) => {
+        if (!f || !/^image\//.test(f.type)) return;
+        pics[k] = { seed: 3, ratio: 0.8, url: URL.createObjectURL(f) };
+        const wrap = host.querySelector('.sb-photos');
+        wrap.outerHTML = steckbriefHTML(a, pics, true).match(/<div class="sb-photos">[\s\S]*?<\/div>(?=\s*<section)/)[0];
+        wireSlots();
+      };
+      box.querySelector('input[type=file]').addEventListener('change', (e) => set(e.target.files[0]));
+      let depth = 0;
+      box.addEventListener('dragenter', (e) => { e.preventDefault(); depth++; box.classList.add('over'); });
+      box.addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; box.classList.remove('over'); } });
+      box.addEventListener('dragover', (e) => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; });
+      box.addEventListener('drop', (e) => { e.preventDefault(); depth = 0; box.classList.remove('over'); if (e.dataTransfer) set(e.dataTransfer.files[0]); });
+    });
+    wireSlots();
     host.querySelector('[data-save]').addEventListener('click', () => {
       if (own) Object.assign(own, { answers: { ...a }, photos: { ...pics }, when: 'gerade eben' });
       else { own = { id: `sb${Date.now()}`, cat: 's1', author: 'me', status: 'pending', when: 'gerade eben', title: 'Steckbrief', body: '', context: '', answers: { ...a }, photos: { ...pics } }; D.SUBMISSIONS.push(own); }
