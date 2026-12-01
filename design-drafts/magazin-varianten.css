@@ -102,8 +102,11 @@ html.t-spalte :is(main, .pushed) :is(.ig, .acts, .grp):not(:is(.card, .edit-card
 
 /* ───────────────────────── Pult ─────────────────────────
    Students see the magazine, the Redaktion the editorial desk: on the Redaktion's side the page is a cooler,
-   whiter workspace instead of warm paper. Same fonts, the same red, the same components; only the page
-   colour changes (and everything that takes it: the scroll edges, the tab bar's track). On the home page
-   it changes with the Schüler / Redaktion switch. */
-html.t-pult.mode-redaktion { --bg: #E9ECF0; }
+   whiter workspace instead of warm paper, and the accent is the editor's blue pencil instead of the brand's
+   red (the red slash in meta lines, the pen line under headings, the red detail in doodles, unread dots).
+   Red keeps every meaning it has beyond branding: destructive actions (--red), deadlines running out and
+   warnings (--orange), and the logo. Same fonts, same components. On the home page it all changes with
+   the Schüler / Redaktion switch. */
+html.t-pult.mode-redaktion { --bg: #E9ECF0; --accent: #2453D4; }
+html.t-pult.mode-redaktion .brand-word > span { color: #E0241B; } /* the logo is the brand */
 html.t-pult body { transition: background-color 280ms ease; }
