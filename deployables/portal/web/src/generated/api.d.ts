@@ -610,7 +610,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Bereiche with default reviewers (managers and admins) */
+        /** List Bereiche (managers and admins) */
         get: operations["getAreas"];
         put?: never;
         post?: never;
@@ -650,7 +650,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Rename a Bereich and replace its default reviewers; reviewers must be admitted managers/admins (admin) */
+        /** Rename a Bereich (admin; 409 stale version) */
         patch: operations["patchAdminAreasId"];
         trace?: never;
     };
@@ -661,10 +661,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List tickets; finished (done and approved) only with include_finished=true */
+        /** All tickets with their timelines, latest change first (managers and admins) */
         get: operations["getTickets"];
         put?: never;
-        /** Create a ticket; any editor may assign any admitted editors or nobody */
+        /** Write a ticket for one or more admitted editors; the writer checks the result unless review is off or it is only for them */
         post: operations["postTickets"];
         delete?: never;
         options?: never;
@@ -679,7 +679,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Admitted managers and admins who can be assigned to tickets */
+        /** Admitted managers and admins a ticket can be for */
         get: operations["getTicketsPeople"];
         put?: never;
         post?: never;
@@ -696,18 +696,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Ticket with its timeline */
+        /** One ticket with its timeline */
         get: operations["getTicketsId"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** Edit ticket fields (area reviewers, admin; assignees only the assignee set while todo/in_progress); changing area, assignees, size or est_pages starts a new review round */
+        /** Edit title, description, Bereich, people, review and due day (the writer or an admin; 409 stale version); the timeline is unchanged */
         patch: operations["patchTicketsId"];
         trace?: never;
     };
-    "/api/v1/tickets/{id}/status": {
+    "/api/v1/tickets/{id}/submit": {
         parameters: {
             query?: never;
             header?: never;
@@ -716,15 +716,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Move a ticket between columns; going back to todo/in_progress starts a new review round */
-        post: operations["postTicketsIdStatus"];
+        /** Hand in (an assignee while it is worked on): submitted for the writer's check, or finished without review or when the writer hands in; optional note and text */
+        post: operations["postTicketsIdSubmit"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tickets/{id}/claim": {
+    "/api/v1/tickets/{id}/approve": {
         parameters: {
             query?: never;
             header?: never;
@@ -733,15 +733,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Join the assignees of a todo/in_progress ticket and set it in_progress */
-        post: operations["postTicketsIdClaim"];
+        /** Passt: the writer approves a hand-in waiting for the check */
+        post: operations["postTicketsIdApprove"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tickets/{id}/comments": {
+    "/api/v1/tickets/{id}/changes": {
         parameters: {
             query?: never;
             header?: never;
@@ -750,15 +750,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add a markdown comment */
-        post: operations["postTicketsIdComments"];
+        /** Ändern: the writer sends it back to work, saying what should change */
+        post: operations["postTicketsIdChanges"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tickets/{id}/review": {
+    "/api/v1/tickets/{id}/takeback": {
         parameters: {
             query?: never;
             header?: never;
@@ -766,9 +766,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set own review vote in review/done; only binding votes make a ticket approved */
-        put: operations["putTicketsIdReview"];
-        post?: never;
+        put?: never;
+        /** Zurückholen: one's own unchecked hand-in (the step is removed) or one's own Passt (the ticket is checked again); 409 when there is nothing to take back */
+        post: operations["postTicketsIdTakeback"];
         delete?: never;
         options?: never;
         head?: never;
@@ -821,17 +821,14 @@ export interface components {
             id: string;
             name: string;
             position: number;
-            reviewers: components["schemas"]["UserRef"][];
             version: number;
         };
         AreaEdit: {
             name: string;
-            reviewer_ids: string[];
             version: number;
         };
         AreaInput: {
             name: string;
-            reviewer_ids: string[];
         };
         Attachment: {
             caption: string;
@@ -1193,13 +1190,6 @@ export interface components {
         ReminderPreview: {
             eligible: number;
         };
-        ReviewInput: {
-            /** @description The ticket round the voter saw; a different current round returns 409 so stale votes never count in a new round. */
-            round: number;
-            self_confirmed?: boolean;
-            /** @enum {string} */
-            verdict: "approve" | "changes";
-        };
         Revision: {
             actor_name: string;
             attachments: components["schemas"]["Attachment"][];
@@ -1279,92 +1269,100 @@ export interface components {
             upload_bytes: number;
         };
         Ticket: {
-            /** @description True when the current round has a binding approval by a still admitted editor. Derived, never client-written. */
-            approved: boolean;
             /** Format: uuid */
             area_id: string;
             area_name: string;
-            /** @description Everyone working on the ticket, sorted by name; empty when nobody is. */
+            /** @description Who works on it (at least one), sorted by name. */
             assignees: components["schemas"]["UserRef"][];
+            /** @description The description (Markdown), shown with the created step. */
             body: string;
-            comment_count: number;
             /** Format: date-time */
             created_at: string;
+            /** @description The writer: checks the result when review is on. */
             created_by: components["schemas"]["UserRef"];
-            est_pages: null | number;
-            goal: string;
+            /**
+             * Format: date
+             * @description Optional due day (YYYY-MM-DD).
+             */
+            due_date: null | string;
             /** Format: uuid */
             id: string;
+            /** @description Internal running number; not shown to people. */
             number: number;
-            /** @description Votes of the current round. */
-            reviews: components["schemas"]["TicketReview"][];
-            round: number;
-            /** @enum {string} */
-            size: "XS" | "S" | "M" | "L" | "XL";
-            /** @enum {string} */
-            status: "todo" | "in_progress" | "review" | "done";
-            /** Format: date-time */
-            status_changed_at: string;
+            /** @description The writer checks hand-ins. Always false when the writer is the only assignee. */
+            review: boolean;
+            /**
+             * @description Derived from the last step: created/changes -> work, submitted/reopened -> check, approved/finished -> done.
+             * @enum {string}
+             */
+            stage: "work" | "check" | "done";
+            /** @description The timeline, oldest first. */
+            steps: components["schemas"]["TicketStep"][];
             title: string;
-            /** @enum {string} */
-            type: "aufgabe" | "artikel";
             /** Format: date-time */
             updated_at: string;
             version: number;
         };
-        TicketDetail: {
-            events: components["schemas"]["TicketEvent"][];
-            ticket: components["schemas"]["Ticket"];
+        TicketChanges: {
+            /** @description What should change (required). */
+            text: string;
+            version: number;
+        };
+        TicketDoc: {
+            /** @description Markdown. */
+            body: string;
+            title: string;
         };
         TicketEdit: {
             /** Format: uuid */
             area_id: string;
             assignee_ids: string[];
             body: string;
-            est_pages: null | number;
-            goal: string;
-            /** @enum {string} */
-            size: "XS" | "S" | "M" | "L" | "XL";
+            /**
+             * Format: date
+             * @description Due day (YYYY-MM-DD) or null for none.
+             */
+            due_date: null | string;
+            /** @description Forced false when the writer is the only assignee. */
+            review: boolean;
             title: string;
             version: number;
         };
-        TicketEvent: {
-            actor: components["schemas"]["UserRef"];
-            body: string;
-            /** Format: date-time */
-            created_at: string;
-            detail: string;
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            kind: "comment" | "status" | "assign" | "review" | "edit";
+        TicketHandIn: {
+            /** @description Optional text handed in with it (frozen with the step). */
+            doc?: components["schemas"]["TicketDoc"] | null;
+            /** @description Optional note for whoever checks it. */
+            note?: string;
+            version: number;
         };
         TicketInput: {
             /** Format: uuid */
             area_id: string;
+            /** @description Who works on it: admitted managers/admins, the writer included if they like. */
             assignee_ids: string[];
+            /** @description Optional description (Markdown). */
             body: string;
-            est_pages: null | number;
-            goal: string;
-            /** @enum {string} */
-            size: "XS" | "S" | "M" | "L" | "XL";
+            /**
+             * Format: date
+             * @description Optional due day (YYYY-MM-DD).
+             */
+            due_date?: null | string;
+            /** @description The writer checks hand-ins (default true); forced false when the writer is the only assignee. */
+            review?: null | boolean;
             title: string;
-            /** @enum {string} */
-            type: "aufgabe" | "artikel";
         };
-        TicketReview: {
-            binding: boolean;
-            self_confirmed: boolean;
+        TicketStep: {
+            actor: components["schemas"]["UserRef"];
             /** Format: date-time */
-            updated_at: string;
-            user: components["schemas"]["UserRef"];
+            created_at: string;
+            /** @description submitted/finished: the text handed in, if any; null otherwise. */
+            doc: components["schemas"]["TicketDoc"] | null;
+            /** Format: uuid */
+            id: string;
             /** @enum {string} */
-            verdict: "approve" | "changes";
-        };
-        TicketStatusInput: {
-            /** @enum {string} */
-            status: "todo" | "in_progress" | "review" | "done";
-            version: number;
+            kind: "created" | "submitted" | "approved" | "changes" | "finished" | "reopened";
+            /** @description submitted/finished: the optional note; changes: what should change; empty otherwise. */
+            note: string;
         };
         User: {
             admitted: boolean;
@@ -2978,13 +2976,7 @@ export interface operations {
     };
     getTickets: {
         parameters: {
-            query?: {
-                area?: string;
-                assignee?: string;
-                include_finished?: string;
-                q?: string;
-                type?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -3092,7 +3084,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TicketDetail"];
+                    "application/json": components["schemas"]["Ticket"];
                 };
             };
             /** @description Error */
@@ -3143,7 +3135,7 @@ export interface operations {
             };
         };
     };
-    postTicketsIdStatus: {
+    postTicketsIdSubmit: {
         parameters: {
             query?: never;
             header: {
@@ -3156,7 +3148,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TicketStatusInput"];
+                "application/json": components["schemas"]["TicketHandIn"];
             };
         };
         responses: {
@@ -3180,7 +3172,7 @@ export interface operations {
             };
         };
     };
-    postTicketsIdClaim: {
+    postTicketsIdApprove: {
         parameters: {
             query?: never;
             header: {
@@ -3191,7 +3183,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionInput"];
+            };
+        };
         responses: {
             /** @description Success */
             200: {
@@ -3213,7 +3209,7 @@ export interface operations {
             };
         };
     };
-    postTicketsIdComments: {
+    postTicketsIdChanges: {
         parameters: {
             query?: never;
             header: {
@@ -3226,17 +3222,17 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CommentInput"];
+                "application/json": components["schemas"]["TicketChanges"];
             };
         };
         responses: {
             /** @description Success */
-            201: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TicketEvent"];
+                    "application/json": components["schemas"]["Ticket"];
                 };
             };
             /** @description Error */
@@ -3250,7 +3246,7 @@ export interface operations {
             };
         };
     };
-    putTicketsIdReview: {
+    postTicketsIdTakeback: {
         parameters: {
             query?: never;
             header: {
@@ -3263,7 +3259,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReviewInput"];
+                "application/json": components["schemas"]["VersionInput"];
             };
         };
         responses: {

@@ -78,51 +78,46 @@ type WordModerationInput struct {
 }
 
 type AreaInput struct {
-	Name        string   `json:"name"`
-	ReviewerIDs []string `json:"reviewer_ids" items.format:"uuid"`
+	Name string `json:"name" minLength:"1" maxLength:"100"`
 }
 
 type AreaEdit struct {
-	Name        string   `json:"name"`
-	ReviewerIDs []string `json:"reviewer_ids" items.format:"uuid"`
-	Version     int      `json:"version"`
+	Name    string `json:"name" minLength:"1" maxLength:"100"`
+	Version int    `json:"version"`
 }
 
 type TicketInput struct {
-	Type        string   `json:"type" enum:"aufgabe,artikel"`
-	Title       string   `json:"title"`
-	Body        string   `json:"body"`
+	Title       string   `json:"title" minLength:"1" maxLength:"200"`
+	Body        string   `json:"body" maxLength:"50000" description:"Optional description (Markdown)."`
 	AreaID      string   `json:"area_id" format:"uuid"`
-	AssigneeIDs []string `json:"assignee_ids" items.format:"uuid"`
-	Size        string   `json:"size" enum:"XS,S,M,L,XL"`
-	Goal        string   `json:"goal"`
-	EstPages    *int     `json:"est_pages"`
+	AssigneeIDs []string `json:"assignee_ids" minItems:"1" maxItems:"20" items.format:"uuid" description:"Who works on it: admitted managers/admins, the writer included if they like."`
+	Review      *bool    `json:"review" required:"false" description:"The writer checks hand-ins (default true); forced false when the writer is the only assignee."`
+	DueDate     *string  `json:"due_date" required:"false" format:"date" description:"Optional due day (YYYY-MM-DD)."`
 }
 
 type TicketEdit struct {
-	Title       string   `json:"title"`
-	Body        string   `json:"body"`
+	Title       string   `json:"title" minLength:"1" maxLength:"200"`
+	Body        string   `json:"body" maxLength:"50000"`
 	AreaID      string   `json:"area_id" format:"uuid"`
-	AssigneeIDs []string `json:"assignee_ids" items.format:"uuid"`
-	Size        string   `json:"size" enum:"XS,S,M,L,XL"`
-	Goal        string   `json:"goal"`
-	EstPages    *int     `json:"est_pages"`
+	AssigneeIDs []string `json:"assignee_ids" minItems:"1" maxItems:"20" items.format:"uuid"`
+	Review      bool     `json:"review" description:"Forced false when the writer is the only assignee."`
+	DueDate     *string  `json:"due_date" format:"date" description:"Due day (YYYY-MM-DD) or null for none."`
 	Version     int      `json:"version"`
 }
 
-type TicketStatusInput struct {
+type TicketHandIn struct {
+	Version int        `json:"version"`
+	Note    string     `json:"note" required:"false" maxLength:"10000" description:"Optional note for whoever checks it."`
+	Doc     *TicketDoc `json:"doc" required:"false" description:"Optional text handed in with it (frozen with the step)."`
+}
+
+type TicketChanges struct {
 	Version int    `json:"version"`
-	Status  string `json:"status" enum:"todo,in_progress,review,done"`
+	Text    string `json:"text" minLength:"1" maxLength:"10000" description:"What should change (required)."`
 }
 
 type CommentInput struct {
 	Body string `json:"body"`
-}
-
-type ReviewInput struct {
-	Verdict       string `json:"verdict" enum:"approve,changes"`
-	Round         int    `json:"round" description:"The ticket round the voter saw; a different current round returns 409 so stale votes never count in a new round."`
-	SelfConfirmed bool   `json:"self_confirmed" required:"false"`
 }
 
 type StatusInput struct {
@@ -287,14 +282,6 @@ type EmailMessagesQuery struct {
 	UserID string    `query:"user_id" format:"uuid"`
 	From   time.Time `query:"from"`
 	To     time.Time `query:"to"`
-}
-
-type TicketQuery struct {
-	Area            string `query:"area"`
-	Assignee        string `query:"assignee"`
-	Type            string `query:"type"`
-	Q               string `query:"q"`
-	IncludeFinished string `query:"include_finished"`
 }
 
 // Document is a shared Redaktion note (meeting minutes or a general note). Every admitted manager and admin reads and edits all documents.

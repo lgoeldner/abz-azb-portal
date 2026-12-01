@@ -121,7 +121,6 @@ func eraseUser(ctx context.Context, tx pgx.Tx, id string) (map[string]int, []str
 		{"person_options", "DELETE FROM poll_options WHERE user_id=$1"},
 		// Free-text words nobody else chose would otherwise remain as anonymous leftovers of this person's input.
 		{"words", "DELETE FROM poll_options o USING categories c WHERE o.poll_id=c.id AND c.kind='words' AND NOT EXISTS(SELECT 1 FROM ballots b WHERE b.option_id=o.id) AND NOT EXISTS(SELECT 1 FROM ballot_audit h WHERE h.option_id=o.id)"},
-		{"", "DELETE FROM area_reviewers WHERE user_id=$1"},
 		// Documents the person wrote stay as team records under the tombstone name; only the personal reading marks go.
 		{"", "DELETE FROM document_views WHERE user_id=$1"},
 		{"", "DELETE FROM consents WHERE user_id=$1"},
@@ -149,13 +148,6 @@ func eraseUser(ctx context.Context, tx pgx.Tx, id string) (map[string]int, []str
 		if s.key != "" {
 			counts[s.key] = int(tag.RowsAffected())
 		}
-	}
-	// Assignment events store names as "old -> new" text.
-	if _, err = tx.Exec(ctx, `UPDATE ticket_events SET detail=
- (CASE WHEN split_part(detail,' -> ',1)=$1 THEN $2 ELSE split_part(detail,' -> ',1) END)||' -> '||
- (CASE WHEN split_part(detail,' -> ',2)=$1 THEN $2 ELSE split_part(detail,' -> ',2) END)
- WHERE kind='assign' AND (split_part(detail,' -> ',1)=$1 OR split_part(detail,' -> ',2)=$1)`, name, erasedName); err != nil {
-		return nil, nil, err
 	}
 	if _, err = tx.Exec(ctx, `UPDATE users SET name=$2, subject=NULL, login_email=NULL, image=NULL, email_verified=false,
  role='student', admitted=false, cohort_member=false, login_enabled=false, category_ids='{}', email_reminders_enabled=false, erased_at=now()

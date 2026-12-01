@@ -167,79 +167,65 @@ func seedDocuments(ctx context.Context, tx pgx.Tx) error {
 	return nil
 }
 
-// seedTickets adds development fixtures covering all four columns, both types, an approved done ticket and a done
-// ticket still waiting for approval. Existing fixtures are never rewritten; reviewer grants are only added together
-// with the first fixture so later admin changes survive a re-seed.
+// seedTickets adds development fixtures for every stage of the timeline: a hand-in waiting for Alex's check,
+// tasks for Alex (one due soon, one sent back with changes, one without a check), a ticket approved by Sam, a
+// note Alex finished for themself and a task for Sam. Existing fixtures are never rewritten.
 func seedTickets(ctx context.Context, tx pgx.Tx) error {
-	for _, area := range []int{1, 4} {
-		if _, e := tx.Exec(ctx, "INSERT INTO area_reviewers(area_id,user_id) SELECT $1::uuid,$2::uuid WHERE NOT EXISTS(SELECT 1 FROM tickets WHERE id=$3::uuid) ON CONFLICT DO NOTHING", areaID(area), ManagerID, ticketID(1)); e != nil {
-			return e
-		}
+	type step struct {
+		Kind, Actor, Note, DocTitle, DocBody string
+		Days                                 int
 	}
-	two, three := 2, 3
-	admin, manager := AdminID, ManagerID
 	fixtures := []struct {
-		Type, Title, Body string
-		Area              int
-		Assignee          *string
-		Creator, Size     string
-		Goal              string
-		Pages             *int
-		Status            string
-		CreatedDays       int
-		ChangedDays       int
+		Title, Body string
+		Area        int
+		Writer      string
+		To          []string
+		Review      bool
+		DueDays     *int
+		Steps       []step
 	}{
-		{"aufgabe", "Ideenwand für die Aula auswerten", "Alle Zettel abfotografieren und nach Themen gruppieren.", 2, nil, ManagerID, "S", "Alle Vorschläge sind gesichtet und nach Machbarkeit sortiert.", nil, "todo", 6, 6},
-		{"artikel", "Lehrerzitate: Auswahl und Kürzung", "Aus den eingesendeten Zitaten eine Doppelseite zusammenstellen.", 3, &manager, AdminID, "M", "Zwei Seiten mit den besten Zitaten, geprüft und ohne Namen von Schüler:innen.", &two, "in_progress", 8, 4},
-		{"aufgabe", "Fototermin für die Kursfahrt abstimmen", "Termin mit Kursleitung und Fotograf:in klären.", 4, &admin, ManagerID, "S", "Ein Termin steht fest und alle Beteiligten haben bestätigt.", nil, "in_progress", 5, 3},
-		{"artikel", "Rückblick auf die Oberstufe", "## Entwurf\n\nErster Textentwurf liegt vor, Quellen fehlen noch.", 1, &admin, ManagerID, "M", "Drei Seiten Rückblick, redaktionell abgenommen.", &three, "review", 10, 2},
-		{"aufgabe", "Bildformat für den Druck festlegen", "Auflösung und Farbprofil mit der Druckerei klären.", 4, &admin, ManagerID, "XS", "Das Bildformat ist dokumentiert und der Druckerei bestätigt.", nil, "done", 12, 9},
-		{"aufgabe", "Terminplan für das Redaktionstreffen", "Treffen bis zum Abgabetermin planen.", 8, &manager, AdminID, "XS", "Alle Treffen bis zur Abgabe sind eingetragen.", nil, "done", 9, 7},
+		{"Text über die Theater-AG", "Eine Seite über das Stück im Frühjahr. Gern mit zwei, drei Stimmen aus der AG.", 1, AdminID, []string{ManagerID}, true, nil, []step{
+			{"submitted", ManagerID, "Die Zitate hab ich mir von allen bestätigen lassen. Das Ende ist noch etwas lang.", "Vorhang auf für die Theater-AG", "Wer im März durch die Aula gelaufen ist, hat es gehört: Hämmern, Lachen und ab und zu ein sehr lauter Satz, der noch nicht ganz saß.\n\n## Abschied von Frau Kunz\n\nFür Frau Kunz war es die letzte Inszenierung vor ihrer Pensionierung.", 0}}},
+		{"Interview mit der Schulleitung", "Fünf Fragen zum Abschied, Termin über das Sekretariat.", 1, ManagerID, []string{AdminID, ManagerID}, true, intRef(3), nil},
+		{"Rückblick Skifahrt schreiben", "Eine Seite, gern mit dem Busfoto.", 1, ManagerID, []string{AdminID}, true, intRef(11), []step{
+			{"submitted", AdminID, "", "Skifahrt 2026", "Sieben Tage, ein Bus, kein Schnee am ersten Tag.", 3},
+			{"changes", ManagerID, "Bitte etwas kürzen und den Abend auf der Hütte noch reinnehmen.", "", "", 2}}},
+		{"Fotos der Mottowoche aussortieren", "Pro Tag die besten zehn.", 4, ManagerID, []string{AdminID}, false, nil, nil},
+		{"Grußwort der Schulleitung einholen", "", 1, ManagerID, []string{AdminID}, true, nil, []step{
+			{"submitted", AdminID, "Liegt im Ordner Texte.", "", "", 10},
+			{"approved", ManagerID, "", "", "", 9}}},
+		{"Klassenfotos benennen", "Dateinamen nach Kurs und Nachname.", 4, AdminID, []string{AdminID}, false, nil, []step{
+			{"finished", AdminID, "", "", "", 9}}},
+		{"Anzeigen für die letzten Seiten sammeln", "", 6, AdminID, []string{ManagerID}, true, intRef(20), nil},
 	}
-	// Fotos has Sam as default reviewer, so his vote is binding; Orga has none, so Alex's vote is only advisory.
-	votes := map[int]struct {
-		User    string
-		Binding bool
-	}{5: {ManagerID, true}, 6: {AdminID, false}}
 	for i, f := range fixtures {
 		id := ticketID(i + 1)
-		tag, e := tx.Exec(ctx, `INSERT INTO tickets(id,type,title,body,area_id,created_by,size,goal,est_pages,status,created_at,updated_at,status_changed_at)
- SELECT $1::uuid,$2::text,$3::text,$4::text,$5::uuid,$6::uuid,$7::text,$8::text,$9::int,$10::text,now()-$11::int*interval '1 day',now()-$12::int*interval '1 day',now()-$12::int*interval '1 day'
- WHERE NOT EXISTS(SELECT 1 FROM tickets WHERE id=$1::uuid)`, id, f.Type, f.Title, f.Body, areaID(f.Area), f.Creator, f.Size, f.Goal, f.Pages, f.Status, f.CreatedDays, f.ChangedDays)
+		created := 16 - i
+		var due *string
+		if f.DueDays != nil {
+			d := time.Now().AddDate(0, 0, *f.DueDays).Format("2006-01-02")
+			due = &d
+		}
+		tag, e := tx.Exec(ctx, `INSERT INTO tickets(id,title,body,area_id,created_by,review,due_date,created_at,updated_at)
+ SELECT $1::uuid,$2::text,$3::text,$4::uuid,$5::uuid,$6::bool,$7::date,now()-$8::int*interval '1 day',now()-$8::int*interval '1 day'
+ WHERE NOT EXISTS(SELECT 1 FROM tickets WHERE id=$1::uuid)`, id, f.Title, f.Body, areaID(f.Area), f.Writer, f.Review, due, created)
 		if e != nil {
 			return e
 		}
 		if tag.RowsAffected() == 0 {
 			continue
 		}
-		event := func(actor, kind, body, detail string, days, minute int) error {
-			_, e := tx.Exec(ctx, "INSERT INTO ticket_events(id,ticket_id,actor_id,kind,body,detail,created_at) VALUES($1,$2,$3,$4,$5,$6,now()-$7::int*interval '1 day'+$8::int*interval '1 minute')", ID(), id, actor, kind, body, detail, days, minute)
+		if _, e = tx.Exec(ctx, "INSERT INTO ticket_assignees(ticket_id,user_id) SELECT $1,unnest($2::uuid[])", id, f.To); e != nil {
 			return e
 		}
-		if f.Assignee != nil {
-			if _, e = tx.Exec(ctx, "INSERT INTO ticket_assignees(ticket_id,user_id) VALUES($1,$2)", id, *f.Assignee); e != nil {
-				return e
-			}
-			name := map[string]string{AdminID: "Alex (Administration)", ManagerID: "Sam (Redaktion)"}[*f.Assignee]
-			if e = event(f.Creator, "assign", "", "niemand -> "+name, f.CreatedDays, 1); e != nil {
-				return e
-			}
-		}
-		path := map[string][]string{"in_progress": {"todo->in_progress"}, "review": {"todo->in_progress", "in_progress->review"}, "done": {"todo->in_progress", "in_progress->review", "review->done"}}[f.Status]
-		for j, step := range path {
-			actor := f.Creator
-			if f.Assignee != nil {
-				actor = *f.Assignee
-			}
-			if e = event(actor, "status", "", step, f.ChangedDays, j); e != nil {
-				return e
-			}
-		}
-		if v, ok := votes[i+1]; ok {
-			if _, e = tx.Exec(ctx, "INSERT INTO ticket_reviews(ticket_id,user_id,round,verdict,binding,self_confirmed,updated_at) VALUES($1,$2,1,'approve',$3,false,now()-$4::int*interval '1 day')", id, v.User, v.Binding, f.ChangedDays); e != nil {
+		all := append([]step{{"created", f.Writer, "", "", "", created}}, f.Steps...)
+		for j, st := range all {
+			if _, e = tx.Exec(ctx, "INSERT INTO ticket_steps(ticket_id,kind,actor_id,note,doc_title,doc_body,created_at) VALUES($1,$2,$3,$4,$5,$6,now()-$7::int*interval '1 day'+$8::int*interval '1 minute')", id, st.Kind, st.Actor, st.Note, st.DocTitle, st.DocBody, st.Days, j); e != nil {
 				return e
 			}
 		}
 	}
 	return nil
 }
+
+func intRef(v int) *int { return &v }

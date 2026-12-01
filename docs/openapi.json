@@ -14,12 +14,6 @@
           "position": {
             "type": "integer"
           },
-          "reviewers": {
-            "items": {
-              "$ref": "#/components/schemas/UserRef"
-            },
-            "type": "array"
-          },
           "version": {
             "type": "integer"
           }
@@ -28,8 +22,7 @@
           "id",
           "name",
           "position",
-          "version",
-          "reviewers"
+          "version"
         ],
         "type": "object"
       },
@@ -37,14 +30,9 @@
         "additionalProperties": false,
         "properties": {
           "name": {
+            "maxLength": 100,
+            "minLength": 1,
             "type": "string"
-          },
-          "reviewer_ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "type": "array"
           },
           "version": {
             "type": "integer"
@@ -52,7 +40,6 @@
         },
         "required": [
           "name",
-          "reviewer_ids",
           "version"
         ],
         "type": "object"
@@ -61,19 +48,13 @@
         "additionalProperties": false,
         "properties": {
           "name": {
+            "maxLength": 100,
+            "minLength": 1,
             "type": "string"
-          },
-          "reviewer_ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "type": "array"
           }
         },
         "required": [
-          "name",
-          "reviewer_ids"
+          "name"
         ],
         "type": "object"
       },
@@ -1423,30 +1404,6 @@
         ],
         "type": "object"
       },
-      "ReviewInput": {
-        "additionalProperties": false,
-        "properties": {
-          "round": {
-            "description": "The ticket round the voter saw; a different current round returns 409 so stale votes never count in a new round.",
-            "type": "integer"
-          },
-          "self_confirmed": {
-            "type": "boolean"
-          },
-          "verdict": {
-            "enum": [
-              "approve",
-              "changes"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "verdict",
-          "round"
-        ],
-        "type": "object"
-      },
       "Revision": {
         "additionalProperties": false,
         "properties": {
@@ -1750,10 +1707,6 @@
       "Ticket": {
         "additionalProperties": false,
         "properties": {
-          "approved": {
-            "description": "True when the current round has a binding approval by a still admitted editor. Derived, never client-written.",
-            "type": "boolean"
-          },
           "area_id": {
             "format": "uuid",
             "type": "string"
@@ -1762,82 +1715,61 @@
             "type": "string"
           },
           "assignees": {
-            "description": "Everyone working on the ticket, sorted by name; empty when nobody is.",
+            "description": "Who works on it (at least one), sorted by name.",
             "items": {
               "$ref": "#/components/schemas/UserRef"
             },
             "type": "array"
           },
           "body": {
+            "description": "The description (Markdown), shown with the created step.",
             "type": "string"
-          },
-          "comment_count": {
-            "type": "integer"
           },
           "created_at": {
             "format": "date-time",
             "type": "string"
           },
           "created_by": {
-            "$ref": "#/components/schemas/UserRef"
+            "$ref": "#/components/schemas/UserRef",
+            "description": "The writer: checks the result when review is on."
           },
-          "est_pages": {
+          "due_date": {
+            "description": "Optional due day (YYYY-MM-DD).",
+            "format": "date",
             "type": [
               "null",
-              "integer"
+              "string"
             ]
-          },
-          "goal": {
-            "type": "string"
           },
           "id": {
             "format": "uuid",
             "type": "string"
           },
           "number": {
+            "description": "Internal running number; not shown to people.",
             "type": "integer"
           },
-          "reviews": {
-            "description": "Votes of the current round.",
-            "items": {
-              "$ref": "#/components/schemas/TicketReview"
-            },
-            "type": "array"
+          "review": {
+            "description": "The writer checks hand-ins. Always false when the writer is the only assignee.",
+            "type": "boolean"
           },
-          "round": {
-            "type": "integer"
-          },
-          "size": {
+          "stage": {
+            "description": "Derived from the last step: created/changes -> work, submitted/reopened -> check, approved/finished -> done.",
             "enum": [
-              "XS",
-              "S",
-              "M",
-              "L",
-              "XL"
-            ],
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "todo",
-              "in_progress",
-              "review",
+              "work",
+              "check",
               "done"
             ],
             "type": "string"
           },
-          "status_changed_at": {
-            "format": "date-time",
-            "type": "string"
+          "steps": {
+            "description": "The timeline, oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/TicketStep"
+            },
+            "type": "array"
           },
           "title": {
-            "type": "string"
-          },
-          "type": {
-            "enum": [
-              "aufgabe",
-              "artikel"
-            ],
             "type": "string"
           },
           "updated_at": {
@@ -1851,44 +1783,58 @@
         "required": [
           "id",
           "number",
-          "type",
           "title",
           "body",
           "area_id",
           "area_name",
-          "assignees",
           "created_by",
-          "size",
-          "goal",
-          "est_pages",
-          "status",
-          "round",
+          "assignees",
+          "review",
+          "due_date",
+          "stage",
+          "steps",
           "version",
-          "approved",
-          "reviews",
-          "comment_count",
           "created_at",
-          "updated_at",
-          "status_changed_at"
+          "updated_at"
         ],
         "type": "object"
       },
-      "TicketDetail": {
+      "TicketChanges": {
         "additionalProperties": false,
         "properties": {
-          "events": {
-            "items": {
-              "$ref": "#/components/schemas/TicketEvent"
-            },
-            "type": "array"
+          "text": {
+            "description": "What should change (required).",
+            "maxLength": 10000,
+            "minLength": 1,
+            "type": "string"
           },
-          "ticket": {
-            "$ref": "#/components/schemas/Ticket"
+          "version": {
+            "type": "integer"
           }
         },
         "required": [
-          "ticket",
-          "events"
+          "version",
+          "text"
+        ],
+        "type": "object"
+      },
+      "TicketDoc": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "description": "Markdown.",
+            "maxLength": 100000,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "body"
         ],
         "type": "object"
       },
@@ -1904,31 +1850,29 @@
               "format": "uuid",
               "type": "string"
             },
+            "maxItems": 20,
+            "minItems": 1,
             "type": "array"
           },
           "body": {
+            "maxLength": 50000,
             "type": "string"
           },
-          "est_pages": {
+          "due_date": {
+            "description": "Due day (YYYY-MM-DD) or null for none.",
+            "format": "date",
             "type": [
               "null",
-              "integer"
+              "string"
             ]
           },
-          "goal": {
-            "type": "string"
-          },
-          "size": {
-            "enum": [
-              "XS",
-              "S",
-              "M",
-              "L",
-              "XL"
-            ],
-            "type": "string"
+          "review": {
+            "description": "Forced false when the writer is the only assignee.",
+            "type": "boolean"
           },
           "title": {
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           },
           "version": {
@@ -1940,51 +1884,37 @@
           "body",
           "area_id",
           "assignee_ids",
-          "size",
-          "goal",
-          "est_pages",
+          "review",
+          "due_date",
           "version"
         ],
         "type": "object"
       },
-      "TicketEvent": {
+      "TicketHandIn": {
         "additionalProperties": false,
         "properties": {
-          "actor": {
-            "$ref": "#/components/schemas/UserRef"
-          },
-          "body": {
-            "type": "string"
-          },
-          "created_at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "detail": {
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "kind": {
-            "enum": [
-              "comment",
-              "status",
-              "assign",
-              "review",
-              "edit"
+          "doc": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TicketDoc"
+              },
+              {
+                "type": "null"
+              }
             ],
+            "description": "Optional text handed in with it (frozen with the step)."
+          },
+          "note": {
+            "description": "Optional note for whoever checks it.",
+            "maxLength": 10000,
             "type": "string"
+          },
+          "version": {
+            "type": "integer"
           }
         },
         "required": [
-          "id",
-          "kind",
-          "actor",
-          "body",
-          "detail",
-          "created_at"
+          "version"
         ],
         "type": "object"
       },
@@ -1996,109 +1926,97 @@
             "type": "string"
           },
           "assignee_ids": {
+            "description": "Who works on it: admitted managers/admins, the writer included if they like.",
             "items": {
               "format": "uuid",
               "type": "string"
             },
+            "maxItems": 20,
+            "minItems": 1,
             "type": "array"
           },
           "body": {
+            "description": "Optional description (Markdown).",
+            "maxLength": 50000,
             "type": "string"
           },
-          "est_pages": {
+          "due_date": {
+            "description": "Optional due day (YYYY-MM-DD).",
+            "format": "date",
             "type": [
               "null",
-              "integer"
+              "string"
             ]
           },
-          "goal": {
-            "type": "string"
-          },
-          "size": {
-            "enum": [
-              "XS",
-              "S",
-              "M",
-              "L",
-              "XL"
-            ],
-            "type": "string"
+          "review": {
+            "description": "The writer checks hand-ins (default true); forced false when the writer is the only assignee.",
+            "type": [
+              "null",
+              "boolean"
+            ]
           },
           "title": {
-            "type": "string"
-          },
-          "type": {
-            "enum": [
-              "aufgabe",
-              "artikel"
-            ],
+            "maxLength": 200,
+            "minLength": 1,
             "type": "string"
           }
         },
         "required": [
-          "type",
           "title",
           "body",
           "area_id",
-          "assignee_ids",
-          "size",
-          "goal",
-          "est_pages"
+          "assignee_ids"
         ],
         "type": "object"
       },
-      "TicketReview": {
+      "TicketStep": {
         "additionalProperties": false,
         "properties": {
-          "binding": {
-            "type": "boolean"
+          "actor": {
+            "$ref": "#/components/schemas/UserRef"
           },
-          "self_confirmed": {
-            "type": "boolean"
-          },
-          "updated_at": {
+          "created_at": {
             "format": "date-time",
             "type": "string"
           },
-          "user": {
-            "$ref": "#/components/schemas/UserRef"
-          },
-          "verdict": {
-            "enum": [
-              "approve",
-              "changes"
+          "doc": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TicketDoc"
+              },
+              {
+                "type": "null"
+              }
             ],
+            "description": "submitted/finished: the text handed in, if any; null otherwise."
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "created",
+              "submitted",
+              "approved",
+              "changes",
+              "finished",
+              "reopened"
+            ],
+            "type": "string"
+          },
+          "note": {
+            "description": "submitted/finished: the optional note; changes: what should change; empty otherwise.",
             "type": "string"
           }
         },
         "required": [
-          "user",
-          "verdict",
-          "binding",
-          "self_confirmed",
-          "updated_at"
-        ],
-        "type": "object"
-      },
-      "TicketStatusInput": {
-        "additionalProperties": false,
-        "properties": {
-          "status": {
-            "enum": [
-              "todo",
-              "in_progress",
-              "review",
-              "done"
-            ],
-            "type": "string"
-          },
-          "version": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "version",
-          "status"
+          "id",
+          "kind",
+          "actor",
+          "note",
+          "doc",
+          "created_at"
         ],
         "type": "object"
       },
@@ -4298,7 +4216,7 @@
             "description": "Error"
           }
         },
-        "summary": "List Bereiche with default reviewers (managers and admins)"
+        "summary": "List Bereiche (managers and admins)"
       }
     },
     "/api/v1/admin/areas": {
@@ -4402,49 +4320,12 @@
             "description": "Error"
           }
         },
-        "summary": "Rename a Bereich and replace its default reviewers; reviewers must be admitted managers/admins (admin)"
+        "summary": "Rename a Bereich (admin; 409 stale version)"
       }
     },
     "/api/v1/tickets": {
       "get": {
         "operationId": "getTickets",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "area",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "assignee",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "include_finished",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "q",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "type",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "content": {
@@ -4470,7 +4351,7 @@
             "description": "Error"
           }
         },
-        "summary": "List tickets; finished (done and approved) only with include_finished=true"
+        "summary": "All tickets with their timelines, latest change first (managers and admins)"
       },
       "post": {
         "operationId": "postTickets",
@@ -4516,7 +4397,7 @@
             "description": "Error"
           }
         },
-        "summary": "Create a ticket; any editor may assign any admitted editors or nobody"
+        "summary": "Write a ticket for one or more admitted editors; the writer checks the result unless review is off or it is only for them"
       }
     },
     "/api/v1/tickets/people": {
@@ -4547,7 +4428,7 @@
             "description": "Error"
           }
         },
-        "summary": "Admitted managers and admins who can be assigned to tickets"
+        "summary": "Admitted managers and admins a ticket can be for"
       }
     },
     "/api/v1/tickets/{id}": {
@@ -4568,7 +4449,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TicketDetail"
+                  "$ref": "#/components/schemas/Ticket"
                 }
               }
             },
@@ -4585,7 +4466,7 @@
             "description": "Error"
           }
         },
-        "summary": "Ticket with its timeline"
+        "summary": "One ticket with its timeline"
       },
       "patch": {
         "operationId": "patchTicketsId",
@@ -4639,12 +4520,12 @@
             "description": "Error"
           }
         },
-        "summary": "Edit ticket fields (area reviewers, admin; assignees only the assignee set while todo/in_progress); changing area, assignees, size or est_pages starts a new review round"
+        "summary": "Edit title, description, Bereich, people, review and due day (the writer or an admin; 409 stale version); the timeline is unchanged"
       }
     },
-    "/api/v1/tickets/{id}/status": {
+    "/api/v1/tickets/{id}/submit": {
       "post": {
-        "operationId": "postTicketsIdStatus",
+        "operationId": "postTicketsIdSubmit",
         "parameters": [
           {
             "in": "path",
@@ -4667,7 +4548,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TicketStatusInput"
+                "$ref": "#/components/schemas/TicketHandIn"
               }
             }
           },
@@ -4695,58 +4576,12 @@
             "description": "Error"
           }
         },
-        "summary": "Move a ticket between columns; going back to todo/in_progress starts a new review round"
+        "summary": "Hand in (an assignee while it is worked on): submitted for the writer's check, or finished without review or when the writer hands in; optional note and text"
       }
     },
-    "/api/v1/tickets/{id}/claim": {
+    "/api/v1/tickets/{id}/approve": {
       "post": {
-        "operationId": "postTicketsIdClaim",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-CSRF-Token",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Ticket"
-                }
-              }
-            },
-            "description": "Success"
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "Join the assignees of a todo/in_progress ticket and set it in_progress"
-      }
-    },
-    "/api/v1/tickets/{id}/comments": {
-      "post": {
-        "operationId": "postTicketsIdComments",
+        "operationId": "postTicketsIdApprove",
         "parameters": [
           {
             "in": "path",
@@ -4769,63 +4604,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CommentInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TicketEvent"
-                }
-              }
-            },
-            "description": "Success"
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "summary": "Add a markdown comment"
-      }
-    },
-    "/api/v1/tickets/{id}/review": {
-      "put": {
-        "operationId": "putTicketsIdReview",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-CSRF-Token",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReviewInput"
+                "$ref": "#/components/schemas/VersionInput"
               }
             }
           },
@@ -4853,7 +4632,119 @@
             "description": "Error"
           }
         },
-        "summary": "Set own review vote in review/done; only binding votes make a ticket approved"
+        "summary": "Passt: the writer approves a hand-in waiting for the check"
+      }
+    },
+    "/api/v1/tickets/{id}/changes": {
+      "post": {
+        "operationId": "postTicketsIdChanges",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketChanges"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ticket"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Ändern: the writer sends it back to work, saying what should change"
+      }
+    },
+    "/api/v1/tickets/{id}/takeback": {
+      "post": {
+        "operationId": "postTicketsIdTakeback",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ticket"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Zurückholen: one's own unchecked hand-in (the step is removed) or one's own Passt (the ticket is checked again); 409 when there is nothing to take back"
       }
     },
     "/api/v1/documents": {

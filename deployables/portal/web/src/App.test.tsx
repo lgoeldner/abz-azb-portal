@@ -1260,11 +1260,10 @@ describe('editor home', () => {
     return fetchMock;
   }
 
-  it('puts Meine Aufgaben and documents first for managers only when the project flag is on', async () => {
+  // Meine Aufgaben is out until the tickets are rebuilt on the timeline model (TicketCards.tsx).
+  it('puts documents first for managers only when the project flag is on', async () => {
     mountEditor(undefined, { projects: true });
-    const tasks = await screen.findByRole('heading', { name: 'Meine Aufgaben' });
-    const docs = screen.getByRole('heading', { name: 'Dokumente' });
-    expect(tasks.compareDocumentPosition(docs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await screen.findByRole('heading', { name: 'Dokumente' });
     expect(screen.queryByRole('region', { name: 'Sammlungen' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Tickets' })).toHaveAttribute('href', '/tickets');
     expect(screen.getByRole('link', { name: 'Dokumente' })).toHaveAttribute('href', '/dokumente');

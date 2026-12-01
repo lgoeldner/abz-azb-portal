@@ -174,8 +174,8 @@ Open `index.html` directly in a browser.
 
 ## Ticket model the Redaktion drafts assume
 
-Simpler than the current backend (`docs/implementation-contract.md`, Tickets). Nothing here is
-implemented; it is the model the screens are drawn for.
+Implemented in the backend (migration 022, `docs/implementation-contract.md`, Tickets); the screens
+are drawn for it.
 
 - **Who:** any Redaktion member writes a ticket for one or more members (`from`, `to`). The writer
   checks the result (`review`, on by default; off means "Erledigt" finishes it). A ticket only for
@@ -193,8 +193,8 @@ implemented; it is the model the screens are drawn for.
   bold, italic, heading, list, quote; the portal already has a Markdown editor in `web/src/Editor.tsx`).
   What is handed in is a frozen copy; a revision after `changes` starts from a copy of the last text.
   No file uploads: the backend has none for tickets, and production uploads are off.
-- **New in the backend would be:** note and text on a hand-in, the required text on `changes`, and
-  the writer as the one who checks.
+- **API:** `POST /tickets/{id}/submit` (note, text), `/approve`, `/changes` (text), `/takeback`; the
+  ticket carries its `steps` and the derived `stage` (work, check, done).
 
 **The card is its timeline** (`tickets.js`), built like a poll card: header, one grey inset box with
 the timeline, the action along the whole bottom edge. Past steps are quiet grey dots on a

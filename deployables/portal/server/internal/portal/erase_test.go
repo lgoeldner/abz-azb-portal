@@ -45,7 +45,8 @@ func TestEraseUserInvariants(t *testing.T) {
 	mia, leon := "40000000-0000-4000-8000-000000000201", "40000000-0000-4000-8000-000000000202"
 	exec("INSERT INTO ballots(poll_id,user_id,option_id) VALUES($1,$2,$3),($1,$4,$5)", pollID(2), LeonID, mia, MiaID, leon)
 	exec("INSERT INTO ballot_audit(id,poll_id,user_id,option_id) VALUES(gen_random_uuid(),$1,$2,$3),(gen_random_uuid(),$1,$4,$5)", pollID(2), LeonID, mia, MiaID, leon)
-	exec("INSERT INTO ticket_events(ticket_id,actor_id,kind,detail) SELECT id,$1,'assign','Sam (Redaktion) -> Mia Weber' FROM tickets LIMIT 1", ManagerID)
+	// A step Mia wrote on a team ticket (as if she had been in the Redaktion) stays as team history.
+	exec("INSERT INTO ticket_steps(ticket_id,kind,actor_id,note) SELECT id,'changes',$1,'Bitte kürzen.' FROM tickets ORDER BY id LIMIT 1", MiaID)
 	exec("INSERT INTO mail_messages(id,user_id,kind,status) VALUES('00000000-0000-4000-8000-00000000e100',$1,'login','delivered')", MiaID)
 	exec("INSERT INTO mail_destinations(message_id,recipient_snapshot) VALUES('00000000-0000-4000-8000-00000000e100','mia_weber@example.test')")
 	exec("INSERT INTO sessions(token_hash,user_id,csrf,expires_at) VALUES('erase-test',$1,'c',now()+interval '1 hour')", MiaID)
@@ -92,7 +93,6 @@ func TestEraseUserInvariants(t *testing.T) {
 		{"passkeys", "SELECT count(*) FROM auth_passkeys WHERE user_id=$1", 0},
 		{"passkey enrollment challenge", "SELECT count(*) FROM auth_verifications WHERE value LIKE '%mia_weber%' AND $1::uuid IS NOT NULL", 0},
 		{"consent", "SELECT count(*) FROM consents WHERE user_id=$1", 0},
-		{"name in ticket history", "SELECT count(*) FROM ticket_events WHERE detail LIKE '%Mia Weber%' AND $1::uuid IS NOT NULL", 0},
 		{"operator audit", "SELECT count(*) FROM user_operator_audit WHERE user_id=$1 AND action='user.erased'", 1},
 	}
 	for _, c := range checks {
@@ -113,8 +113,8 @@ func TestEraseUserInvariants(t *testing.T) {
 	if exists("mia-original") || exists("mia-preview") || !exists("leon-original") || !exists("leon-preview") {
 		t.Error("wrong upload files removed")
 	}
-	if count("SELECT count(*) FROM ticket_events WHERE detail='Sam (Redaktion) -> Gelöschte Person'") != 1 {
-		t.Error("ticket history lost its anonymised entry")
+	if count("SELECT count(*) FROM ticket_steps WHERE actor_id=$1 AND note='Bitte kürzen.'", MiaID) != 1 {
+		t.Error("team ticket history lost the erased person's step")
 	}
 	// The tombstone cannot be revived, listed or erased twice.
 	if _, err := pool.Exec(ctx, "SELECT portal_provision_user($1::uuid,'mia@example.test','Mia')", MiaID); err == nil {
