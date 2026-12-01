@@ -132,9 +132,11 @@ Open `index.html` directly in a browser.
   only, like on iOS. A ticket in the bar's Erledigt list opens as one (its timeline, Zurückholen at the
   foot while you still can), like a handed-in poll does for students.
 - **The bottom bar belongs to the home page.** Every other page (`Page.mount`, `dock: false`) has none,
-  and pages pushed over the home page (a ticket, poll results) hide it while they are open. Pages without
-  it keep a short bottom scroll edge, so content leaving the screen fades instead of being cut off. Every
-  page scrolls by at least a pixel, so iOS's bounce answers even when everything fits.
+  and pages pushed over the home page (a ticket, poll results) hide it while they are open. Every page
+  scrolls by at least a pixel, so iOS's bounce answers even when everything fits.
+- **No slivers.** "Von dir" under a Sammeln form shows at least 56px of its first entry at the bottom of
+  the screen or none of it: if less would show, the section moves down until it starts just below the
+  edge (checked again when the size changes and when the fonts are in).
 - **Swiping the decks** (ticket carousel, poll stack). The first few pixels of a drag decide its
   direction, and it stays locked until the finger lifts. Sideways browses (carousel) or skips (stack),
   and nothing scrolls along. Down on the card (anywhere, not just the header) pulls it to hand it in,

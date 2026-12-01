@@ -301,10 +301,7 @@ main {
 }
 /* The bottom bar is the home page's only (chrome.js mount): other pages have none, and pages pushed over the
    home page hide it while they are open */
-html.no-dock .dock { display: none; }
-/* Pages without the bar keep a short bottom edge: content leaving the screen fades out instead of being cut
-   off (a row peeking in by a pixel disappears in it) */
-html.no-dock .edge-bottom { height: calc(36px + env(safe-area-inset-bottom)); }
+html.no-dock :is(.dock, .edge-bottom) { display: none; }
 /* The page always scrolls by at least a pixel, so iOS's bounce answers even when everything fits */
 body > main, .pushed > main { box-sizing: border-box; min-height: calc(100% + 1px); }
 html.no-dock main { padding-bottom: calc(48px + env(safe-area-inset-bottom)); }

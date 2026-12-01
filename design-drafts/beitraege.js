@@ -89,8 +89,25 @@
   // Picks: a row of pills, one chosen
   const pickHTML = (label, items) => `<div class="pick" role="radiogroup" aria-label="${label}">${items.map(([attr, text, on]) => `
     <button type="button" class="pick-w" role="radio" aria-checked="${on}" ${attr}>${esc(text)}</button>`).join('')}</div>`;
+  // "Von dir" under the form shows a real part of its first entry at the bottom of the screen, or none of it:
+  // when less than PEEK px of it would show, the section moves down until it starts just below the edge.
+  const PEEK = 56;
+  function fitPeek(host) {
+    const mine = host.querySelector('.mine');
+    if (!mine) return;
+    mine.style.marginTop = '';
+    const first = mine.querySelector('.album-item, .irow');
+    if (!first) return;
+    const sc = document.body; // the page scrolls in body (ios.css)
+    const peek = sc.clientHeight - (first.getBoundingClientRect().top + sc.scrollTop);
+    if (peek > 0 && peek < PEEK) mine.style.marginTop = `${parseFloat(getComputedStyle(mine).marginTop) + peek}px`;
+  }
   function renderMine(host, kind) {
     let sel = null;
+    const fit = () => fitPeek(host);
+    let rt = null;
+    window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(fit, 120); });
+    if (document.fonts) document.fonts.ready.then(fit);
     let carry = '';
     const paint = () => {
       const open = kind === 'memory' || kind === 'idea' ? ofKind(kind).filter((c) => c.status !== 'draft' && canAdd(c)) : [target(kind)].filter(Boolean);
@@ -108,6 +125,7 @@
           ? album(own.flatMap((s) => (s.photos || []).map((p) => ({ p: { ...p, caption: s.status === 'withdrawn' ? 'Zurückgenommen' : s.tag || '' }, sub: s }))))
           : `<div class="ig">${own.map(rowMine).join('')}</div>`}</section>` : ''}`;
       host.querySelectorAll('[data-sub]').forEach((b) => b.addEventListener('click', () => openOwn(D.SUBMISSIONS.find((s) => s.id === b.dataset.sub), paint)));
+      requestAnimationFrame(fit);
       if (!c) return;
       const card = host.querySelector('[data-compose]');
       const btn = card.querySelector('[data-send]');
