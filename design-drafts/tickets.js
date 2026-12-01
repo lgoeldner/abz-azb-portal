@@ -26,6 +26,7 @@
     doc: S('<path d="M13.6 3.75H7.75a2 2 0 0 0-2 2v12.5a2 2 0 0 0 2 2h8.5a2 2 0 0 0 2-2V8.4z"/><path d="M13.5 3.9v3.6a1 1 0 0 0 1 1h3.6"/>', 22, 'stroke-width="1.7"'),
     plus2: S('<path d="M12 5.75v12.5M5.75 12h12.5"/>', 22, 'stroke-width="2.2"'),
     chevR: S('<path d="m9.5 6 6 6-6 6"/>', 14, 'stroke-width="2.6"'),
+    pencil: S('<path d="M14.5 5.5 18.5 9.5M4.5 19.5l1-4.2L15.8 5a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L8.7 18.5z"/>', 18, 'stroke-width="1.9"'),
     copy: S('<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/>', 18, 'stroke-width="1.8"'),
     clip: S('<path d="m19.5 11.4-7.6 7.6a4.6 4.6 0 0 1-6.5-6.5l8.1-8.1a3.1 3.1 0 0 1 4.4 4.4l-8 8a1.5 1.5 0 0 1-2.2-2.2l7.4-7.4"/>', 18, 'stroke-width="1.9"'),
     chevs: S('<path d="m8 9.5 4-4 4 4M8 14.5l4 4 4-4"/>', 14, 'stroke-width="2.4"'),
@@ -475,8 +476,8 @@
         page.setTitle(t.title);
         const editable = t.from === 'me' && stage(t) !== 'done';
         const mine = !!(turn(t) && onAct);
-        page.setSubHTML(`<span class="hero-line">${metaParts(t)}</span>${editable ? '<span class="hero-btns"><button type="button" class="small-btn hero-btn" data-edit>Bearbeiten</button></span>' : ''}`);
-        host.innerHTML = `<div class="pstack fill"><div class="card page-card"><div class="card-content q tk tk-page">
+        page.setSubHTML(metaParts(t));
+        host.innerHTML = `<div class="pstack fill"><div class="card page-card${editable ? ' has-corner' : ''}">${editable ? `<button type="button" class="icon-btn corner-btn" data-edit aria-label="Ticket bearbeiten">${I.pencil}</button>` : ''}<div class="card-content q tk tk-page">
           <div class="q-body"><div class="grp tl-box tk-tl"><div class="scroll-fade tl-scroll">${timelineHTML(t)}</div></div></div>
           ${mine ? footHTML(t) : ''}
         </div></div></div>`;
@@ -494,7 +495,7 @@
         const sc = host.querySelector('.tl-scroll');
         const fade = window.P.scrollFade(sc);
         requestAnimationFrame(() => { sc.scrollTop = sc.scrollHeight; fade(); cutLong(host, fade); });
-        const ed = page.el.querySelector('[data-edit]');
+        const ed = host.querySelector('[data-edit]');
         if (ed) ed.addEventListener('click', () => openForm(id, (x, isNew) => { page.repaint(); if (onEdit) onEdit(x, isNew); }));
       },
     });
@@ -508,9 +509,9 @@
     UI.push({
       title: doc.title,
       render(host, page) {
-        page.setSubHTML(`<span class="hero-line"><span>${esc(by)}</span><span class="q-sep">·</span><span>${wordsLabel(words(doc.body))}</span></span><span class="hero-btns"><button type="button" class="small-btn hero-btn" data-copy>Kopieren</button></span>`);
-        page.el.querySelector('[data-copy]').addEventListener('click', () => copyDoc(doc));
-        host.innerHTML = `<div class="pstack"><article class="grp read-doc"><div class="tk-doc">${doc.body}</div></article></div>`;
+        page.setSubHTML(`<span>${esc(by)}</span><span class="q-sep">·</span><span>${wordsLabel(words(doc.body))}</span>`);
+        host.innerHTML = `<div class="pstack"><article class="grp read-doc"><button type="button" class="icon-btn corner-btn" data-copy aria-label="Text kopieren">${I.copy}</button><div class="tk-doc">${doc.body}</div></article></div>`;
+        host.querySelector('[data-copy]').addEventListener('click', () => copyDoc(doc));
       },
     });
   }

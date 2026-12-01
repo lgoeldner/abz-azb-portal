@@ -234,7 +234,7 @@
   /* ─────────── Bereiche ─────────── */
   function renderAreas(host) {
     const paint = () => {
-      host.innerHTML = `<section class="sec"><div class="sec-head"><h2 class="section-title">Bereiche</h2><button class="small-btn head-btn" type="button" data-new>${plus}Neuer Bereich</button></div>
+      host.innerHTML = `<section class="sec"><div class="sec-head"><h2 class="section-title">Bereiche</h2><button class="icon-btn" type="button" data-new aria-label="Neuer Bereich">${ICONS.plus}</button></div>
         <div class="ig">${D.AREAS.map((a, i) => `<button type="button" class="irow vrow" data-a="${i}"><span class="v-label">${esc(a)}</span>${chev}</button>`).join('')}</div>
         <p class="sec-foot">Ein Bereich ist eine Beschriftung für Tickets, damit man sieht, wozu sie gehören.</p></section>`;
       host.querySelector('[data-new]').addEventListener('click', () => editArea(null, paint));

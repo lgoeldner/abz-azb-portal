@@ -1542,3 +1542,17 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .ring-card .q-body, .page-card .q-body { overflow: visible; }
 .ring-card .tl-scroll, .page-card .tl-scroll { margin: -22px 0; padding: 22px 0; }
 @media (min-width: 744px) { .ring-card .tl-scroll, .page-card .tl-scroll { margin: -26px 0; padding: 26px 0; } }
+
+/* Round icon buttons instead of blue text buttons next to headings and in a box's corner:
+   a 34px tinted circle, a 44px target. */
+.icon-btn { position: relative; flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--blue-soft); color: var(--blue); transition: transform 150ms var(--ease-out), background-color 120ms ease; }
+.icon-btn svg { width: 17px; height: 17px; }
+.icon-btn:active { transform: scale(0.9); }
+.icon-btn::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+@media (hover: hover) and (pointer: fine) { .icon-btn:hover { background: rgba(0, 136, 255, 0.18); } }
+/* In a box's top right corner, concentric with it; the first line of content keeps clear of it */
+.page-card, .read-doc { position: relative; }
+.corner-btn { position: absolute; z-index: 3; top: calc(var(--card-pad) - 6px); right: calc(var(--card-pad) - 6px); }
+.read-doc .corner-btn { top: 12px; right: 12px; }
+.page-card.has-corner .tl-step:first-child .tl-head { padding-right: 40px; }
+.read-doc .tk-doc > :first-child { margin-right: 36px; }

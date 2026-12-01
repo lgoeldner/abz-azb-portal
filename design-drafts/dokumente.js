@@ -19,7 +19,7 @@
   function sectionHTML() {
     const n = D.DOCUMENTS.filter((x) => x.unread).length;
     return `<section class="sec" data-docs>
-      <div class="sec-head"><h2 class="section-title">Dokumente</h2><button class="small-btn head-btn" type="button" data-new-doc>${plus}Neues Dokument</button></div>
+      <div class="sec-head"><h2 class="section-title">Dokumente</h2><button class="icon-btn" type="button" data-new-doc aria-label="Neues Dokument">${window.P.ICONS.plus}</button></div>
       <div class="ig">${D.DOCUMENTS.slice(0, 3).map(row).join('')}</div>
       <div class="ig after-list"><a class="irow vrow" href="${window.Page.link('./dokumente.html')}"><span class="v-label">Alle Dokumente</span><span class="nav-val${n ? ' badge-val' : ''}">${n ? `${n} neu` : D.DOCUMENTS.length}</span>${Pl.I.chevR}</a></div>
     </section>`;
@@ -31,7 +31,7 @@
     host.innerHTML = `
       <label class="f-search page-search">${Pl.I.search}<input type="search" placeholder="Titel oder Text" aria-label="Dokumente durchsuchen" autocomplete="off" /></label>
       <div class="f-seg page-seg after-list" role="radiogroup" aria-label="Dokumentart">${[['all', 'Alle'], ['meeting', 'Protokolle'], ['note', 'Notizen']].map(([k, l]) => `<button type="button" role="radio" aria-checked="${k === kind}" data-k="${k}">${l}</button>`).join('')}</div>
-      <section class="sec"><div class="sec-head"><h2 class="section-title" data-head>Alle</h2><button class="small-btn head-btn" type="button" data-new-doc>${plus}Neues Dokument</button></div><div data-list></div></section>`;
+      <section class="sec"><div class="sec-head"><h2 class="section-title" data-head>Alle</h2><button class="icon-btn" type="button" data-new-doc aria-label="Neues Dokument">${window.P.ICONS.plus}</button></div><div data-list></div></section>`;
     const paint = () => {
       const list = D.DOCUMENTS.filter((x) => (kind === 'all' || x.kind === kind) && (!q || `${x.title} ${x.body.replace(/<[^>]+>/g, ' ')}`.toLowerCase().includes(q)));
       host.querySelector('[data-head]').textContent = { all: 'Alle', meeting: 'Protokolle', note: 'Notizen' }[kind];

@@ -71,7 +71,7 @@
     const closed = ofKind(kind).filter((c) => c.status === 'closed' || (c.status === 'open' && !isOpen(c)));
     const section = (c) => {
       const own = mine(c.id);
-      const add = canAdd(c) ? `<button class="small-btn head-btn" type="button" data-add="${c.id}">${I.plus}Hinzufügen</button>` : '';
+      const add = canAdd(c) ? `<button class="icon-btn" type="button" data-add="${c.id}" aria-label="${kind === 'photo' ? 'Fotos' : KINDS[kind].one} hinzufügen">${ICONS.plus}</button>` : '';
       let body;
       if (!own.length) {
         body = canAdd(c)
@@ -312,7 +312,7 @@
     const live = list.filter((c) => c.status !== 'draft');
     const drafts = list.filter((c) => c.status === 'draft');
     host.innerHTML = `<section class="sec">
-        <div class="sec-head"><h2 class="section-title">Sammlungen</h2><button class="small-btn head-btn" type="button" data-new>${I.plus}Neue Sammlung</button></div>
+        <div class="sec-head"><h2 class="section-title">Sammlungen</h2><button class="icon-btn" type="button" data-new aria-label="Neue Sammlung">${ICONS.plus}</button></div>
         ${live.length ? `<div class="ig">${live.map(rowC).join('')}</div>` : '<p class="sec-foot">Noch keine Sammlung.</p>'}
       </section>
       ${drafts.length ? `<section class="sec"><div class="sec-head"><h2 class="section-title">Entwürfe</h2></div><div class="ig">${drafts.map(rowC).join('')}</div>

@@ -186,7 +186,7 @@
       </div>
       <div class="mode-pane" id="modeR" hidden>
         <div class="page deck-head"><div class="sec-head"><h2 class="section-title">Tickets</h2>
-          <button class="small-btn head-btn" type="button" data-new-ticket>${Redaktion.I.plus}Neues Ticket</button></div></div>
+          <button class="icon-btn" type="button" data-new-ticket aria-label="Neues Ticket">${P.ICONS.plus}</button></div></div>
         <div class="deck" id="deckR"></div>
         <div class="page rd">${Redaktion.sectionsHTML('./entwuerfe.html')}</div>
       </div>`;

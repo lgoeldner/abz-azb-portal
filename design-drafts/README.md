@@ -62,6 +62,8 @@ Open `index.html` directly in a browser.
 - **Radii.** A card is `--card-r`; groups, lists, tiles and photos inside it (and lists on a page) are
   `--inner-r` (= card radius − padding); anything inset in a group by m is `--inner-r − m`; buttons,
   fields, pills and segmented controls are capsules.
+- **Next to a heading or in a box's corner** an action is a round icon button (+ for new, a pencil
+  for edit, copy), never blue text. Text buttons stay only inside list rows (Freigeben, Entfernen).
 - **Buttons.** Primary (blue) and secondary (grey) capsules; side by side they share the width
   (✕ Ändern / ✓ Passt). Every tap target is at least 44px, also where the visible circle is smaller.
 - **Controls you can drag.** The tab bar thumb, every segmented control and every switch knob follow
