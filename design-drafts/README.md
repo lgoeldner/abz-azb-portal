@@ -5,6 +5,8 @@ reference for porting the UI to `deployables/portal/web` (React) and the backend
 turn these into components and connect them to the API, without new screens or copy.
 
 - **Not part of the app.** Nothing here is imported by `deployables/portal/web` or the server.
+- **On a phone:** GitHub Pages serves the `ui-redesign` branch (the root `.nojekyll` keeps the files as
+  they are): https://lgoeldner.github.io/abz-azb-portal/design-drafts/ updates a minute after each push.
 - **Not functional.** No backend, no auth, no API calls. People, polls, contributions and tickets are
   placeholders in `data.js`; changes live in memory until the page is reloaded (pushed pages keep them,
   since they open in the same document).
