@@ -1,11 +1,11 @@
 /* ═════════════════ MAGAZIN — the editorial variant (variant.js turns it on) ═════════════════
    Same screens, same components; only tokens and type change. The idea: a printed magazine.
    - Type: Metropolis, a heavy geometric sans, for everything that is a heading or a control;
-     Merriweather for everything you read.
+     Merriweather for everything you read. No caps, no extra caption styles: two fonts, few sizes.
    - Ink on paper: warm paper page, white cards, black as the action colour, one red for accents.
    - Squarer: cards 20px, boxes 8px, buttons and controls 4px. Round icon buttons stay round.
-   - Section heads are numbered and sit on a rule, like the departments of a magazine; meta lines are
-     small caps captions with a red slash between the parts. */
+   - Section heads are numbered and sit on a rule, like the departments of a magazine; the parts of a
+     meta line are split by a red slash. */
 
 html.t-magazin {
   --bg: #EEECE7;            /* paper */
@@ -60,34 +60,31 @@ html.t-magazin .large-title { font-size: 40px; line-height: 40px; font-weight: 9
 html.t-magazin .large-title[contenteditable]:empty::before { font-weight: 900; }
 html.t-magazin .inline-title { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; }
 
-/* captions: the line under a title, on cards and pages */
-html.t-magazin :is(.hero-sub, .q-meta) {
-  font-family: var(--display); font-size: 11.5px; line-height: 16px; font-weight: 600;
-  text-transform: uppercase; letter-spacing: 0.09em; color: var(--label-2);
-}
-html.t-magazin .hero-sub { margin-top: 10px; }
+/* the line under a title, on cards and pages: plain grey body text */
+html.t-magazin :is(.hero-sub, .q-meta) { font-family: var(--font); font-size: 13px; line-height: 19px; letter-spacing: 0; color: var(--label-2); }
+html.t-magazin .hero-sub { margin-top: 8px; }
 html.t-magazin .q-meta { margin-top: 6px; }
 html.t-magazin .q-sep { font-size: 0; }
-html.t-magazin .q-sep::before { content: "/"; font-size: 11.5px; font-weight: 800; color: var(--accent); }
+html.t-magazin .q-sep::before { content: "/"; font-size: 13px; font-weight: 700; color: var(--accent); }
 
 /* card titles */
 html.t-magazin .q-title { font-size: 23px; line-height: 26px; font-weight: 800; letter-spacing: -0.03em; }
 @media (min-width: 744px) { html.t-magazin .q-title { font-size: 27px; line-height: 30px; } }
 /* the count is a page number now, not a pill */
-html.t-magazin .q-count { background: none; font-size: 13px; font-weight: 800; letter-spacing: 0.02em; color: var(--label); }
+html.t-magazin .q-count { background: none; font-size: 14px; font-weight: 700; letter-spacing: 0; color: var(--label); }
 
 /* section heads: numbered departments on a rule */
 html.t-magazin main { counter-reset: dept; }
 html.t-magazin .sec-head { border-top: 2px solid var(--label); padding-top: 6px; margin-bottom: 12px; }
-html.t-magazin .section-title { font-size: 14px; line-height: 20px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; }
+html.t-magazin .section-title { font-size: 20px; line-height: 25px; font-weight: 800; letter-spacing: -0.02em; }
 /* a heading without a head row (Schüler home) gets the same rule */
 html.t-magazin .section-title:not(.sec-head .section-title) { border-top: 2px solid var(--label); padding-top: 9px; margin-bottom: 12px; }
 html.t-magazin .section-title::before {
   counter-increment: dept; content: counter(dept, decimal-leading-zero);
-  margin-right: 10px; color: var(--accent); letter-spacing: 0.04em;
+  margin-right: 10px; color: var(--accent);
 }
 html.t-magazin .sub-head, html.t-magazin .group-label, html.t-magazin .sec-label {
-  font-family: var(--display); font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: var(--label-2);
+  font-family: var(--display); font-size: 15px; font-weight: 700; letter-spacing: -0.01em; color: var(--label-2);
 }
 
 /* ───── shapes */
@@ -102,29 +99,30 @@ html.t-magazin :is(.seg-thumb, .f-seg > button, .mode-seg > button) { border-rad
 html.t-magazin :is(.card, .edit-card, .panel, .menu, .pop-menu, .toast, .dock-capsule, .auth-card, .grp.read-doc) { border-radius: var(--card-r); }
 html.t-magazin .doc-ed .tk-ed-bar { border-radius: var(--card-r) var(--card-r) 0 0; }
 
-/* buttons: inked, set in caps */
-html.t-magazin .card-cta { font-size: 13.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.09em; }
-html.t-magazin :is(.f-seg > button, .mode-seg > button) { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; }
-html.t-magazin .mode-name { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; }
-html.t-magazin :is(.small-btn, .row-btn, .chip-btn) { font-size: 12.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.07em; }
+/* buttons and controls: Metropolis, normal case */
+html.t-magazin .card-cta { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+html.t-magazin :is(.f-seg > button, .mode-seg > button) { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+html.t-magazin .mode-name { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+html.t-magazin :is(.small-btn, .row-btn, .chip-btn) { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
 html.t-magazin .acts .act .f-k { font-size: 15px; font-weight: 700; letter-spacing: -0.005em; }
 html.t-magazin .acts .act.nav .f-k { font-weight: 600; }
 
 /* ───── details */
 html.t-magazin .brand-word { font-weight: 900; letter-spacing: -0.03em; }
 html.t-magazin .brand-word > span { color: var(--accent); }
-html.t-magazin .tile-label { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.07em; color: var(--label); }
+html.t-magazin .tile-label { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; color: var(--label); }
 html.t-magazin .tile-count { font-weight: 800; }
 html.t-magazin .tile-icon { border-radius: var(--ctl-r); }
-html.t-magazin :is(.p-num, .nav-val) { font-size: 13px; font-weight: 700; letter-spacing: 0.02em; }
+html.t-magazin :is(.p-num, .nav-val) { font-size: 14px; font-weight: 700; letter-spacing: 0; }
 html.t-magazin .cap-title { font-weight: 800; letter-spacing: -0.01em; }
-html.t-magazin .panel-title { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; }
+html.t-magazin .panel-title { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
 html.t-magazin .alert-title { font-size: 19px; line-height: 23px; font-weight: 800; letter-spacing: -0.02em; }
 html.t-magazin .empty-title { font-size: 28px; line-height: 30px; font-weight: 900; letter-spacing: -0.04em; }
 
 /* timeline: step titles in the display face, dates as captions */
 html.t-magazin .tl-head { font-size: 14px; font-weight: 700; letter-spacing: -0.005em; }
-html.t-magazin .tl-head > :last-child:not(:first-child) { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+/* the date beside a step is the grey body text */
+html.t-magazin .tl-head > :last-child:not(:first-child) { font-family: var(--font); font-size: 13px; font-weight: 400; letter-spacing: 0; color: var(--label-2); }
 
 /* reading: documents and contributions set like an article */
 html.t-magazin .tk-doc { font-size: 15px; line-height: 25px; letter-spacing: 0; }
@@ -133,7 +131,7 @@ html.t-magazin .tk-doc h3 { font-family: var(--display); font-size: 18px; line-h
 html.t-magazin .tk-doc blockquote { font-family: var(--display); font-weight: 700; font-size: 19px; line-height: 25px; letter-spacing: -0.02em; border-left: 3px solid var(--accent); padding-left: 14px; margin-left: 0; }
 /* a quote is a pull quote */
 html.t-magazin .read-quote { font-size: 25px; line-height: 30px; font-weight: 800; letter-spacing: -0.03em; }
-html.t-magazin .read-by { font-family: var(--display); font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.09em; }
+html.t-magazin .read-by { font-family: var(--font); }
 
 /* accents in red */
 html.t-magazin .unread.on::before, html.t-magazin .badge-val::before, html.t-magazin .mi-badge::before { background: var(--accent); }

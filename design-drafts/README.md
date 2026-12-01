@@ -131,10 +131,9 @@ ticket page.
 Same screens and components; `magazin.css` only sets tokens and type, so it can become the default by
 moving its token block into `:root`.
 
-- **Type.** Headings and controls in Metropolis (open licence, loaded from Fontsource on jsDelivr; the real
-  app can bundle `@fontsource/metropolis`). Everything you read
-  (rows, options, notes, documents, form fields) in Merriweather, a size smaller than SF and without
-  negative tracking. Buttons, segments and small actions are set in caps with wide tracking.
+- **Type.** Two fonts and no extra styles: Metropolis (open licence, Fontsource on jsDelivr; the real app
+  can bundle `@fontsource/metropolis`) for headings, buttons and controls, Merriweather for everything you
+  read, including the grey meta lines and dates. No caps, no wide tracking.
 - **Colour.** Ink on paper: warm paper page `#EEECE7`, white cards, ink `#111` as the action colour
   (primary buttons, selection, bars, done), one red `#E0241B` for accents (section numbers, the slash in
   captions, unread dots, the logo) and destructive actions.
@@ -143,9 +142,9 @@ moving its token block into `:root`.
   tiles, photos, text tiles, fields, segmented controls, buttons, pills, bars); 2px for what sits 3px
   inside a segmented control. Circles stay circles (icon buttons, ticks, avatars, dots), toggles stay
   capsules. Padding and spacing do not change with the radii: `--inset` and `--card-geo` keep them.
-- **Editorial details.** Section heads are numbered departments on a 2px rule (`01 TICKETS`); the line
-  under a title is a caption in small caps with a red slash between its parts; the count on a card reads
-  like a page number; a quote is a pull quote; documents are set like an article.
+- **Editorial details.** Section heads are numbered departments on a 2px rule (`01 Tickets`); the parts of
+  a meta line are split by a red slash; the count on a card reads like a page number; a quote is a pull
+  quote; documents are set like an article.
 - **Grey buttons** (secondary, disabled, ✕, file remove, chips) are opaque in both variants: the grey fill
   over a white layer.
 
