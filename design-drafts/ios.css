@@ -1446,10 +1446,7 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 /* Radii, one rule everywhere: a card is --card-r; anything inset in it by --card-pad is --inner-r (groups,
    lists, tiles, photos, and the same value for lists and tiles straight on the page); anything inset in a
    group by m is --inner-r − m; controls (buttons, fields, pills, segmented controls) are capsules. */
-/* Scroll areas in a modal reach up to just under the title, so content fades out right beneath the text */
 .q-head { position: relative; z-index: 2; }
-.edit-card .q-body > .scroll-fade:first-child { margin-top: -12px; padding-top: 12px; }
-@media (min-width: 744px) { .edit-card .q-body > .scroll-fade:first-child { margin-top: -16px; padding-top: 16px; } }
 /* Action rows straight on a page are white like every list there */
 .sec .acts { background: var(--surface); }
 .acts + .acts { margin-top: 14px; } /* separate groups, the same gap as between boxes on a page */
@@ -1571,9 +1568,6 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .pstack .page-card .tk-input { background: linear-gradient(var(--fill-soft), var(--fill-soft)) var(--surface); }
 /* On a card the timeline scrolls under the header and the footer and fades out there (no box clips it) */
 .ring-card .tl-box, .stack-card .tl-box, .page-card .tl-box { overflow: visible; }
-.ring-card .q-head, .page-card .q-head, .ring-card .q-foot, .page-card .q-foot { position: relative; z-index: 2; }
-/* The body must not clip: the scroll area reaches up under the title line and down under the footer */
-.ring-card .q-body, .page-card .q-body { overflow: visible; }
 /* How far a card's scroll area reaches under its title and its footer: the edge layer starts that far
    under them, so the transition is long and begins behind the header, not at its bottom line. */
 :root { --under: 36px; }
@@ -1581,7 +1575,12 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 /* The deck cards (carousel and stack) reach further under their title and footer */
 .ring-card, .stack-card { --under: 52px; }
 @media (min-width: 744px) { .ring-card, .stack-card { --under: 58px; } }
-.ring-card .tl-scroll, .page-card .tl-scroll { margin: calc(-1 * var(--under)) 0; padding: var(--under) 0; }
+/* One rule for every card and sheet (modal): its scroll area reaches --under up under the title and down
+   under the footer, and the shared edge (scrollFade) fades it out there. The parts in between must not clip,
+   and whatever sits above or below the scroll area in the body (a search field) stays on top of it. */
+.card :is(.q-body, .opts, .ppl-list, .tl-box) { overflow: visible; }
+.card :is(.tl-scroll, .q-body > .scroll-fade, .opts > .scroll-fade, .ppl-list > .scroll-fade) { margin: calc(-1 * var(--under)) 0; padding: var(--under) 0; }
+.card .q-body:has(> .scroll-fade) > :not(.scroll-fade, .edge) { position: relative; z-index: 2; }
 
 /* Round icon buttons next to headings and in a box's corner: the same glass circle as the back chevron
    (44px, a dark glyph), wherever it sits. Every heading row is 44px tall, so the button never crowds what follows. */
@@ -1614,9 +1613,6 @@ button.row:active { background: rgba(116, 116, 128, 0.13); }
 .edge-scroll .pblur, .edge-scroll .edge-tint { position: absolute; inset: 0; }
 .edge-bot { transform: scaleY(-1); }
 .card .q-head, .card .q-foot, .card .tk-bar { position: relative; z-index: 2; }
-/* Poll cards like ticket cards: the options scroll up under the title and down under the footer */
-.stack-card .q-body, .stack-card .opts, .stack-card .ppl-list { overflow: visible; }
-.stack-card .opts > .scroll-fade, .stack-card .ppl-list > .scroll-fade { margin: calc(-1 * var(--under)) 0; padding: var(--under) 0; }
 .ppl .search { position: relative; z-index: 2; } /* the list scrolls up under the search field too */
 .pstack.flat { margin-top: 0; } /* a form inside a page stack */
 .alert .card-cta { white-space: nowrap; }

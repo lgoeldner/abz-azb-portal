@@ -71,8 +71,9 @@ Open `index.html` directly in a browser.
   (✕ Ändern / ✓ Passt or the hand-in bar).
 - **Scroll edges** are one component (`edgeLayer` + `P.scrollFade` in chrome.js): a progressive blur
   plus a tint of the surface behind, the same at the page header, the bar's list and every scroll area
-  in a card or sheet (a bottom edge is the same layer flipped). In a card the scroll area reaches
-  `--under` under the title and the footer (deck cards 52px / 58px wide, the ticket page 36px / 40px);
+  in a card or sheet (a bottom edge is the same layer flipped). In a card or a sheet (modal) the scroll
+  area reaches `--under` under the title and the footer, by one CSS rule for both (deck cards 52px / 58px
+  wide, the ticket page and sheets 36px / 40px);
   the edge always spans that part and grows past it by up to 48px with the distance scrolled, so the
   content fades long and starts fading well behind the header and footer.
 - **The page header's edge only when something sits bare on it over the content column**: the logo

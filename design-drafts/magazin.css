@@ -15,7 +15,7 @@ html.t-magazin {
   --label-3: rgba(17, 17, 17, 0.3);
   --label-4: rgba(17, 17, 17, 0.16);
   --sep: rgba(17, 17, 17, 0.14);
-  --fill: rgba(17, 17, 17, 0.07);
+  --fill: rgba(17, 17, 17, 0.055);   /* fields, tab bars, grey buttons: a light grey on paper and on white */
   --fill-soft: rgba(17, 17, 17, 0.045);
   --fill-strong: rgba(17, 17, 17, 0.13);
   --blue: #111111;          /* the action colour is ink */
