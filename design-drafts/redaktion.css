@@ -354,7 +354,7 @@ div.sb-slot { cursor: default; }
 .tl-file-t { font-weight: 600; }
 .tl-file-copy { position: relative; flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: var(--blue); transition: transform 150ms var(--ease-out), background-color 120ms ease; }
 .tl-file-copy:active { transform: scale(0.9); background: var(--fill); }
-.tl-more { color: var(--blue); font-weight: 500; }
+.tl-more { color: inherit; font-weight: 600; } /* the note's own grey, bold */
 /* The reader: set like a document */
 .read-doc { padding: 22px 22px 26px; }
 @media (min-width: 744px) { .read-doc { padding: 30px 36px 36px; } }
