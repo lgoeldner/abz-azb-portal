@@ -24,7 +24,6 @@ file `compose.dev.real-auth.yaml` :: extra dev override for `make dev:auth`: rea
 file `compose.dev.yaml` :: dev overrides: dependency-backed Node mock picker, detached Vite hot reload, local ports, dev bind mounts, S3Mock bucket, Postgres volume chosen by DEV_DB_VOLUME (mock and real auth use separate databases so a switch never wipes passkeys); runtime services recover with unless-stopped [dev, docker, restart, passkey]
 file `Makefile` :: dev, check, lint, audit, backup, restore, migrate targets [make, ci]
 file `.github/workflows/ci.yaml` :: CI: lint, audit, Go/web tests, e2e [ci, github]
-file `.nojekyll` :: empty; lets GitHub Pages serve the ui-redesign branch as plain files, so the drafts open at lgoeldner.github.io/abz-azb-portal/design-drafts/ [pages, drafts, ios testing]
 file `.githooks/pre-commit` :: prettier/gofmt on staged files, tests for touched deployables [hook, format, test]
 file `docs/implementation-contract.md` :: binding API/permission contract, lead-owned [contract, permissions, types]
 file `docs/poll-implementation-plans.md` :: nine proposed poll formats and the implemented configurable word portrait with implementation steps and invariant tests [poll, plan, voting]
