@@ -211,6 +211,7 @@
       </div>`;
     document.body.prepend(top);
     top.prepend(edgeLayer('edge-top'));
+    top.prepend(edgeLayer('edge-top edge-status'));
 
     const edge = document.createElement('div');
     edge.className = 'edge-bottom';
@@ -365,13 +366,15 @@
   function wireTop() {
     const top = $('topChrome');
     const title = document.querySelector('.large-title');
-    const edge = top.querySelector('.edge-top');
+    const edge = top.querySelector('.edge-top:not(.edge-status)');
     const sec = $('secTitle');
+    const bareItems = [...top.querySelectorAll('.top-row > :is(.brand, .mode-sw)')];
     let shown = '';
     const onScroll = () => {
       const y = Math.max(0, window.scrollY);
       top.classList.toggle('scrolled', y > 2);
-      top.classList.toggle('collapsed', !!title && title.getBoundingClientRect().bottom < 62);
+      const collapsed = !!title && title.getBoundingClientRect().bottom < 62;
+      top.classList.toggle('collapsed', collapsed);
       if (sec) {
         const h = passedHeading();
         if (h !== shown) {
@@ -383,6 +386,11 @@
           sec.classList.toggle('on', !!h);
         }
       }
+      // The edge only where content could run into something drawn straight on the bar: the logo, the
+      // switch and its label, a small title. The back button and the tab pill bring their own background.
+      const bare = bareItems.some((e) => e.getClientRects().length > 0)
+        || (sec ? sec.classList.contains('on') && sec.getClientRects().length > 0 : collapsed);
+      top.classList.toggle('bare', bare);
       // The edge always starts at the top of the screen. At rest it only covers the bar itself (58px); as
       // content scrolls under the bar it grows to its full 108px. Pages with a large title (subpages) have
       // nothing under the bar for a while on wide screens, so there it grows over ~90px; otherwise the
@@ -797,6 +805,7 @@
         <div class="page pushed-host"></div>
       </main>`;
     el.querySelector('.pushed-top').prepend(edgeLayer('edge-top'));
+    el.querySelector('.pushed-top').prepend(edgeLayer('edge-top edge-status'));
     document.body.append(el);
     document.documentElement.classList.add('has-pushed');
     const host = el.querySelector('.pushed-host');
@@ -815,10 +824,12 @@
     render(host, page);
     const top = el.querySelector('.pushed-top');
     const big = el.querySelector('.large-title');
-    const edge = el.querySelector('.edge-top');
+    const edge = el.querySelector('.edge-top:not(.edge-status)');
     const onScroll = () => {
       const y = el.scrollTop;
-      top.classList.toggle('collapsed', big.getBoundingClientRect().bottom < 62);
+      const collapsed = big.getBoundingClientRect().bottom < 62;
+      top.classList.toggle('collapsed', collapsed);
+      top.classList.toggle('bare', collapsed); // only the small title sits bare on this bar
       const h = 58 + 50 * Math.min(1, y / (isWide() ? 90 : 24));
       edge.style.height = `calc(${h.toFixed(1)}px + env(safe-area-inset-top))`;
     };

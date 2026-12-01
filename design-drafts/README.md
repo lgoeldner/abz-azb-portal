@@ -75,6 +75,10 @@ Open `index.html` directly in a browser.
   `--under` under the title and the footer (deck cards 52px / 58px wide, the ticket page 36px / 40px);
   the edge always spans that part and grows past it by up to 48px with the distance scrolled, so the
   content fades long and starts fading well behind the header and footer.
+- **The page header's edge only when something sits bare on it**: the logo (student accounts, and team
+  accounts on wide screens), the switch and its label (team, wide), or the small title once the large
+  one has scrolled away. The back button and the tab pill (team, phone) have their own background, so
+  content may pass under them without an edge. A home-screen app keeps a thin edge behind the status bar.
 - **Radii.** A card is `--card-r`; groups, lists, tiles and photos inside it (and lists on a page) are
   `--inner-r` (= card radius − padding); anything inset in a group by m is `--inner-r − m`; buttons,
   fields, pills and segmented controls are capsules.

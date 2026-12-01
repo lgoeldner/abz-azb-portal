@@ -125,7 +125,15 @@ input:focus-visible { outline: none; }
      phones (title right under the back button) than on wide screens. */
   height: calc(58px + env(safe-area-inset-top));
   pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease;
 }
+/* Only while something sits bare on the bar (logo, switch, small title; see wireTop): the back button and
+   the tab pill have their own background, so content passing under them needs no edge. */
+.top-chrome.bare .edge-top { opacity: 1; }
+/* Under the status bar (only where the page reaches under it, as a home-screen app) the edge always stays:
+   the clock sits bare there. Zero high in the browser. */
+.edge-top.edge-status { opacity: 1; height: calc(env(safe-area-inset-top) * 1.6); }
 
 .top-row {
   position: relative;
