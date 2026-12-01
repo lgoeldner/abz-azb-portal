@@ -20,6 +20,7 @@
     const S = { done: [...window.Cards.INITIAL.done], closed: [...window.Cards.INITIAL.closed] };
     UI.mount({
       title,
+      dock: false, // the bottom bar is the home page's
       backHref: back || home(mode),
       getLists: () => (mode === 'redaktion' ? { done: R.done, closed: [] } : S),
       describe: window.Cards.describe,

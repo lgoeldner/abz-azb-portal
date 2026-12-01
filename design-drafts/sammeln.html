@@ -15,7 +15,7 @@
   <script src="./variant.js"></script>
 </head>
 <body>
-  <!-- Schüler: one kind (?art=photo|quote|memory|idea). Every open Sammlung of that kind with your own contributions, a way to add, and the finished ones below. -->
+  <!-- Schüler: one way of contributing (?art=photo|quote|memory|idea): the form on a card, your own below. Erinnerung and Idee share a page (a pill switches). -->
   <main>
     <header class="page hero"><h1 class="large-title" id="title">Sammeln</h1></header>
     <div class="page" id="host"></div>
@@ -35,7 +35,12 @@
       document.title = label;
       document.getElementById('title').textContent = label;
       Page.mount({ title: label, mode: 'schueler' });
-      Beitraege.renderMine(document.getElementById('host'), kind);
+      const title = document.getElementById('title');
+      Beitraege.renderMine(document.getElementById('host'), kind, (k) => {
+        title.textContent = Beitraege.KINDS[k].label;
+        document.title = Beitraege.KINDS[k].label;
+        const u = new URL(location.href); u.searchParams.set('art', k); history.replaceState(null, '', u);
+      });
     })();
   </script>
 </body>

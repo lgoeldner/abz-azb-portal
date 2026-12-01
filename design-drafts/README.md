@@ -21,7 +21,7 @@ turn these into components and connect them to the API, without new screens or c
 | --- | --- |
 | `index.html` | Entry page: the app (Redaktion account and student account), the screens before the portal, styles |
 | `app.html`, `app.js` | Home. Schüler: polls as a stack, Sammeln tiles, the Steckbrief row. Redaktion: tickets as a carousel, Dokumente, Umfragen, Beiträge, Verwaltung. `?modus=redaktion`, `?konto=schueler` |
-| `sammeln.html` | Schüler, one kind (`?art=photo\|quote\|memory\|idea`): open Sammlungen with your own contributions, add, finished ones below |
+| `sammeln.html` | Schüler, one kind (`?art=photo\|quote\|memory\|idea`): the form on a card (photos with a tag, quote with its source, memory/idea via pills), your own below |
 | `steckbrief.html` | Schüler: your Steckbrief (the `standard` template: two photo slots and three parts) |
 | `beitraege.html`, `sammlung.html` | Redaktion: the Sammlungen of a kind; one Sammlung with every contribution (search, photo album) and its actions |
 | `entwuerfe.html` | Redaktion: poll drafts and hidden polls |
@@ -31,7 +31,7 @@ turn these into components and connect them to the API, without new screens or c
 | `anmelden.html`, `bestaetigen.html`, `einwilligung.html`, `freigabe.html` | Before the portal: sign in (link or passkey), confirm the link, consent, waiting for approval |
 | `data.js` | All placeholder data (people and roles, polls, Sammlungen, contributions, Steckbriefe, accounts, audit, mail, areas, documents) |
 | `chrome.js` | Shared UI: top bar, bottom bar and its list, toasts, sheets and alerts (`UI.sheet`, `UI.confirm`), pushed pages (`UI.push`), popover menu, text editor and its format bar (`FORMAT_BAR`, `wireFormat`), scroll edges, date pills, draggable controls |
-| `page.js` | The shell of every page besides home (back button, large title, the same bottom bar) |
+| `page.js` | The shell of every page besides home (back button, large title; no bottom bar) |
 | `polls.js` | Polls: list rows, results page (bars, word cloud with renaming and hiding), actions, the Sammlung editor (polls and contribution Sammlungen) |
 | `beitraege.js` | Contributions: tiles, your own (add, edit, withdraw, correction request, history), the Redaktion reader with annotations, Sammlung pages, the Steckbrief |
 | `tickets.js` | Tickets: timeline cards, the ticket page, hand-in bar, text editor and reader, sheets |
@@ -100,12 +100,19 @@ Open `index.html` directly in a browser.
   own bounce at both ends (pushed pages and lists likewise). No pinch or double-tap zoom on touch screens,
   and no zoom when the keyboard opens (viewport maximum-scale=1, and fields there are never under 16px);
   the browser's text size setting still works and reflows the layout like a narrower screen.
-- **Adding to a Sammlung** (Schüler). Photos are uploaded: each open photo Sammlung starts with a dashed
-  drop zone (drag photos onto it, or tap it to pick them; the composer opens with them). Quotes, memories
-  and ideas are written: their form sits right on the page, and Einreichen lights up once it is complete.
-  What you handed in follows under "Von dir". On the home page each Sammeln tile shows how many are
-  yours and a dashed "+ Hochladen" / "+ Schreiben" slot; photos or text dragged onto a tile open the
-  composer of its first open Sammlung.
+- **Sammeln** (Schüler): one Sammlung per kind, no sub-collections. Each page is a form on a white card,
+  its button at the card's foot like every other card, and what you handed in below under "Von dir".
+  - Fotos: a dashed field to drop photos on (or tap to pick them; photos dragged anywhere onto the card
+    count too), then a tag: one of the Redaktion's (`D.PHOTO_TAGS`: Abifahrt Mallorca, Mottowoche, …) or
+    your own ("Eigenes …"). The tag sorts the photos; there are no photo Sammlungen per occasion.
+  - Zitate: two fields, "Zitat" and "Name oder Quelle". Whether it was a teacher or someone from the year
+    follows from the source; there is no second quote Sammlung.
+  - Erinnerungen and Ideen share one page: pills above a single text field pick which, the placeholder
+    follows the pill (what you wrote stays when you switch); the page title and URL follow too.
+  - Your own contribution, while Eingereicht, is the same form on its page. On the home page each tile
+    shows how many are yours and a dashed "+ Hochladen" / "+ Schreiben" slot.
+- **The bottom bar belongs to the home page.** Every other page (`Page.mount`, `dock: false`) has none,
+  and pages pushed over the home page (a ticket, poll results) hide it while they are open.
 - **Swiping the decks** (ticket carousel, poll stack). The first few pixels of a drag decide its
   direction, and it stays locked until the finger lifts. Sideways browses (carousel) or skips (stack),
   and nothing scrolls along. Down on the card (anywhere, not just the header) pulls it to hand it in,
@@ -199,8 +206,7 @@ moving its token block into `:root`. The state below is a checkpoint: git tag `m
 - **Square buttons are quiet.** The + beside a section head and the pencil or copy button in a box's corner
   are a grey tile (the opaque grey on white), no glass, no shadow. Only the controls in the top bar (back,
   the mode switch) float in white glass, since the page scrolls under them.
-- **Editorial details.** Section heads are numbered departments (`01 Tickets`) where a page has more
-  than one (a lone heading has no number); a heading on two lines is balanced, and its pen line runs
+- **Editorial details.** Section heads are not numbered; a heading on two lines is balanced, and its pen line runs
   under the last line, as wide as the heading; the parts of
   a meta line are split by a red slash; the count on a card reads like a page number; a quote is a pull
   quote; documents are set like an article.
@@ -219,7 +225,7 @@ fonts, no caps, radii by depth. Each pushes the references further in one direct
 - **Bulletin** (`?v=bulletin`, the Red Bulletin spreads). Red is the brand: filled buttons, picks, the
   leading result bar, progress and the current step are red; text actions stay ink, so red text still means
   destructive. Heavy italic headlines set tight, the first part of a card's meta line (Bereich, rule) as a
-  red kicker, sections numbered `01/`, tile icons in black.
+  red kicker, tile icons in black.
 - **Cover** (`?v=cover`, the 032c cover). Stark black on white: white page, very big upright headlines,
   flat boxes framed by a hairline instead of shadows, the bottom bar and the selected tab in solid black,
   numbers and icons in black.

@@ -225,10 +225,6 @@
       describe: Cards.describe,
     });
     Redaktion.wire(null);
-    // Sammeln tiles: photos or text dropped on one go straight into its composer; the counts follow
-    const tilesHost = document.querySelector('[data-tiles]');
-    const refreshTiles = () => { tilesHost.innerHTML = Beitraege.tilesHTML('schueler'); Beitraege.wireTiles(tilesHost, refreshTiles); };
-    Beitraege.wireTiles(tilesHost, refreshTiles);
     document.addEventListener('click', (e) => { if (e.target.closest('[data-new-ticket]')) Tickets.openForm(null, written); });
     show(mode, false);
 

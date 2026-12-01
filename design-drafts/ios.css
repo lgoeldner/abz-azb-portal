@@ -299,6 +299,13 @@ main {
   overflow-x: clip;
   padding-bottom: calc(var(--dock-h) + var(--dock-bottom) + 36px);
 }
+/* The bottom bar is the home page's only (chrome.js mount): other pages have none, and pages pushed over the
+   home page hide it while they are open */
+html.no-dock :is(.dock, .edge-bottom) { display: none; }
+html.no-dock main { padding-bottom: calc(48px + env(safe-area-inset-bottom)); }
+:is(.dock, .edge-bottom) { transition: opacity 220ms ease, visibility 0s; }
+.has-pushed :is(.dock, .edge-bottom) { opacity: 0; visibility: hidden; transition: opacity 220ms ease, visibility 0s 220ms; }
+:is(html.no-dock, .has-pushed) .toast { bottom: calc(var(--dock-bottom) + 6px); }
 
 /* ───────── Cards (shared look) ───────── */
 .card {
@@ -514,8 +521,18 @@ html.t-magazin .section-title { padding-bottom: 9px; }
 .drop-art { margin-bottom: 6px; }
 .drop-t { font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: -0.02em; }
 .drop-s { max-width: 320px; font-size: 13px; line-height: 18px; color: var(--label-2); }
-.drop + .sec-label, .quick + .sec-label { margin-top: 18px; }
-.quick-foot { margin-top: 12px; }
+/* Sammeln: the form is a card (white, like every card), its button at the foot; what you handed in below */
+.compose { height: auto; margin-top: 18px; padding: var(--card-pad); display: flex; flex-direction: column; gap: 14px; transition: box-shadow 160ms ease; }
+.compose.over { box-shadow: 0 0 0 2px var(--label), 0 12px 32px -14px rgba(0, 0, 0, 0.14); }
+.compose.over .drop { border-color: var(--label); background: var(--fill-soft); }
+.compose-kinds { padding-top: 0; }
+.compose-fields { display: flex; flex-direction: column; gap: 12px; }
+.compose-fields .f-note { margin: -4px 4px 0; }
+.compose-foot { display: flex; }
+.pick-label { margin: 2px 4px 8px; font-size: 13px; line-height: 18px; color: var(--label-2); }
+.tag-pick .grp { margin-top: 10px; }
+.mine { margin-top: 28px; }
+.mine .sub-head { margin-bottom: 8px; }
 /* Typing on a phone: iOS zooms in on any field whose text is under 16px when the keyboard opens, and does
    not zoom back out. The viewport meta (maximum-scale=1) stops that; fields on touch screens are also
    never smaller than 16px, so nothing can trigger it. */

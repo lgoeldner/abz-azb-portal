@@ -57,129 +57,117 @@
   function row(s, { author = false } = {}) {
     const k = cat(s.cat).kind;
     const sb = k === 'steckbrief';
-    const main = k === 'quote' ? `„${esc(s.body)}“` : sb ? esc(D.byId[s.author].name) : esc(s.title);
-    const sub = k === 'quote' ? esc(s.title) : sb ? `${filled(s.answers || {})} von ${totalFields} ausgefüllt` : esc(s.body);
+    const main = k === 'quote' ? `„${esc(s.body)}“` : sb ? esc(D.byId[s.author].name) : esc(s.title || s.body);
+    const sub = k === 'quote' ? esc(s.title) : sb ? `${filled(s.answers || {})} von ${totalFields} ausgefüllt` : s.title ? esc(s.body) : '';
     const who = author && !sb ? `${esc(D.byId[s.author].name)} · ` : '';
     return `<button type="button" class="irow brow${s.status === 'withdrawn' ? ' muted' : ''}" data-sub="${s.id}">
       <span class="p-main"><span class="b-text">${main}</span><span class="p-sub">${who}${sub ? `${sub} · ` : ''}${esc(s.when)}</span></span>
       ${statusChip(s)}${I.chevR}</button>`;
   }
 
-  /* ─────────── Adding ───────────
-     Photos: a drop zone. Drag them onto it, or tap it to pick them (it is the file input's label); either way
-     the composer opens with them. Texts (quotes, memories, ideas) are written, not uploaded: the form sits
-     right on the page (quickForm), its button lights up once it is complete. */
-  function dropZone(c) {
-    return `<label class="drop" data-drop="${c.id}">
-      <span class="drop-art">${window.P.DOODLES.upload()}</span>
-      <span class="drop-t"><span class="on-fine">Fotos hierher ziehen</span><span class="on-touch">Fotos hochladen</span></span>
-      <span class="drop-s"><span class="on-fine">oder klicken, um sie auszuwählen · </span><span class="on-touch">Tippen, um sie auszuwählen · </span>bis zu zehn</span>
-      <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
-    </label>`;
-  }
-  // A text contribution written on the page: the composer's own form, inline, with its submit button
-  function quickForm(q, c, onChange) {
-    q.innerHTML = `<div data-form></div><div class="quick-foot"><button type="button" class="card-cta off" data-q-ok>Einreichen</button></div>`;
-    const btn = q.querySelector('[data-q-ok]');
-    const form = openComposer(c, null, onChange, { host: q.querySelector('[data-form]'), onState: (ok) => btn.classList.toggle('off', !ok) });
-    btn.addEventListener('click', () => form.submit());
-  }
-  // Drag photos over the zone: it lights up; dropping them (or picking them) opens the composer with them
-  function wireDrop(el, c, onChange) {
-    const input = el.querySelector('input[type=file]');
-    input.addEventListener('change', () => { if (input.files.length) openComposer(c, null, onChange, null, { files: [...input.files] }); input.value = ''; });
-    let depth = 0;
-    el.addEventListener('dragenter', (e) => { e.preventDefault(); depth++; el.classList.add('over'); });
-    el.addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; el.classList.remove('over'); } });
-    el.addEventListener('dragover', (e) => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; });
-    el.addEventListener('drop', (e) => {
-      e.preventDefault();
-      depth = 0; el.classList.remove('over');
-      const dt = e.dataTransfer;
-      if (!dt) return;
-      const files = [...dt.files].filter((f) => /^image\//.test(f.type));
-      if (files.length) openComposer(c, null, onChange, null, { files });
-    });
-  }
-
-  /* ─────────── Schüler: one kind, your own contributions ─────────── */
-  function renderMine(host, kind) {
-    const open = ofKind(kind).filter((c) => c.status !== 'draft' && isOpen(c));
-    const closed = ofKind(kind).filter((c) => c.status === 'closed' || (c.status === 'open' && !isOpen(c)));
-    // Each open Sammlung: the drop zone first (while you can still add), then what you handed in
-    const section = (c) => {
-      const own = mine(c.id);
-      const zone = canAdd(c) ? (kind === 'photo' ? dropZone(c) : `<div class="quick" data-quick="${c.id}"></div>`) : '';
-      let body = '';
-      if (own.length && kind === 'photo') body = `<p class="sec-label">Von dir</p>${album(own.flatMap((s) => (s.photos || []).map((p) => ({ p, sub: s }))))}`;
-      else if (own.length) body = `<p class="sec-label">Von dir</p><div class="ig">${own.map((s) => row(s)).join('')}</div>`;
-      else if (!zone) body = '<p class="sec-foot">Von dir ist hier nichts.</p>';
-      return `<section class="sec" data-cat="${c.id}">
-        <div class="sec-head"><div class="sec-titles"><h2 class="section-title">${esc(c.name)}</h2><p class="sec-sub">${deadline(c)}${c.repeatable ? '' : ' · ein Beitrag pro Person'}</p></div></div>
-        ${zone}${body}
-        ${c.desc ? `<p class="sec-foot">${esc(c.desc)}</p>` : ''}
-      </section>`;
+  /* ─────────── Schüler: Sammeln ───────────
+     One page per way of contributing, each with the form on a card and its button at the card's foot (like
+     every other card), and what you handed in under "Von dir":
+     - Fotos: upload (drag onto the card, or tap the dashed field to pick), then a tag: one of the
+       Redaktion's (D.PHOTO_TAGS) or your own.
+     - Zitate: the quote and who said it (name or source). Teacher or classmate follows from the source.
+     - Texts (Erinnerung, Idee, …): a pill picks which, the placeholder of the one text field follows. */
+  const TEXT_KINDS = ['memory', 'idea'];
+  const PROMPT = {
+    memory: 'Ein Moment, an den du dich in zehn Jahren noch erinnerst …',
+    idea: 'Eine Rubrik, ein Spiel, ein Abistreich: Was darf nicht fehlen?',
+  };
+  const target = (k) => ofKind(k).find((c) => c.status !== 'draft' && canAdd(c));
+  const mineOfKind = (k) => ofKind(k).flatMap((c) => mine(c.id));
+  function renderMine(host, kind, onKind) {
+    const kinds = TEXT_KINDS.includes(kind) ? TEXT_KINDS : [kind];
+    let k = kind;
+    let carry = '';
+    const paint = () => {
+      const c = target(k);
+      const own = mineOfKind(k);
+      const ph = k === 'photo';
+      host.innerHTML = `
+        ${c ? `<section class="card compose" data-compose>
+          ${kinds.length > 1 ? `<div class="chips compose-kinds" role="radiogroup" aria-label="Was möchtest du schreiben?">${kinds.map((x) => `
+            <button type="button" class="chip-btn" role="radio" aria-checked="${x === k}" data-k="${x}">${KINDS[x].one}</button>`).join('')}</div>` : ''}
+          <div data-fields></div>
+          <footer class="compose-foot"><button type="button" class="card-cta off" data-send>${ph ? 'Hochladen' : 'Einreichen'}</button></footer>
+        </section>` : `<p class="sec-foot">Gerade sammelt die Redaktion keine ${KINDS[k].label}.</p>`}
+        ${own.length ? `<section class="sec mine"><h2 class="sub-head">Von dir</h2>${ph
+          ? album(own.flatMap((s) => (s.photos || []).map((p) => ({ p, sub: s }))))
+          : `<div class="ig">${own.map((s) => row(s)).join('')}</div>`}</section>` : ''}`;
+      host.querySelectorAll('[data-sub]').forEach((b) => b.addEventListener('click', () => openOwn(D.SUBMISSIONS.find((s) => s.id === b.dataset.sub), paint)));
+      if (!c) return;
+      const card = host.querySelector('[data-compose]');
+      const btn = card.querySelector('[data-send]');
+      const form = openComposer(c, null, paint, { host: card.querySelector('[data-fields]'), onState: (ok) => btn.classList.toggle('off', !ok) }, carry ? { text: carry } : null);
+      btn.addEventListener('click', () => form.submit());
+      card.querySelectorAll('[data-k]').forEach((b) => b.addEventListener('click', () => {
+        if (b.dataset.k === k) return;
+        const t = card.querySelector('[data-f="body"]');
+        carry = t ? t.value : ''; // what you wrote stays when you switch
+        k = b.dataset.k;
+        if (onKind) onKind(k);
+        paint();
+        carry = '';
+      }));
+      // Photos dragged anywhere onto the card join the upload
+      if (ph) {
+        let depth = 0;
+        card.addEventListener('dragenter', (e) => { e.preventDefault(); depth++; card.classList.add('over'); });
+        card.addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; card.classList.remove('over'); } });
+        card.addEventListener('dragover', (e) => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; });
+        card.addEventListener('drop', (e) => {
+          e.preventDefault();
+          depth = 0; card.classList.remove('over');
+          const files = e.dataTransfer ? [...e.dataTransfer.files].filter((f) => /^image\//.test(f.type)) : [];
+          if (files.length) form.addFiles(files);
+        });
+      }
     };
-    host.innerHTML = open.length || closed.length
-      ? `${open.map(section).join('')}${closed.length ? `<section class="sec"><div class="sec-head"><h2 class="section-title">Beendet</h2></div>
-          ${closed.map((c) => `<p class="sec-label">${esc(c.name)} · ${deadline(c)}</p>${kind === 'photo'
-            ? (mine(c.id).length ? album(mine(c.id).flatMap((s) => (s.photos || []).map((p) => ({ p, sub: s })))) : '<p class="sec-foot">Von dir ist hier nichts.</p>')
-            : (mine(c.id).length ? `<div class="ig">${mine(c.id).map((s) => row(s)).join('')}</div>` : '<p class="sec-foot">Von dir ist hier nichts.</p>')}`).join('')}</section>` : ''}`
-      : `<section class="sec"><p class="sec-foot">Gerade sammelt die Redaktion keine ${KINDS[kind].label}.</p></section>`;
-    const again = () => renderMine(host, kind);
-    host.querySelectorAll('[data-drop]').forEach((z) => wireDrop(z, cat(z.dataset.drop), again));
-    host.querySelectorAll('[data-quick]').forEach((q) => quickForm(q, cat(q.dataset.quick), again));
-    host.querySelectorAll('[data-sub]').forEach((b) => b.addEventListener('click', () => openOwn(D.SUBMISSIONS.find((s) => s.id === b.dataset.sub), again)));
+    paint();
   }
 
-  /* ─────────── Composer: new (a sheet) or, while Eingereicht, the form on your contribution's page ───────────
-     inline: { host, onState(canSave) }: no sheet; the page shows "Änderung sichern", which lights up once
-     something changed and the form is complete. Returns { submit }. */
-  // prefill: { files } (photos dropped or picked on a drop zone) or { text } (a text dropped on one)
-  function openComposer(c, s, onChange, inline = null, prefill = null) {
+  /* ─────────── The form: a new contribution (on its card) or yours while Eingereicht (on its page) ───────────
+     inline: { host, onState(canSave) }: the page or card shows the button; onState lights it up once the
+     form is complete (and, when editing, changed). prefill: { files } or { text }. Returns { submit, addFiles }. */
+  function openComposer(c, s, onChange, inline, prefill = null) {
     const k = c.kind;
-    const f = s ? { title: s.title, body: s.body, context: s.context, photos: (s.photos || []).map((p) => ({ ...p })) } : { title: '', body: '', context: '', photos: [] };
-    if (prefill && prefill.text) f.body = prefill.text.trim();
+    const f = s
+      ? { title: s.title, body: s.body, tag: s.tag || '', photos: (s.photos || []).map((p) => ({ ...p })) }
+      : { title: '', body: '', tag: '', photos: [] };
+    const snap = () => JSON.stringify([f.title.trim(), f.body.trim(), f.tag.trim(), f.photos.map((p) => p.id)]);
+    const saved = snap(); // before any prefill: text carried over or files dropped are changes
+    if (prefill && prefill.text) f.body = prefill.text;
+    let ownTag = !!f.tag && !D.PHOTO_TAGS.includes(f.tag);
+    const tagsHTML = () => `<div class="tag-pick">
+        <p class="pick-label">Wozu gehören die Fotos?</p>
+        <div class="chips" role="radiogroup" aria-label="Wozu gehören die Fotos?">${D.PHOTO_TAGS.map((t) => `
+          <button type="button" class="chip-btn" role="radio" aria-checked="${!ownTag && f.tag === t}" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}
+          <button type="button" class="chip-btn" role="radio" aria-checked="${ownTag}" data-own>Eigenes …</button></div>
+        ${ownTag ? `<div class="grp"><div class="row f-field"><input class="f-in" type="text" placeholder="Eigenes Stichwort" data-tagin aria-label="Eigenes Stichwort" maxlength="60" value="${esc(f.tag)}" /></div></div>` : ''}
+      </div>`;
     const fields = {
-      quote: () => `<div class="grp"><div class="row f-field quote-field"><textarea class="f-in" rows="3" placeholder="Dieser eine Satz …" data-f="body" aria-label="Zitat">${esc(f.body)}</textarea></div>
-          <div class="row f-field"><input class="f-in" type="text" placeholder="Zitat von (Name oder Quelle)" data-f="title" aria-label="Zitat von" maxlength="200" value="${esc(f.title)}" /></div></div>`,
-      text: () => `<div class="grp"><div class="row f-field"><input class="f-in f-in-title" type="text" placeholder="Titel" data-f="title" aria-label="Titel" maxlength="200" value="${esc(f.title)}" /></div>
-          <div class="row f-field"><textarea class="f-in" rows="6" placeholder="${k === 'idea' ? 'Deine Idee' : 'Was ist passiert?'}" data-f="body" aria-label="Dein Beitrag">${esc(f.body)}</textarea></div></div>`,
-      photo: () => `<div class="grp ph-pick">${f.photos.map((p, i) => `
-          <div class="ph-item">${photo(p, 'ph-thumb')}<button type="button" class="ph-rm hit" data-rm="${i}" aria-label="Foto entfernen">${I.x}</button>
-            <input class="f-in ph-cap" type="text" placeholder="Bildtext (optional)" data-cap="${i}" value="${esc(p.caption || '')}" aria-label="Bildtext" maxlength="2000" /></div>`).join('')}
-          ${f.photos.length < 10 ? `<label class="ph-add">${I.camera}<span>${f.photos.length ? 'Weitere Fotos' : 'Fotos auswählen'}</span><input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden /></label>` : ''}
-        </div><p class="f-note">Bis zu zehn Fotos, je höchstens 20 MB. Nur Fotos, die du verwenden darfst und mit denen die Abgebildeten einverstanden sind.</p>
-        <div class="grp"><div class="row f-field"><input class="f-in" type="text" placeholder="Titel (optional)" data-f="title" aria-label="Titel" maxlength="200" value="${esc(f.title)}" /></div></div>`,
+      quote: () => `<div class="grp"><div class="row f-field quote-field"><textarea class="f-in" rows="3" placeholder="Zitat" data-f="body" aria-label="Zitat">${esc(f.body)}</textarea></div>
+          <div class="row f-field"><input class="f-in" type="text" placeholder="Name oder Quelle" data-f="title" aria-label="Name oder Quelle" maxlength="200" value="${esc(f.title)}" /></div></div>`,
+      text: () => `<div class="grp"><div class="row f-field"><textarea class="f-in" rows="5" placeholder="${PROMPT[k] || 'Dein Text'}" data-f="body" aria-label="${KINDS[k].one}">${esc(f.body)}</textarea></div></div>`,
+      photo: () => `${f.photos.length ? `<div class="grp ph-pick">${f.photos.map((p, i) => `
+          <div class="ph-item">${photo(p, 'ph-thumb')}<button type="button" class="ph-rm hit" data-rm="${i}" aria-label="Foto entfernen">${I.x}</button></div>`).join('')}
+          ${f.photos.length < 10 ? `<label class="ph-add">${I.camera}<span>Weitere Fotos</span><input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden /></label>` : ''}
+        </div>` : `<label class="drop">
+          <span class="drop-art">${window.P.DOODLES.upload()}</span>
+          <span class="drop-t"><span class="on-fine">Fotos hierher ziehen</span><span class="on-touch">Fotos auswählen</span></span>
+          <span class="drop-s"><span class="on-fine">oder klicken, um sie auszuwählen · </span>bis zu zehn, je 20 MB</span>
+          <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
+        </label>`}
+        ${tagsHTML()}
+        <p class="f-note">Nur Fotos, die du verwenden darfst und mit denen die Abgebildeten einverstanden sind.</p>`,
     };
-    if (inline) inline.host.innerHTML = '<div class="pstack flat bc"></div>';
-    const root = inline ? inline.host : UI.sheet({
-      title: k === 'photo' ? 'Fotos hinzufügen' : `${KINDS[k].one} hinzufügen`,
-      cta: s ? 'Sichern' : 'Einreichen',
-      ready: false,
-      tall: true,
-      body: '<div class="scroll-fade sheet-scroll bc"></div>',
-      onOk: () => submit(),
-    });
-    const host = root.querySelector('.bc');
-    const fade = inline ? () => {} : window.P.scrollFade(host);
-    const valid = () => (k === 'photo' ? f.photos.length > 0 : f.body.trim() && (k !== 'quote' || f.title.trim()) && (k === 'quote' || f.title.trim()));
-    const snap = () => JSON.stringify([f.title.trim(), f.body.trim(), f.context.trim(), f.photos.map((p) => [p.id, (p.caption || '').trim()])]);
-    const saved = snap();
-    const validate = () => (inline ? inline.onState(!!valid() && snap() !== saved) : root.querySelector('[data-ok]').classList.toggle('off', !valid()));
-    function paint() {
-      host.innerHTML = `${(k === 'quote' ? fields.quote : k === 'photo' ? fields.photo : fields.text)()}
-        <div class="grp"><div class="row f-field"><textarea class="f-in" rows="2" placeholder="Kontext und Hinweise (optional): Wer, wann, wo?" data-f="context" aria-label="Kontext und Hinweise" maxlength="5000">${esc(f.context)}</textarea></div></div>
-        <p class="f-note">Für „${esc(c.name)}“. ${s ? 'Die vorige Fassung bleibt im Verlauf.' : 'Bis die Redaktion die Sammlung schließt, kannst du deinen Beitrag ändern oder zurückziehen.'}</p>`;
-      host.querySelectorAll('[data-f]').forEach((el) => el.addEventListener('input', () => { f[el.dataset.f] = el.value; grow(); validate(); }));
-      host.querySelectorAll('[data-cap]').forEach((el) => el.addEventListener('input', () => { f.photos[Number(el.dataset.cap)].caption = el.value; }));
-      host.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => { f.photos.splice(Number(b.dataset.rm), 1); paint(); }));
-      const file = host.querySelector('input[type=file]');
-      if (file) file.addEventListener('change', () => addFiles([...file.files]));
-      grow();
-      validate();
-      requestAnimationFrame(fade);
-    }
+    inline.host.innerHTML = '<div class="compose-fields bc"></div>';
+    const host = inline.host.querySelector('.bc');
+    const valid = () => (k === 'photo' ? f.photos.length > 0 && !!f.tag.trim() : k === 'quote' ? f.body.trim() && f.title.trim() : f.body.trim());
+    const validate = () => inline.onState(!!valid() && snap() !== saved);
     const grow = () => host.querySelectorAll('textarea').forEach((t) => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; });
     function addFiles(list) {
       list.slice(0, 10 - f.photos.length).forEach((fl, i) => {
@@ -189,26 +177,39 @@
         img.onload = () => { p.ratio = img.naturalWidth / img.naturalHeight; paint(); };
         img.src = p.url;
       });
-      if (!f.title && list[0]) f.title = list[0].name.replace(/\.[^.]+$/, '');
       paint();
     }
+    function paint() {
+      host.innerHTML = (k === 'quote' ? fields.quote : k === 'photo' ? fields.photo : fields.text)();
+      host.querySelectorAll('[data-f]').forEach((el) => el.addEventListener('input', () => { f[el.dataset.f] = el.value; grow(); validate(); }));
+      host.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); f.photos.splice(Number(b.dataset.rm), 1); paint(); }));
+      host.querySelectorAll('[data-tag]').forEach((b) => b.addEventListener('click', () => { ownTag = false; f.tag = b.dataset.tag; paint(); }));
+      const own = host.querySelector('[data-own]');
+      if (own) own.addEventListener('click', () => { if (!ownTag) { ownTag = true; f.tag = ''; paint(); host.querySelector('[data-tagin]').focus(); } });
+      const tagin = host.querySelector('[data-tagin]');
+      if (tagin) tagin.addEventListener('input', () => { f.tag = tagin.value; validate(); });
+      const file = host.querySelector('input[type=file]');
+      if (file) file.addEventListener('change', () => { addFiles([...file.files]); });
+      grow();
+      validate();
+    }
     function submit() {
-      if (!valid()) { UI.shake(inline ? host : root); return; }
-      if (inline && snap() === saved) return;
+      if (!valid()) { UI.shake(host); return; }
+      if (snap() === saved) return;
+      const title = k === 'quote' ? f.title.trim() : k === 'photo' ? f.tag.trim() : (s ? s.title : '');
       if (s) {
-        (s.revisions = s.revisions || []).push({ version: s.revisions.length + 1, when: s.when, title: s.title, body: s.body, context: s.context, photos: s.photos });
-        Object.assign(s, { title: f.title.trim(), body: f.body.trim(), context: f.context.trim(), photos: k === 'photo' ? f.photos : undefined, when: 'gerade eben' });
+        (s.revisions = s.revisions || []).push({ version: s.revisions.length + 1, when: s.when, title: s.title, body: s.body, tag: s.tag, photos: s.photos });
+        Object.assign(s, { title, body: f.body.trim(), tag: k === 'photo' ? f.tag.trim() : undefined, photos: k === 'photo' ? f.photos : undefined, when: 'gerade eben' });
       } else {
-        D.SUBMISSIONS.push({ id: `b${Date.now()}`, cat: c.id, author: 'me', status: 'pending', when: 'gerade eben', title: f.title.trim() || 'Fotos', body: f.body.trim(), context: f.context.trim(), photos: k === 'photo' ? f.photos : undefined });
+        D.SUBMISSIONS.push({ id: `b${Date.now()}`, cat: c.id, author: 'me', status: 'pending', when: 'gerade eben', title, body: f.body.trim(), context: '',
+          tag: k === 'photo' ? f.tag.trim() : undefined, photos: k === 'photo' ? f.photos : undefined });
       }
-      if (!inline) UI.closeAllModals();
       onChange();
-      UI.toast(s ? 'Änderung gesichert' : 'Eingereicht. Danke!');
+      UI.toast(s ? 'Änderung gesichert' : k === 'photo' ? 'Hochgeladen. Danke!' : 'Eingereicht. Danke!');
     }
     paint();
     if (prefill && prefill.files) addFiles(prefill.files);
-    if (!s && !inline && k !== 'photo') setTimeout(() => { const el = host.querySelector('[data-f]'); if (el) el.focus(); }, 320);
-    return { submit };
+    return { submit, addFiles };
   }
 
   /* ─────────── Reading a contribution (yours, or as Redaktion) ─────────── */
@@ -237,11 +238,11 @@
     const c = cat(s.cat);
     const k = c.kind;
     UI.push({
-      title: k === 'quote' ? 'Dein Zitat' : s.title,
+      title: k === 'quote' ? 'Dein Zitat' : s.title || `Deine ${KINDS[k].one}`,
       sub: c.name,
       render(host, page) {
         const editable = s.status === 'pending' && isOpen(c);
-        if (k !== 'quote') page.setTitle(s.title);
+        if (k !== 'quote') page.setTitle(s.title || `Deine ${KINDS[k].one}`);
         // While it is Eingereicht and the Sammlung open, the page is the form: no separate edit mode.
         host.innerHTML = `<div class="pstack">
           ${editable ? '<div data-form></div>' : contentHTML(s)}
@@ -518,8 +519,7 @@
 
   // The four kinds as tiles: your own count (Schüler) or everything handed in (Redaktion).
   // Home tiles. For students each one is a place to add something: the count of what you handed in, and a
-  // dashed slot that says what you can do (Hochladen / Schreiben); photos or text dragged onto a tile go
-  // straight into the composer of the first open Sammlung of that kind (wireTiles).
+  // dashed slot that says what you can do (Hochladen / Schreiben), leading to that kind's page.
   const firstOpen = (k) => ofKind(k).find((c) => c.status !== 'draft' && canAdd(c));
   function tilesHTML(mode) {
     const red = mode === 'redaktion';
@@ -532,25 +532,6 @@
       </a>`).join('')}
     </div>`;
   }
-  function wireTiles(root, onChange) {
-    root.querySelectorAll('.tiles-add .tile').forEach((t) => {
-      const c = firstOpen(t.dataset.kind);
-      if (!c) return;
-      let depth = 0;
-      t.addEventListener('dragenter', (e) => { e.preventDefault(); depth++; t.classList.add('over'); });
-      t.addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; t.classList.remove('over'); } });
-      t.addEventListener('dragover', (e) => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; });
-      t.addEventListener('drop', (e) => {
-        e.preventDefault();
-        depth = 0; t.classList.remove('over');
-        const dt = e.dataTransfer;
-        if (!dt) return;
-        const files = [...dt.files].filter((f) => /^image\//.test(f.type));
-        if (c.kind === 'photo' && files.length) openComposer(c, null, onChange, null, { files });
-        else if (c.kind !== 'photo' && dt.getData('text/plain')) openComposer(c, null, onChange, null, { text: dt.getData('text/plain') });
-      });
-    });
-  }
 
   // The Steckbrief row under the tiles: yours (Schüler) or how many are in (Redaktion).
   function steckbriefRowHTML(mode) {
@@ -561,5 +542,5 @@
     return `<div class="ig after-list"><a class="irow vrow" href="${href}"><span class="picon">${ICONS.steckbrief}</span><span class="v-label">${red ? 'Steckbriefe' : 'Steckbrief'}</span>${val}${I.chevR}</a></div>`;
   }
 
-  window.Beitraege = { steckbriefRowHTML, tilesHTML, wireTiles, renderSteckbrief, steckbriefCount: () => subsOf('s1').length,  KINDS, STATUS, counts, allCount, renderMine, renderKind, renderCollection, openComposer, openOwn, openReader, cat, deadline };
+  window.Beitraege = { steckbriefRowHTML, tilesHTML, renderSteckbrief, steckbriefCount: () => subsOf('s1').length,  KINDS, STATUS, counts, allCount, renderMine, renderKind, renderCollection, openComposer, openOwn, openReader, cat, deadline };
 })();

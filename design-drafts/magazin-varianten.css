@@ -32,7 +32,6 @@ html.t-bulletin .large-title { font-size: 46px; line-height: 43px; letter-spacin
 html.t-bulletin .q-title { font-size: 26px; line-height: 27px; font-weight: 900; letter-spacing: -0.035em; }
 @media (min-width: 744px) { html.t-bulletin .q-title { font-size: 30px; line-height: 31px; } }
 html.t-bulletin .section-title { font-size: 24px; line-height: 28px; font-weight: 900; letter-spacing: -0.03em; }
-html.t-bulletin .section-title::before { content: counter(dept, decimal-leading-zero) "/"; margin-right: 6px; }
 /* a card's meta line starts with a red kicker: the Bereich of a ticket, the rule of a poll */
 html.t-bulletin .q-meta > :first-child { font-family: var(--display); font-weight: 800; color: var(--accent); }
 html.t-bulletin .read-quote { font-size: 28px; line-height: 31px; font-weight: 900; }
@@ -51,7 +50,6 @@ html.t-cover .large-title { font-size: 56px; line-height: 49px; letter-spacing: 
 html.t-cover .q-title { font-size: 30px; line-height: 29px; font-weight: 900; letter-spacing: -0.05em; }
 @media (min-width: 744px) { html.t-cover .q-title { font-size: 34px; line-height: 33px; } }
 html.t-cover .section-title { font-size: 32px; line-height: 32px; font-weight: 900; letter-spacing: -0.05em; }
-html.t-cover .section-title::before { color: var(--label); }
 html.t-cover .tile-count { font-size: 34px; font-weight: 900; letter-spacing: -0.05em; }
 html.t-cover .tile-icon { background: #111; }
 /* flat: no shadows; a hairline frame around everything that sits on the white page */
@@ -79,7 +77,6 @@ html.t-spalte {
 }
 html.t-spalte .large-title { font-size: 48px; line-height: 45px; letter-spacing: -0.05em; }
 @media (min-width: 744px) { html.t-spalte .large-title { font-size: 72px; line-height: 66px; } }
-html.t-spalte .section-title::before { color: var(--label); }
 /* flat white cards on the paper */
 html.t-spalte .card { box-shadow: none; }
 /* the line under a page title is a subhead: bold sans in ink, like the sample's first line */

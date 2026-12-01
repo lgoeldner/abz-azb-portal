@@ -188,6 +188,9 @@
   }
   function mount(o) {
     opts = o;
+    // The bottom bar belongs to the home page: other pages pass dock: false (and pages pushed over the home
+    // page hide it, see .has-pushed in ios.css)
+    if (o.dock === false) document.documentElement.classList.add('no-dock');
     const top = document.createElement('div');
     // Home: the logo at the left edge of the screen; for the team the mode toggle at the right edge and,
     // in the middle, the heading of the section you have scrolled past. Where those would run into the
@@ -603,27 +606,7 @@
     host.append(el);
   }
 
-  // Magazin: section headings are numbered only where a page shows more than one (a lone "01" says
-  // nothing): a heading that is the only visible one in its page gets .solo, which hides the number.
-  function numberSections() {
-    const shown = new Map();
-    const all = [...document.querySelectorAll('main .section-title')];
-    all.forEach((h) => {
-      if (!h.getClientRects().length) return;
-      const m = h.closest('main');
-      shown.set(m, (shown.get(m) || 0) + 1);
-    });
-    all.forEach((h) => {
-      if (!h.getClientRects().length) return;
-      const solo = shown.get(h.closest('main')) === 1;
-      if (h.classList.contains('solo') === solo) return;
-      h.classList.toggle('solo', solo);
-      const s = h.querySelector('.scribble');
-      if (s) s.remove(); // the words moved: draw the line again
-    });
-  }
-
-  // Magazin: a short red pen line under each section heading (only under the words, not the number), drawn
+  // Magazin: a short red pen line under each section heading, drawn
   // on when it first comes into view, a little different every time. A heading whose text changes gets a
   // new one.
   function wireScribbles() {
@@ -646,7 +629,6 @@
     let t = null;
     const scan = () => {
       if (!document.documentElement.classList.contains('t-magazin')) return;
-      numberSections();
       document.querySelectorAll('.section-title').forEach((h) => {
         if (h.querySelector('.scribble') || watching.has(h)) return;
         watching.add(h);

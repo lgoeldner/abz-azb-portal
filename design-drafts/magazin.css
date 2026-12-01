@@ -82,15 +82,9 @@ html.t-magazin .q-title { font-size: 23px; line-height: 26px; font-weight: 800; 
 /* the count is a page number now, not a pill */
 html.t-magazin .q-count { background: none; font-size: 14px; font-weight: 700; letter-spacing: 0; color: var(--label); }
 
-/* section heads: numbered departments */
-html.t-magazin main { counter-reset: dept; }
+/* section heads */
 html.t-magazin .section-title { font-size: 20px; line-height: 25px; font-weight: 800; letter-spacing: -0.02em; }
 html.t-magazin .section-title { text-wrap: balance; } /* two lines of about the same length, never a stub */
-html.t-magazin .section-title.solo::before { display: none; } /* the only heading on its page: no number */
-html.t-magazin .section-title::before {
-  counter-increment: dept; content: counter(dept, decimal-leading-zero);
-  margin-right: 10px; color: var(--accent);
-}
 html.t-magazin .sub-head, html.t-magazin .group-label, html.t-magazin .sec-label {
   font-family: var(--display); font-size: 15px; font-weight: 700; letter-spacing: -0.01em; color: var(--label-2);
 }

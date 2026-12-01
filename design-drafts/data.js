@@ -67,20 +67,20 @@
       edited: 'gestern', options: ['Mr. Brightside', 'Don’t Stop Me Now', 'Wonderwall', 'Atemlos'] },
   ];
 
-  /* Contribution collections (kind idea | quote | memory | photo | steckbrief) and what was handed in.
-     end: days from today (null = open until the Redaktion closes it). repeatable: several per person. */
+  /* Contribution collections (kind idea | quote | memory | photo | steckbrief) and what was handed in: one
+     per kind. Whose quote it is comes from its source (a teacher or someone from the year), not from a
+     second collection; photos carry a tag instead (one of PHOTO_TAGS, set by the Redaktion, or the
+     uploader's own). end: days from today (null = open until the Redaktion closes it). repeatable: several
+     per person. */
   const COLLECTIONS = [
-    { id: 'c1', name: 'Lehrerzitate', kind: 'quote', status: 'open', end: null, repeatable: true, desc: 'Was Lehrkräfte im Unterricht gesagt haben. Bitte mit Fach.' },
-    { id: 'c2', name: 'Zitate aus dem Jahrgang', kind: 'quote', status: 'open', end: 20, repeatable: true, reminders: true, desc: 'Sprüche aus Pausen, Kursen und Chats.' },
-    { id: 'c3', name: 'Abifahrt Mallorca', kind: 'photo', status: 'open', end: 12, repeatable: true, desc: 'Eure besten Fotos von der Abifahrt, gern mit Bildtext.' },
-    { id: 'c4', name: 'Mottowoche', kind: 'photo', status: 'closed', end: -10, date: '20. Nov.', repeatable: true },
-    { id: 'c5', name: 'Schönste Erinnerung an die Oberstufe', kind: 'memory', status: 'open', end: 25, repeatable: false, reminders: true, desc: 'Ein Moment, an den du dich in zehn Jahren noch erinnerst.' },
-    { id: 'c6', name: 'Peinlichste Momente', kind: 'memory', status: 'open', end: null, repeatable: true, desc: 'Anonym bleibt hier nichts, aber lustig wird es.' },
-    { id: 'c7', name: 'Ideen für die Abizeitung', kind: 'idea', status: 'open', end: null, repeatable: true, desc: 'Rubriken, Spiele, Seiten, die nicht fehlen dürfen.' },
-    { id: 'c8', name: 'Abistreich', kind: 'idea', status: 'open', end: 9, repeatable: true },
-    { id: 'c9', name: 'Fotos vom Sportfest', kind: 'photo', status: 'draft', end: 30, repeatable: true, edited: 'gestern' },
+    { id: 'c1', name: 'Zitate', kind: 'quote', status: 'open', end: null, repeatable: true, reminders: true },
+    { id: 'c3', name: 'Fotos', kind: 'photo', status: 'open', end: null, repeatable: true },
+    { id: 'c5', name: 'Erinnerungen', kind: 'memory', status: 'open', end: 25, repeatable: true, reminders: true },
+    { id: 'c7', name: 'Ideen', kind: 'idea', status: 'open', end: null, repeatable: true },
     { id: 's1', name: 'Steckbrief', kind: 'steckbrief', status: 'open', end: 30, repeatable: false, reminders: true },
   ];
+  // Tags a photo can get at upload (the Redaktion keeps this list); anyone can also type their own.
+  const PHOTO_TAGS = ['Abifahrt Mallorca', 'Mottowoche', 'Sportfest', 'Unterricht', 'Pausen'];
 
   // Placeholder photos: a soft gradient per seed, at a natural aspect ratio (w / h).
   const ph = (seed, ratio, caption = '') => ({ id: `ph${seed}`, seed, ratio, caption });
@@ -96,25 +96,25 @@
     { id: 'b4', cat: 'c1', author: 'noah', status: 'pending', when: '2. Nov.', title: 'Frau Petrović, Englisch', body: 'Your homework is not optional, it is mandatory. Emotionally.', context: '' },
     { id: 'b5', cat: 'c1', author: 'emma', status: 'pending', when: '9. Nov.', title: 'Herr Sommer, Sport', body: 'Wer nicht läuft, der geht. Und zwar schneller.', context: 'Bundesjugendspiele' },
     { id: 'b6', cat: 'c1', author: 'finn', status: 'withdrawn', when: '1. Nov.', title: 'Herr Brandt', body: 'Das steht doch im Buch. Irgendwo.', context: '' },
-    { id: 'b7', cat: 'c2', author: 'carla', status: 'pending', when: '20. Nov.', title: 'Ben', body: 'Ich hab nicht verschlafen, ich hab nur später angefangen.', context: '' },
-    { id: 'b8', cat: 'c2', author: 'paul', status: 'pending', when: '22. Nov.', title: 'Mia', body: 'Wenn ich das Abi schaffe, schafft es jeder. Das ist kein Kompliment.', context: 'Lerngruppe vor Mathe' },
-    { id: 'b9', cat: 'c3', author: 'me', status: 'pending', when: '24. Nov.', title: 'Erster Abend am Strand', body: '', context: '',
+    { id: 'b7', cat: 'c1', author: 'carla', status: 'pending', when: '20. Nov.', title: 'Ben', body: 'Ich hab nicht verschlafen, ich hab nur später angefangen.', context: '' },
+    { id: 'b8', cat: 'c1', author: 'paul', status: 'pending', when: '22. Nov.', title: 'Mia', body: 'Wenn ich das Abi schaffe, schafft es jeder. Das ist kein Kompliment.', context: 'Lerngruppe vor Mathe' },
+    { id: 'b9', cat: 'c3', tag: 'Abifahrt Mallorca', author: 'me', status: 'pending', when: '24. Nov.', title: 'Erster Abend am Strand', body: '', context: '',
       photos: [ph(1, 1.5, 'Sonnenuntergang am ersten Abend'), ph(2, 0.75, 'Lena und Sophie'), ph(3, 1.33, '')] },
-    { id: 'b10', cat: 'c3', author: 'sophie', status: 'pending', when: '25. Nov.', title: 'Bootstour', body: '', context: 'Tag 3',
+    { id: 'b10', cat: 'c3', tag: 'Abifahrt Mallorca', author: 'sophie', status: 'pending', when: '25. Nov.', title: 'Bootstour', body: '', context: 'Tag 3',
       photos: [ph(4, 1.78, 'Die halbe Stufe auf einem Boot'), ph(5, 1, '')] },
-    { id: 'b11', cat: 'c3', author: 'ben', status: 'pending', when: '25. Nov.', title: 'Palma', body: '', context: '', photos: [ph(6, 0.8, 'Kathedrale'), ph(7, 1.5, '')] },
-    { id: 'b12', cat: 'c3', author: 'mia', status: 'pending', when: '26. Nov.', title: 'Letzter Abend', body: '', context: '', photos: [ph(8, 1.33, 'Alle zusammen')] },
-    { id: 'b13', cat: 'c4', author: 'me', status: 'pending', when: '14. Nov.', title: 'Zeitreise-Tag', body: '', context: '', photos: [ph(9, 0.75, '2000er'), ph(10, 1.5, '')] },
-    { id: 'b14', cat: 'c4', author: 'jonas', status: 'pending', when: '15. Nov.', title: 'Kindheitshelden', body: '', context: '', photos: [ph(11, 1, 'Drei Pikachus, ein Batman')] },
+    { id: 'b11', cat: 'c3', tag: 'Abifahrt Mallorca', author: 'ben', status: 'pending', when: '25. Nov.', title: 'Palma', body: '', context: '', photos: [ph(6, 0.8, 'Kathedrale'), ph(7, 1.5, '')] },
+    { id: 'b12', cat: 'c3', tag: 'Abifahrt Mallorca', author: 'mia', status: 'pending', when: '26. Nov.', title: 'Letzter Abend', body: '', context: '', photos: [ph(8, 1.33, 'Alle zusammen')] },
+    { id: 'b13', cat: 'c3', tag: 'Mottowoche', author: 'me', status: 'pending', when: '14. Nov.', title: 'Zeitreise-Tag', body: '', context: '', photos: [ph(9, 0.75, '2000er'), ph(10, 1.5, '')] },
+    { id: 'b14', cat: 'c3', tag: 'Mottowoche', author: 'jonas', status: 'pending', when: '15. Nov.', title: 'Kindheitshelden', body: '', context: '', photos: [ph(11, 1, 'Drei Pikachus, ein Batman')] },
     { id: 'b15', cat: 'c5', author: 'hannah', status: 'pending', when: '19. Nov.', title: 'Die Nacht vor der Mathe-Klausur', body: 'Acht Leute, ein Wohnzimmer, drei Pizzen und eine Wand voller Formeln. Gelernt haben wir vielleicht zwei Stunden, gelacht die ganze Nacht. Bestanden haben trotzdem alle.', context: 'Q2, Februar' },
     { id: 'b16', cat: 'c5', author: 'elias', status: 'pending', when: '21. Nov.', title: 'Sommerfest', body: 'Als die Lehrerband „Wonderwall“ gespielt hat und die ganze Stufe mitgesungen hat, auch die, die das Lied nicht kannten.', context: '' },
-    { id: 'b17', cat: 'c6', author: 'me', status: 'withdrawn', when: '10. Nov.', title: 'Referat mit falscher Datei', body: 'Statt der Präsentation lief zehn Sekunden lang mein Urlaubsvideo.', context: '' },
-    { id: 'b18', cat: 'c6', author: 'luis', status: 'pending', when: '18. Nov.', title: 'Der Feueralarm', body: 'Ich war es nicht. Aber ich stand am nächsten dran.', context: '' },
+    { id: 'b17', cat: 'c5', author: 'me', status: 'withdrawn', when: '10. Nov.', title: 'Referat mit falscher Datei', body: 'Statt der Präsentation lief zehn Sekunden lang mein Urlaubsvideo.', context: '' },
+    { id: 'b18', cat: 'c5', author: 'luis', status: 'pending', when: '18. Nov.', title: 'Der Feueralarm', body: 'Ich war es nicht. Aber ich stand am nächsten dran.', context: '' },
     { id: 'b19', cat: 'c7', author: 'me', status: 'accepted', when: '30. Okt.', title: 'Lehrer-Steckbriefe', body: 'Jede Lehrkraft beantwortet dieselben fünf Fragen wie wir. Am besten mit Kinderfoto.', context: 'Frau Albers fände das gut.',
       notes: [{ id: 'n2', kind: 'note', who: 'lena', when: '2. Nov.', text: 'Kommt auf die Seiten 40 bis 43.', resolved: false }, { id: 'n3', kind: 'request', who: 'me', when: '5. Nov.', text: 'Bitte noch „mit Lieblingsfach“ ergänzen.', resolved: true }] },
     { id: 'b20', cat: 'c7', author: 'greta', status: 'pending', when: '20. Nov.', title: 'Rätselseite', body: 'Ein Kreuzworträtsel nur mit Insidern aus unserer Stufe.', context: '' },
     { id: 'b21', cat: 'c7', author: 'theo', status: 'pending', when: '23. Nov.', title: 'Prognosen', body: 'Wer wird was? Jede Person bekommt eine Vorhersage, die Stufe stimmt ab.', context: '' },
-    { id: 'b22', cat: 'c8', author: 'moritz', status: 'pending', when: '27. Nov.', title: 'Schulhof als Strand', body: 'Sand, Liegestühle, Eiswagen. Die Lehrkräfte bekommen Sonnencreme.', context: '' },
+    { id: 'b22', cat: 'c7', author: 'moritz', status: 'pending', when: '27. Nov.', title: 'Schulhof als Strand', body: 'Sand, Liegestühle, Eiswagen. Die Lehrkräfte bekommen Sonnencreme.', context: '' },
     // Steckbriefe (kind steckbrief): answers by template key, photos by slot.
     { id: 'sb1', cat: 's1', author: 'lena', status: 'pending', when: '20. Nov.', title: 'Steckbrief', body: '', context: '', photos: { foto: ph(21, 0.8), kinderfoto: ph(22, 0.8) },
       answers: { name: 'Lena Fischer', spitzname: 'Leni', geburtstag: '04.03.', fehltage: 'zwölf, alle berechtigt', lieblingsfach: 'Deutsch', hassfach: 'Physik', lieblingsessen: 'Lasagne', pausensnack: 'Bäcker', lieblingsort: 'Bank vor der Bibliothek', song: 'Mr. Brightside – The Killers', typ_morgen: 'körperlich anwesend', typ_reihe: 'erste Reihe', typ_hausaufgaben: 'gemacht', in_zehn_jahren: 'Journalistin in Hamburg', ohne: 'Kaffee und Sophie', letzte_worte: 'Danke für alles, ihr Chaoten.', unterschrift: 'Lena' } },
@@ -190,5 +190,5 @@
     consented: '2026-09-14',
   };
 
-  window.D = { ACCOUNTS, AUDIT, SYSTEM, EMAIL, AREAS, DOCUMENTS, ACCOUNT, COLLECTIONS, SUBMISSIONS, PEOPLE, byId, TEAM, ELIGIBLE, POLLS, first: (id) => byId[id].name.split(' ')[0] };
+  window.D = { ACCOUNTS, AUDIT, SYSTEM, EMAIL, AREAS, DOCUMENTS, ACCOUNT, COLLECTIONS, PHOTO_TAGS, SUBMISSIONS, PEOPLE, byId, TEAM, ELIGIBLE, POLLS, first: (id) => byId[id].name.split(' ')[0] };
 })();
