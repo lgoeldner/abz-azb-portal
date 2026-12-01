@@ -274,7 +274,7 @@
 .sec-head:has(.sec-sub) { align-items: flex-end; }
 .sec-label { margin: 18px var(--text-inset) 8px; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--label-2); }
 .page-sub { margin: 4px 0 0; }
-.page-search { margin-top: 16px; background: var(--surface); }
+.page-search { margin-top: 16px; background: var(--fill); } /* the grey of the tab bar under it: a field on the page, not a box */
 /* Empty: the whole box is the way in */
 .empty-add { width: 100%; padding: 16px var(--text-inset) 17px; display: flex; flex-direction: column; gap: 2px; text-align: left; transition: transform 200ms var(--ease-out); }
 .empty-add:active { transform: scale(0.985); }
