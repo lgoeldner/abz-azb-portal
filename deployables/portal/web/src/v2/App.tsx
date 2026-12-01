@@ -1,0 +1,76 @@
+/* The portal in the design of design-drafts/ (v2). Session first (/me: sign-in, approval, consent), then the
+   pages. The html element carries the drafts' style classes (t-magazin t-pult) and the side of each page. */
+import { useEffect, useLayoutEffect, type ReactNode } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { ApiError, setCsrf, type Me } from '../api';
+import { Session, useData, useSession, projectsEnabled } from '../ui';
+import { ConsentPage, PendingApproval, SignIn } from './auth/AuthPages';
+import { OverlayProvider } from './chrome/overlays';
+import { Home } from './home/Home';
+import './styles/index.css';
+
+function useDraftStyle() {
+  useLayoutEffect(() => {
+    const h = document.documentElement;
+    h.classList.add('t-magazin', 't-pult');
+    const vp = document.querySelector('meta[name="viewport"]');
+    // No zoom (pinch, double tap, focusing a field): the drafts' viewport
+    vp?.setAttribute(
+      'content',
+      'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover',
+    );
+    return () => h.classList.remove('t-magazin', 't-pult');
+  }, []);
+}
+
+export function AppV2() {
+  useDraftStyle();
+  const me = useData<Me>('/me');
+  useEffect(() => {
+    if (me.data) setCsrf(me.data.csrf_token);
+  }, [me.data]);
+  if (me.isPending) return <main className="auth" />;
+  if (me.error) {
+    if (me.error instanceof ApiError && me.error.status === 401) return <SignIn />;
+    return (
+      <main className="auth">
+        <section className="auth-card">
+          <p className="auth-msg err" role="alert">
+            {me.error.message}
+          </p>
+          <button type="button" className="card-cta" onClick={() => me.refetch()}>
+            Nochmal versuchen
+          </button>
+        </section>
+      </main>
+    );
+  }
+  if (!me.data.user.admitted) return <PendingApproval recheck={() => me.refetch()} />;
+  if (me.data.consent_required) return <ConsentPage onAccepted={() => me.refetch()} />;
+  return (
+    <Session.Provider value={me.data}>
+      <OverlayProvider>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </OverlayProvider>
+    </Session.Provider>
+  );
+}
+
+// Editors only (and the project tools behind their flag); everyone else goes home
+export function Guard({
+  children,
+  admin = false,
+  projects = false,
+}: {
+  children: ReactNode;
+  admin?: boolean;
+  projects?: boolean;
+}) {
+  const session = useSession();
+  const { user } = session;
+  const allowed = (admin ? user.role === 'admin' : user.role !== 'student') && (!projects || projectsEnabled(session));
+  return allowed ? children : <Navigate to="/" replace />;
+}

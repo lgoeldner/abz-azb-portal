@@ -1,0 +1,1221 @@
+/* Redaktion mode (app.js, tickets.js, redaktion.js) and the drafts page. Built from the same card,
+   grouped-row and list pieces as the rest (ios.css). */
+
+/* ───────── Tickets (tickets.js) ─────────
+   Same anatomy as a poll card: header → one grey inset box (here: the timeline) → the action as
+   full-width capsules, concentric with the card corners.
+   One accent: blue = your turn and your action. Green / red only as the small outcome badges. All else
+   black and grey.
+   Inside the box: history is quiet (15 pt, secondary), your open step is the loudest line (17 pt
+   semibold, blue "you are here" ring). */
+.tk .q-body {
+  display: flex;
+  flex-direction: column;
+}
+.tl-box {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.tl-scroll {
+  flex: 1 1 auto;
+}
+.tl {
+  display: flex;
+  flex-direction: column;
+  padding: 14px calc(var(--inset) - 9px) 14px calc(var(--inset) - 13px);
+}
+
+.tl-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  column-gap: 12px;
+  padding-bottom: 14px;
+}
+.tl-step:last-child {
+  padding-bottom: 0;
+}
+/* Line to the next step: solid through what happened, dashed into the open step */
+.tl-step::before {
+  content: '';
+  position: absolute;
+  left: 9.25px;
+  top: 21px;
+  bottom: 1px;
+  width: 1.5px;
+  border-radius: 1px;
+  background: var(--label-4);
+}
+.tl-step:last-child::before {
+  display: none;
+}
+.tl-step:has(+ .tl-pending)::before {
+  background: repeating-linear-gradient(to bottom, var(--label-3) 0 3px, transparent 3px 7px);
+}
+
+.tl-mark {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+}
+.tl-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--label-3);
+}
+.tl-dot.small {
+  width: 6px;
+  height: 6px;
+  background: var(--label-4);
+}
+.tl-badge {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+.tl-badge svg {
+  width: 12px;
+  height: 12px;
+}
+.tl-yes .tl-badge {
+  background: var(--green);
+}
+.tl-no .tl-badge {
+  background: var(--red);
+}
+.tl-ring {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px dashed var(--label-3);
+}
+/* You are here */
+.tl-here {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--blue);
+  display: grid;
+  place-items: center;
+}
+.tl-here::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+
+.tl-body {
+  min-width: 0;
+}
+.tl-head {
+  min-height: 20px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.tl-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--label);
+}
+.tl-when {
+  flex-shrink: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+.tl-text {
+  margin: 2px 0 0;
+  font-size: 15px;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+  color: var(--label-2);
+}
+.tl-text.clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tl-no .tl-text {
+  color: var(--label);
+}
+.tl-comment .tl-title {
+  font-weight: 500;
+}
+
+/* Your open step: the loudest line in the box */
+.tl-mine .tl-head {
+  min-height: 20px;
+}
+.tl-mine .tl-title {
+  font-size: 17px;
+  line-height: 20px;
+  letter-spacing: -0.02em;
+}
+.tl-hint {
+  margin: 2px 0 0;
+  font-size: 15px;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+  color: var(--label-2);
+}
+.tl-theirs .tl-title {
+  font-weight: 400;
+  color: var(--label-2);
+}
+
+/* A text someone handed in: a white tile of its own, the whole tile opens it. Their note follows as ordinary step text. */
+.tl-file {
+  width: 100%;
+  margin-top: 6px;
+  min-height: 52px;
+  padding: 7px 12px 7px 10px;
+  border-radius: calc(var(--inner-r) - 12px); /* the timeline insets it by ~12px */
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  transition: transform 220ms var(--ease-out);
+}
+.tl-file:active {
+  transform: scale(0.98);
+}
+.tl-file:focus-visible {
+  box-shadow: 0 0 0 2px var(--blue);
+}
+.tl-file > svg {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  color: var(--label-2);
+}
+.tl-file-m {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.tl-file-t,
+.tl-file-n {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tl-file-t {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--label);
+}
+.tl-file-n {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+.tl-file-chev {
+  display: grid;
+  color: var(--label-3);
+}
+.tl-file-x {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--label-2);
+  transition:
+    transform 150ms var(--ease-out),
+    background-color 120ms ease;
+}
+.tl-file-x svg {
+  width: 14px;
+  height: 14px;
+}
+.tl-file-x:active {
+  transform: scale(0.9);
+  background: var(--fill);
+}
+.tl-file + .tl-said {
+  margin-top: 6px;
+}
+
+/* Long text stops after two lines; "mehr" opens it in place */
+.tl-box {
+  --box: color-mix(in srgb, var(--surface), rgb(116 116 128) 8%);
+  min-height: 96px;
+}
+.tl-text.cut {
+  position: relative;
+}
+.tl-more {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding-left: 44px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--label);
+  background: linear-gradient(to right, transparent, var(--box) 40px);
+}
+
+/* Your task: a message bar. + adds a text, the field takes a note, ↑ hands it in.
+   Same parts as the comment field in the detail (.tk-input / .tk-send). */
+.tk-bar {
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tk-bar-field {
+  flex: 1;
+  min-width: 0;
+  border-radius: calc(var(--cta-h) / 2);
+  background: linear-gradient(var(--fill-soft), var(--fill-soft)) var(--surface); /* opaque: the timeline scrolls under it */
+  display: flex;
+  flex-direction: column;
+}
+/* The text you are about to hand in: the same tile as the texts in the timeline, on the card above the
+   field (not nested in it), with × where those have the copy button */
+.tk-bar-doc:empty {
+  display: none;
+}
+.tk-bar-doc {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+.tk-bar-doc .tl-file {
+  margin-top: 0;
+}
+.tk-bar-row {
+  display: flex;
+  align-items: flex-end;
+}
+.tk-plus {
+  width: var(--cta-h);
+  height: var(--cta-h);
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--label-2);
+  transition: transform 220ms var(--ease-out);
+}
+.tk-plus:active {
+  transform: scale(0.88);
+}
+.tk-bar-in {
+  flex: 1;
+  min-width: 0;
+  height: var(--cta-h);
+  max-height: calc(4 * 22px + var(--cta-h) - 22px);
+  padding: calc((var(--cta-h) - 22px) / 2) 18px calc((var(--cta-h) - 22px) / 2) 0;
+  border: 0;
+  background: transparent;
+  resize: none;
+  font: inherit;
+  font-size: 17px;
+  line-height: 22px;
+  letter-spacing: -0.02em;
+  color: var(--label);
+  outline: none;
+}
+.tk-bar-in::placeholder {
+  color: var(--label-2);
+}
+.tk-bar .tk-send svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* A text: the reader and the editor share the typography */
+.tk-doc {
+  font-size: 17px;
+  line-height: 24px;
+  letter-spacing: -0.02em;
+  color: var(--label);
+  overflow-wrap: break-word;
+}
+.tk-doc > * {
+  margin: 0 0 10px;
+}
+.tk-doc > :last-child {
+  margin-bottom: 0;
+}
+.tk-doc h3 {
+  margin-top: 18px;
+  font-size: 20px;
+  line-height: 25px;
+  font-weight: 700;
+  letter-spacing: -0.022em;
+}
+.tk-doc > h3:first-child {
+  margin-top: 0;
+}
+.tk-doc ul,
+.tk-doc ol {
+  padding-left: 22px;
+}
+.tk-doc blockquote {
+  padding-left: 14px;
+  box-shadow: inset 3px 0 0 var(--label-4);
+  color: var(--label-2);
+}
+.tk-read .q-body {
+  display: flex;
+  flex-direction: column;
+}
+.tk-read .sheet-scroll {
+  flex: 1 1 auto;
+}
+.tk-read .tk-doc {
+  padding: 0 var(--text-inset) 12px;
+}
+
+.edit-card.tall > .tk-editor {
+  height: min(640px, calc(100svh - 96px));
+}
+.sheet.tk-editor .q-body {
+  flex: 1 1 auto;
+}
+.tk-ed {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.tk-ed-bar {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px calc(var(--inset) - 17px);
+}
+.tk-ed-bar::before,
+.tk-ed-bar::after {
+  content: '';
+  position: absolute;
+  left: var(--text-inset);
+  right: 0;
+  height: 0.5px;
+  background: var(--sep);
+}
+.tk-ed-bar::before {
+  top: 0;
+}
+.tk-ed-bar::after {
+  bottom: 0;
+}
+.tk-ed-bar button {
+  min-width: 36px;
+  height: 32px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  color: var(--label);
+  transition: background-color 120ms ease;
+}
+.tk-ed-bar button i {
+  font-family: Georgia, serif;
+  font-size: 18px;
+}
+.tk-ed-bar .qg {
+  font-family: Georgia, serif;
+  font-size: 30px;
+  line-height: 1;
+  font-weight: 700;
+  transform: translateY(6px);
+}
+.tk-ed-bar button.on {
+  background: var(--fill-strong);
+}
+.tk-ed-n {
+  margin-left: auto;
+  padding-right: 4px;
+  font-size: 13px;
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+.tk-ed-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px var(--text-inset) 16px;
+  outline: none;
+}
+.tk-ed-body:empty::before {
+  content: attr(data-ph);
+  color: var(--label-3);
+  pointer-events: none;
+}
+
+/* The footer: checking is ✕ Ändern (secondary) and ✓ Passt (primary), equally wide */
+.tl-foot .card-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.tl-foot .card-cta svg {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+  stroke-width: 3;
+}
+.tk:not(.tk-detail):not(.sheet) {
+  cursor: pointer;
+}
+
+/* Detail: facts, then the same line with comments, then a comment field */
+.tk-detail .q-body {
+  gap: 0;
+}
+.tk-compose {
+  gap: 8px;
+}
+.tk-input {
+  flex: 1;
+  min-width: 0;
+  height: var(--cta-h);
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(var(--fill-soft), var(--fill-soft)) var(--surface);
+  font: inherit;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  color: var(--label);
+  outline: none;
+}
+.tk-input::placeholder {
+  color: var(--label-2);
+}
+.tk-send {
+  width: var(--cta-h);
+  height: var(--cta-h);
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--blue);
+  color: #fff;
+  transition:
+    background-color 140ms ease,
+    transform 220ms var(--ease-out);
+}
+.tk-send:disabled {
+  background: var(--fill);
+  color: var(--label-3);
+}
+.tk-send:not(:disabled):active {
+  transform: scale(0.92);
+}
+@media (hover: hover) and (pointer: fine) {
+  .tk-send:not(:disabled):hover {
+    background: var(--blue-press);
+  }
+}
+
+.av.me {
+  background: linear-gradient(180deg, #5eb0ff, #2f8cff);
+}
+
+/* Rows in the bar's list that open a ticket */
+.lrow.tappable {
+  cursor: pointer;
+}
+.lrow.tappable:active {
+  background: rgba(116, 116, 128, 0.1);
+}
+
+/* The deck's heading (Umfragen / Tickets, with "Neues Ticket" on the right, like "Neue Umfrage" below) */
+.deck-head {
+  margin-top: calc(60px + env(safe-area-inset-top));
+}
+.deck-head .sec-head {
+  margin-bottom: 10px;
+}
+.deck-head + .deck {
+  margin-top: 0;
+}
+@media (min-width: 744px) {
+  .deck-head {
+    margin-top: calc(70px + env(safe-area-inset-top));
+  }
+}
+
+/* ───────── Poll results (polls.js) ───────── */
+.pr .q-body,
+.sheet .q-body:has(.sheet-scroll) {
+  display: flex;
+  flex-direction: column;
+}
+.pr-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+/* Bars, like a messenger poll: label and count, then a bar for the share of voters. The leader in blue. */
+.bars {
+  padding: 14px calc(var(--inset) - 9px) 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.bar-top {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.bar-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 17px;
+  line-height: 22px;
+  letter-spacing: -0.02em;
+}
+.bar-n {
+  flex-shrink: 0;
+  font-size: 15px;
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+.bar-track {
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 4px;
+  background: var(--fill);
+  overflow: hidden;
+}
+.bar-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--label-3);
+  transition: width 360ms var(--ease-out);
+}
+.bar-fill.grown {
+  width: var(--w);
+}
+.bar-row.lead .bar-label {
+  font-weight: 600;
+}
+.bar-row.lead .bar-n {
+  color: var(--label);
+  font-weight: 600;
+}
+.bar-row.lead .bar-fill {
+  background: var(--blue);
+}
+/* Word cloud */
+.cloud-box {
+  padding: 6px;
+}
+.cloud {
+  position: relative;
+  height: 250px;
+  overflow: hidden;
+}
+@media (min-width: 744px) {
+  .cloud {
+    height: 280px;
+  }
+}
+.cloud-w {
+  position: absolute;
+  white-space: nowrap;
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: var(--label-2);
+}
+.cloud-w.mid {
+  color: var(--label);
+  font-weight: 700;
+}
+.cloud-w.top {
+  color: var(--blue);
+  font-weight: 800;
+}
+.cloud-empty {
+  margin: 0;
+  padding-top: 110px;
+  text-align: center;
+  color: var(--label-2);
+}
+.sub-head {
+  margin: 6px 0 -4px;
+  padding: 0 var(--text-inset);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+.w-row {
+  min-height: 46px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  --sep-inset: calc(var(--inset) - 11px);
+}
+.w-word {
+  flex: 1;
+  min-width: 0;
+}
+.w-as {
+  margin-left: 8px;
+  color: var(--label-2);
+}
+.w-n {
+  flex-shrink: 0;
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+.w-row.off .w-word {
+  color: var(--label-3);
+  text-decoration: line-through;
+}
+.audit-row .f-v {
+  white-space: normal;
+}
+.audit-row .f-k {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* ───────── Contributions (beitraege.js) ───────── */
+/* Section heading with a line under it (deadline), the small button on the right */
+.sec-titles {
+  min-width: 0;
+}
+.sec-sub {
+  margin: 1px 0 0;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--label-2);
+  letter-spacing: -0.01em;
+}
+.sec-head:has(.sec-sub) {
+  align-items: flex-end;
+}
+.sec-label {
+  margin: 18px var(--text-inset) 8px;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+.page-sub {
+  margin: 4px 0 0;
+}
+.page-search {
+  margin-top: 16px;
+  background: linear-gradient(var(--fill), var(--fill)) var(--bg);
+} /* the tab bar's grey, opaque: a field on the page, not a box */
+/* Empty: the whole box is the way in */
+.empty-add {
+  width: 100%;
+  padding: 16px var(--text-inset) 17px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  transition: transform 200ms var(--ease-out);
+}
+.empty-add:active {
+  transform: scale(0.985);
+}
+.empty-add-t {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--blue);
+  letter-spacing: -0.02em;
+}
+.empty-add-s {
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--label-2);
+  letter-spacing: -0.01em;
+}
+/* A text contribution in a list: the text first, then source and date */
+.brow {
+  --sep-l: 16px;
+}
+.b-text {
+  font-size: 17px;
+  line-height: 22px;
+  letter-spacing: -0.02em;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.brow.muted .b-text {
+  color: var(--label-2);
+}
+.chip {
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--fill);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+.chip.accepted {
+  background: rgba(52, 199, 89, 0.14);
+  color: #248a3d;
+}
+.chip.rejected {
+  background: rgba(255, 56, 60, 0.12);
+  color: #d70015;
+}
+/* Photos: placeholder gradient or the real image, at the natural ratio */
+.ph {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--r);
+  border-radius: var(--inner-r);
+  overflow: hidden;
+  background: linear-gradient(160deg, hsl(var(--h) 52% 84%), hsl(calc(var(--h) + 38) 42% 66%));
+}
+.ph img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.album {
+  columns: 2;
+  column-gap: 10px;
+}
+@media (min-width: 744px) {
+  .album {
+    columns: 3;
+  }
+}
+.album-item {
+  width: 100%;
+  margin: 0 0 10px;
+  break-inside: avoid;
+  display: block;
+  text-align: left;
+  transition: transform 200ms var(--ease-out);
+}
+.album-item:active {
+  transform: scale(0.98);
+}
+.album-cap {
+  display: block;
+  margin: 6px 6px 0;
+  font-size: 13px;
+  line-height: 17px;
+  color: var(--label-2);
+}
+/* Composer: chosen photos with a field for the caption each, then "add" */
+.ph-pick {
+  padding: 8px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.ph-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ph-item .ph {
+  border-radius: calc(var(--inner-r) - 8px);
+  aspect-ratio: 1;
+}
+.ph-rm {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  display: grid;
+  place-items: center;
+}
+.ph-cap.f-in {
+  padding: 6px 4px;
+  font-size: 15px;
+  line-height: 20px;
+}
+.ph-add {
+  min-height: 120px;
+  border-radius: calc(var(--inner-r) - 8px);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--blue);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ph-pick:not(:has(.ph-item)) {
+  grid-template-columns: 1fr;
+}
+.ph-pick:not(:has(.ph-item)) .ph-add {
+  min-height: 150px;
+}
+.quote-field .f-in {
+  font-size: 20px;
+  line-height: 26px;
+  letter-spacing: -0.024em;
+}
+/* Reading: the original as it was handed in */
+.read {
+  padding: 13px var(--text-inset) 14px;
+}
+.read-quote {
+  margin: 0;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -0.026em;
+}
+.read-by {
+  margin: 8px 0 0;
+  color: var(--label-2);
+}
+.read-k {
+  margin: 0 0 3px;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+.read-body {
+  margin: 0;
+  font-size: 17px;
+  line-height: 23px;
+  letter-spacing: -0.02em;
+  white-space: pre-wrap;
+}
+.read-body.muted {
+  color: var(--label-2);
+  margin-top: 4px;
+}
+.read-photos {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.read-ph {
+  margin: 0;
+  cursor: zoom-in;
+}
+.read-ph figcaption {
+  margin: 6px var(--text-inset) 0;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--label-2);
+}
+/* Notes: annotations and correction requests */
+.note {
+  align-items: flex-start;
+  --sep-inset: calc(var(--inset) - 11px);
+}
+.note-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.note-who {
+  font-size: 13px;
+  line-height: 17px;
+  color: var(--label-2);
+}
+.note-text {
+  font-size: 17px;
+  line-height: 22px;
+  letter-spacing: -0.02em;
+}
+.note.done .note-text {
+  color: var(--label-2);
+}
+/* Steckbrief */
+.sb-photos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+.sheet-scroll .sb-photos {
+  margin-top: 0;
+}
+.sb-slot {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+div.sb-slot {
+  cursor: default;
+}
+.sb-slot .ph,
+.sb-empty {
+  aspect-ratio: 0.8;
+  border-radius: var(--inner-r);
+}
+.sb-empty {
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  color: var(--blue);
+}
+.sheet-scroll .sb-empty {
+  background: var(--fill-soft);
+  color: var(--label-3);
+}
+.sb-slot-l {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.sb-slot:not(.has) .sb-slot-l {
+  background: var(--fill);
+  color: var(--label-2);
+}
+.sb-group .sb-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  --sep-l: 16px;
+}
+.ig .sb-row {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+.ig .sb-row + .sb-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 16px;
+  height: 0.5px;
+  background: var(--sep);
+}
+.sb-k {
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+.sb-in.f-in {
+  padding: 2px 0 0;
+}
+.sb-v {
+  font-size: 17px;
+  line-height: 22px;
+  letter-spacing: -0.02em;
+}
+/* Choice chips (one of a few): wrap, the chosen one filled */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 4px;
+}
+.chip-btn {
+  position: relative;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--fill);
+  font-size: 15px;
+  color: var(--label);
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+.chip-btn[aria-checked='true'] {
+  background: var(--blue);
+  color: #fff;
+  font-weight: 600;
+}
+.chip-btn:disabled {
+  cursor: default;
+}
+.chip-btn:disabled:not([aria-checked='true']) {
+  display: none;
+}
+.chip-btn::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 44px;
+  transform: translateY(-50%);
+}
+/* Documents: a blue dot for changed since you looked */
+.doc-row {
+  --sep-l: 42px;
+  padding-left: 10px;
+}
+.unread {
+  width: 20px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+.unread.on::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+.tk-doc .muted {
+  color: var(--label-2);
+}
+
+/* Text tiles: room to breathe, a copy button; "mehr" is tinted like every tap target */
+.tl-file {
+  min-height: 58px;
+  padding: 9px 8px 9px 12px;
+  gap: 10px;
+}
+.tl-file > svg {
+  width: 28px;
+  height: 28px;
+}
+.tl-file-t {
+  font-weight: 600;
+}
+.tl-file-copy {
+  position: relative;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--blue);
+  transition:
+    transform 150ms var(--ease-out),
+    background-color 120ms ease;
+}
+.tl-file-copy:active {
+  transform: scale(0.9);
+  background: var(--fill);
+}
+.tl-more {
+  color: inherit;
+  font-weight: 600;
+} /* the note's own grey, bold */
+/* The reader: set like a document */
+.read-doc {
+  padding: 22px 22px 26px;
+}
+@media (min-width: 744px) {
+  .read-doc {
+    padding: 30px 36px 36px;
+  }
+}
+.read-doc .tk-doc {
+  max-width: 62ch;
+  font-size: 17px;
+  line-height: 27px;
+  letter-spacing: -0.012em;
+}
+.read-doc .tk-doc > * {
+  margin-bottom: 14px;
+}
+.read-doc .tk-doc h3 {
+  margin-top: 26px;
+  font-size: 21px;
+  line-height: 27px;
+}
+.read-doc .tk-doc > :first-child {
+  margin-top: 0;
+}
+.read-doc .tk-doc > :last-child {
+  margin-bottom: 0;
+}
+
+/* A document's page is its editor: the format bar is the box's top strip (stays under the bar while
+   you scroll), the text below it; the large title is edited in place. */
+.doc-ed {
+  padding: 0 0 26px;
+  overflow: visible;
+}
+.doc-ed .tk-ed-bar {
+  position: sticky;
+  z-index: 3;
+  top: calc(58px + env(safe-area-inset-top));
+  padding: 8px calc(var(--card-geo) - 22px);
+  background: var(--surface);
+  border-radius: var(--card-r) var(--card-r) 0 0;
+}
+.doc-ed .tk-ed-bar::before {
+  display: none;
+}
+.doc-ed .tk-ed-bar::after {
+  left: 0;
+}
+.doc-ed .doc-body {
+  padding: 18px 22px 0;
+  outline: none;
+  min-height: 40vh;
+}
+@media (min-width: 744px) {
+  .doc-ed .doc-body {
+    padding: 24px 36px 0;
+  }
+}
+.doc-body:empty::before,
+.large-title[data-ph]:empty::before {
+  content: attr(data-ph);
+  color: var(--label-3);
+  pointer-events: none;
+}
+.large-title[contenteditable] {
+  outline: none;
+  cursor: text;
+}

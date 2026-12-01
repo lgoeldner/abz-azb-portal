@@ -1,0 +1,30 @@
+/* The app's look: the design drafts' CSS, unchanged (design-drafts/). Order as in the drafts' pages. The html
+   element carries t-magazin t-pult (set in main.tsx) and mode-schueler / mode-redaktion (set per page). */
+@import '@fontsource/metropolis/400.css';
+@import '@fontsource/metropolis/500.css';
+@import '@fontsource/metropolis/600.css';
+@import '@fontsource/metropolis/700.css';
+@import '@fontsource/metropolis/800.css';
+@import '@fontsource/metropolis/900.css';
+@import '@fontsource-variable/merriweather/opsz.css';
+@import '@fontsource-variable/merriweather/opsz-italic.css';
+@import './ios.css';
+@import './redaktion.css';
+@import './auth.css';
+@import './magazin.css';
+@import './pult.css';
+
+/* Self-hosted fonts (never Google Fonts): the variable Merriweather has its own family name. */
+html.t-magazin {
+  --font: 'Merriweather Variable', Georgia, 'Times New Roman', serif;
+}
+
+/* React renders into #root, not straight into body: the root is no box of its own, and the drafts' rule for
+   body > main applies to the root's main. */
+#root {
+  display: contents;
+}
+#root > main {
+  box-sizing: border-box;
+  min-height: calc(100% + 1px);
+}

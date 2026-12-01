@@ -1,0 +1,477 @@
+/* ═════════════════ MAGAZIN — the editorial variant (variant.js turns it on) ═════════════════
+   Same screens, same components; only tokens and type change. The idea: a printed magazine.
+   - Type: Metropolis, a heavy geometric sans, for everything that is a heading or a control;
+     Merriweather for everything you read. No caps, no extra caption styles: two fonts, few sizes.
+   - Ink on paper: warm paper page, white cards, black as the action colour, one red for accents.
+   - Radii by depth (18 / 12 / 8): same depth, same corners; icon buttons are rounded squares.
+   - The parts of a meta line are split by a slash in the grey of the meta line. */
+
+html.t-magazin {
+  --bg: #eeece7; /* paper */
+  --surface: #ffffff;
+  --label: #111111; /* ink */
+  --label-2: rgba(17, 17, 17, 0.58);
+  --label-3: rgba(17, 17, 17, 0.3);
+  --label-4: rgba(17, 17, 17, 0.16);
+  --sep: rgba(17, 17, 17, 0.14);
+  --fill: rgba(17, 17, 17, 0.055); /* fields, tab bars, grey buttons: a light grey on paper and on white */
+  --fill-soft: rgba(17, 17, 17, 0.045);
+  --fill-strong: rgba(17, 17, 17, 0.13);
+  --blue: #111111; /* the action colour is ink */
+  --blue-press: #3a3a3a;
+  --blue-soft: rgba(17, 17, 17, 0.07);
+  --green: #111111; /* done = inked */
+  --green-soft: rgba(17, 17, 17, 0.1);
+  --red: #e0241b; /* the one colour: accents and destructive */
+  --accent: #e0241b;
+  --orange: #e0241b;
+
+  --glass-bg: rgba(255, 255, 255, 0.92);
+  --glass-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.05), 0 8px 22px -4px rgba(0, 0, 0, 0.1); /* like every floating piece: no outline */
+
+  /* Radii by depth, not by kind: everything at the same depth has the same corners.
+     18  depth 1, on the page or floating over it: cards, sheets, alerts, the list panel, menus, the bar,
+         lists, groups, tiles, photos, fields and segmented controls on the page, the document box, and
+         the icon buttons on the page (back, +), which are rounded squares, not circles
+     12  depth 2, inside one of those: buttons and text tiles in a card, groups, fields and segmented
+         controls in a sheet, the pencil in a card, a segment's thumb in a page control
+     8   depth 3, inside a depth-2 box: thumbs of segmented controls in a sheet, the send button,
+         stepper buttons, date pills
+     Circles only for markers that are not buttons: ticks, avatars, dots, timeline points. */
+  --r1: 18px;
+  --r2: 12px;
+  --r3: 8px;
+  --card-r: 18px;
+  --inner-r: 12px;
+  --ctl-r: 8px;
+
+  --display: 'Metropolis', 'Helvetica Neue', Arial, sans-serif;
+  --font: 'Merriweather', Georgia, 'Times New Roman', serif;
+}
+
+/* ───── type: reading text in Merriweather (wide and tall, so a size smaller and no negative tracking) */
+html.t-magazin body {
+  font-family: var(--font);
+  letter-spacing: 0;
+}
+html.t-magazin
+  :is(
+    .row,
+    .irow,
+    .p-title,
+    .v-label,
+    .opt-label,
+    .pp-name,
+    .lrow-title,
+    .f-in,
+    .w-in,
+    .search input,
+    .f-search input,
+    .cap-search input,
+    .menu-item,
+    .f-k,
+    .f-v,
+    .note-text,
+    .tk-bar-in
+  ) {
+  font-size: 15px;
+  line-height: 22px;
+  letter-spacing: 0;
+}
+html.t-magazin :is(.p-sub, .lrow-sub, .tl-text, .alert-sub, .empty-sub, .note-who, .read-by) {
+  font-size: 13px;
+  line-height: 19px;
+  letter-spacing: 0;
+}
+html.t-magazin :is(.f-note, .sec-foot) {
+  font-size: 12px;
+  line-height: 18px;
+  letter-spacing: 0;
+}
+
+/* ───── type: headings and controls in the display face */
+html.t-magazin
+  :is(
+    .large-title,
+    .inline-title,
+    .section-title,
+    .q-title,
+    .sub-head,
+    .alert-title,
+    .empty-title,
+    .panel-title,
+    .group-label,
+    .brand-word,
+    .cap-title,
+    .tile-label,
+    .card-cta,
+    .small-btn,
+    .row-btn,
+    .chip-btn,
+    .f-seg > button,
+    .mode-seg > button,
+    .mode-name,
+    .toast,
+    .q-count,
+    .p-num,
+    .nav-val,
+    .tile-count,
+    .tl-head,
+    .acts .act .f-k,
+    .bar-n,
+    .read-quote,
+    .tk-ed-n,
+    .f-step-n
+  ) {
+  font-family: var(--display);
+}
+
+html.t-magazin .large-title {
+  font-size: 40px;
+  line-height: 40px;
+  font-weight: 900;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+@media (min-width: 744px) {
+  html.t-magazin .large-title {
+    font-size: 56px;
+    line-height: 54px;
+  }
+}
+html.t-magazin .large-title[contenteditable]:empty::before {
+  font-weight: 900;
+}
+html.t-magazin .inline-title {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* the line under a title, on cards and pages: plain grey body text */
+html.t-magazin :is(.hero-sub, .q-meta) {
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 19px;
+  letter-spacing: 0;
+  color: var(--label-2);
+}
+html.t-magazin .hero-sub {
+  margin-top: 8px;
+}
+html.t-magazin .q-meta {
+  margin-top: 6px;
+}
+html.t-magazin .q-sep {
+  font-size: 0;
+}
+html.t-magazin .q-sep::before {
+  content: '/';
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--label-3);
+} /* neutral: a red deadline sits between them */
+
+/* card titles */
+html.t-magazin .q-title {
+  font-size: 23px;
+  line-height: 26px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+@media (min-width: 744px) {
+  html.t-magazin .q-title {
+    font-size: 27px;
+    line-height: 30px;
+  }
+}
+/* the count is a page number now, not a pill */
+html.t-magazin .q-count {
+  background: none;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--label);
+}
+
+/* section heads */
+html.t-magazin .section-title {
+  font-size: 20px;
+  line-height: 25px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+html.t-magazin .section-title {
+  text-wrap: balance;
+} /* two lines of about the same length, never a stub */
+html.t-magazin .sub-head,
+html.t-magazin .group-label,
+html.t-magazin .sec-label {
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--label-2);
+}
+
+/* ───── shapes, by depth */
+html.t-magazin .card {
+  box-shadow:
+    0 0 0 1px rgba(17, 17, 17, 0.08),
+    0 18px 38px -24px rgba(0, 0, 0, 0.3);
+}
+/* depth 1: on the page or floating over it */
+html.t-magazin
+  :is(
+    .card,
+    .edit-card,
+    .panel,
+    .menu,
+    .pop-menu,
+    .toast,
+    .dock-capsule,
+    .dock-circle,
+    .auth-card,
+    .grp,
+    .ig,
+    .tile,
+    .ph,
+    .read-ph img,
+    .sb-empty,
+    .sb-slot,
+    .search,
+    .f-search,
+    .cap-search,
+    .f-seg,
+    .mode-seg,
+    .icon-btn,
+    .back-btn,
+    .paddle
+  ) {
+  border-radius: var(--r1);
+}
+html.t-magazin .doc-ed .tk-ed-bar {
+  border-radius: var(--r1) var(--r1) 0 0;
+}
+/* depth 2: inside a depth-1 box */
+html.t-magazin
+  :is(
+    .card-cta,
+    .tl-file,
+    .tk-bar-field,
+    .q-close,
+    .panel-close,
+    .q-count,
+    .tile-icon,
+    .group,
+    .small-btn,
+    .row-btn,
+    .chip-btn,
+    .chip,
+    .seg-thumb,
+    .f-seg > button,
+    .mode-seg > button,
+    .tk-ed-bar button,
+    .ph-add,
+    .sb-slot-l,
+    .auth-badge
+  ) {
+  border-radius: var(--r2);
+}
+html.t-magazin :is(.card, .edit-card, .panel) :is(.grp, .ig, .search, .f-search, .f-seg, .icon-btn, .tile) {
+  border-radius: var(--r2);
+}
+/* depth 3: inside a depth-2 box */
+html.t-magazin :is(.tk-send, .tk-plus, .f-stepper button, .f-pill, .num-in, .tl-file-x, .tl-file-copy, .ph-rm) {
+  border-radius: var(--r3);
+}
+/* The square buttons in the content (+ beside a section head, the pencil in a box's corner) are quiet:
+   a grey tile, no white glass and no shadow. Only the controls in the bar at the top (back, the mode
+   switch) float in glass, since the page scrolls under them. */
+html.t-magazin .icon-btn {
+  background: var(--fill);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html.t-magazin :is(.card, .edit-card, .panel, .grp) .icon-btn {
+  background: linear-gradient(var(--fill), var(--fill)) var(--surface);
+}
+@media (hover: hover) and (pointer: fine) {
+  html.t-magazin .icon-btn:hover {
+    background: var(--fill-strong);
+  }
+  html.t-magazin :is(.card, .edit-card, .panel, .grp) .icon-btn:hover {
+    background: linear-gradient(var(--fill-strong), var(--fill-strong)) var(--surface);
+  }
+}
+html.t-magazin :is(.card, .edit-card) :is(.seg-thumb, .f-seg > button, .grp .ph, .grp .ph-add) {
+  border-radius: var(--r3);
+}
+html.t-magazin .bar-track,
+html.t-magazin .bar-fill {
+  border-radius: 4px;
+} /* 8px high */
+
+/* buttons and controls: Metropolis, normal case */
+html.t-magazin .card-cta {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+html.t-magazin :is(.f-seg > button, .mode-seg > button) {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+html.t-magazin .mode-name {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+html.t-magazin :is(.small-btn, .row-btn, .chip-btn) {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+html.t-magazin .acts .act .f-k {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+}
+html.t-magazin .acts .act.nav .f-k {
+  font-weight: 600;
+}
+
+/* ───── details */
+html.t-magazin .brand-word {
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+html.t-magazin .brand-word > span {
+  color: var(--accent);
+}
+html.t-magazin .tile-label {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--label);
+}
+html.t-magazin .tile-count {
+  font-weight: 800;
+}
+html.t-magazin .tile-icon {
+  border-radius: var(--ctl-r);
+}
+html.t-magazin .drop {
+  border-radius: var(--r1);
+}
+html.t-magazin .ph-strip-item .ph {
+  border-radius: var(--r2);
+} /* depth 2: in the card */
+html.t-magazin .pick-w {
+  border-radius: var(--r2);
+  box-shadow: inset 0 0 0 1px rgba(17, 17, 17, 0.2);
+}
+html.t-magazin .pick-w[aria-checked='true'] {
+  box-shadow: none;
+}
+html.t-magazin .tile-add {
+  border-radius: var(--r2);
+  font-family: var(--display);
+  font-weight: 700;
+}
+html.t-magazin .drop-t {
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+html.t-magazin :is(.p-num, .nav-val) {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+html.t-magazin .cap-title {
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+html.t-magazin .panel-title {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+html.t-magazin .alert-title {
+  font-size: 19px;
+  line-height: 23px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+html.t-magazin .empty-title {
+  font-size: 28px;
+  line-height: 30px;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+}
+
+/* timeline: step titles in the display face, dates as captions */
+html.t-magazin .tl-head {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+}
+/* the date beside a step is the grey body text */
+html.t-magazin .tl-head > :last-child:not(:first-child) {
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--label-2);
+}
+
+/* reading: documents and contributions set like an article */
+html.t-magazin .tk-doc {
+  font-size: 15px;
+  line-height: 25px;
+  letter-spacing: 0;
+}
+html.t-magazin .read-doc .tk-doc,
+html.t-magazin .doc-ed .doc-body {
+  font-size: 16px;
+  line-height: 28px;
+}
+html.t-magazin .tk-doc h3 {
+  font-family: var(--display);
+  font-size: 18px;
+  line-height: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+html.t-magazin .tk-doc blockquote {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 19px;
+  line-height: 25px;
+  letter-spacing: -0.02em;
+  border-left: 3px solid var(--accent);
+  padding-left: 14px;
+  margin-left: 0;
+}
+/* a quote is a pull quote */
+html.t-magazin .read-quote {
+  font-size: 25px;
+  line-height: 30px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+html.t-magazin .read-by {
+  font-family: var(--font);
+}
+
+/* accents in red */
+html.t-magazin .unread.on::before,
+html.t-magazin .badge-val::before,
+html.t-magazin .mi-badge::before {
+  background: var(--accent);
+}
