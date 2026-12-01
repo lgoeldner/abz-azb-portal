@@ -75,10 +75,11 @@ Open `index.html` directly in a browser.
   `--under` under the title and the footer (deck cards 52px / 58px wide, the ticket page 36px / 40px);
   the edge always spans that part and grows past it by up to 48px with the distance scrolled, so the
   content fades long and starts fading well behind the header and footer.
-- **The page header's edge only when something sits bare on it**: the logo (student accounts, and team
-  accounts on wide screens), the switch and its label (team, wide), or the small title once the large
-  one has scrolled away. The back button and the tab pill (team, phone) have their own background, so
-  content may pass under them without an edge. A home-screen app keeps a thin edge behind the status bar.
+- **The page header's edge only when something sits bare on it over the content column**: the logo
+  (student accounts where it is over the column: phone, iPad portrait), the small title once the large
+  one has scrolled away, or the section you are in (Redaktion, wide). The back button and the tab pill
+  (team, phone) have their own background, and on wide screens the logo and the switch sit beside the
+  column, so content never passes under them. A home-screen app keeps a thin edge behind the status bar.
 - **Radii.** A card is `--card-r`; groups, lists, tiles and photos inside it (and lists on a page) are
   `--inner-r` (= card radius − padding); anything inset in a group by m is `--inner-r − m`; buttons,
   fields, pills and segmented controls are capsules.
@@ -96,6 +97,12 @@ Open `index.html` directly in a browser.
   and nothing scrolls along. Down on the card (anywhere, not just the header) pulls it to hand it in,
   unless a list in the card can still scroll up, which then scrolls first. Up is left to the browser: a
   list in the card scrolls, or the page. Only a list that really overflows keeps a vertical swipe to itself.
+- **Hand-drawn doodles** (`DOODLES` in chrome.js): line art in the text colour with one red detail, made a
+  little uneven by one SVG filter and drawn on stroke by stroke when they appear. Beside the poll stack a
+  hand-drawn arrow on each side (level at the card, pointing out and down) says the cards can be swiped
+  away; hidden with one card left and while swiping. When everything is done the deck shows a doodle as
+  the reward instead of a tick: a paper plane flying off (all polls handed in), a mug having a nap
+  (no tickets).
 - **Picking people** in a person poll: the picked ones move to the top of the list as ordinary rows and
   scroll with it (nothing sticks above it).
 - **Motion.** Press feedback ~150ms, state changes ~220ms, opening ~300ms, a page push 340ms, a card

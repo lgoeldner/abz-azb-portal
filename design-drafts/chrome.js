@@ -340,6 +340,52 @@
   }
   const edgeTint = () => easedTint({ opaqueUntil: 0.12 });
 
+  // Hand-drawn line art: plain strokes in the text colour, one red detail, made a little uneven by one shared
+  // SVG filter (doodleRough), and drawn on stroke by stroke when they appear (.draw: pathLength 1, a dash
+  // offset animation; --d staggers them). .fade parts (dotted trails) fade in instead.
+  function roughFilter() {
+    if (document.getElementById('doodleRough')) return;
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('width', '0'); s.setAttribute('height', '0'); s.setAttribute('aria-hidden', 'true');
+    s.style.position = 'absolute';
+    s.innerHTML = '<filter id="doodleRough" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="2.2" xChannelSelector="R" yChannelSelector="G"/></filter>';
+    document.body.appendChild(s);
+  }
+  const stroke = (dd, delay, cls = '') => `<path class="draw${cls ? ' ' + cls : ''}" pathLength="1" style="--d:${delay}ms" d="${dd}"/>`;
+  const doodle = (vb, w, h, inner, label = '') => {
+    if (document.body) roughFilter(); else document.addEventListener('DOMContentLoaded', roughFilter, { once: true });
+    return `<svg class="doodle" viewBox="${vb}" width="${w}" height="${h}" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}><g>${inner}</g></svg>`;
+  };
+  const DOODLES = {
+    // A swipe hint beside the stack: leaves the card level, bends and points out and down at 45 degrees
+    // (the left one; mirror it for the right).
+    arrow: () => doodle('0 0 30 30', 30, 30,
+      stroke('M27 7 C 19 7, 14 15, 6 23', 300)
+      + stroke('M12.8 21.2 L6 23 L7.8 16.2', 650)),
+    // All polls handed in: a paper plane flying off, its loop dotted behind it, a cloud and two sparkles.
+    plane: () => doodle('0 0 168 126', 168, 126,
+      `<path class="fade trail" style="--d:0ms" d="M14 104 C 34 112, 52 92, 44 78 C 36 64, 18 80, 32 90 C 48 101, 66 76, 76 62"/>`
+      + stroke('M138 24 L80 48 L100 56 Z', 250)
+      + stroke('M100 56 L106 76 L138 24', 600)
+      + stroke('M100 56 L112 54', 900)
+      + stroke('M110 104 c -1 -7 8 -10 12 -5 c 2 -7 13 -7 14 1 c 7 -1 9 8 2 9 l -24 0 c -5 0 -7 -4 -4 -5', 1000)
+      + stroke('M150 50 l0 10 M145 55 l10 0', 1300, 'acc')
+      + stroke('M58 22 l0 7 M54.5 25.5 l7 0', 1450, 'acc'),
+      'Papierflieger'),
+    // Nothing to do: a mug having a nap, steam curling up into z's.
+    mug: () => doodle('0 0 168 126', 168, 126,
+      stroke('M56 58 L104 58 L102 88 C 101 99, 92 104, 80 104 C 68 104, 59 99, 58 88 Z', 200)
+      + stroke('M103 66 C 114 63, 119 70, 117 77 C 115 84, 108 86, 102 83', 550)
+      + stroke('M42 110 C 62 115, 100 115, 122 109', 750)
+      + stroke('M70 76 q 3.5 3.5 7 0 M85 76 q 3.5 3.5 7 0', 950)
+      + stroke('M76.5 86 q 4.5 3.5 9 0', 1100, 'acc')
+      + stroke('M72 50 c -5 -6 4 -10 -1 -17', 1200)
+      + stroke('M86 48 c -5 -6 4 -10 -1 -17 c -4 -5 3 -8 0 -13', 1300)
+      + stroke('M112 34 l9 0 l-9 10 l9 0', 1500)
+      + stroke('M128 18 l7 0 l-7 8 l7 0', 1650),
+      'Schlafende Tasse'),
+  };
+
   // One scroll edge, the same everywhere: the page header, the dock panel's header, and the top and bottom of
   // every scroll area in a card or sheet. Ten backdrop-blur layers that get stronger towards the edge, plus a
   // tint in the colour of the surface behind (--edge-bg) shaped by the eased mask above. A bottom edge is the
@@ -388,8 +434,13 @@
       }
       // The edge only where content could run into something drawn straight on the bar: the logo, the
       // switch and its label, a small title. The back button and the tab pill bring their own background.
-      const bare = bareItems.some((e) => e.getClientRects().length > 0)
-        || (sec ? sec.classList.contains('on') && sec.getClientRects().length > 0 : collapsed);
+      // Only over the content column counts: on wide screens the logo and the switch sit beside it, where
+      // nothing scrolls under them.
+      const col = [...document.querySelectorAll('main .page')].find((e) => e.getClientRects().length > 0);
+      const cr = col ? col.getBoundingClientRect() : { left: 0, right: innerWidth };
+      const overCol = (e) => [...e.getClientRects()].some((r) => r.width > 0 && r.right > cr.left && r.left < cr.right);
+      const bare = bareItems.some(overCol)
+        || (sec ? sec.classList.contains('on') && overCol(sec) : collapsed);
       top.classList.toggle('bare', bare);
       // The edge always starts at the top of the screen. At rest it only covers the bar itself (58px); as
       // content scrolls under the bar it grows to its full 108px. Pages with a large title (subpages) have
@@ -1253,5 +1304,5 @@
       },
     };
   }
-  window.P = { pill, wirePills, gesture, makeVelocity, scrollFade, $, clamp, lerp, smoothstep, rubberBand, springStep, easeInOutCubic, isWide, CommitPill, Drop, UI, ICONS };
+  window.P = { pill, wirePills, gesture, makeVelocity, scrollFade, $, clamp, lerp, smoothstep, rubberBand, springStep, easeInOutCubic, isWide, CommitPill, Drop, UI, ICONS, DOODLES };
 })();

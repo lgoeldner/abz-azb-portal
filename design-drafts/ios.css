@@ -380,6 +380,20 @@ main {
 .empty-title { font-size: 20px; line-height: 25px; font-weight: 700; letter-spacing: -0.022em; }
 .empty-sub { font-size: 15px; line-height: 20px; color: var(--label-2); max-width: 260px; }
 @keyframes fadeScale { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
+/* The reward when everything is done: a little hand-drawn doodle instead of a tick (DOODLES in chrome.js) */
+.empty-doodle { margin-bottom: 10px; color: var(--label); }
+
+/* Doodles: line art in the text colour with one red detail, slightly uneven (doodleRough), drawn on when shown */
+.doodle { display: block; overflow: visible; }
+.doodle g { filter: url(#doodleRough); }
+.doodle path { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.doodle .acc { stroke: var(--accent, var(--red)); }
+.doodle .trail { stroke-dasharray: 0.5 6.5; stroke-width: 2.4; opacity: 0.55; }
+.doodle .draw { stroke-dasharray: 1 1; stroke-dashoffset: 1; animation: doodleDraw 650ms cubic-bezier(0.4, 0, 0.2, 1) forwards; animation-delay: var(--d, 0ms); }
+.doodle .fade { opacity: 0; animation: doodleFade 600ms ease forwards; animation-delay: var(--d, 0ms); }
+@keyframes doodleDraw { to { stroke-dashoffset: 0; } }
+@keyframes doodleFade { to { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .doodle .draw, .doodle .fade { animation: none; stroke-dashoffset: 0; opacity: 0.55; } .doodle .draw { opacity: 1; } }
 
 /* ───────── Sammeln (Reminders-style tiles) ───────── */
 .section { margin-top: 28px; }
@@ -909,6 +923,17 @@ main {
 }
 
 /* ───────── Card stack (stack.js) ───────── */
+/* Swipe hint: a hand-drawn arrow in the margin on each side, behind the cards (they fly over it) */
+.swipe-hint { position: absolute; top: 34%; z-index: 0; color: var(--label-2); pointer-events: none; transition: opacity 220ms ease; }
+.swipe-hint.prev { left: -29px; }
+.swipe-hint.next { right: -29px; transform: scaleX(-1); }
+.swipe-hint .doodle { width: 26px; height: auto; }
+.stack.single .swipe-hint, .stack.swiping .swipe-hint { opacity: 0; }
+@media (min-width: 744px) {
+  .swipe-hint.prev { left: -64px; }
+  .swipe-hint.next { right: -64px; }
+  .swipe-hint .doodle { width: 40px; }
+}
 .stack {
   --card-w: var(--col);
   position: relative;

@@ -7,7 +7,6 @@
 (function () {
   const P = window.P;
   const { $, UI, ICONS, Carousel, Stack } = P;
-  const check30 = ICONS.check.replace('width="24" height="24"', 'width="30" height="30"');
 
   function start(kinds) {
     const kindOf = (m) => kinds[m];
@@ -121,8 +120,8 @@
         }
         : ticketCard;
       const empty = isS
-        ? () => (window.Theme && Theme.emptyHTML && Theme.emptyHTML()) || `<div class="empty-icon">${check30}</div><div class="empty-title">Alles abgegeben</div><div class="empty-sub">Du kannst Antworten ändern, solange die Umfrage läuft.</div>`
-        : () => `<div class="empty-icon">${check30}</div><div class="empty-title">Nichts zu tun</div><div class="empty-sub">Wenn dir jemand ein Ticket schreibt oder etwas für dich fertig ist, steht es hier.</div>`;
+        ? () => (window.Theme && Theme.emptyHTML && Theme.emptyHTML()) || `<div class="empty-doodle">${P.DOODLES.plane()}</div><div class="empty-title">Alles abgegeben</div><div class="empty-sub">Du kannst Antworten ändern, solange die Umfrage läuft.</div>`
+        : () => `<div class="empty-doodle">${P.DOODLES.mug()}</div><div class="empty-title">Nichts zu tun</div><div class="empty-sub">Wenn dir jemand ein Ticket schreibt oder etwas für dich fertig ist, steht es hier.</div>`;
       if (kindOf(m) === 'stack') {
         decks[m] = Stack(host, {
           ids: isS ? Cards.INITIAL.open : Tickets.INITIAL.open,

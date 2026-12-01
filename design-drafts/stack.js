@@ -17,7 +17,9 @@
 
   function Stack(host, opts) {
     host.classList.add('stack');
-    host.innerHTML = '<div class="sizer"></div><div class="commit-pill"></div>';
+    // Hand-drawn arrows beside the stack say it can be swiped away (hidden with one card left, and while swiping)
+    host.innerHTML = `<div class="sizer"></div><div class="commit-pill"></div>
+      <div class="swipe-hint prev">${window.P.DOODLES.arrow()}</div><div class="swipe-hint next">${window.P.DOODLES.arrow()}</div>`;
     const stage = host;
     const vel = makeVelocity();
     const order = opts.order || opts.ids;
@@ -92,6 +94,7 @@
 
     function syncTargets() {
       const emptyEl = stage.querySelector('.empty');
+      stage.classList.toggle('single', state.queue.length <= 1);
       if (!state.queue.length) {
         if (!emptyEl) {
           const e = document.createElement('div');
@@ -328,6 +331,7 @@
         if (Math.abs(dx) >= Math.abs(dy)) {
           state.dragMode = 'horiz';
           state.dropActive = false;
+          stage.classList.add('swiping');
         } else if (dy > 0 && !(scroller && scroller.scrollTop > 0)) {
           state.dragMode = 'drop';
           state.dropActive = true;
@@ -376,6 +380,7 @@
       if (pid !== e.pointerId) return;
       const top = state.queue.length ? cards.get(state.queue[0]) : null;
       if (top) top.el.classList.remove('dragging');
+      stage.classList.remove('swiping');
       const m = state.dragMode;
       const pulled = state.dropPullY;
       state.dragId = null;
