@@ -137,12 +137,14 @@ moving its token block into `:root`.
 - **Colour.** Ink on paper: warm paper page `#EEECE7`, white cards, ink `#111` as the action colour
   (primary buttons, selection, bars, done), one red `#E0241B` for accents (section numbers, the slash in
   captions, unread dots, the logo) and destructive actions.
-- **Shape.** Radii step down inwards, three values: 22px for what floats (cards, sheets, alerts, the list
-  panel, menus, the bar, the document box); 13px for boxes on the page or in a card (lists, groups,
-  tiles, photos, text tiles, fields, segmented controls) and for the icon buttons, which are rounded
-  squares here; 10px for controls inside those (buttons, segment thumbs = 13 − 3, pills, chips). Circles
-  only for markers that are not buttons (ticks, avatars, dots, timeline points); toggles stay capsules.
-  Padding and spacing do not change with the radii: `--inset` and `--card-geo` keep them.
+- **Shape.** Radii by depth, never by kind, so everything at the same depth has the same corners: 18px on
+  the page or floating over it (cards, sheets, alerts, the list panel, menus, the bar, lists, groups,
+  tiles, photos, page fields and segmented controls, the document box, back and + buttons as rounded
+  squares); 12px inside one of those (buttons and text tiles in a card, groups, fields and segmented
+  controls in a sheet, the pencil, a page control's thumb); 8px inside a 12px box (thumbs in a sheet's
+  segmented control, the send button, stepper buttons, date pills). Circles only for markers that are
+  not buttons (ticks, avatars, dots, timeline points); toggles stay capsules. Padding and spacing do not
+  change with the radii: `--inset` and `--card-geo` keep them.
 - **Editorial details.** Section heads are numbered departments (`01 Tickets`); the parts of
   a meta line are split by a red slash; the count on a card reads like a page number; a quote is a pull
   quote; documents are set like an article.
