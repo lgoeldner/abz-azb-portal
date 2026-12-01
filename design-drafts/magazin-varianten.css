@@ -103,13 +103,12 @@ html.t-spalte :is(main, .pushed) :is(.ig, .acts, .grp):not(:is(.card, .edit-card
 /* ───────────────────────── Pult ─────────────────────────
    Students see the magazine, the Redaktion the editorial desk: on the Redaktion's side the page is a cooler,
    whiter workspace instead of warm paper, and the accent is the editor's blue pencil instead of the brand's
-   red (the slash in meta lines, the pen line under headings, the detail in doodles, unread dots and every
-   notice: "2 neu", "Offen", the dot on the account button). Red keeps the meanings it has beyond branding:
-   destructive actions (--red), deadlines running out and warnings (--orange), a request for changes in a
-   ticket's timeline, and the logo. Same fonts, same components. On the home page it all changes with
-   the Schüler / Redaktion switch. */
+   red (the logo, the pen line under headings, the detail in doodles, unread dots and every notice: "2 neu",
+   "Offen", the dot on the account button). Red keeps the meanings it has beyond branding: destructive
+   actions (--red), deadlines running out and warnings (--orange), a request for changes in a ticket's
+   timeline, the kinds' own colours (the Zitate tile). Same fonts, same components. On the home page it
+   all changes with the Schüler / Redaktion switch. */
 html.t-pult.mode-redaktion { --bg: #E9ECF0; --accent: #2453D4; }
-html.t-pult.mode-redaktion .brand-word > span { color: #E0241B; } /* the logo is the brand */
 /* Notices are accents too, not warnings: "2 neu", "Offen" in the menu and the dot on the account button */
 html.t-pult.mode-redaktion :is(.badge-val, .mi-badge) { color: var(--accent); }
 html.t-pult.mode-redaktion :is(.badge-val, .mi-badge)::before, html.t-pult.mode-redaktion .badge-dot { background: var(--accent); }

@@ -4,8 +4,7 @@
      Merriweather for everything you read. No caps, no extra caption styles: two fonts, few sizes.
    - Ink on paper: warm paper page, white cards, black as the action colour, one red for accents.
    - Radii by depth (18 / 12 / 8): same depth, same corners; icon buttons are rounded squares.
-   - Section heads are numbered, like the departments of a magazine; the parts of a
-     meta line are split by a red slash. */
+   - The parts of a meta line are split by a slash in the grey of the meta line. */
 
 html.t-magazin {
   --bg: #EEECE7;            /* paper */
@@ -74,7 +73,7 @@ html.t-magazin :is(.hero-sub, .q-meta) { font-family: var(--font); font-size: 13
 html.t-magazin .hero-sub { margin-top: 8px; }
 html.t-magazin .q-meta { margin-top: 6px; }
 html.t-magazin .q-sep { font-size: 0; }
-html.t-magazin .q-sep::before { content: "/"; font-size: 13px; font-weight: 700; color: var(--accent); }
+html.t-magazin .q-sep::before { content: "/"; font-size: 13px; font-weight: 700; color: var(--label-3); } /* neutral: a red deadline sits between them */
 
 /* card titles */
 html.t-magazin .q-title { font-size: 23px; line-height: 26px; font-weight: 800; letter-spacing: -0.03em; }

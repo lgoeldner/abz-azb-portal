@@ -162,6 +162,9 @@ Open `index.html` directly in a browser.
   - Handing something in (Abgeben on a poll card, ↑ on a ticket) lets a small ink paper plane take off from
     the button and fade away.
   - Magazin: section headings get a short red pen line under the words, drawn on as they come into view.
+  - The logo: a clock at twenty past eight with the twenty minutes late filled in the accent (AbiZeitBetrug
+    comes from Arbeitszeitbetrug: the grade that is always late). Ink and the accent only, so it follows the
+    side (red for students, blue for the Redaktion).
   - Easter eggs: the logo wobbles when tapped (with a few pen sparkles) and spins after five quick taps;
     the sleeping mug wakes up for a moment when tapped.
 - **Picking people** in a person poll: the picked ones move to the top of the list as ordinary rows and
@@ -216,8 +219,8 @@ moving its token block into `:root`. The state below is a checkpoint: git tag `m
   can bundle `@fontsource/metropolis`) for headings, buttons and controls, Merriweather for everything you
   read, including the grey meta lines and dates. No caps, no wide tracking.
 - **Colour.** Ink on paper: warm paper page `#EEECE7`, white cards, ink `#111` as the action colour
-  (primary buttons, selection, bars, done), one red `#E0241B` for accents (section numbers, the slash in
-  captions, unread dots, the logo) and destructive actions.
+  (primary buttons, selection, bars, done), one red `#E0241B` for accents (the pen line under headings,
+  unread dots, the logo) and destructive actions.
 - **Shape.** Radii by depth, never by kind, so everything at the same depth has the same corners: 18px on
   the page or floating over it (cards, sheets, alerts, the list panel, menus, the bar, lists, groups,
   tiles, photos, page fields and segmented controls, the document box, back and + buttons as rounded
@@ -231,7 +234,7 @@ moving its token block into `:root`. The state below is a checkpoint: git tag `m
   the mode switch) float in white glass, since the page scrolls under them.
 - **Editorial details.** Section heads are not numbered; a heading on two lines is balanced, and its pen line runs
   under the last line, as wide as the heading; the parts of
-  a meta line are split by a red slash; the count on a card reads like a page number; a quote is a pull
+  a meta line are split by a slash in the meta line's grey (a red deadline sits between them); the count on a card reads like a page number; a quote is a pull
   quote; documents are set like an article.
 - **Grey buttons and fields** (secondary, disabled, ✕, chips, the search field on a card, the note field
   and the comment field of a ticket, text tiles on a card, tab bars and the search fields on a page, the
@@ -254,8 +257,9 @@ fonts, no caps, radii by depth. Each pushes the references further in one direct
   numbers and icons in black.
 - **Pult** (`?v=pult`, the default). The two sides look slightly different: students see the magazine (the warm paper),
   the Redaktion the editorial desk (a cooler, whiter page, `#E9ECF0`, and the editor's blue pencil
-  `#2453D4` as the accent instead of the brand's red, notices like "2 neu" included; red stays for the kinds' own colours (the Zitate tile),
-  destructive actions, deadlines running out, warnings, a request for changes and the logo). Nothing else changes; on the home
+  `#2453D4` as the accent instead of the brand's red, the logo and notices like "2 neu" included; red stays
+  for the kinds' own colours (the Zitate tile), destructive actions, deadlines running out, warnings and a
+  request for changes). Nothing else changes; on the home
   page the page colour follows the Schüler / Redaktion switch. Every page marks its side on `html`
   (`mode-schueler` / `mode-redaktion`: `Page.mount`, and the switch on the home page).
 - **Spalte** (`?v=spalte`, the Merriweather sample). Grey newsprint page, flat white cards, documents and

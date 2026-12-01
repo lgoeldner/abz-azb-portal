@@ -272,7 +272,11 @@ input:focus-visible { outline: none; }
   letter-spacing: -0.03em;
 }
 .brand-mark { width: 26px; height: 26px; margin-top: -1px; }
-.brand-word > span { color: #D81E44; }
+.brand-word > span { color: var(--accent, #D81E44); }
+.bm-face { fill: var(--surface); stroke: var(--label); }
+.bm-late { fill: var(--accent, #D81E44); }
+.bm-ink { stroke: var(--label); fill: none; }
+.bm-pin { fill: var(--label); }
 
 /* ───────── Hero: large title + subtitle ───────── */
 .page { width: var(--col); margin: 0 auto; }
