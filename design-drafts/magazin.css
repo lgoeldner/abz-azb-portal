@@ -3,7 +3,7 @@
    - Type: Metropolis, a heavy geometric sans, for everything that is a heading or a control;
      Merriweather for everything you read. No caps, no extra caption styles: two fonts, few sizes.
    - Ink on paper: warm paper page, white cards, black as the action colour, one red for accents.
-   - One radius everywhere, the card's (20px); small controls become capsules, circles stay circles.
+   - Radii step down inwards (22 / 13 / 10); icon buttons are rounded squares, circles only for markers.
    - Section heads are numbered, like the departments of a magazine; the parts of a
      meta line are split by a red slash. */
 
@@ -30,12 +30,16 @@ html.t-magazin {
   --glass-bg: rgba(255, 255, 255, 0.92);
   --glass-shadow: 0 0 0 1px rgba(17, 17, 17, 0.1), 0 6px 16px -8px rgba(0, 0, 0, 0.2);
 
-  /* One radius, the card's: 20px for cards, sheets, lists, groups, tiles, photos, text tiles, fields,
-     segmented controls and buttons alike. Anything lower than 40px becomes a capsule by itself (pills,
-     chips, bars); what sits 3px inside a segmented control is 17px. Circles stay circles. */
-  --card-r: 20px;
-  --inner-r: 20px;
-  --ctl-r: 20px;
+  /* Radii step down inwards, three values:
+     22  what floats: cards, sheets, alerts, the list panel, menus, the bar, the document box
+     13  boxes on the page or in a card: lists, groups, tiles, photos, text tiles, fields, segmented
+         controls; and the icon buttons (back, +, pencil, copy, ✕, the bar's button), which are rounded
+         squares here, not circles
+     10  controls inside those: buttons, segment thumbs (13 − 3), pills, chips, the send button
+     Circles only for markers that are not buttons: ticks, avatars, dots, timeline points. */
+  --card-r: 22px;
+  --inner-r: 13px;
+  --ctl-r: 10px;
 
   --display: "Metropolis", "Helvetica Neue", Arial, sans-serif;
   --font: "Merriweather", Georgia, "Times New Roman", serif;
@@ -87,13 +91,14 @@ html.t-magazin .sub-head, html.t-magazin .group-label, html.t-magazin .sec-label
 /* ───── shapes */
 html.t-magazin .card { box-shadow: 0 0 0 1px rgba(17, 17, 17, 0.08), 0 18px 38px -24px rgba(0, 0, 0, 0.3); }
 html.t-magazin :is(.ig, .grp, .group, .tile, .ph, .read-ph img, .sb-empty, .sb-slot, .tl-file, .tk-bar-field, .search,
-  .f-search, .cap-search, .page-search, .f-seg, .mode-seg, .card-cta, .small-btn, .row-btn, .chip-btn, .chip,
-  .f-pill, .num-in, .toast-btn, .tk-send, .tk-plus, .tile-icon, .sb-slot-l, .bar-track, .bar-fill, .q-count,
-  .tk-ed-bar button, .ph-add, .auth-badge) { border-radius: var(--inner-r); }
-/* 3px inside a segmented control: 20 − 3 */
-html.t-magazin :is(.seg-thumb, .f-seg > button, .mode-seg > button) { border-radius: 17px; }
+  .f-search, .cap-search, .page-search, .f-seg, .mode-seg, .q-count, .ph-add,
+  .icon-btn, .back-btn, .paddle, .q-close, .panel-close) { border-radius: var(--inner-r); }
+html.t-magazin :is(.card-cta, .small-btn, .row-btn, .chip-btn, .chip, .f-pill, .num-in, .toast-btn, .tk-send, .tk-plus,
+  .tile-icon, .sb-slot-l, .tk-ed-bar button, .auth-badge, .f-stepper button, .seg-thumb, .f-seg > button,
+  .mode-seg > button, .tl-file-x, .ph-rm) { border-radius: var(--ctl-r); }
+html.t-magazin .bar-track, html.t-magazin .bar-fill { border-radius: 4px; } /* 8px high */
 /* what floats */
-html.t-magazin :is(.card, .edit-card, .panel, .menu, .pop-menu, .toast, .dock-capsule, .auth-card, .grp.read-doc) { border-radius: var(--card-r); }
+html.t-magazin :is(.card, .edit-card, .panel, .menu, .pop-menu, .toast, .dock-capsule, .dock-circle, .auth-card, .grp.read-doc) { border-radius: var(--card-r); }
 html.t-magazin .doc-ed .tk-ed-bar { border-radius: var(--card-r) var(--card-r) 0 0; }
 
 /* buttons and controls: Metropolis, normal case */
