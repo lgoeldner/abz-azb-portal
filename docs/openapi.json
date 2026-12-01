@@ -1680,6 +1680,11 @@
             "minLength": 8,
             "type": "string"
           },
+          "tag": {
+            "description": "Photo collections: the batch's Stichwort, required for a new batch (one of the collection's photo_tags or the uploader's own). Further images of the batch go to POST /submissions/{id}/attachments.",
+            "maxLength": 60,
+            "type": "string"
+          },
           "title": {
             "description": "Defaults to filename when omitted",
             "maxLength": 300,

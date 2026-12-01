@@ -248,6 +248,7 @@ type SubmissionUpload struct {
 	Context        string `json:"context" required:"false" maxLength:"10000"`
 	File           string `json:"file" format:"binary"`
 	Caption        string `json:"caption" required:"false" maxLength:"2000"`
+	Tag            string `json:"tag" required:"false" maxLength:"60" description:"Photo collections: the batch's Stichwort, required for a new batch (one of the collection's photo_tags or the uploader's own). Further images of the batch go to POST /submissions/{id}/attachments."`
 }
 
 // AttachmentUpload documents the multipart form of POST /submissions/{id}/attachments.

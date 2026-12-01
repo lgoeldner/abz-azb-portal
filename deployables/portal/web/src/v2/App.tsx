@@ -9,6 +9,9 @@ import { OverlayProvider } from './chrome/overlays';
 import { Home } from './home/Home';
 import { DocumentPage, DocumentsPage } from './redaktion/Documents';
 import { AuditPage, DraftsPage, PollPage } from './redaktion/Polls';
+import { CollectionRoute, KindPage, ReaderPage } from './beitraege/Redaktion';
+import { OwnPage, SammelnPage, VersionsPage } from './beitraege/Sammeln';
+import { SteckbriefPage } from './beitraege/Steckbrief';
 import { TicketPage } from './tickets/TicketPage';
 import './styles/index.css';
 
@@ -95,6 +98,36 @@ export function AppV2() {
             }
           >
             <Route path=":id" element={<DocumentPage />} />
+          </Route>
+          <Route path="/sammeln/:kind" element={<SammelnPage />}>
+            <Route path=":id" element={<OwnPage />}>
+              <Route path="verlauf" element={<VersionsPage />} />
+            </Route>
+          </Route>
+          <Route path="/steckbrief" element={<SteckbriefPage />} />
+          <Route
+            path="/beitraege/:kind"
+            element={
+              <Guard>
+                <KindPage />
+              </Guard>
+            }
+          >
+            <Route path=":subId" element={<ReaderPage />}>
+              <Route path="verlauf" element={<VersionsPage />} />
+            </Route>
+          </Route>
+          <Route
+            path="/sammlungen/:id"
+            element={
+              <Guard>
+                <CollectionRoute />
+              </Guard>
+            }
+          >
+            <Route path=":subId" element={<ReaderPage />}>
+              <Route path="verlauf" element={<VersionsPage />} />
+            </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

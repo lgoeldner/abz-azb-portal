@@ -1265,6 +1265,8 @@ export interface components {
             /** Format: binary */
             file: string;
             idempotency_key: string;
+            /** @description Photo collections: the batch's Stichwort, required for a new batch (one of the collection's photo_tags or the uploader's own). Further images of the batch go to POST /submissions/{id}/attachments. */
+            tag?: string;
             /** @description Defaults to filename when omitted */
             title?: string;
         };
