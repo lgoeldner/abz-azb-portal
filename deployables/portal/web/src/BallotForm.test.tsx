@@ -8,6 +8,7 @@ import { BallotForm } from './BallotForm';
 import { Session } from './ui';
 
 const student: Me['user'] = {
+  email: '',
   id: 'student-1',
   name: 'Mia Beispiel',
   role: 'student',

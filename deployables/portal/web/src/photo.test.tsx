@@ -9,6 +9,7 @@ import { Sammlungen, SammlungDetail } from './sammlungen';
 import { Session, SubmissionList, WorkspaceView, type View } from './ui';
 
 const student: Me['user'] = {
+  email: '',
   id: 'student-photo',
   name: 'Mia Foto',
   role: 'student',

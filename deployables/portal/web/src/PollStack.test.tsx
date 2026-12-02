@@ -41,6 +41,7 @@ function renderStack(items: Category[], client = new QueryClient({ defaultOption
         <Session.Provider
           value={{
             user: {
+              email: '',
               id: 'student',
               name: 'Mia Beispiel',
               role: 'student',

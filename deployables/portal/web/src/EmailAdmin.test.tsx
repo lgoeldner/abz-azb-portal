@@ -13,6 +13,7 @@ const admin = {
     cohort_member: true,
     category_ids: [],
     created_at: '2026-10-29T00:00:00Z',
+    email: '',
   },
   consent_required: false,
   csrf_token: 'x',

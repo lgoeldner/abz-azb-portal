@@ -4,6 +4,7 @@ import type { Attachment, Category, Me, Submission } from '../src/api';
 // Synthetic browser-only fixtures keep layout/upload checks independent of private contributions.
 test('photo batches share one collection grid and new uploads return to it', async ({ page }, testInfo) => {
   const user: Me['user'] = {
+    email: '',
     id: 'photo-student',
     name: 'Mia Foto',
     role: 'student',

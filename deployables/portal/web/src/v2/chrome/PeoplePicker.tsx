@@ -7,10 +7,12 @@ import { Sheet, useModal } from './overlays';
 type Person = { id: string; name: string };
 const initials = (name: string) =>
   name
-    .split(' ')
+    .split(/\s+/)
+    .filter((w) => /^\p{L}/u.test(w)) // "Pat (Gast)": P, not P(
     .map((w) => w[0])
     .join('')
-    .slice(0, 2);
+    .slice(0, 2)
+    .toUpperCase();
 
 export function PeoplePicker({
   title,

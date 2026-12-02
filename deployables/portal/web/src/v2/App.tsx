@@ -13,6 +13,8 @@ import { CollectionRoute, KindPage, ReaderPage } from './beitraege/Redaktion';
 import { OwnPage, SammelnPage, VersionsPage } from './beitraege/Sammeln';
 import { SteckbriefPage } from './beitraege/Steckbrief';
 import { TicketPage } from './tickets/TicketPage';
+import { ConsentView, SettingsPage } from './settings/Settings';
+import { AreasPage, EmailPage, LogPage, MessagePage, PeoplePage, PersonPage } from './verwaltung/Verwaltung';
 import './styles/index.css';
 
 function useDraftStyle() {
@@ -129,6 +131,44 @@ export function AppV2() {
               <Route path="verlauf" element={<VersionsPage />} />
             </Route>
           </Route>
+          <Route path="/einstellungen" element={<SettingsPage />} />
+          <Route path="/einstellungen/einwilligung" element={<ConsentView />} />
+          <Route
+            path="/verwaltung/personen"
+            element={
+              <Guard admin>
+                <PeoplePage />
+              </Guard>
+            }
+          >
+            <Route path=":id" element={<PersonPage />} />
+          </Route>
+          <Route
+            path="/verwaltung/email"
+            element={
+              <Guard admin>
+                <EmailPage />
+              </Guard>
+            }
+          >
+            <Route path=":msgId" element={<MessagePage />} />
+          </Route>
+          <Route
+            path="/verwaltung/protokoll"
+            element={
+              <Guard admin>
+                <LogPage />
+              </Guard>
+            }
+          />
+          <Route
+            path="/verwaltung/bereiche"
+            element={
+              <Guard admin projects>
+                <AreasPage />
+              </Guard>
+            }
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </OverlayProvider>

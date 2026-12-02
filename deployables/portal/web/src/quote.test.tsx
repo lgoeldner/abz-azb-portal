@@ -7,6 +7,7 @@ import { NewContribution } from './pages';
 import { Session, WorkspaceView, type View } from './ui';
 
 const student: Me['user'] = {
+  email: '',
   id: 'student-quote',
   name: 'Mia',
   role: 'student',

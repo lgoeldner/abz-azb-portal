@@ -446,7 +446,15 @@ export function Dock(p: DockProps) {
                     <span className={`mi-badge${steckbriefDone ? ' hidden' : ''}`}>Offen</span>
                   </Link>
                 )}
-                <Link className="menu-item" role="menuitem" to="/einstellungen" onClick={() => setMenuOpen(false)}>
+                <Link
+                  className="menu-item"
+                  role="menuitem"
+                  to="/einstellungen"
+                  state={{
+                    mode: document.documentElement.classList.contains('mode-redaktion') ? 'redaktion' : 'schueler',
+                  }}
+                  onClick={() => setMenuOpen(false)}
+                >
                   <span className="mi-icon">
                     <Icon.gear />
                   </span>

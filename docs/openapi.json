@@ -2057,6 +2057,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "email": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -2079,7 +2082,8 @@
           "admitted",
           "cohort_member",
           "category_ids",
-          "created_at"
+          "created_at",
+          "email"
         ],
         "type": "object"
       },

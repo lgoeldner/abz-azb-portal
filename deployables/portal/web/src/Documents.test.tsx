@@ -28,7 +28,7 @@ vi.mock('./Editor', () => ({
     ),
 }));
 
-const base = { admitted: true, cohort_member: true, category_ids: [], created_at: '2026-09-01T00:00:00Z' };
+const base = { admitted: true, cohort_member: true, category_ids: [], created_at: '2026-09-01T00:00:00Z', email: '' };
 const manager: Me['user'] = { ...base, id: 'manager-1', name: 'Mona Manager', role: 'manager' };
 const other: Me['user'] = { ...base, id: 'manager-2', name: 'Otto Other', role: 'manager' };
 const admin: Me['user'] = { ...base, id: 'admin-1', name: 'Ada Admin', role: 'admin' };

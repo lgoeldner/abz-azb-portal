@@ -74,6 +74,7 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
     menuRef.current = menu;
   });
   const closeTimer = useRef<number | undefined>(undefined);
+  const closing = useRef<number[]>([]);
 
   const closePop = useCallback(() => setMenu(null), []);
   const hideToast = useCallback(() => {
@@ -87,7 +88,10 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
       closePop();
       hideToast();
       window.clearTimeout(closeTimer.current);
-      setModals((m) => [...m, { ...opts, id, node }]);
+      // One that was still closing (an answered alert that opens the next one) goes now instead of staying
+      const leaving = closing.current;
+      closing.current = [];
+      setModals((m) => [...m.filter((e) => !leaving.includes(e.id)), { ...opts, id, node }]);
       setOpen(true);
       requestAnimationFrame(() => setShown(true));
       return id;
@@ -105,7 +109,9 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
       return;
     }
     setShown(false);
+    closing.current = [gone.id];
     closeTimer.current = window.setTimeout(() => {
+      closing.current = [];
       setModals((m) => m.filter((e) => e.id !== gone.id));
       setOpen(false);
     }, 300);
@@ -115,7 +121,9 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
     if (!list.length) return;
     list.forEach((e) => e.onClose?.());
     setShown(false);
+    closing.current = list.map((e) => e.id);
     closeTimer.current = window.setTimeout(() => {
+      closing.current = [];
       setModals([]);
       setOpen(false);
     }, 300);

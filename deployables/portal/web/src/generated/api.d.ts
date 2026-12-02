@@ -1378,6 +1378,7 @@ export interface components {
             cohort_member: boolean;
             /** Format: date-time */
             created_at: string;
+            email: string;
             id: string;
             name: string;
             /** @enum {string} */

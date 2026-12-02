@@ -65,6 +65,7 @@ describe('API client', () => {
       cohort_member: true,
       category_ids: ['a'],
       created_at: '2026-10-01T00:00:00Z',
+      email: '',
     };
     expect(canEdit(manager, 'a')).toBe(true);
     expect(canEdit(manager, 'b')).toBe(false);

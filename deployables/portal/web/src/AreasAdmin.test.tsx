@@ -9,6 +9,7 @@ const admin: Me = {
   consent_required: false,
   csrf_token: 'x',
   user: {
+    email: '',
     id: 'ada',
     name: 'Ada Admin',
     role: 'admin',

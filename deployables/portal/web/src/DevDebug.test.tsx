@@ -45,6 +45,7 @@ it('keeps contribution debug metadata outside its navigation link and omits priv
       <Session.Provider
         value={{
           user: {
+            email: '',
             id: 'student-1',
             name: 'Name sentinel',
             role: 'student',

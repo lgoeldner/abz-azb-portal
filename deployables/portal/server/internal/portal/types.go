@@ -10,6 +10,8 @@ type User struct {
 	CohortMember bool      `json:"cohort_member"`
 	CategoryIDs  []string  `json:"category_ids"`
 	CreatedAt    time.Time `json:"created_at"`
+	// Email is the sign-in address ("" without one). Only the person themselves (/me) and admins see it.
+	Email string `json:"email"`
 }
 type Category struct {
 	ID             string               `json:"id"`
