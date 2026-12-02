@@ -1,18 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
-import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
-  optimizeDeps: {
-    include: [
-      '@milkdown/crepe/builder',
-      '@milkdown/crepe/feature/*',
-      '@milkdown/kit/plugin/upload',
-      '@milkdown/kit/utils',
-      '@milkdown/kit/preset/commonmark',
-      '@milkdown/kit/preset/gfm',
-    ],
-  },
+  plugins: [react()],
   server: {
     host: '127.0.0.1',
     port: 5173,

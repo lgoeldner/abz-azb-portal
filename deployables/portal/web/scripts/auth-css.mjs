@@ -1,4 +1,5 @@
-// Builds deployables/auth/page.css: the rules of the app's stylesheets (src/v2/styles, the drafts' CSS) that the
+/* global process, console, document, CSSStyleRule, CSSMediaRule, CSSSupportsRule, CSSKeyframesRule */
+// Builds deployables/auth/page.css: the rules of the app's stylesheets (src/app/styles, the drafts' CSS) that the
 // sign-in pages of the authentication service use, so those pages look like design-drafts/anmelden.html without
 // loading the app. Run after changing the styles: node scripts/auth-css.mjs (CHROME=<path> if Playwright has no
 // browser of its own). Keeps :root/html/body rules, font faces are added by the auth service itself.
@@ -8,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const styles = join(here, '../src/v2/styles');
+const styles = join(here, '../src/app/styles');
 const out = join(here, '../../../auth/page.css');
 const css = ['ios.css', 'auth.css', 'magazin.css', 'pult.css']
   .map((f) => readFileSync(join(styles, f), 'utf8'))
