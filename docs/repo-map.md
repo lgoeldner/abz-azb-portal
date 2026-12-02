@@ -215,7 +215,12 @@ rule Memory and idea collections carry short_name (pill) and prompt (placeholder
 
 dir `deployables/auth/` :: maintained Better Auth 1.7.14 service and dependency-backed synthetic development picker, complete image context [auth, node, mock]
 file `deployables/auth/auth-config.mjs` :: dependency user/credential mappings, closed signup, eligibility hooks, hashed magic links, fixed sessions, passkey plugin (RP ID from BETTER_AUTH_URL, auth_passkeys mapping, 1-hour freshAge) [auth, schema, permissions, passkey]
-file `deployables/auth/server-core.mjs` :: same-origin endpoint allowlist, scanner-safe confirmation and private minimal session lookup, identity lock, persistent request limits; passkey routes: POST-only same-origin, rebuilt bodies, minimal responses, verify under the lock, update-passkey 404; login page suggests passkeys (autofill via conditional mediation, automatic prompt on browsers that used one) [auth, routes, csrf, proxy, passkey]
+file `deployables/auth/server-core.mjs` :: same-origin endpoint allowlist, scanner-safe confirmation and private minimal session lookup, identity lock, persistent request limits; passkey routes: POST-only same-origin, rebuilt bodies, minimal responses, verify under the lock, update-passkey 404; serves the pages of pages.mjs and their fonts [auth, routes, csrf, proxy, passkey]
+file `deployables/auth/pages.mjs` :: sign-in, link confirmation and development picker pages in the drafts' design (anmelden/bestaetigen), inline client scripts under the nonce CSP, font allowlist served at /auth/assets/ [auth, ui, login, passkey]
+file `deployables/auth/page.css` :: generated: the portal's rules the sign-in pages use (scripts/auth-css.mjs) [auth, css, generated]
+dir `deployables/auth/assets/` :: self-hosted Metropolis and Merriweather fonts for the sign-in pages [auth, fonts]
+test `deployables/auth/tests/pages.test.mjs` :: sign-in pages need no inline styles or foreign origins, only allowlisted fonts are served [auth, csp]
+file `deployables/portal/web/scripts/auth-css.mjs` :: builds deployables/auth/page.css from src/v2/styles with a headless browser [auth, css, build]
 file `deployables/auth/server.mjs` :: production entrypoint with lazy schema initialization and dedicated identity-lock pool [auth, runtime]
 file `deployables/auth/mock-server.mjs` :: development-only UUID picker using dependency test helpers; excluded from production image [auth, mock]
 file `deployables/auth/policy.mjs` :: runtime mode, secrets, canonical origin and service bearer validation [auth, config]

@@ -1,6 +1,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { isIP } from "node:net";
+import { asset, confirmHTML, loginHTML } from "./pages.mjs";
 import { hasServiceAuthorization, isUUID, normalizeEmail } from "./policy.mjs";
 
 const BODY_LIMIT = 16 * 1024;
@@ -81,6 +82,15 @@ export function createAuthHTTPServer({
       }
     }
 
+    if (method === "GET" && url.pathname.startsWith("/auth/assets/")) {
+      const file = asset(url.pathname.slice("/auth/assets/".length));
+      if (!file) return sendJSON(res, 404, { error: "not_found" });
+      res.statusCode = 200;
+      setSecurityHeaders(res);
+      res.setHeader("content-type", "font/woff2");
+      res.setHeader("cache-control", "public, max-age=604800");
+      return res.end(file);
+    }
     if (method === "GET" && url.pathname === "/auth/login") {
       return sendHTML(res, loginPage(mode));
     }
@@ -430,139 +440,13 @@ function makePage(body, policy) {
   return { body: body.replaceAll("__NONCE__", nonce), nonce, policy };
 }
 
-const pageCSS = `:root{color-scheme:light dark;--paper:#f5f6ec;--card:#fff;--ink:#15181f;--muted:#5d6270;--line:#d6dac0;--pop:#c8f23c;--accent:#d81e44;--chrome:#e4e8cc}
-@media (prefers-color-scheme:dark){:root{--paper:#15181f;--card:#1f242e;--ink:#f5f6ec;--muted:#a3a99a;--line:#363c4a;--chrome:#1a1e27}}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--chrome);color:var(--ink);font:16px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif}
-main{width:100%;max-width:440px;margin:0 auto;padding:16px}
-main.wide{max-width:720px}
-.panel{padding:28px;border:2px solid var(--line);border-radius:24px;background:var(--paper)}
-.brand{display:flex;align-items:center;gap:10px;margin-bottom:20px;font-weight:800;letter-spacing:-.02em}
-.mark{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--pop);color:#15181f;font-size:1.1rem;font-weight:800;transform:rotate(-6deg)}
-.badge{display:inline-block;margin-bottom:12px;padding:2px 12px;border-radius:999px;background:var(--pop);color:#15181f;font-size:.8rem;font-weight:700}
-h1{margin:0 0 8px;font-size:clamp(1.6rem,6vw,2.2rem);font-weight:800;letter-spacing:-.025em;line-height:1.15}
-.hint{margin:0 0 24px;color:var(--muted)}
-label{display:block;margin:0 0 6px;font-weight:700;font-size:.9rem}
-input{width:100%;padding:12px 14px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:inherit;font:inherit}
-input:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-color:var(--ink)}
-.btn{display:block;width:100%;margin-top:14px;padding:13px 18px;border:2px solid var(--ink);border-radius:999px;background:var(--ink);color:var(--paper);font:inherit;font-weight:700;cursor:pointer;transition:transform .12s,box-shadow .12s}
-.btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 4px 0 var(--accent)}
-.btn:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
-[hidden]{display:none!important}
-.btn:disabled{opacity:.5;cursor:not-allowed}
-.msg{min-height:1.5em;margin:16px 0 0;color:var(--muted);font-size:.95rem}
-.msg.ok{padding:12px 14px;border-radius:14px;background:var(--pop);color:#15181f;font-weight:600}
-.msg.err{color:var(--accent);font-weight:600}
-.small{margin:20px 0 0;color:var(--muted);font-size:.85rem}
-.legal{display:flex;gap:16px}.legal a{color:inherit}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:12px}
-.card{display:flex;align-items:center;gap:12px;width:100%;padding:14px;border:2px solid var(--line);border-radius:16px;background:var(--card);color:inherit;font:inherit;text-align:left;cursor:pointer;transition:transform .12s,border-color .12s,box-shadow .12s}
-.card:hover{border-color:var(--ink);transform:translateY(-2px);box-shadow:0 4px 0 var(--ink)}
-.card:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
-.avatar{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--pop);color:#15181f;font-weight:800;font-size:1.2rem}
-.name{min-width:0;font-weight:700;overflow-wrap:anywhere}
-@media (prefers-reduced-motion:reduce){.card,.btn{transition:none}.card:hover,.btn:hover:not(:disabled){transform:none}}`;
-
 function loginPage(mode) {
-  if (mode === "mock") {
-    return makePage(
-      "<!doctype html><html lang=\"de\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Anmelden · AbiZeitBetrug</title><style nonce=\"__NONCE__\">" + pageCSS + "</style><main  class=\"wide\"><div class=\"panel\"><div class=\"brand\"><span class=\"mark\" aria-hidden=\"true\">27</span>AbiZeitBetrug</div><span class=\"badge\">Nur Entwicklung</span><h1>Entwicklungsanmeldung</h1><p class=\"hint\">Testkonto auswählen. Dies ist ein lokaler Mock ohne echte Konten.</p><div class=\"grid\" id=\"accounts\" aria-live=\"polite\">Lade Konten …</div><p id=\"message\" class=\"msg\" role=\"status\"></p><p class=\"small legal\"><a href=\"/impressum\">Impressum</a><a href=\"/datenschutz\">Datenschutz</a></p></div></main><script nonce=\"__NONCE__\">const root=document.querySelector(\"#accounts\");const message=document.querySelector(\"#message\");fetch(\"/auth/mock-users\",{credentials:\"same-origin\"}).then(r=>{if(!r.ok)throw new Error();return r.json()}).then(users=>{root.replaceChildren();for(const user of users){const button=document.createElement(\"button\");button.className=\"card\";button.type=\"button\";button.dataset.userId=user.id;const avatar=document.createElement(\"span\");avatar.className=\"avatar\";avatar.setAttribute(\"aria-hidden\",\"true\");avatar.textContent=(Array.from(user.name)[0]||\"?\").toUpperCase();const name=document.createElement(\"span\");name.className=\"name\";name.textContent=user.name;button.append(avatar,name);button.addEventListener(\"click\",async()=>{message.textContent=\"\";message.className=\"msg\";const response=await fetch(\"/auth/mock-login\",{method:\"POST\",credentials:\"same-origin\",headers:{\"content-type\":\"application/json\"},body:JSON.stringify({user_id:user.id})});if(response.ok){location.assign(\"/\")}else{message.textContent=\"Anmeldung derzeit nicht möglich.\";message.className=\"msg err\"}});root.append(button)}}).catch(()=>{root.textContent=\"Konten konnten nicht geladen werden.\"});</script></html>",
-      pageCSP,
-    );
-  }
-  return makePage(
-    "<!doctype html><html lang=\"de\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Anmelden · AbiZeitBetrug</title><style nonce=\"__NONCE__\">" + pageCSS + "</style><main><div class=\"panel\"><div class=\"brand\"><span class=\"mark\" aria-hidden=\"true\">27</span>AbiZeitBetrug</div><h1>Schön, dass du da bist.</h1><p class=\"hint\">Gib deine E-Mail-Adresse ein. Wir schicken dir einen Anmeldelink.</p><form id=\"login\"><label for=\"email\">E-Mail-Adresse</label><input id=\"email\" name=\"email\" type=\"email\" autocomplete=\"email webauthn\" required maxlength=\"254\" placeholder=\"name@beispiel.de\"><button id=\"submit\" class=\"btn\" type=\"submit\">Anmeldelink anfordern</button></form><button id=\"passkey\" class=\"btn\" type=\"button\" hidden>Mit Passkey anmelden</button><p id=\"message\" class=\"msg\" role=\"status\" aria-live=\"polite\"></p><p class=\"small\">Privater Bereich für den Jahrgang LMGU 2027. Nur zugelassene Konten erhalten einen Link.</p><p class=\"small legal\"><a href=\"/impressum\">Impressum</a><a href=\"/datenschutz\">Datenschutz</a></p></div></main><script nonce=\"__NONCE__\">document.querySelector(\"#login\").addEventListener(\"submit\",async event=>{event.preventDefault();const message=document.querySelector(\"#message\");const submit=document.querySelector(\"#submit\");const email=document.querySelector(\"#email\").value;message.className=\"msg\";message.textContent=\"Bitte warten …\";submit.disabled=true;try{const response=await fetch(\"/api/auth/sign-in/magic-link\",{method:\"POST\",credentials:\"same-origin\",headers:{\"content-type\":\"application/json\"},body:JSON.stringify({email})});if(response.status===503){message.className=\"msg err\";message.textContent=\"Der Anmeldedienst ist gerade nicht verfügbar.\";submit.disabled=false}else{message.className=\"msg ok\";message.textContent=\"Falls das Konto zugelassen ist, erhältst du einen Anmeldelink per E-Mail.\"}}catch{message.className=\"msg err\";message.textContent=\"Der Anmeldedienst ist gerade nicht verfügbar.\";submit.disabled=false}});" + passkeyScript + "</script></html>",
-    pageCSP,
-  );
+  return makePage(loginHTML(mode), pageCSP);
 }
 
 function magicLinkPage() {
-  return makePage(
-    "<!doctype html><html lang=\"de\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Anmeldung bestätigen · AbiZeitBetrug</title><style nonce=\"__NONCE__\">" + pageCSS + "</style><main><div class=\"panel\"><div class=\"brand\"><span class=\"mark\" aria-hidden=\"true\">27</span>AbiZeitBetrug</div><h1>Fast geschafft.</h1><p class=\"hint\">Tippe auf die Schaltfläche, um die Anmeldung abzuschließen.</p><button id=\"confirm\" class=\"btn\" type=\"button\">Anmeldung bestätigen</button><p id=\"message\" class=\"msg\" role=\"status\" aria-live=\"polite\"></p><p class=\"small legal\"><a href=\"/impressum\">Impressum</a><a href=\"/datenschutz\">Datenschutz</a></p></div></main><script nonce=\"__NONCE__\">let token=\"\";try{token=decodeURIComponent(location.hash.slice(1))}catch{}history.replaceState(null,\"\",location.pathname);const button=document.querySelector(\"#confirm\");const message=document.querySelector(\"#message\");if(!token){button.disabled=true;message.className=\"msg err\";message.textContent=\"Dieser Anmeldelink ist ungültig oder abgelaufen.\"}button.addEventListener(\"click\",async()=>{if(!token)return;button.disabled=true;message.className=\"msg\";message.textContent=\"Anmeldung wird geprüft …\";const value=token;token=\"\";try{const response=await fetch(\"/api/auth/magic-link/confirm\",{method:\"POST\",credentials:\"same-origin\",headers:{\"content-type\":\"application/json\"},body:JSON.stringify({token:value})});if(response.ok){if(!localStorage.getItem(\"abizeit-passkey\"))localStorage.setItem(\"abizeit-passkey-offer\",\"1\");location.replace(\"/\")}else{message.className=\"msg err\";message.textContent=\"Dieser Anmeldelink ist ungültig oder abgelaufen.\"}}catch{message.className=\"msg err\";message.textContent=\"Der Anmeldedienst ist gerade nicht verfügbar.\"}});</script></html>",
-    pageCSP,
-  );
+  return makePage(confirmHTML(), pageCSP);
 }
-
-// Native WebAuthn only; the button stays hidden in browsers without JSON option parsing.
-// Client script shared by the login pages. Runs in the browser, so no template placeholders or backticks inside.
-// Flow: a passkey button, the email field's autofill ("conditional mediation"), and an automatic prompt in
-// browsers that signed in with a passkey before (localStorage flag HINT, also set by the settings page).
-const passkeyScript = `{
-  const button = document.querySelector("#passkey");
-  const message = document.querySelector("#message");
-  const email = document.querySelector("#email");
-  const HINT = "abizeit-passkey";
-
-  if (window.PublicKeyCredential && PublicKeyCredential.parseRequestOptionsFromJSON) {
-    button.hidden = false;
-    let current; // only one browser prompt may be open; starting another aborts the previous one
-
-    const post = (path, body) =>
-      fetch("/api/auth/passkey/" + path, {
-        method: "POST",
-        credentials: "same-origin",
-        ...(body && { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
-      });
-
-    const showError = () => {
-      message.className = "msg err";
-      message.textContent = "Anmeldung mit Passkey nicht möglich.";
-    };
-
-    // mediation: undefined = browser dialog, "conditional" = suggestions in the email field.
-    async function signIn(mediation) {
-      const controller = new AbortController();
-      current?.abort();
-      current = controller;
-      const options = await post("generate-authenticate-options");
-      if (!options.ok) throw new Error("options");
-      const credential = await navigator.credentials.get({
-        publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(await options.json()),
-        mediation,
-        signal: controller.signal,
-      });
-      const result = await post("verify-authentication", { response: credential.toJSON() });
-      if (result.status !== 204) throw new Error("verify");
-      localStorage.setItem(HINT, "1");
-      location.replace("/");
-    }
-
-    async function suggestInEmailField() {
-      if (!(await PublicKeyCredential.isConditionalMediationAvailable?.())) return;
-      try {
-        await signIn("conditional");
-      } catch (error) {
-        // Aborted by the button or dismissed: stay quiet.
-        if (error.name !== "AbortError" && error.name !== "NotAllowedError") showError();
-      }
-    }
-
-    button.addEventListener("click", async () => {
-      button.disabled = true;
-      message.className = "msg";
-      message.textContent = "";
-      try {
-        await signIn();
-      } catch {
-        showError();
-        suggestInEmailField();
-      }
-      button.disabled = false;
-    });
-
-    (async () => {
-      if (localStorage.getItem(HINT)) {
-        try {
-          await signIn();
-          return;
-        } catch {
-          localStorage.removeItem(HINT); // cancelled or no longer valid: never nag twice
-        }
-      }
-      suggestInEmailField();
-    })();
-  }
-}`;
 
 function formatMockCookie(cookie) {
   const parts = [cookie.name + "=" + cookie.value, "Path=" + (cookie.path || "/"), "HttpOnly", "SameSite=Lax", "Max-Age=86400"];
@@ -570,4 +454,4 @@ function formatMockCookie(cookie) {
   return parts.join("; ");
 }
 
-const pageCSP = (nonce) => "default-src 'none'; style-src 'nonce-" + nonce + "'; script-src 'nonce-" + nonce + "'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+const pageCSP = (nonce) => "default-src 'none'; style-src 'nonce-" + nonce + "'; font-src 'self'; img-src 'self'; script-src 'nonce-" + nonce + "'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
