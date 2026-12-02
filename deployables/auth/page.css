@@ -16,10 +16,6 @@ input:focus-visible{outline: none;}
 .brand{position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 7px; white-space: nowrap; font-size: 18px; line-height: 22px; font-weight: 700; letter-spacing: -0.03em;}
 .brand-mark{width: 26px; height: 26px; margin-top: -1px;}
 .brand-word > span{color: var(--accent, #d81e44);}
-.bm-face{fill: var(--surface); stroke: var(--label);}
-.bm-late{fill: var(--accent, #d81e44);}
-.bm-ink{stroke: var(--label); fill: none;}
-.bm-pin{fill: var(--label);}
 main{position: relative; z-index: 1; overflow-x: clip; padding-bottom: calc(var(--dock-h) + var(--dock-bottom) + 36px);}
 body > main{box-sizing: border-box; min-height: calc(100% + 1px);}
 .card-cta{width: 100%; height: var(--cta-h); border-radius: 999px; background: var(--blue); color: rgb(255, 255, 255); font-size: 17px; font-weight: 600; letter-spacing: -0.02em; transition: transform 220ms var(--ease-out),

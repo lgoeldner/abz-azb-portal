@@ -394,20 +394,6 @@ input:focus-visible {
 .brand-word > span {
   color: var(--accent, #d81e44);
 }
-.bm-face {
-  fill: var(--surface);
-  stroke: var(--label);
-}
-.bm-late {
-  fill: var(--accent, #d81e44);
-}
-.bm-ink {
-  stroke: var(--label);
-  fill: none;
-}
-.bm-pin {
-  fill: var(--label);
-}
 
 /* ───────── Hero: large title + subtitle ───────── */
 .page {

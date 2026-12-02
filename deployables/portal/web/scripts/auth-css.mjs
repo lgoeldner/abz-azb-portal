@@ -16,7 +16,7 @@ const css = ['ios.css', 'auth.css', 'magazin.css', 'pult.css']
   .join('\n');
 
 // Every state the auth pages show: form, busy buttons, messages, the badge, the separator, the dev account list
-const mark = '<svg class="brand-mark" viewBox="0 0 40 40"><circle class="bm-face"/><path class="bm-late"/><g class="bm-ink"><path/></g><circle class="bm-pin"/></svg>';
+const mark = '<svg class="brand-mark" viewBox="0 0 1 1"><path/></svg>';
 const fixture = `<main class="auth"><section class="auth-card wide">
   <span class="brand">${mark}<span class="brand-word">AbiZeit<span>Betrug</span></span></span>
   <span class="auth-badge">x</span>
