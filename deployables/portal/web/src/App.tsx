@@ -1,6 +1,7 @@
 import { Drawer } from '@base-ui/react/drawer';
 import {
   ArrowRight,
+  Check,
   ClipboardList,
   Files,
   FileText,
@@ -8,6 +9,7 @@ import {
   Hourglass,
   House,
   Library,
+  Lock,
   LogOut,
   Mail,
   Plus,
@@ -21,7 +23,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import {
   api,
@@ -59,6 +61,7 @@ import {
   kindLabel,
   newestOpened,
   notice,
+  plural,
   projectsEnabled,
   since,
   useAction,
@@ -304,7 +307,7 @@ function Brand() {
     </span>
   );
 }
-function Logout({ compact = false }: { compact?: boolean }) {
+function Logout({ row = false }: { row?: boolean }) {
   const action = useAction();
   return (
     <>
@@ -312,11 +315,10 @@ function Logout({ compact = false }: { compact?: boolean }) {
       <button
         type="button"
         className={
-          compact
-            ? `${roundButton} bg-red-100 text-red-700 [grid-area:logout] hover:border-red-700 hover:bg-red-600 hover:text-white hover:shadow-[0_4px_0_var(--color-red-700)] disabled:opacity-50`
+          row
+            ? 'flex min-h-11 items-center gap-3 rounded-full px-4 text-left text-[15px] font-semibold text-red-700 transition-transform hover:bg-red-100 active:scale-[.98] disabled:opacity-50'
             : btn.text
         }
-        aria-label={compact ? 'Abmelden' : undefined}
         disabled={action.busy}
         onClick={() =>
           action.run(async () => {
@@ -325,8 +327,10 @@ function Logout({ compact = false }: { compact?: boolean }) {
           })
         }
       >
-        {compact ? (
-          <LogOut aria-hidden="true" className="size-6" />
+        {row ? (
+          <>
+            <LogOut aria-hidden="true" className="size-5 shrink-0" /> Abmelden
+          </>
         ) : (
           <>
             Abmelden <Arrow />
@@ -374,9 +378,9 @@ function Layout() {
         >
           Zum Inhalt
         </a>
-        {/* Phones: account left, menu right. From 651px: the menu button sits above the account card's left edge. */}
+        {/* Account pill and, for editors, the Redaktionsmenü side by side, bottom-left on every screen. */}
         <div
-          className={`pointer-events-none fixed ${floatBottom} inset-x-4 z-40 flex items-end justify-between gap-1.5 *:pointer-events-auto min-[651px]:bottom-6 min-[651px]:left-6 min-[651px]:right-auto min-[651px]:w-[320px] min-[651px]:flex-col-reverse min-[651px]:items-start min-[651px]:gap-3`}
+          className={`pointer-events-none fixed ${floatBottom} left-4 z-40 flex items-end gap-1.5 *:pointer-events-auto min-[651px]:bottom-6 min-[651px]:left-6`}
         >
           <Dock />
           {editorial(user) && <NavDrawer container={root} />}
@@ -423,179 +427,295 @@ function Layout() {
 // passkey; the hint above the settings gear stays until closed or the gear is used.
 const settingsHintKey = 'abizeit-settings-hint';
 
-// Account controls, rendered once and restyled by breakpoint: a bottom-left pill on phones
-// (avatar, settings, logout), a floating card on wider screens (avatar, name, settings, logout).
+// Account controls, the same pill on every screen: the avatar opens Einstellungen and Abmelden, the ring
+// shows how much of the open work is done and opens the own contributions.
 function Dock() {
   const { user } = useSession();
   const location = useLocation();
+  const categories = useData<Category[]>('/categories');
+  const submissions = useData<Submission[]>('/submissions');
+  const myBallots = useData<MyBallot[]>('/me/ballots');
   const [hint, setHint] = useState(() => Boolean(localStorage.getItem(settingsHintKey)));
   const closeHint = () => {
     localStorage.removeItem(settingsHintKey);
     setHint(false);
   };
+  const own = (submissions.data ?? []).filter((s) => s.author_id === user.id);
+  // Neutral until both lists are in, so a pending or failed load never looks like "alles erledigt".
+  const tasks = categories.data && submissions.data ? progress(categories.data, own) : null;
+  const total = tasks ? tasks.open.length + tasks.done.length : 0;
+  const status = !tasks
+    ? 'Deine Beiträge'
+    : total === 0
+      ? 'Gerade nichts offen'
+      : `${tasks.done.length} von ${total} erledigt`;
   return (
     // Pinned to a neutral grey, so the floating controls look the same on every page.
     <section
       aria-label="Konto"
-      className="flex items-center gap-1.5 rounded-[30px] bg-white p-1.5 shadow-lg ring-1 ring-black/5 [--color-pill:#e4e6e9] min-[651px]:grid min-[651px]:w-[320px] min-[651px]:grid-cols-[auto_minmax(0,1fr)_auto_auto] min-[651px]:[grid-template-areas:'avatar_name_settings_logout']"
+      className="relative flex items-center gap-1.5 rounded-[30px] bg-white p-1.5 shadow-lg ring-1 ring-black/5 [--color-pill:#e4e6e9]"
     >
-      <Avatar
-        user={user}
-        className="size-12 border-[3px] border-white text-lg ring-1 ring-black/10 [grid-area:avatar]"
-      />
-      <strong className="line-clamp-2 min-w-0 break-words px-1 text-[15px] font-semibold leading-tight [grid-area:name] max-[651px]:sr-only">
-        {user.name}
-      </strong>
-      <span className="relative flex-none [grid-area:settings]">
-        {hint && location.pathname !== '/einstellungen' && (
-          <span
-            role="status"
-            className="absolute bottom-full left-0 mb-3 w-64 rounded-ui bg-ink p-3 pr-9 text-sm text-white min-[651px]:left-auto min-[651px]:right-0"
-          >
-            Tipp: Richte unter Einstellungen einen Passkey (Login mit Fingerabdruck / Face ID) oder Google ein. Dann
-            brauchst du keinen E-Mail-Link mehr.
-            <button
-              type="button"
-              aria-label="Hinweis schließen"
-              onClick={closeHint}
-              className="absolute right-2 top-2 grid size-6 place-items-center rounded-full hover:bg-white/20"
-            >
-              <X aria-hidden="true" className="size-4" />
-            </button>
-          </span>
-        )}
-        <Link
-          to="/einstellungen"
-          aria-label="Einstellungen"
-          aria-current={location.pathname === '/einstellungen' ? 'page' : undefined}
-          onClick={closeHint}
-          className={`${roundButton} bg-pill hover:border-ink hover:bg-gray-600 hover:text-white hover:shadow-[0_4px_0_var(--color-ink)]`}
+      {hint && location.pathname !== '/einstellungen' && (
+        <span
+          role="status"
+          className="absolute bottom-full left-0 mb-3 w-64 rounded-ui bg-ink p-3 pr-9 text-sm text-white"
         >
-          <Settings aria-hidden="true" className="size-6" />
-        </Link>
-      </span>
-      <Logout compact />
+          Tipp: Richte unter Einstellungen einen Passkey (Login mit Fingerabdruck / Face ID) oder Google ein. Dann
+          brauchst du keinen E-Mail-Link mehr.
+          <button
+            type="button"
+            aria-label="Hinweis schließen"
+            onClick={closeHint}
+            className="absolute right-2 top-2 grid size-6 place-items-center rounded-full hover:bg-white/20"
+          >
+            <X aria-hidden="true" className="size-4" />
+          </button>
+        </span>
+      )}
+      <Panel
+        label="Konto öffnen"
+        trigger={<Avatar user={user} className="size-12 border-[3px] border-white text-lg ring-1 ring-black/10" />}
+        title={
+          <>
+            <Avatar user={user} className="size-12 text-lg" />
+            <span className="min-w-0 break-words">{user.name}</span>
+          </>
+        }
+      >
+        <DrawerLink to="/einstellungen" icon={Settings} onClick={closeHint}>
+          Einstellungen
+        </DrawerLink>
+        <Logout row />
+      </Panel>
+      <Panel
+        label={status}
+        trigger={<Ring done={tasks?.done.length ?? 0} total={total} loading={!tasks} />}
+        title={
+          <>
+            <Ring done={tasks?.done.length ?? 0} total={total} loading={!tasks} />
+            <span className="flex min-w-0 flex-col">
+              Deine Beiträge
+              <span className="text-sm font-semibold tracking-normal text-muted">{status}</span>
+            </span>
+          </>
+        }
+      >
+        {categories.error || submissions.error || myBallots.error ? (
+          <Failure
+            error={(categories.error ?? submissions.error ?? myBallots.error)!}
+            retry={() => {
+              categories.refetch();
+              submissions.refetch();
+              myBallots.refetch();
+            }}
+          />
+        ) : !tasks || !myBallots.data ? (
+          <Loading />
+        ) : (
+          <>
+            {(['open', 'closed'] as const).map((when) => (
+              <TaskGroup key={when} label={when === 'open' ? 'Noch änderbar' : 'Beendet'}>
+                {taken(own, myBallots.data, categories.data ?? [])
+                  .filter((t) => (t.status === 'open') === (when === 'open'))
+                  .map((t) => (
+                    <TaskRow
+                      key={t.id}
+                      to={`/sammlungen/${t.id}`}
+                      state={when === 'open' ? 'done' : 'closed'}
+                      title={t.name}
+                      detail={t.detail}
+                    />
+                  ))}
+              </TaskGroup>
+            ))}
+            {!own.length && !myBallots.data.length && <Empty>Noch nichts abgegeben.</Empty>}
+            <DrawerLink to="/beitraege" icon={ArrowRight}>
+              Meine Beiträge
+            </DrawerLink>
+          </>
+        )}
+      </Panel>
     </section>
   );
 }
 
-// Redaktionsmenü for editors on every page, in Redaktion blue: a bottom sheet on phones; from 651px a floating card as wide as the account card, opening over its trigger.
-// Static links only; individual Abstimmungen and Beiträge stay on their list pages.
-function NavDrawer({ container }: { container: HTMLElement | null }) {
-  const session = useSession();
-  const projects = projectsEnabled(session);
+// Open one-off work on the start page: open ballots and one-off collections. Repeatable ones never count,
+// they are never finished.
+export function progress(categories: Category[], own: Submission[]) {
+  const tasks = categories.filter(
+    (c) => c.status === 'open' && !c.repeatable && (isBallot(c.kind) || isSubmissionCollection(c.kind)),
+  );
+  const finished = (c: Category) => (isBallot(c.kind) ? hasVoted(c) : own.some((s) => s.category_id === c.id));
+  return { open: tasks.filter((c) => !finished(c)), done: tasks.filter(finished) };
+}
+
+// One row per collection the person took part in: ballots once, contributions with their count.
+function taken(own: Submission[], ballots: MyBallot[], categories: Category[]) {
+  const byId = new Map(categories.map((c) => [c.id, c]));
+  const rows = new Map<string, { id: string; name: string; status: string; detail: string }>();
+  for (const b of ballots)
+    rows.set(b.category_id, {
+      id: b.category_id,
+      name: b.category_name,
+      status: b.category_status,
+      detail: 'Abgestimmt',
+    });
+  for (const s of own) {
+    const c = byId.get(s.category_id);
+    if (!c) continue;
+    const count = own.filter((o) => o.category_id === c.id).length;
+    rows.set(c.id, { id: c.id, name: c.name, status: c.status, detail: plural(count, 'Einreichung', 'Einreichungen') });
+  }
+  return [...rows.values()];
+}
+
+// Grouped rows in the panels (structure from the ui-redesign panel, in this app's type and colours).
+function TaskGroup({ label, children }: { label: string; children: ReactNode[] }) {
+  if (!children.length) return null;
+  return (
+    <section>
+      <h3 className="px-4 pb-1.5 pt-3 text-sm font-bold text-muted">{label}</h3>
+      {/* 24px = the panel's 30px corner minus the 6px inset */}
+      <ul className="divide-y divide-line overflow-hidden rounded-[24px] border border-line bg-white">{children}</ul>
+    </section>
+  );
+}
+
+const taskIcon = {
+  done: <Check aria-hidden="true" className="size-4" strokeWidth={3} />,
+  closed: <Lock aria-hidden="true" className="size-3.5" />,
+};
+function TaskRow({
+  to,
+  state,
+  title,
+  detail,
+}: {
+  to: string;
+  state: keyof typeof taskIcon;
+  title: string;
+  detail: string;
+}) {
+  return (
+    <li>
+      <Link to={to} className="flex min-h-[58px] items-center gap-3 px-3 py-2 transition-colors hover:bg-soft">
+        <span
+          className={`grid size-7 flex-none place-items-center rounded-full ${state === 'done' ? 'bg-ok text-white' : 'bg-pill text-muted'}`}
+        >
+          {taskIcon[state]}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className={`truncate text-[15px] font-semibold ${state === 'closed' ? 'text-muted' : ''}`}>
+            {title}
+          </span>
+          <span className="truncate text-sm text-muted">{detail}</span>
+        </span>
+        {state !== 'closed' && (
+          <span className="flex-none rounded-full bg-pill px-3 py-1 text-sm font-semibold">Ändern</span>
+        )}
+      </Link>
+    </li>
+  );
+}
+
+// Completion ring (from the ui-redesign drafts): green arc for the done share, a check once nothing is open.
+const RING_C = 2 * Math.PI * 14.5;
+function Ring({ done, total, loading }: { done: number; total: number; loading: boolean }) {
+  const complete = !loading && done === total;
+  return (
+    <span
+      aria-hidden="true"
+      className={`grid size-12 place-items-center rounded-full border border-black/10 ${complete ? 'bg-ok-tint text-ok' : 'bg-pill'}`}
+    >
+      {complete ? (
+        <Check className="size-6" strokeWidth={3} />
+      ) : (
+        <svg viewBox="0 0 36 36" className="size-10 -rotate-90" fill="none">
+          <circle cx="18" cy="18" r="14.5" strokeWidth="3.5" className="stroke-black/10" />
+          {!loading && (
+            <circle
+              cx="18"
+              cy="18"
+              r="14.5"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              strokeDasharray={RING_C.toFixed(2)}
+              strokeDashoffset={(RING_C * (1 - done / total)).toFixed(2)}
+              className="stroke-ok transition-[stroke-dashoffset] duration-300 motion-reduce:transition-none"
+            />
+          )}
+        </svg>
+      )}
+    </span>
+  );
+}
+
+// A Base UI Drawer opening as a card right above the floating row and growing out of its trigger (like the
+// ui-redesign bar): as wide as the row on phones, 360px from 651px. Closes when one of its links is used.
+// ponytail: bottom offsets = row offset + 60px pill + 10px gap; follow the row in Layout if it changes.
+function Panel({
+  label,
+  trigger,
+  title,
+  container,
+  nav,
+  sheet = false,
+  children,
+}: {
+  label: string;
+  trigger: ReactNode;
+  title: ReactNode;
+  container?: HTMLElement | null;
+  nav?: string;
+  sheet?: boolean; // a bottom sheet on phones instead of the card above the row
+  children: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
-  // Subheading with a hairline filling the rest of the row.
-  const label =
-    'flex items-center gap-3 px-4 pb-1 pt-3 text-sm font-bold text-muted after:h-px after:flex-1 after:bg-black/10';
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  // Scale out of the trigger's centre; offsetLeft/Top ignore the running transform.
+  const growFromTrigger = (el: HTMLElement | null) => {
+    const t = triggerRef.current?.getBoundingClientRect();
+    if (el && t)
+      el.style.transformOrigin = `${t.left + t.width / 2 - el.offsetLeft}px ${t.top + t.height / 2 - el.offsetTop}px`;
+  };
   return (
     <Drawer.Root open={open} onOpenChange={setOpen} swipeDirection="down">
-      <Drawer.Trigger className="flex-none rounded-[30px] bg-white p-1.5 text-ink shadow-lg">
-        <span
-          className={`${roundButton} bg-redaktion text-white hover:border-redaktion-dark hover:bg-redaktion-dark hover:shadow-[0_4px_0_var(--color-redaktion-dark)]`}
-        >
-          <Grip aria-hidden="true" className="size-6" />
-          <span className="sr-only">Redaktionsmenü</span>
-        </span>
+      <Drawer.Trigger ref={triggerRef} aria-label={label} className="flex-none rounded-full">
+        {trigger}
       </Drawer.Trigger>
       <Drawer.Portal container={container}>
-        <Drawer.Backdrop className="fixed inset-0 z-50 bg-black/40 transition-opacity duration-300 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none min-[651px]:bg-transparent" />
+        <Drawer.Backdrop className="fixed inset-0 z-50 bg-black/20 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none min-[651px]:bg-transparent" />
         <Drawer.Viewport className="fixed inset-0 z-50">
-          {/* ponytail: bottom-[96px] = 24px offset + 60px account card + 12px gap, so the card opens over the menu pill; follow the Dock if it changes.
-              Phones: the ::after block continues the sheet below its edge, so the upward rubber band never shows the page. */}
-          <Drawer.Popup className="absolute inset-x-0 bottom-0 flex max-h-[85dvh] flex-col rounded-t-[30px] bg-white text-ink shadow-lg outline-none [--color-pill:#e4e6e9] transition-[transform,opacity] duration-300 ease-out [transform:translateY(var(--drawer-swipe-movement-y,0px))] data-[swiping]:transition-none motion-reduce:transition-none max-[651px]:pb-[env(safe-area-inset-bottom)] max-[651px]:after:absolute max-[651px]:after:inset-x-0 max-[651px]:after:top-full max-[651px]:after:h-[50dvh] max-[651px]:after:bg-white max-[651px]:data-[ending-style]:[transform:translateY(100%)] max-[651px]:data-[starting-style]:[transform:translateY(100%)] min-[651px]:bottom-[96px] min-[651px]:left-6 min-[651px]:right-auto min-[651px]:max-h-[calc(100dvh-120px)] min-[651px]:w-[320px] min-[651px]:rounded-[30px] min-[651px]:data-[ending-style]:opacity-0 min-[651px]:data-[starting-style]:opacity-0 min-[651px]:data-[ending-style]:[transform:translateY(1rem)] min-[651px]:data-[starting-style]:[transform:translateY(1rem)]">
-            <span
-              aria-hidden="true"
-              className="mx-auto mt-2.5 h-1.5 w-10 flex-none rounded-full bg-pill min-[651px]:hidden"
-            />
-            <div className="flex min-h-[60px] flex-none items-center justify-between py-1.5 pl-3 pr-1.5">
-              <Drawer.Title className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
-                <Mark className="size-9" workspace="redaktion" />
-                Redaktionsmenü
+          <Drawer.Popup
+            ref={growFromTrigger}
+            className={`fixed inset-x-4 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+70px)] flex max-h-[min(36rem,calc(100dvh-8rem))] flex-col rounded-[30px] bg-white text-ink shadow-lg outline-none ring-1 ring-black/5 [--color-pill:#e4e6e9] transition-[transform,opacity] duration-200 ease-out [transform:translateY(var(--drawer-swipe-movement-y,0px))] data-[swiping]:transition-none data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 data-[ending-style]:[transform:scale(.96)] data-[starting-style]:[transform:scale(.96)] motion-reduce:transition-none min-[651px]:bottom-[94px] min-[651px]:left-6 min-[651px]:right-auto min-[651px]:w-[360px] ${sheet ? phoneSheet : ''}`}
+          >
+            {sheet && (
+              <span
+                aria-hidden="true"
+                className="mx-auto mt-2.5 h-1.5 w-10 flex-none rounded-full bg-pill min-[651px]:hidden"
+              />
+            )}
+            <div className="flex flex-none items-center justify-between gap-3 p-1.5">
+              <Drawer.Title className="flex min-w-0 items-center gap-3 text-xl font-extrabold leading-tight tracking-tight">
+                {title}
               </Drawer.Title>
               <Drawer.Close
-                aria-label="Menü schließen"
-                className="grid size-12 place-items-center rounded-full hover:bg-pill min-[651px]:hidden"
+                aria-label="Schließen"
+                className="grid size-12 flex-none place-items-center rounded-full hover:bg-pill"
               >
                 <X aria-hidden="true" className="size-5" />
               </Drawer.Close>
             </div>
             <Drawer.Content
-              render={<nav aria-label="Redaktionsmenü" />}
-              className="flex flex-col overflow-y-auto px-1.5 pb-1.5 min-[651px]:pb-[60px]"
+              render={nav ? <nav aria-label={nav} /> : undefined}
+              className="flex flex-col overflow-y-auto overscroll-contain px-1.5 pb-1.5"
               onClick={(e) => {
                 if ((e.target as Element).closest('a')) setOpen(false);
               }}
             >
-              <DrawerLink to="/" icon={UserRound}>
-                Startseite
-              </DrawerLink>
-              <DrawerLink to="/redaktion" icon={House}>
-                Überblick
-              </DrawerLink>
-              {projects && (
-                <>
-                  <DrawerLink to="/tickets" icon={SquareKanban}>
-                    Tickets
-                  </DrawerLink>
-                  <DrawerLink to="/dokumente" icon={Files}>
-                    Dokumente
-                  </DrawerLink>
-                </>
-              )}
-              <div role="group" aria-labelledby="menu-abstimmungen" className="flex flex-col">
-                <p id="menu-abstimmungen" className={label}>
-                  Abstimmungen
-                </p>
-                <DrawerLink to="/sammlungen?neu" icon={Plus}>
-                  Neue Abstimmung
-                </DrawerLink>
-                <DrawerLink to="/sammlungen" icon={Library}>
-                  Alle Abstimmungen
-                </DrawerLink>
-              </div>
-              <div role="group" aria-labelledby="menu-beitraege" className="flex flex-col">
-                <p id="menu-beitraege" className={label}>
-                  Beiträge
-                </p>
-                <DrawerLink to="/redaktion/beitraege" icon={ClipboardList}>
-                  Alle Beiträge
-                </DrawerLink>
-              </div>
-              {session.user.role === 'admin' && (
-                <div role="group" aria-labelledby="menu-verwaltung" className="flex flex-col">
-                  <p id="menu-verwaltung" className={label}>
-                    Verwaltung
-                  </p>
-                  <DrawerLink to="/verwaltung/personen" icon={Users}>
-                    Personen
-                  </DrawerLink>
-                  <DrawerLink to="/verwaltung/protokoll" icon={ScrollText}>
-                    Aktivitätsprotokoll
-                  </DrawerLink>
-                  {projects && (
-                    <DrawerLink to="/verwaltung/bereiche" icon={SquareKanban}>
-                      Bereiche
-                    </DrawerLink>
-                  )}
-                  <DrawerLink to="/verwaltung/email" icon={Mail}>
-                    E-Mail
-                  </DrawerLink>
-                </div>
-              )}
+              {children}
             </Drawer.Content>
-            {/* Desktop: sits exactly on the trigger, so the Grip stays put and turns dark while the card is open.
-                The list's 60px bottom padding lets the last item scroll clear of it. */}
-            <Drawer.Close
-              aria-label="Redaktionsmenü schließen"
-              className="absolute bottom-0 left-0 p-1.5 max-[651px]:hidden"
-            >
-              <span
-                className={`${roundButton} bg-ink text-white hover:border-ink hover:bg-gray-600 hover:shadow-[0_4px_0_var(--color-ink)]`}
-              >
-                <Grip aria-hidden="true" className="size-6" />
-              </span>
-            </Drawer.Close>
           </Drawer.Popup>
         </Drawer.Viewport>
       </Drawer.Portal>
@@ -603,12 +723,120 @@ function NavDrawer({ container }: { container: HTMLElement | null }) {
   );
 }
 
-function DrawerLink({ to, icon: Icon, children }: { to: string; icon: LucideIcon; children: ReactNode }) {
+// Phones: edge to edge at the bottom, sliding up; the ::after block continues the sheet below its edge, so the
+// upward rubber band never shows the page.
+const phoneSheet =
+  'max-[651px]:inset-x-0 max-[651px]:bottom-0 max-[651px]:max-h-[85dvh] max-[651px]:rounded-b-none max-[651px]:pb-[env(safe-area-inset-bottom)] max-[651px]:after:absolute max-[651px]:after:inset-x-0 max-[651px]:after:top-full max-[651px]:after:h-[50dvh] max-[651px]:after:bg-white max-[651px]:data-[ending-style]:opacity-100 max-[651px]:data-[starting-style]:opacity-100 max-[651px]:data-[ending-style]:[transform:translateY(100%)] max-[651px]:data-[starting-style]:[transform:translateY(100%)]';
+
+// Redaktionsmenü for editors on every page, in Redaktion blue, next to the account pill.
+// Static links only; individual Abstimmungen and Beiträge stay on their list pages.
+function NavDrawer({ container }: { container: HTMLElement | null }) {
+  const session = useSession();
+  const projects = projectsEnabled(session);
+  // Subheading with a hairline filling the rest of the row.
+  const label =
+    'flex items-center gap-3 px-4 pb-1 pt-3 text-sm font-bold text-muted after:h-px after:flex-1 after:bg-black/10';
+  return (
+    <span className="flex-none rounded-[30px] bg-white p-1.5 shadow-lg ring-1 ring-black/5">
+      <Panel
+        label="Redaktionsmenü"
+        nav="Redaktionsmenü"
+        sheet
+        container={container}
+        trigger={
+          <span
+            className={`${roundButton} bg-redaktion text-white hover:border-redaktion-dark hover:bg-redaktion-dark hover:shadow-[0_4px_0_var(--color-redaktion-dark)]`}
+          >
+            <Grip aria-hidden="true" className="size-6" />
+          </span>
+        }
+        title={
+          <>
+            <span className="grid size-12 flex-none place-items-center">
+              <Mark className="size-9" workspace="redaktion" />
+            </span>
+            Redaktionsmenü
+          </>
+        }
+      >
+        <DrawerLink to="/" icon={UserRound}>
+          Startseite
+        </DrawerLink>
+        <DrawerLink to="/redaktion" icon={House}>
+          Überblick
+        </DrawerLink>
+        {projects && (
+          <>
+            <DrawerLink to="/tickets" icon={SquareKanban}>
+              Tickets
+            </DrawerLink>
+            <DrawerLink to="/dokumente" icon={Files}>
+              Dokumente
+            </DrawerLink>
+          </>
+        )}
+        <div role="group" aria-labelledby="menu-abstimmungen" className="flex flex-col">
+          <p id="menu-abstimmungen" className={label}>
+            Abstimmungen
+          </p>
+          <DrawerLink to="/sammlungen?neu" icon={Plus}>
+            Neue Abstimmung
+          </DrawerLink>
+          <DrawerLink to="/sammlungen" icon={Library}>
+            Alle Abstimmungen
+          </DrawerLink>
+        </div>
+        <div role="group" aria-labelledby="menu-beitraege" className="flex flex-col">
+          <p id="menu-beitraege" className={label}>
+            Beiträge
+          </p>
+          <DrawerLink to="/redaktion/beitraege" icon={ClipboardList}>
+            Alle Beiträge
+          </DrawerLink>
+        </div>
+        {session.user.role === 'admin' && (
+          <div role="group" aria-labelledby="menu-verwaltung" className="flex flex-col">
+            <p id="menu-verwaltung" className={label}>
+              Verwaltung
+            </p>
+            <DrawerLink to="/verwaltung/personen" icon={Users}>
+              Personen
+            </DrawerLink>
+            <DrawerLink to="/verwaltung/protokoll" icon={ScrollText}>
+              Aktivitätsprotokoll
+            </DrawerLink>
+            {projects && (
+              <DrawerLink to="/verwaltung/bereiche" icon={SquareKanban}>
+                Bereiche
+              </DrawerLink>
+            )}
+            <DrawerLink to="/verwaltung/email" icon={Mail}>
+              E-Mail
+            </DrawerLink>
+          </div>
+        )}
+      </Panel>
+    </span>
+  );
+}
+
+function DrawerLink({
+  to,
+  icon: Icon,
+  onClick,
+  children,
+}: {
+  to: string;
+  icon: LucideIcon;
+  onClick?: () => void;
+  children: ReactNode;
+}) {
   const location = useLocation();
   const active = location.pathname + location.search === to;
   return (
     <Link
       to={to}
+      onClick={onClick}
       aria-current={active ? 'page' : undefined}
       className={`flex min-h-11 items-center gap-3 rounded-full px-4 text-[15px] font-semibold transition-transform active:scale-[.98] ${active ? 'bg-ink text-pop' : 'hover:bg-pill'}`}
     >

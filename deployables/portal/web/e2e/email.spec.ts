@@ -30,11 +30,13 @@ test('admin manages quota and student controls own reminders', async ({ page }, 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.screenshot({ path: testInfo.outputPath('email-admin-phone.png'), fullPage: true });
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.getByRole('button', { name: /Abmelden/ }).click();
+  await page.getByRole('button', { name: 'Konto öffnen' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Abmelden' }).click();
   await expect(page.getByRole('link', { name: /^Anmelden$/ })).toBeVisible();
   await login(page, '3');
   expect((await page.request.get('/api/v1/admin/email/status')).status()).toBe(403);
-  await page.getByRole('link', { name: 'Einstellungen' }).click();
+  await page.getByRole('button', { name: 'Konto öffnen' }).click();
+  await page.getByRole('dialog').getByRole('link', { name: 'Einstellungen' }).click();
   const reminders = page.getByRole('switch', { name: 'Erinnerungen an offene Abgaben' });
   const toggle = async (checked: boolean) => {
     await expect(reminders).toBeEnabled();

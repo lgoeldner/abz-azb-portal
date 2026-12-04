@@ -40,7 +40,8 @@ test('each page has its own style, and the settings look the same for everyone',
   await page.getByRole('link', { name: 'Zum Redaktionsbereich' }).click();
   await expect(page).toHaveURL(/\/redaktion$/);
   await expect(editorialStyle).toHaveCount(1);
-  await page.getByRole('region', { name: 'Konto' }).getByRole('link', { name: 'Einstellungen' }).click();
+  await page.getByRole('region', { name: 'Konto' }).getByRole('button', { name: 'Konto öffnen' }).click();
+  await page.getByRole('dialog').getByRole('link', { name: 'Einstellungen' }).click();
   await expect(page).toHaveURL(/\/einstellungen$/);
   await expect(editorialStyle).toHaveCount(0);
   await page.goBack();

@@ -136,15 +136,15 @@ for (const role of ['student', 'manager', 'admin'] as const) {
       }));
       expect(layout.document, `document overflow: ${JSON.stringify(layout.offenders)}`).toBeLessThanOrEqual(width);
       const account = page.getByRole('region', { name: 'Konto' });
-      await expect(account.getByRole('button', { name: 'Abmelden' })).toBeInViewport();
-      await expect(account.getByRole('link', { name: 'Einstellungen' })).toBeInViewport();
+      await expect(account.getByRole('button', { name: 'Konto öffnen' })).toBeInViewport();
+      await expect(account.getByRole('button', { name: /erledigt|nichts offen/ })).toBeInViewport();
       await expect(page.getByRole('button', { name: 'Redaktionsmenü' })).toBeVisible({ visible: role !== 'student' });
     }
 
     await page.setViewportSize({ width: 640, height: 360 });
     await page.goto(path);
     await expect(
-      page.getByRole('region', { name: 'Konto' }).getByRole('button', { name: 'Abmelden' }),
+      page.getByRole('region', { name: 'Konto' }).getByRole('button', { name: 'Konto öffnen' }),
     ).toBeInViewport();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });

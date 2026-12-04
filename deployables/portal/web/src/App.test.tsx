@@ -415,6 +415,37 @@ describe('verwaltung', () => {
     expect(screen.queryByText(/Richte unter Einstellungen/)).toBeNull();
   });
 
+  it('counts only open one-off work in the ring and keeps settings and logout behind the avatar', async () => {
+    mount('/', student, undefined, undefined, [
+      sammlung('voted', 'Wer wird Lehrer?', 'person', { my_option_id: 'x' }),
+      sammlung('todo', 'Wer kommt zu spät?', 'person'),
+      sammlung('again', 'Lieblingswort', 'words', { repeatable: true }),
+      sammlung('gone', 'Alte Wahl', 'person', { status: 'closed' }),
+      category,
+    ]);
+    const ring = await screen.findByRole('button', { name: '1 von 2 erledigt' });
+    const konto = screen.getByRole('region', { name: 'Konto' });
+    expect(within(konto).queryByRole('link', { name: 'Einstellungen' })).toBeNull();
+    fireEvent.click(ring);
+    const sheet = await screen.findByRole('dialog');
+    expect(within(sheet).queryByRole('link', { name: /Wer kommt zu spät/ })).toBeNull();
+    expect(within(sheet).getByText('Noch nichts abgegeben.')).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Schließen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(within(konto).getByRole('button', { name: 'Konto öffnen' }));
+    const account = await screen.findByRole('dialog');
+    expect(within(account).getByRole('link', { name: 'Einstellungen' })).toHaveAttribute('href', '/einstellungen');
+    expect(within(account).getByRole('button', { name: 'Abmelden' })).toBeInTheDocument();
+  });
+
+  it('never shows the ring as complete before the lists have loaded', async () => {
+    mount('/', student);
+    expect(await screen.findByRole('button', { name: 'Deine Beiträge' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /erledigt|nichts offen/ })).toBeNull();
+    // memory is repeatable, so nothing counts once loaded
+    expect(await screen.findByRole('button', { name: 'Gerade nichts offen' })).toBeInTheDocument();
+  });
+
   it('offers the Redaktion menu to editors on every page, but never to students', async () => {
     mount('/', student);
     await screen.findByRole('region', { name: 'Konto' });
