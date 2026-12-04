@@ -31,7 +31,7 @@ test('admin manages quota and student controls own reminders', async ({ page }, 
   await page.screenshot({ path: testInfo.outputPath('email-admin-phone.png'), fullPage: true });
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByRole('button', { name: /Abmelden/ }).click();
-  await expect(page.getByRole('link', { name: /^Anmelden$/ })).toBeVisible();
+  await page.waitForURL((url) => url.pathname === '/auth/login');
   await login(page, '3');
   expect((await page.request.get('/api/v1/admin/email/status')).status()).toBe(403);
   await page.getByRole('link', { name: 'Einstellungen' }).click();
