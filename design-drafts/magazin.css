@@ -59,7 +59,7 @@ html.t-magazin :is(.f-note, .sec-foot) { font-size: 12px; line-height: 18px; let
 
 /* ───── type: headings and controls in the display face */
 html.t-magazin :is(.large-title, .inline-title, .section-title, .q-title, .sub-head, .alert-title, .empty-title,
-  .panel-title, .group-label, .brand-word, .cap-title, .tile-label, .card-cta, .small-btn, .row-btn, .chip-btn,
+  .panel-title, .group-label, .cap-title, .tile-label, .card-cta, .small-btn, .row-btn, .chip-btn,
   .f-seg > button, .mode-seg > button, .mode-name, .toast, .q-count, .p-num, .nav-val, .tile-count, .tl-head,
   .acts .act .f-k, .bar-n, .read-quote, .tk-ed-n, .f-step-n) { font-family: var(--display); }
 
@@ -123,7 +123,16 @@ html.t-magazin .acts .act .f-k { font-size: 15px; font-weight: 700; letter-spaci
 html.t-magazin .acts .act.nav .f-k { font-weight: 600; }
 
 /* ───── details */
-html.t-magazin .brand-word { font-weight: 900; letter-spacing: -0.03em; }
+/* The wordmark: Merriweather at its largest optical size (144) and narrowest width (87), light, tracked -2%; condensed,
+   so set large: its capitals stand a bit lower than the 26px clock.
+   wordmark.woff2 holds only the letters of AbiZeitBetrug with those two axes fixed (weight stays variable 300–500):
+   fonttools varLib.instancer Merriweather[opsz,wdth,wght].woff2 opsz=144 wdth=87 wght=300:500, then
+   pyftsubset --text=AbiZeitBetrug --flavor=woff2, renamed (Reserved Font Name). Same file in the portal and auth. */
+@font-face { font-family: "AbiZeitBetrug Wordmark"; font-style: normal; font-display: swap; font-weight: 300 500; src: url(wordmark.woff2) format("woff2"); }
+html.t-magazin .brand-word {
+  font-family: "AbiZeitBetrug Wordmark", var(--font);
+  font-size: 26px; line-height: 26px; font-weight: 350; letter-spacing: -0.02em; font-variation-settings: "opsz" 144, "wdth" 87;
+}
 html.t-magazin .brand-word > span { color: var(--accent); }
 html.t-magazin .tile-label { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; color: var(--label); }
 html.t-magazin .tile-count { font-weight: 800; }

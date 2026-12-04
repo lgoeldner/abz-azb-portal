@@ -2,6 +2,8 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 export default defineConfig({
   plugins: [react()],
+  // Fonts stay files: the server's CSP (default-src 'self') blocks data: fonts, and the wordmark font is under 4 kB
+  build: { assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined) },
   server: {
     host: '127.0.0.1',
     port: 5173,

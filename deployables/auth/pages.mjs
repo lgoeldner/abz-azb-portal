@@ -13,6 +13,7 @@ const FONTS = {
   "metropolis-700.woff2": 700,
   "metropolis-800.woff2": 800,
   "merriweather.woff2": null,
+  "wordmark.woff2": null,
 };
 const assets = new Map(Object.keys(FONTS).map((name) => [name, read("./assets/" + name)]));
 
@@ -22,7 +23,9 @@ const fontCSS =
     .map(([file, weight]) =>
       weight
         ? "@font-face{font-family:'Metropolis';font-style:normal;font-display:swap;font-weight:" + weight + ";src:url(/auth/assets/" + file + ") format('woff2')}"
-        : "@font-face{font-family:'Merriweather Variable';font-style:normal;font-display:swap;font-weight:300 900;src:url(/auth/assets/" + file + ") format('woff2-variations')}",
+        : file === "wordmark.woff2"
+          ? "@font-face{font-family:'AbiZeitBetrug Wordmark';font-style:normal;font-display:swap;font-weight:300 500;src:url(/auth/assets/" + file + ") format('woff2')}"
+          : "@font-face{font-family:'Merriweather Variable';font-style:normal;font-display:swap;font-weight:300 900;src:url(/auth/assets/" + file + ") format('woff2-variations')}",
     )
     .join("\n") +
   "\nhtml.t-magazin{--font:'Merriweather Variable',Georgia,'Times New Roman',serif}" +

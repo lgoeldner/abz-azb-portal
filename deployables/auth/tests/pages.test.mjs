@@ -15,5 +15,6 @@ test("sign-in pages need no inline styles and load nothing from elsewhere", () =
 test("only the bundled fonts are served", () => {
   assert.ok(asset("metropolis-700.woff2")?.length > 1000);
   assert.ok(asset("merriweather.woff2")?.length > 1000);
+  assert.ok(asset("wordmark.woff2")?.length > 1000);
   for (const name of ["../server-core.mjs", "..%2Fpage.css", "page.css", "", "metropolis-700.woff2/../x"]) assert.equal(asset(name), undefined);
 });
