@@ -34,3 +34,49 @@ html.t-magazin {
   hyphens: auto;
   overflow-wrap: break-word;
 }
+
+/* Environment marker for non-production deployments (dev, from main): data-env comes from ENV_LABEL (Go adds it to
+   the served index.html) or is "dev" under Vite. A stripe along the top edge plus a text chip, so it never relies on
+   colour alone; decorative, click-through and hidden in print. Production and an empty label inject nothing. */
+html[data-env] {
+  --env-bg: #6d28d9;
+  --env-fg: #fff;
+}
+html[data-env='preview'] {
+  --env-bg: #c2410c;
+}
+html[data-env='test'] {
+  --env-bg: #f5b301;
+  --env-fg: #141413;
+}
+html[data-env]::before,
+html[data-env]::after {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  background: var(--env-bg);
+}
+html[data-env]::before {
+  content: '';
+  inset: 0 0 auto;
+  block-size: calc(3px + env(safe-area-inset-top, 0px));
+}
+html[data-env]::after {
+  content: attr(data-env);
+  top: calc(3px + env(safe-area-inset-top, 0px));
+  right: max(0.75rem, env(safe-area-inset-right, 0px));
+  padding: 0 0.5rem 0.125rem;
+  border-radius: 0 0 6px 6px;
+  color: var(--env-fg);
+  font:
+    700 0.625rem/1.5 system-ui,
+    sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+@media print {
+  html[data-env]::before,
+  html[data-env]::after {
+    display: none;
+  }
+}

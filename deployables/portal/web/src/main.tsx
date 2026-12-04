@@ -4,6 +4,9 @@ import { BrowserRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App } from './app/App';
 
+// Vite dev serves index.html itself; Go adds data-env from ENV_LABEL everywhere else (environment marker in index.css).
+if (import.meta.env.DEV && !document.documentElement.dataset.env) document.documentElement.dataset.env = 'dev';
+
 const client = new QueryClient({
   defaultOptions: {
     queries: {
