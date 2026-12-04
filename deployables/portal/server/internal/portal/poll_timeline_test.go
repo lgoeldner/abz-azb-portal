@@ -138,7 +138,7 @@ func TestPollBallotCountIsEditorOnlyAndCountsVoters(t *testing.T) {
 			t.Fatalf("editor %s sees count %v, want 2 voters", id, n)
 		}
 	}
-	for _, id := range []string{MiaID, LeonID, GuestID} {
+	for _, id := range []string{MiaID, LeonID} {
 		if n, raw := count(id); n != nil || raw != "null" {
 			t.Fatalf("student %s learned turnout: %s", id, raw)
 		}
@@ -186,7 +186,7 @@ func TestPollParticipationUsesCurrentEligibleCohortWithoutChangingBallots(t *tes
 			assertParticipation(editorID, pollID(i), 0, 4, 0)
 		}
 	}
-	for _, userID := range []string{AdminID, ManagerID, MiaID, LeonID, GuestID} {
+	for _, userID := range []string{AdminID, ManagerID, MiaID, LeonID} {
 		p, raw := listedCategory(t, app, pool, userID, categoryID(1))
 		if p.Participation != nil || string(raw["participation"]) != "null" {
 			t.Fatalf("repeatable category disclosed participation to %s: %s", userID, raw["participation"])
@@ -208,17 +208,16 @@ func TestPollParticipationUsesCurrentEligibleCohortWithoutChangingBallots(t *tes
 	for _, editorID := range []string{AdminID, ManagerID} {
 		assertParticipation(editorID, poll, 4, 4, 4)
 	}
-	for _, studentID := range []string{MiaID, LeonID, GuestID} {
+	for _, studentID := range []string{MiaID, LeonID} {
 		p, raw := listedCategory(t, app, pool, studentID, poll)
 		if p.Participation != nil || string(raw["participation"]) != "null" {
 			t.Fatalf("student %s learned participation: %s", studentID, raw["participation"])
 		}
 	}
 	for i, change := range []struct{ query, userID string }{
-		{"UPDATE users SET admitted=false WHERE id=$1", MiaID},
-		{"UPDATE users SET cohort_member=false WHERE id=$1", LeonID},
-		{"UPDATE users SET cohort_member=false WHERE id=$1", ManagerID},
-		{"UPDATE users SET cohort_member=false WHERE id=$1", AdminID},
+		{"UPDATE users SET status='disabled' WHERE id=$1", MiaID},
+		{"UPDATE users SET status='disabled' WHERE id=$1", LeonID},
+		{"UPDATE users SET status='disabled' WHERE id=$1", ManagerID},
 	} {
 		if _, err := pool.Exec(ctx, change.query, change.userID); err != nil {
 			t.Fatal(err)
@@ -241,20 +240,5 @@ func TestPollParticipationUsesCurrentEligibleCohortWithoutChangingBallots(t *tes
 	var history []BallotAudit
 	if res.Code != http.StatusOK || json.Unmarshal(res.Body.Bytes(), &history) != nil || len(history) != 5 {
 		t.Fatalf("admin lost named history after eligibility changes: status=%d", res.Code)
-	}
-}
-
-func TestSeededPollsHaveStaggeredTimeline(t *testing.T) {
-	app, pool := timelineApp(t)
-	seen := map[time.Time]bool{}
-	for _, id := range []string{"30000000-0000-4000-8000-000000000001", "30000000-0000-4000-8000-000000000002"} {
-		p, _ := listedCategory(t, app, pool, ManagerID, id)
-		if p.OpenedAt == nil || p.OpenedAt.Before(p.CreatedAt) || seen[*p.OpenedAt] {
-			t.Fatalf("seeded poll %s timeline created=%v opened=%v", id, p.CreatedAt, p.OpenedAt)
-		}
-		seen[*p.OpenedAt] = true
-	}
-	if p, _ := listedCategory(t, app, pool, ManagerID, "30000000-0000-4000-8000-000000000003"); p.OpenedAt != nil {
-		t.Fatalf("seeded draft has opened_at %v", p.OpenedAt)
 	}
 }

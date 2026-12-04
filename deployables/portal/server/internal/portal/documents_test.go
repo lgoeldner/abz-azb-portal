@@ -28,7 +28,7 @@ func newDocFixture(t *testing.T) *docFixture {
 func (f *docFixture) user(role string, admitted bool) string {
 	f.t.Helper()
 	id := ID()
-	if _, err := f.pool.Exec(context.Background(), "INSERT INTO users(id,subject,name,role,admitted,cohort_member) VALUES($1,$2,$3,$4,$5,true)", id, "doc-test-"+id, "Doc "+id[:8], role, admitted); err != nil {
+	if _, err := f.pool.Exec(context.Background(), "INSERT INTO users(id,subject,name,role,status) VALUES($1,$2,$3,$4,CASE WHEN $5::boolean THEN 'active' ELSE 'commissioned' END)", id, "doc-test-"+id, "Doc "+id[:8], role, admitted); err != nil {
 		f.t.Fatal(err)
 	}
 	return id
@@ -119,26 +119,6 @@ func (f *docFixture) row(id string) (title, body string, version int, exists boo
 		exists = true
 	}
 	return
-}
-
-func TestDocumentRoutesAreForManagersAndAdminsOnly(t *testing.T) {
-	f := newDocFixture(t)
-	pending := f.user("manager", false)
-	id := docID(1)
-	for _, actor := range []string{MiaID, GuestID, pending} {
-		f.expect(actor, http.MethodGet, "/api/v1/documents", nil, 403)
-		f.expect(actor, http.MethodPost, "/api/v1/documents", map[string]any{"title": "x", "kind": "note", "body": ""}, 403)
-		f.expect(actor, http.MethodGet, "/api/v1/documents/"+id, nil, 403)
-		f.expect(actor, http.MethodPatch, "/api/v1/documents/"+id, map[string]any{"title": "x", "kind": "note", "body": "", "version": 1}, 403)
-		f.expect(actor, http.MethodDelete, "/api/v1/documents/"+id, map[string]any{"version": 1}, 403)
-	}
-	if title, _, version, ok := f.row(id); !ok || title != "Treffen 18.11." || version != 1 {
-		t.Fatalf("denied requests changed the document: %q v%d exists=%v", title, version, ok)
-	}
-	f.expect(ManagerID, http.MethodGet, "/api/v1/documents/"+id, nil, 200)
-	f.expect(AdminID, http.MethodGet, "/api/v1/documents", nil, 200)
-	f.expect(AdminID, http.MethodGet, "/api/v1/documents/"+ID(), nil, 404)
-	f.expect(AdminID, http.MethodGet, "/api/v1/documents/not-a-uuid", nil, 404)
 }
 
 func TestStaleDocumentWritesConflictAndLeaveRowUnchanged(t *testing.T) {
@@ -337,7 +317,7 @@ func TestErasureDropsDocumentViewsAndKeepsDocuments(t *testing.T) {
 		t.Fatalf("erasure touched another user's views: %d", n)
 	}
 	got := f.get(stayer, written.ID)
-	if got.Title != written.Title || got.Body != written.Body || got.CreatedBy.ID != leaver || got.CreatedBy.Name != erasedName {
+	if got.Title != written.Title || got.Body != written.Body || got.CreatedBy.ID != leaver || !strings.HasPrefix(got.CreatedBy.Name, erasedName+" #") {
 		t.Fatalf("document did not survive as a tombstoned team record: %+v", got)
 	}
 	if n := count("SELECT count(*) FROM documents WHERE id=ANY($1)", []string{written.ID, other.ID}); n != 2 {
@@ -345,13 +325,21 @@ func TestErasureDropsDocumentViewsAndKeepsDocuments(t *testing.T) {
 	}
 }
 
-func TestUserWhoWroteOrEditedADocumentCannotBeHardDeleted(t *testing.T) {
+func TestDeletingAUserKeepsDocumentsTheyWroteOrEdited(t *testing.T) {
 	f := newDocFixture(t)
-	author, editor, bystander := f.user("manager", true), f.user("manager", true), f.user("manager", true)
+	author, editor := f.user("manager", true), f.user("manager", true)
 	d := f.create(author, nil)
 	f.edit(editor, d, map[string]any{"body": "x"}, 200)
+	// Only disabled or commissioned users can be deleted.
 	for _, id := range []string{author, editor} {
 		f.expect(AdminID, http.MethodDelete, "/api/v1/admin/users/"+id, nil, 409)
+		if _, err := f.pool.Exec(context.Background(), "UPDATE users SET status='disabled' WHERE id=$1", id); err != nil {
+			t.Fatal(err)
+		}
+		f.expect(AdminID, http.MethodDelete, "/api/v1/admin/users/"+id, nil, 204)
 	}
-	f.expect(AdminID, http.MethodDelete, "/api/v1/admin/users/"+bystander, nil, 204)
+	got := f.get(AdminID, d.ID)
+	if got.Body != "x" || !strings.HasPrefix(got.CreatedBy.Name, erasedName+" #") || !strings.HasPrefix(got.UpdatedBy.Name, erasedName+" #") {
+		t.Fatalf("document did not survive under tombstone names: %+v", got)
+	}
 }

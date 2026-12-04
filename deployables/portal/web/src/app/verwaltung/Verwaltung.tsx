@@ -1,5 +1,5 @@
-/* Verwaltung, admins only (design-drafts/verwaltung.js): Personen (approve, roles, access, year group, which
-   Sammlungen a Redaktion member manages, delete), Protokoll (backup, storage, recent activity), E-Mail (today's
+/* Verwaltung, admins only (design-drafts/verwaltung.js): Personen (the user lifecycle: Freischalten, Sperren,
+   Wieder freigeben, Löschen with a preview; roles and which Sammlungen a Redaktion member manages), Protokoll (backup, storage, recent activity), E-Mail (today's
    budget, limits, pauses, the delivery log) and Bereiche (the labels tickets are sorted by). */
 import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -16,6 +16,7 @@ import {
   type EmailStatus,
   type SystemStatus,
   type User,
+  type UserDeletionPreview,
 } from '../../api';
 import { useSession } from '../session';
 import { ActionRows } from '../chrome/ActionRows';
@@ -46,7 +47,7 @@ const errText = (e: unknown) => (e as Error).message;
 /* ─────────── Personen ─────────── */
 const useUsers = () => useQuery({ queryKey: ['/admin/users'], queryFn: () => api<User[]>('/admin/users') });
 // PATCH replaces every field, so it starts from the current server record, not the possibly stale list
-async function updateUser(id: string, change: Partial<User>) {
+async function updateUser(id: string, change: Parameters<typeof patchUser>[1]) {
   const now = (await api<User[]>('/admin/users')).find((x) => x.id === id);
   if (!now) throw new ApiError(404, 'not_found', 'Diese Person gibt es nicht mehr.');
   return patchUser(now, change);
@@ -55,13 +56,13 @@ function useRefreshUsers() {
   const client = useQueryClient();
   return () => client.invalidateQueries({ queryKey: ['/admin/users'] });
 }
-const admins = (all: User[]) => all.filter((a) => a.role === 'admin' && a.admitted);
+const admins = (all: User[]) => all.filter((a) => a.role === 'admin' && a.status === 'active');
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 function PersonRow({ a, me }: { a: User; me: string }) {
   const sub =
     [
       a.role !== 'student' ? ROLE[a.role] : '',
-      a.cohort_member ? '' : 'Gast',
       a.role === 'manager' && a.category_ids.length ? `verwaltet ${a.category_ids.length}` : '',
     ]
       .filter(Boolean)
@@ -90,27 +91,29 @@ export function PeoplePage() {
   const all = users.data ?? [];
   const v = q.trim().toLowerCase();
   const match = (a: User) => !v || `${a.name} ${a.email}`.toLowerCase().includes(v);
-  const waiting = all.filter((a) => !a.admitted && match(a));
-  const team = all.filter((a) => a.admitted && a.role !== 'student' && match(a));
-  const rest = all.filter((a) => a.admitted && a.role === 'student' && match(a));
-  const waitingAll = all.filter((a) => !a.admitted).length;
+  // The user lifecycle: commissioned (prepared, cannot sign in yet), active, disabled; deleted people are never listed
+  const waiting = all.filter((a) => a.status === 'commissioned' && match(a));
+  const team = all.filter((a) => a.status === 'active' && a.role !== 'student' && match(a));
+  const rest = all.filter((a) => a.status === 'active' && a.role === 'student' && match(a));
+  const blocked = all.filter((a) => a.status === 'disabled' && match(a));
+  const waitingAll = all.filter((a) => a.status === 'commissioned').length;
   const sub = users.data
-    ? `${all.filter((a) => a.admitted && a.cohort_member).length} im Jahrgang · ${
-        all.filter((a) => a.admitted && a.role !== 'student').length
-      } in der Redaktion${waitingAll ? ` · ${waitingAll} warten` : ''}`
+    ? `${all.filter((a) => a.status === 'active').length} aktiv · ${
+        all.filter((a) => a.status === 'active' && a.role !== 'student').length
+      } in der Redaktion${waitingAll ? ` · ${waitingAll} vorbereitet` : ''}`
     : undefined;
+  // Freischalten sends the invitation mail and cannot be taken back (only Sperren), so it asks first
   const admit = async (a: User) => {
+    const ok = await ov.confirm({
+      title: `${a.name} freischalten?`,
+      text: 'Die Person bekommt eine Einladung per E-Mail und kann sich danach anmelden.',
+      ok: 'Freischalten',
+    });
+    if (!ok) return;
     try {
-      await updateUser(a.id, { admitted: true });
+      await updateUser(a.id, { status: 'active' });
       await refresh();
-      ov.toast(`${a.name} ist freigegeben`, 'Rückgängig', async () => {
-        try {
-          await updateUser(a.id, { admitted: false });
-        } catch (e) {
-          ov.toast(errText(e));
-        }
-        await refresh();
-      });
+      ov.toast(`${a.name} ist freigeschaltet`);
     } catch (e) {
       ov.toast(errText(e));
     }
@@ -137,7 +140,7 @@ export function PeoplePage() {
           {waiting.length > 0 && (
             <section className="sec">
               <div className="sec-head">
-                <SectionTitle>Warten auf Freigabe</SectionTitle>
+                <SectionTitle>Vorbereitet</SectionTitle>
               </div>
               <div className="ig">
                 {waiting.map((a) => (
@@ -148,12 +151,12 @@ export function PeoplePage() {
                       <span className="p-sub">{a.email}</span>
                     </span>
                     <button type="button" className="row-btn" onClick={() => admit(a)}>
-                      Freigeben
+                      Freischalten
                     </button>
                   </div>
                 ))}
               </div>
-              <p className="sec-foot">Erst nach der Freigabe kommen sie ins Portal.</p>
+              <p className="sec-foot">Erst nach dem Freischalten bekommen sie die Einladung und kommen ins Portal.</p>
             </section>
           )}
           {team.length > 0 && (
@@ -180,7 +183,20 @@ export function PeoplePage() {
               </div>
             </section>
           )}
-          {!waiting.length && !team.length && !rest.length && (
+          {blocked.length > 0 && (
+            <section className="sec">
+              <div className="sec-head">
+                <SectionTitle>Gesperrt</SectionTitle>
+              </div>
+              <div className="ig">
+                {blocked.map((a) => (
+                  <PersonRow key={a.id} a={a} me={user.id} />
+                ))}
+              </div>
+              <p className="sec-foot">Gesperrte sehen nach der Anmeldung nur, an wen sie sich wenden können.</p>
+            </section>
+          )}
+          {!waiting.length && !team.length && !rest.length && !blocked.length && (
             <section className="sec">
               <p className="sec-foot">Niemand gefunden.</p>
             </section>
@@ -189,14 +205,15 @@ export function PeoplePage() {
       )}
       <section className="sec">
         <p className="sec-foot">
-          Neue Konten legt die Administration über die Kommandozeile an. Hier gibst du sie frei und verteilst Rollen.
+          Neue Konten legt die Administration über die Kommandozeile an. Hier schaltest du sie frei und verteilst
+          Rollen.
         </p>
       </section>
     </PageFrame>
   );
 }
 
-// A person's page: role, access, year group or guest, managed Sammlungen, delete
+// A person's page: role, access (the user lifecycle), managed Sammlungen, delete
 export function PersonPage() {
   const { id } = useParams();
   const ov = useOverlays();
@@ -211,7 +228,7 @@ export function PersonPage() {
   const all = users.data ?? [];
   const grantable = (cats.data ?? []).filter((c) => c.status !== 'draft' || !isPollKind(c));
   const grantCount = a.category_ids.filter((g) => (cats.data ?? []).some((c) => c.id === g)).length;
-  const change = async (patch: Partial<User>, done?: string) => {
+  const change = async (patch: Parameters<typeof patchUser>[1], done?: string) => {
     try {
       await updateUser(a.id, patch);
       await refresh();
@@ -233,27 +250,52 @@ export function PersonPage() {
     });
     if (ok) await change({ role, ...(role !== 'manager' ? { category_ids: [] } : {}) });
   };
+  // Freischalten (commissioned → active, sends the invitation), Sperren (active → disabled), Wieder freigeben
+  // (disabled → active, no mail). Other changes are refused by the server.
   const toggleAccess = async () => {
-    if (a.admitted) {
+    if (a.status === 'commissioned') {
+      const ok = await ov.confirm({
+        title: `${a.name} freischalten?`,
+        text: 'Die Person bekommt eine Einladung per E-Mail und kann sich danach anmelden.',
+        ok: 'Freischalten',
+      });
+      if (ok) await change({ status: 'active' }, 'Zugang freigeschaltet');
+      return;
+    }
+    if (a.status === 'active') {
       if (a.role === 'admin' && admins(all).length < 2) {
         ov.toast('Die letzte Administration kann nicht gesperrt werden');
         return;
       }
       const ok = await ov.confirm({
         title: `Zugang von ${a.name} sperren?`,
-        text: 'Die Person wird sofort abgemeldet und kommt erst nach erneuter Freigabe wieder ins Portal. Beiträge und Stimmen bleiben erhalten.',
+        text: 'Die Person wird sofort abgemeldet und sieht danach nur noch, wie sie sich an die Administration wenden kann. Beiträge und Stimmen bleiben erhalten.',
         ok: 'Sperren',
         destructive: true,
       });
-      if (!ok) return;
+      if (ok) await change({ status: 'disabled' }, 'Zugang gesperrt');
+      return;
     }
-    await change({ admitted: !a.admitted }, a.admitted ? 'Zugang gesperrt' : 'Zugang freigegeben');
+    const ok = await ov.confirm({
+      title: `Zugang von ${a.name} wieder freigeben?`,
+      text: 'Die Person kann das Portal sofort wieder nutzen. Es wird keine E-Mail gesendet.',
+      ok: 'Wieder freigeben',
+    });
+    if (ok) await change({ status: 'active' }, 'Zugang wieder freigegeben');
   };
-  // Deleting is only for accounts without any trace (contributions, votes, tickets …); otherwise block access
+  // Only prepared or blocked people can be deleted: they become "Gelöschte Person #n", their own contributions,
+  // files and ballots go, votes for them and team records (tickets, documents) stay.
   const remove = async () => {
+    let p: UserDeletionPreview;
+    try {
+      p = await api<UserDeletionPreview>(`/admin/users/${a.id}/deletion`);
+    } catch (e) {
+      ov.toast(errText(e));
+      return;
+    }
     const ok = await ov.confirm({
       title: `${a.name} löschen?`,
-      text: 'Das Konto wird dauerhaft entfernt. Das kann nicht rückgängig gemacht werden.',
+      text: `${count(p.submissions, 'Beitrag', 'Beiträge')}, ${count(p.files, 'Datei', 'Dateien')} und ${count(p.ballots, 'eigene Stimme', 'eigene Stimmen')} werden gelöscht. Stimmen anderer für diese Person bleiben erhalten und erscheinen als „Gelöschte Person“. Das kann nicht rückgängig gemacht werden.`,
       ok: 'Löschen',
       destructive: true,
     });
@@ -264,10 +306,10 @@ export function PersonPage() {
       await refresh();
       ov.toast('Person gelöscht');
     } catch (e) {
-      if (e instanceof ApiError && e.code === 'has_content')
+      if (e instanceof ApiError && e.code === 'active_user')
         await ov.confirm({
-          title: 'Löschen geht hier nicht',
-          text: `${a.name} hat schon Beiträge, Stimmen oder Tickets. Sperre stattdessen den Zugang, dann bleibt alles nachvollziehbar.`,
+          title: 'Erst sperren, dann löschen',
+          text: `${a.name} hat noch Zugang. Sperre den Zugang zuerst; danach kannst du die Person löschen.`,
           ok: 'Verstanden',
           cancel: 'Abbrechen',
         });
@@ -298,22 +340,21 @@ export function PersonPage() {
             {!self && <Icon.chevs />}
           </button>
           <div className="row f-row">
-            <span className="f-k">Zugang freigegeben</span>
-            <Switch checked={a.admitted} label="Zugang freigegeben" disabled={self} onChange={() => toggleAccess()} />
-          </div>
-          <div className="row f-row">
-            <span className="f-k">Gehört zum Jahrgang</span>
+            <span className="f-k">Zugang</span>
             <Switch
-              checked={a.cohort_member}
-              label="Gehört zum Jahrgang"
-              onChange={(v) => change({ cohort_member: v })}
+              checked={a.status === 'active'}
+              label={a.status === 'commissioned' ? 'Zugang freischalten' : 'Zugang aktiv'}
+              disabled={self}
+              onChange={() => toggleAccess()}
             />
           </div>
         </div>
         <p className="f-note">
-          {a.cohort_member
-            ? 'Kann abstimmen, steht in Personenwahlen zur Wahl und zählt bei der Beteiligung.'
-            : 'Gast: kann lesen und beitragen, aber nicht abstimmen und steht nicht zur Wahl.'}
+          {a.status === 'commissioned'
+            ? 'Vorbereitet: noch keine Einladung, kann sich nicht anmelden.'
+            : a.status === 'disabled'
+              ? 'Gesperrt: sieht nach der Anmeldung nur, an wen sie sich wenden kann. Beiträge und Stimmen bleiben.'
+              : 'Aktiv: kann abstimmen, steht in Personenwahlen zur Wahl und zählt bei der Beteiligung.'}
           {self
             ? ' Deine eigene Rolle und deinen Zugang kann nur eine andere Person aus der Administration ändern.'
             : ''}
@@ -348,7 +389,10 @@ export function PersonPage() {
             </p>
           </>
         )}
-        {!self && <ActionRows groups={[[{ label: 'Person löschen', destructive: true, fn: () => void remove() }]]} />}
+        {!self && a.status !== 'active' && (
+          <ActionRows groups={[[{ label: 'Person löschen', destructive: true, fn: () => void remove() }]]} />
+        )}
+        {!self && a.status === 'active' && <p className="f-note">Löschen geht erst, wenn der Zugang gesperrt ist.</p>}
       </div>
     </Pushed>
   );

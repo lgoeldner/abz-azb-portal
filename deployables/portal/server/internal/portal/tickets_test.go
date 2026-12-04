@@ -41,7 +41,7 @@ func newTicketFixture(t *testing.T) *ticketFixture {
 func (f *ticketFixture) user(role string, admitted bool) string {
 	f.t.Helper()
 	id := ID()
-	if _, err := f.pool.Exec(context.Background(), "INSERT INTO users(id,subject,name,role,admitted,cohort_member) VALUES($1,$2,$3,$4,$5,true)", id, "ticket-test-"+id, "Test "+id[:8], role, admitted); err != nil {
+	if _, err := f.pool.Exec(context.Background(), "INSERT INTO users(id,subject,name,role,status) VALUES($1,$2,$3,$4,CASE WHEN $5::boolean THEN 'active' ELSE 'commissioned' END)", id, "ticket-test-"+id, "Test "+id[:8], role, admitted); err != nil {
 		f.t.Fatal(err)
 	}
 	return id
@@ -356,7 +356,7 @@ func TestTicketsDeniedToNonEditors(t *testing.T) {
 		{"POST", "/api/v1/tickets/" + tk.ID + "/changes", `{"version":1,"text":"x"}`},
 		{"POST", "/api/v1/tickets/" + tk.ID + "/takeback", `{"version":1}`},
 	}
-	for _, who := range []string{MiaID, LeonID, GuestID, PendingID} {
+	for _, who := range []string{MiaID, LeonID, PendingID, DisabledID} {
 		for _, c := range calls {
 			if res := f.do(who, c.method, c.path, c.body); res.Code != http.StatusForbidden {
 				t.Errorf("%s %s as %s: status=%d, want 403", c.method, c.path, who, res.Code)
@@ -380,7 +380,7 @@ func TestTicketPeopleListsOnlyEditors(t *testing.T) {
 	for _, p := range people {
 		ids[p.ID] = true
 	}
-	if !ids[f.a] || !ids[AdminID] || !ids[ManagerID] || ids[MiaID] || ids[f.pending] || ids[GuestID] {
+	if !ids[f.a] || !ids[AdminID] || !ids[ManagerID] || ids[MiaID] || ids[f.pending] || ids[DisabledID] {
 		t.Fatalf("people: %+v", people)
 	}
 }
@@ -401,7 +401,7 @@ func TestAreasArePlainLabels(t *testing.T) {
 	f.expect(f.do(AdminID, http.MethodPatch, "/api/v1/admin/areas/"+created.ID, map[string]any{"name": "Y", "version": created.Version}), 409, "stale rename")
 }
 
-// People with ticket history cannot be deleted (only erased); their steps stay team history.
+// Deleting people (disable first, then a tombstone) keeps their tickets, assignments and steps as team history.
 func TestDeleteUserWithTicketHistory(t *testing.T) {
 	f := newTicketFixture(t)
 	writer, assignee, actor := f.user("manager", true), f.user("manager", true), f.user("manager", true)
@@ -412,14 +412,34 @@ func TestDeleteUserWithTicketHistory(t *testing.T) {
 	if _, err := f.pool.Exec(context.Background(), "DELETE FROM ticket_assignees WHERE user_id=$1", actor); err != nil {
 		t.Fatal(err)
 	}
-	for name, id := range map[string]string{"writer": writer, "assignee": assignee, "step actor": actor} {
-		res := f.do(AdminID, http.MethodDelete, "/api/v1/admin/users/"+id, nil)
-		if res.Code != http.StatusConflict || errorCode(res) != "has_content" {
-			t.Errorf("%s: delete status=%d code=%q", name, res.Code, errorCode(res))
+	people := map[string]string{"writer": writer, "assignee": assignee, "step actor": actor}
+	// An active person is never deleted straight away (dev's lifecycle: disable first).
+	for name, id := range people {
+		if res := f.do(AdminID, http.MethodDelete, "/api/v1/admin/users/"+id, nil); res.Code != http.StatusConflict || errorCode(res) != "active_user" {
+			t.Errorf("%s: active delete status=%d code=%q", name, res.Code, errorCode(res))
 		}
 	}
-	if res := f.do(AdminID, http.MethodDelete, "/api/v1/admin/users/"+f.other, nil); res.Code != http.StatusNoContent {
-		t.Fatalf("uninvolved manager delete: %d %s", res.Code, res.Body)
+	// Once disabled, the delete leaves a tombstone: the team's ticket history keeps every row and shows the tombstone.
+	for name, id := range people {
+		if _, err := f.pool.Exec(context.Background(), "UPDATE users SET status='disabled' WHERE id=$1", id); err != nil {
+			t.Fatal(err)
+		}
+		if res := f.do(AdminID, http.MethodDelete, "/api/v1/admin/users/"+id, nil); res.Code != http.StatusNoContent {
+			t.Fatalf("%s: delete after disabling: %d %s", name, res.Code, res.Body)
+		}
+	}
+	var created, assigned, stepped int
+	if err := f.pool.QueryRow(context.Background(), `SELECT
+ (SELECT count(*) FROM tickets t JOIN users u ON u.id=t.created_by WHERE u.id=$1 AND u.status='deleted' AND u.name LIKE 'Gelöschte Person #%'),
+ (SELECT count(*) FROM ticket_assignees WHERE user_id=$2),
+ (SELECT count(*) FROM ticket_steps WHERE actor_id=$3 AND kind='submitted')`, writer, assignee, actor).Scan(&created, &assigned, &stepped); err != nil {
+		t.Fatal(err)
+	}
+	if created != 1 || assigned != 1 || stepped != 1 {
+		t.Fatalf("ticket history after deletes: created=%d assigned=%d submitted=%d", created, assigned, stepped)
+	}
+	if got := f.get(tk.ID); kinds(got) != "created,submitted" {
+		t.Fatalf("timeline after deleting its actor: %s", kinds(got))
 	}
 }
 
@@ -442,9 +462,9 @@ func TestSeededTicketsCoverEveryStage(t *testing.T) {
 	}
 }
 
-// Migration 022 turns the old board into timelines: people, texts and Bereiche stay, the status becomes steps.
-func TestMigration022ConvertsTickets(t *testing.T) {
-	pool, _ := migrateTo(t, "021_collection_labels_photo_tags.sql")
+// Migration 026 turns the old board into timelines: people, texts and Bereiche stay, the status becomes steps.
+func TestMigration026ConvertsTickets(t *testing.T) {
+	pool, _ := migrateTo(t, "025_collection_labels_photo_tags.sql")
 	ctx := context.Background()
 	exec := func(sql string, args ...any) {
 		t.Helper()
@@ -457,7 +477,7 @@ func TestMigration022ConvertsTickets(t *testing.T) {
 		area                     = "60000000-0000-4000-8000-000000000003"
 	)
 	for _, u := range [][2]string{{writer, "Anna"}, {worker, "Bernd"}, {reviewer, "Carla"}} {
-		exec("INSERT INTO users(id,subject,name,role,admitted,cohort_member) VALUES($1,$2,$3,'manager',true,true)", u[0], "migration-"+u[1], u[1])
+		exec("INSERT INTO users(id,subject,name,role,status) VALUES($1,$2,$3,'manager','active')", u[0], "migration-"+u[1], u[1])
 	}
 	exec("INSERT INTO area_reviewers(area_id,user_id) VALUES($1,$2)", area, reviewer)
 	ticket := func(n int, status string, assignee string) string {

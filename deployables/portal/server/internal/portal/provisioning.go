@@ -8,6 +8,7 @@ import (
 	"errors"
 	"flag"
 	"io"
+	"log/slog"
 	"net/mail"
 	"os"
 	"strings"
@@ -17,9 +18,8 @@ import (
 )
 
 type provisionRecord struct {
-	ID, Email, Name                      string
-	Role                                 *string
-	Admitted, CohortMember, LoginEnabled *bool
+	ID, Email, Name string
+	Role, Status    *string
 }
 
 func normalizedEmail(value string) (string, error) {
@@ -42,7 +42,7 @@ func parseRoster(reader io.Reader, allowElevated bool) ([]provisionRecord, error
 		return nil, errors.New("CSV header required")
 	}
 	fields := map[string]int{}
-	allowed := map[string]bool{"id": true, "email": true, "name": true, "role": true, "admitted": true, "cohort_member": true, "login_enabled": true}
+	allowed := map[string]bool{"id": true, "email": true, "name": true, "role": true, "status": true}
 	for i, key := range header {
 		key = strings.TrimSpace(key)
 		if !allowed[key] {
@@ -101,14 +101,11 @@ func parseRoster(reader io.Reader, allowElevated bool) ([]provisionRecord, error
 			}
 			row.Role = &role
 		}
-		for key, dst := range map[string]**bool{"admitted": &row.Admitted, "cohort_member": &row.CohortMember, "login_enabled": &row.LoginEnabled} {
-			if value := get(key); value != "" {
-				if value != "true" && value != "false" {
-					return nil, errors.New("CSV flags must be true or false")
-				}
-				b := value == "true"
-				*dst = &b
+		if status := get("status"); status != "" {
+			if status != "commissioned" && status != "active" && status != "disabled" {
+				return nil, errors.New("invalid status in CSV (commissioned, active or disabled)")
 			}
+			row.Status = &status
 		}
 		rows = append(rows, row)
 	}
@@ -125,7 +122,7 @@ func importRoster(ctx context.Context, tx pgx.Tx, rows []provisionRecord) ([]str
 			id = row.ID
 		}
 		var uid string
-		if err := tx.QueryRow(ctx, "SELECT portal_provision_user($1::uuid,$2,$3,$4,$5,$6,$7)::text", id, row.Email, row.Name, row.Role, row.Admitted, row.CohortMember, row.LoginEnabled).Scan(&uid); err != nil {
+		if err := tx.QueryRow(ctx, "SELECT portal_provision_user($1::uuid,$2,$3,$4,$5)::text", id, row.Email, row.Name, row.Role, row.Status).Scan(&uid); err != nil {
 			return nil, errors.New("user import rejected; no changes committed (check identity conflicts and administrator safeguards)")
 		}
 		ids = append(ids, uid)
@@ -134,8 +131,10 @@ func importRoster(ctx context.Context, tx pgx.Tx, rows []provisionRecord) ([]str
 }
 
 // RunUserCommand deliberately defaults to rollback. It uses the same database
-// functions available to a trusted operator through psql, with no provider calls.
-func RunUserCommand(ctx context.Context, pool *pgxpool.Pool, args []string, out io.Writer) error {
+// functions available to a trusted operator through psql. Only a committed
+// import mails anything: an invite to each user who newly gained access.
+// Direct psql has no mail path; use the CLI or the admin page to get invites.
+func RunUserCommand(ctx context.Context, pool *pgxpool.Pool, mailer *MailService, args []string, out io.Writer) error {
 	if len(args) == 0 {
 		return errors.New("usage: portal users import|set-email|disable|revoke-sessions")
 	}
@@ -178,9 +177,27 @@ func RunUserCommand(ctx context.Context, pool *pgxpool.Pool, args []string, out 
 		return errors.New("cannot lock user transaction")
 	}
 	ids := []string{id}
+	// Users who were already active or disabled never get an invite: only commissioned and new users do.
+	hadAccess := map[string]bool{}
 	switch args[0] {
 	case "import":
-		ids, err = importRoster(ctx, tx, rows)
+		var rs pgx.Rows
+		if rs, err = tx.Query(ctx, "SELECT id::text FROM users WHERE login_enabled"); err == nil {
+			for rs.Next() {
+				var uid string
+				if err = rs.Scan(&uid); err != nil {
+					break
+				}
+				hadAccess[uid] = true
+			}
+			rs.Close()
+			if err == nil {
+				err = rs.Err()
+			}
+		}
+		if err == nil {
+			ids, err = importRoster(ctx, tx, rows)
+		}
 	case "set-email":
 		var normalized string
 		normalized, err = normalizedEmail(email)
@@ -218,9 +235,24 @@ func RunUserCommand(ctx context.Context, pool *pgxpool.Pool, args []string, out 
 			return errors.New("user changes could not be committed")
 		}
 	}
+	invited := 0
+	if apply && args[0] == "import" && mailer != nil {
+		for _, uid := range ids {
+			if hadAccess[uid] {
+				continue
+			}
+			// sendInvite skips users that are not active.
+			if err := mailer.sendInvite(ctx, uid); err == nil {
+				invited++
+			} else if !errors.Is(err, pgx.ErrNoRows) {
+				slog.Warn("invite email failed", "user_id", uid, "failure_code", mailFailureCode(err))
+			}
+		}
+	}
 	return json.NewEncoder(out).Encode(struct {
 		Applied bool     `json:"applied"`
 		Count   int      `json:"count"`
 		IDs     []string `json:"user_ids"`
-	}{apply, len(ids), ids})
+		Invited int      `json:"invited"`
+	}{apply, len(ids), ids, invited})
 }

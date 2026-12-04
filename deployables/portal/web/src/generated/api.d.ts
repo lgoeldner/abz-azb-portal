@@ -441,12 +441,29 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete user without content */
+        /** Delete a commissioned or disabled user (admin): the person becomes a numbered tombstone, own contributions and ballots are removed, votes for them stay; 409 active_user, self_delete, backup_running */
         delete: operations["deleteAdminUsersId"];
         options?: never;
         head?: never;
-        /** Admin admission and grants */
+        /** Admin status, role and grants; status changes follow the lifecycle (commissioned to active sends the invite, active to disabled, disabled to active; others 409 invalid_transition) */
         patch: operations["patchAdminUsersId"];
+        trace?: never;
+    };
+    "/api/v1/admin/users/{id}/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Counts of contributions, files and own ballots the web delete of this user removes (admin) */
+        get: operations["getAdminUsersIdDeletion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/admin/audit": {
@@ -888,7 +905,7 @@ export interface components {
             words?: string[];
         };
         Category: {
-            /** @description Person polls only: all admitted cohort members, refreshed when opening and fixed thereafter. Existing polls retain explicit candidates. */
+            /** @description Person polls only: every commissioned, active or disabled user, refreshed when opening and fixed thereafter. Existing polls retain explicit candidates. */
             all_people: boolean;
             allow_self_vote: boolean;
             /** @description Number of distinct current voters. Editors only; null for students and contribution categories. */
@@ -924,7 +941,7 @@ export interface components {
             opened_at: null | string;
             /** @description Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ words. */
             options: components["schemas"]["PollOption"][];
-            /** @description Current voting participation among admitted cohort members, regardless of role. Both counts use the same population and database snapshot. Editors only; null for students and contribution categories. Preserved ballots from people no longer eligible are excluded here but remain in ballot_count. */
+            /** @description Current voting participation among active users, regardless of role. Both counts use the same population and database snapshot. Editors only; null for students and contribution categories. Preserved ballots from people no longer eligible are excluded here but remain in ballot_count. */
             participation: components["schemas"]["VotingParticipation"] | null;
             /** @description Photo collections only: the Stichwörter offered when uploading (kept by editors with a grant); uploaders may also give their own. Empty for every other kind. */
             photo_tags: string[];
@@ -947,7 +964,7 @@ export interface components {
             version: number;
         };
         CategoryEdit: {
-            /** @description Person polls: all admitted cohort members instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false. */
+            /** @description Person polls: every commissioned, active or disabled user instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false. */
             all_people?: boolean;
             allow_self_vote?: boolean;
             /**
@@ -983,7 +1000,7 @@ export interface components {
             version: number;
         } & (unknown | unknown);
         CategoryInput: {
-            /** @description Person polls: all admitted cohort members instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false. */
+            /** @description Person polls: every commissioned, active or disabled user instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false. */
             all_people?: boolean;
             allow_self_vote?: boolean;
             /**
@@ -1158,6 +1175,7 @@ export interface components {
         };
         Me: {
             consent_required: boolean;
+            contact_email: string;
             csrf_token: string;
             project_management?: boolean;
             user: components["schemas"]["User"];
@@ -1373,9 +1391,7 @@ export interface components {
             note: string;
         };
         User: {
-            admitted: boolean;
             category_ids: string[];
-            cohort_member: boolean;
             /** Format: date-time */
             created_at: string;
             email: string;
@@ -1383,14 +1399,30 @@ export interface components {
             name: string;
             /** @enum {string} */
             role: "student" | "manager" | "admin";
+            /**
+             * @description Lifecycle state: commissioned (provisioned, no access yet), active, disabled (login shows the appeal screen only), deleted (tombstone, never listed).
+             * @enum {string}
+             */
+            status: "commissioned" | "active" | "disabled" | "deleted";
+        };
+        UserDeletionPreview: {
+            /** @description The person's own current ballot rows. Other people's votes for them stay. */
+            ballots: number;
+            /** @description Stored upload files removed with those contributions: one original and one preview per attachment. */
+            files: number;
+            /** @description The person's own contributions, including their revisions, attachments and corrections. */
+            submissions: number;
         };
         UserEdit: {
-            admitted: boolean;
             category_ids: string[];
-            cohort_member: boolean;
             name: string;
             /** @enum {string} */
             role: "student" | "manager" | "admin";
+            /**
+             * @description Target lifecycle state. Allowed changes: commissioned to active (sends the invite), active to disabled, disabled to active; anything else is 409 invalid_transition.
+             * @enum {string}
+             */
+            status: "commissioned" | "active" | "disabled";
         };
         UserRef: {
             /** Format: uuid */
@@ -1401,7 +1433,7 @@ export interface components {
             version: number;
         };
         VotingParticipation: {
-            /** @description All currently admitted cohort members. */
+            /** @description All currently active users. */
             eligible: number;
             /** @description Currently eligible people with a current ballot in this collection. */
             voted: number;
@@ -2554,6 +2586,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["User"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAdminUsersIdDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDeletionPreview"];
                 };
             };
             /** @description Error */

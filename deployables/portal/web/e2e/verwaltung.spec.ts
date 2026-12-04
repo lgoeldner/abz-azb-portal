@@ -1,27 +1,49 @@
 import { PEOPLE, api, expect, expectNoSidewaysScroll, signIn, test } from './fixtures';
 
-test('admin approves a waiting account and takes it back', async ({ page }) => {
+// The user lifecycle (from dev): prepared and blocked people have their own groups; blocking and re-enabling ask
+// first. Leaves Dana blocked again, so the journey can run twice on the same database.
+test('admin re-enables a blocked person and blocks them again', async ({ page }) => {
   await signIn(page, 'alex');
-  const users = await (await api(page, '/admin/users')).json();
-  const pat = users.find((u: { id: string }) => u.id === PEOPLE.pat);
-  if (pat.admitted) await api(page, `/admin/users/${PEOPLE.pat}`, 'PATCH', { ...pat, admitted: false });
   await page.goto('/verwaltung/personen');
-  await expect(page.getByText('Warten auf Freigabe')).toBeVisible();
-  await page.getByRole('button', { name: 'Freigeben' }).first().click();
-  await expect(page.getByText(/ist freigegeben/)).toBeVisible();
-  await page.getByRole('button', { name: 'Rückgängig' }).click();
-  await expect(page.getByText('Warten auf Freigabe')).toBeVisible();
+  await expect(page.getByText('Vorbereitet', { exact: true })).toBeVisible();
+  await expect(page.getByText('Pat (Freigabe ausstehend)')).toBeVisible();
+  await expect(page.getByText('Gesperrt', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: /Dana Gesperrt/ }).click();
+  const access = page.getByRole('switch', { name: 'Zugang aktiv' });
+  await expect(access).toHaveAttribute('aria-checked', 'false');
+  await access.click();
+  await page.getByRole('button', { name: 'Wieder freigeben' }).click();
+  await expect(page.getByText('Zugang wieder freigegeben')).toBeVisible();
+  await expect(access).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByText('Löschen geht erst, wenn der Zugang gesperrt ist.')).toBeVisible();
+  await access.click();
+  await page.getByRole('button', { name: 'Sperren' }).click();
+  await expect(access).toHaveAttribute('aria-checked', 'false');
   await expectNoSidewaysScroll(page);
 });
 
-test('someone with contributions cannot be deleted; the person page explains it', async ({ page }) => {
+test('deleting is only offered once blocked and says what goes', async ({ page }) => {
   await signIn(page, 'alex');
   await page.goto(`/verwaltung/personen/${PEOPLE.mia}`);
+  await expect(page.getByText('Löschen geht erst, wenn der Zugang gesperrt ist.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Person löschen' })).toHaveCount(0);
+  await page.goto(`/verwaltung/personen/${PEOPLE.dana}`);
   await page.getByRole('button', { name: 'Person löschen' }).click();
-  await page.getByRole('button', { name: 'Löschen', exact: true }).click();
-  await expect(page.getByText('Löschen geht hier nicht')).toBeVisible();
+  await expect(page.getByText(/werden gelöscht\. Stimmen anderer für diese Person bleiben erhalten/)).toBeVisible();
+  await page.getByRole('button', { name: 'Abbrechen' }).click();
   const users = await (await api(page, '/admin/users')).json();
-  expect(users.some((u: { id: string }) => u.id === PEOPLE.mia)).toBe(true);
+  expect(users.some((u: { id: string }) => u.id === PEOPLE.dana)).toBe(true);
+});
+
+test('a blocked person only sees how to appeal', async ({ page }) => {
+  await page.goto('/auth/login');
+  await page.locator(`[data-user-id="${PEOPLE.dana}"]`).click();
+  await page.waitForURL((url) => url.pathname === '/');
+  await expect(page.getByRole('heading', { name: 'Dein Zugang ist gesperrt.' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /@abizeitbetrug\.de/ })).toHaveAttribute('href', /^mailto:/);
+  const blocked = await page.request.get('/api/v1/categories');
+  expect(blocked.status()).toBe(403);
+  await expectNoSidewaysScroll(page);
 });
 
 test('admin changes a mail limit and pauses reminders; both persist', async ({ page }) => {

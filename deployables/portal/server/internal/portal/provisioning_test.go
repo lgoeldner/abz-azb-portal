@@ -16,7 +16,9 @@ func TestRosterParsingRejectsConflictsAndImplicitPrivilege(t *testing.T) {
 	for _, input := range []string{
 		"email,name,role\na@example.test,A,admin\n",
 		"email,name\na@example.test,A\nA@example.test,B\n",
-		"email,name,login_enabled\na@example.test,A,yes\n",
+		"email,name,status\na@example.test,A,deleted\n",
+		"email,name,admitted\na@example.test,A,true\n",
+		"email,name,login_enabled\na@example.test,A,true\n",
 		"email,name\nA <a@example.test>,A\n",
 	} {
 		if _, err := parseRoster(strings.NewReader(input), false); err == nil {
@@ -35,12 +37,12 @@ func TestProvisioningStableIDsRollbackAndCredentialInvalidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), "roster.csv")
-	data := "id,email,name,admitted,cohort_member,login_enabled\n" + MiaID + ",mia-new@example.test,Mia,true,true,true\n"
+	data := "id,email,name,status\n" + MiaID + ",mia-new@example.test,Mia,active\n"
 	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
 		t.Fatal(err)
 	}
 	var output bytes.Buffer
-	if err := RunUserCommand(ctx, pool, []string{"import", "--file", path, "--dry-run"}, &output); err != nil {
+	if err := RunUserCommand(ctx, pool, nil, []string{"import", "--file", path, "--dry-run"}, &output); err != nil {
 		t.Fatal(err)
 	}
 	var email string
@@ -48,7 +50,7 @@ func TestProvisioningStableIDsRollbackAndCredentialInvalidation(t *testing.T) {
 		t.Fatal("dry run changed data")
 	}
 	for i := 0; i < 2; i++ {
-		if err := RunUserCommand(ctx, pool, []string{"import", "--file", path, "--apply"}, &output); err != nil {
+		if err := RunUserCommand(ctx, pool, nil, []string{"import", "--file", path, "--apply"}, &output); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -74,14 +76,14 @@ func TestProvisioningStableIDsRollbackAndCredentialInvalidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Disabling login keeps the passkey (login is refused at session creation); only an email change removes it.
-	if err = RunUserCommand(ctx, pool, []string{"disable", "--id", MiaID, "--apply"}, &output); err != nil {
+	// Disabling keeps the passkey (the user still signs in to see the appeal screen); only an email change removes it.
+	if err = RunUserCommand(ctx, pool, nil, []string{"disable", "--id", MiaID, "--apply"}, &output); err != nil {
 		t.Fatal(err)
 	}
 	if err = pool.QueryRow(ctx, "SELECT count(*) FROM auth_passkeys WHERE user_id=$1", MiaID).Scan(&count); err != nil || count != 1 {
 		t.Fatal("disabling login removed the passkey")
 	}
-	if err = RunUserCommand(ctx, pool, []string{"set-email", "--id", MiaID, "--email", "another@example.test", "--apply"}, &output); err != nil {
+	if err = RunUserCommand(ctx, pool, nil, []string{"set-email", "--id", MiaID, "--email", "another@example.test", "--apply"}, &output); err != nil {
 		t.Fatal(err)
 	}
 	if err = pool.QueryRow(ctx, "SELECT (SELECT count(*) FROM auth_sessions WHERE user_id=$1)+(SELECT count(*) FROM auth_verifications)+(SELECT count(*) FROM auth_passkeys WHERE user_id=$1)", MiaID).Scan(&count); err != nil || count != 0 {
@@ -90,7 +92,7 @@ func TestProvisioningStableIDsRollbackAndCredentialInvalidation(t *testing.T) {
 	if _, err = pool.Exec(ctx, "SELECT portal_set_user_email($1,'mia-new@example.test')", LeonID); err == nil {
 		t.Fatal("old link address reassigned before expiry")
 	}
-	if err = RunUserCommand(ctx, pool, []string{"disable", "--id", AdminID, "--apply"}, &output); err == nil {
+	if err = RunUserCommand(ctx, pool, nil, []string{"disable", "--id", AdminID, "--apply"}, &output); err == nil {
 		t.Fatal("last administrator disabled")
 	}
 }

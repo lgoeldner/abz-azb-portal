@@ -1,5 +1,5 @@
 import { createEmailHandoff } from "./email-handoff.mjs";
-import { normalizeEmail, resolveMode } from "./policy.mjs";
+import { cookiePrefixFor, googleCredentials, normalizeEmail, resolveMode } from "./policy.mjs";
 
 export async function createAuth({
   mode,
@@ -7,6 +7,7 @@ export async function createAuth({
   env = process.env,
   extraPlugins = [],
   testSendMagicLink,
+  testGoogleOptions,
   fetchImpl = fetch,
 }) {
   const config = resolveMode(env);
@@ -14,6 +15,11 @@ export async function createAuth({
   if (testSendMagicLink && config.appEnv !== "test") {
     throw new Error("Test magic-link delivery is only available with APP_ENV=test");
   }
+  if (testGoogleOptions && config.appEnv !== "test") {
+    throw new Error("Test Google options are only available with APP_ENV=test");
+  }
+  // Never in mock mode: the development picker must not create real provider bindings.
+  const google = mode === "better_auth" ? googleCredentials(env) : null;
 
   const [{ betterAuth }, { magicLink }, { passkey }] = await Promise.all([
     import("better-auth"),
@@ -35,7 +41,6 @@ export async function createAuth({
                 WHERE u.id = $1
                   AND lower(u.login_email) = $2
                   AND u.login_enabled = true
-                  AND u.admitted = true
                   AND state.mode = $3`,
               [message.user_id, message.email, mode],
             );
@@ -48,6 +53,9 @@ export async function createAuth({
       })
     : null;
 
+  // Login needs login_enabled only: commissioned users (login_enabled = false) are refused, disabled users may sign in
+  // so the portal can show them the appeal screen. The portal itself limits non-admitted users to /me and logout.
+  // Enrolling new credentials (Google binding, passkey) still requires admitted.
   async function hasLoginAccess(email) {
     const normalized = normalizeEmail(email);
     if (!normalized) return null;
@@ -56,23 +64,22 @@ export async function createAuth({
          FROM users
         WHERE lower(login_email) = $1
           AND login_enabled = true
-          AND ($2::boolean OR admitted = true)
         LIMIT 1`,
-      [normalized, mode === "mock"],
+      [normalized],
     );
     return result.rows[0] ?? null;
   }
 
   async function hasSessionAccess(userId) {
     const result = await pool.query(
-      `SELECT u.login_enabled, u.admitted, state.mode
+      `SELECT u.login_enabled, state.mode
          FROM users u
          JOIN auth_runtime_state state ON state.singleton = true
         WHERE u.id = $1`,
       [userId],
     );
     const row = result.rows[0];
-    return Boolean(row?.login_enabled && row.mode === mode && (mode === "mock" || row.admitted));
+    return Boolean(row?.login_enabled && row.mode === mode);
   }
 
   const plugin = magicLink({
@@ -117,6 +124,44 @@ export async function createAuth({
     },
   });
 
+  // Sign-in only resolves an existing (provider, Google subject) binding. Unknown accounts never sign up and a
+  // matching email never links implicitly; linking is an explicit, fresh-session action (server-core.mjs).
+  const socialProviders = google
+    ? { google: { ...google, disableSignUp: true, disableImplicitSignUp: true, prompt: "select_account", ...testGoogleOptions } }
+    : {};
+
+  // A binding is only created for a user who holds a current, fresh, admitted session. Revocation deletes sessions,
+  // so a link flow started before an email change or disablement cannot finish afterwards.
+  async function mayLink(userId) {
+    const result = await pool.query(
+      `SELECT 1
+         FROM auth_sessions s
+         JOIN users u ON u.id = s.user_id
+        WHERE s.user_id = $1
+          AND s.expires_at > now()
+          AND s.created_at > now() - interval '1 hour'
+          AND u.login_enabled = true
+          AND u.admitted = true
+        LIMIT 1`,
+      [userId],
+    );
+    return result.rowCount === 1;
+  }
+  // Only the binding and the Google address (shown in the settings) are kept; provider tokens are never stored.
+  // The ID token comes straight from Google's token endpoint, so its email claim is good enough for display.
+  const googleEmail = (idToken) => {
+    try {
+      const email = JSON.parse(Buffer.from(idToken.split(".")[1], "base64url").toString("utf8")).email;
+      return typeof email === "string" && email.length <= 254 ? email : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const withoutTokens = (account) => {
+    const email = account.idToken ? googleEmail(account.idToken) : undefined;
+    return { data: { ...account, ...(email && { email }), accessToken: null, refreshToken: null, idToken: null } };
+  };
+
   const auth = betterAuth({
     appName: "AbiZeitBetrug",
     // Message only: plugin error objects can carry credential ids and challenges.
@@ -127,6 +172,7 @@ export async function createAuth({
     database: pool,
     trustedOrigins: [config.authOrigin],
     emailAndPassword: { enabled: false },
+    socialProviders,
     user: {
       modelName: "users",
       fields: {
@@ -168,7 +214,9 @@ export async function createAuth({
         createdAt: "created_at",
         updatedAt: "updated_at",
       },
-      accountLinking: { enabled: false },
+      additionalFields: { email: { type: "string", required: false, input: false } },
+      // enabled only for the explicit link-social route; allowUnlinkingAll because magic links have no account row.
+      accountLinking: { enabled: true, disableImplicitLinking: true, allowDifferentEmails: true, allowUnlinkingAll: true },
     },
     verification: {
       modelName: "auth_verifications",
@@ -189,8 +237,11 @@ export async function createAuth({
       max: 60,
     },
     advanced: {
-      cookiePrefix: mode === "mock" ? "abz-mock" : "abz-auth",
-      useSecureCookies: secureCookies,
+      // The library would prepend "__Secure-", which still allows a Domain attribute.
+      // The prefix carries "__Host-" itself over HTTPS; Secure comes from the defaults.
+      // Never set a cookie domain or crossSubDomainCookies.
+      cookiePrefix: cookiePrefixFor(mode, secureCookies),
+      useSecureCookies: false,
       defaultCookieAttributes: {
         httpOnly: true,
         secure: secureCookies,
@@ -213,12 +264,20 @@ export async function createAuth({
           before: async (session) => await hasSessionAccess(session.userId),
         },
       },
+      account: {
+        create: {
+          before: async (account) => account.providerId === "google" && await mayLink(account.userId) ? withoutTokens(account) : false,
+        },
+        update: {
+          before: async (account) => withoutTokens(account),
+        },
+      },
     },
     plugins: [...extraPlugins, plugin, passkeyPlugin],
   });
 
   const context = await auth.$context;
-  return { auth, context, handoff, hasLoginAccess, hasSessionAccess };
+  return { auth, context, handoff, hasLoginAccess, hasSessionAccess, google: Boolean(google) };
 }
 
 function requirePortalURL(value) {

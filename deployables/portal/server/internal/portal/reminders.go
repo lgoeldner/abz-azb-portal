@@ -22,7 +22,7 @@ const reminderCandidateSQL = `
 SELECT u.id::text,c.id::text,c.closes_at,
        CASE WHEN c.closes_at <= now()+interval '24 hours' THEN 24 ELSE 72 END::smallint AS milestone
 FROM categories c
-JOIN users u ON u.admitted=true AND u.cohort_member=true AND u.login_enabled=true
+JOIN users u ON u.admitted=true AND u.login_enabled=true
  AND u.email_reminders_enabled=true AND u.login_email IS NOT NULL AND btrim(u.login_email)<>''
 WHERE c.email_reminders_enabled=true AND c.status='open' AND c.ongoing=false
   AND c.closes_at>now() AND c.closes_at<=now()+interval '72 hours'
@@ -243,7 +243,7 @@ FROM mail_reminder_jobs j
 JOIN users u ON u.id=j.user_id
 JOIN categories c ON c.id=j.category_id
 WHERE j.id=$1 AND j.status='leased' AND j.lease_until>now()
- AND u.admitted=true AND u.cohort_member=true AND u.login_enabled=true
+ AND u.admitted=true AND u.login_enabled=true
  AND u.email_reminders_enabled=true AND u.login_email IS NOT NULL AND btrim(u.login_email)<>''
  AND c.email_reminders_enabled=true AND c.status='open' AND c.ongoing=false
  AND c.closes_at=j.closes_at AND c.closes_at>now() AND c.closes_at<=now()+interval '72 hours'
@@ -283,11 +283,11 @@ func (m *MailService) dispatchReminder(ctx context.Context, jobID string) error 
 	date := deadline.Format("02.01.2006 um 15:04 Uhr")
 	portalURL := strings.TrimRight(m.config.PublicURL, "/") + "/"
 	category := strings.TrimSpace(d.CategoryName)
-	text := fmt.Sprintf("Die Sammlung %q schließt am %s. Falls du noch teilnehmen möchtest, findest du sie im AbiZeitBetrug-Portal:\n%s", category, date, portalURL)
-	htmlBody := mailHTML("Eine Sammlung schließt bald", fmt.Sprintf("Die Sammlung <strong>%s</strong> schließt am %s. Falls du noch teilnehmen möchtest, findest du sie im Portal.", html.EscapeString(category), html.EscapeString(date)), "Zum Portal", portalURL, "Du erhältst diese Erinnerung, weil du Erinnerungen aktiviert hast. Du kannst sie im Portal abschalten.")
+	text := fmt.Sprintf("Die Abstimmung %q schließt am %s. Falls du noch teilnehmen möchtest, findest du sie im AbiZeitBetrug-Portal:\n%s", category, date, portalURL)
+	htmlBody := mailHTML("Eine Abstimmung schließt bald", fmt.Sprintf("Die Abstimmung <strong>%s</strong> schließt am %s. Falls du noch teilnehmen möchtest, findest du sie im Portal.", html.EscapeString(category), html.EscapeString(date)), "Zum Portal", portalURL, "Du erhältst diese Erinnerung, weil du Erinnerungen aktiviert hast. Du kannst sie im Portal abschalten.")
 	messageID, sendErr := m.send(ctx, mailSendRequest{
 		UserID: d.UserID, Category: &d.Category, JobID: jobID, Kind: "reminder", Recipient: d.Email,
-		Subject: "Erinnerung: eine Sammlung schließt bald",
+		Subject: "Erinnerung: eine Abstimmung schließt bald",
 		Text:    text, HTML: htmlBody,
 	})
 	if sendErr == nil {
@@ -358,7 +358,7 @@ var reminderReadySQL = `SELECT EXISTS (
  SELECT 1 FROM mail_reminder_jobs j JOIN users u ON u.id=j.user_id JOIN categories c ON c.id=j.category_id
  WHERE j.id=$1 AND j.status='leased' AND j.lease_until>now()
   AND u.id=$2 AND c.id=$3 AND lower(u.login_email)=lower($4)
-  AND u.admitted=true AND u.cohort_member=true AND u.login_enabled=true AND u.email_reminders_enabled=true
+  AND u.admitted=true AND u.login_enabled=true AND u.email_reminders_enabled=true
   AND c.email_reminders_enabled=true AND c.status='open' AND c.ongoing=false AND c.closes_at=j.closes_at
   AND c.closes_at>now() AND c.closes_at<=now()+interval '72 hours'
   AND (CASE WHEN c.closes_at<=now()+interval '24 hours' THEN 24 ELSE 72 END)=j.milestone

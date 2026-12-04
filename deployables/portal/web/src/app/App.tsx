@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ApiError, setCsrf, type Me } from '../api';
 import { Session, useData, useSession, projectsEnabled } from './session';
-import { ConsentPage, PendingApproval, SignIn } from './auth/AuthPages';
+import { ConsentPage, AccountDisabled, SignIn } from './auth/AuthPages';
 import { OverlayProvider } from './chrome/overlays';
 import { Home } from './home/Home';
 import { DocumentPage, DocumentsPage } from './redaktion/Documents';
@@ -53,7 +53,7 @@ export function App() {
       </main>
     );
   }
-  if (!me.data.user.admitted) return <PendingApproval recheck={() => me.refetch()} />;
+  if (me.data.user.status !== 'active') return <AccountDisabled contact={me.data.contact_email} />;
   if (me.data.consent_required) return <ConsentPage onAccepted={() => me.refetch()} />;
   return (
     <Session.Provider value={me.data}>

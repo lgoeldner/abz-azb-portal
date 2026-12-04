@@ -174,7 +174,7 @@ func TestExternalOIDCTrustAndEnrollment(t *testing.T) {
 				t.Fatal(err)
 			}
 			pending := scenario == "unknown"
-			if me.User.Role != "student" || me.User.Admitted == pending || me.CSRF == "" {
+			if me.User.Role != "student" || (me.User.Status == "active") == pending || me.CSRF == "" {
 				t.Fatalf("unexpected local permissions: %+v", me.User)
 			}
 			if !pending && me.User.ID != MiaID {
@@ -253,7 +253,7 @@ func TestSeedMigratesOnlyLegacyFixtureSubjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Keep role/admission/content local while rebinding only recognized old mocks.
-	if _, err := pool.Exec(ctx, "UPDATE users SET subject='mock:legacy',role='manager',admitted=false,name='Edited locally' WHERE id=$1", MiaID); err != nil {
+	if _, err := pool.Exec(ctx, "UPDATE users SET subject='mock:legacy',role='manager',status='disabled',name='Edited locally' WHERE id=$1", MiaID); err != nil {
 		t.Fatal(err)
 	}
 	realSubject := "https://real.example/tenant\x1f" + LeonID
@@ -321,18 +321,41 @@ func TestBackchannelRewritesOnlyCanonicalOrigin(t *testing.T) {
 	}
 }
 
-func TestDevelopmentConfigDefaults(t *testing.T) {
-	for _, key := range []string{"OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_BACKCHANNEL_URL"} {
-		t.Setenv(key, "")
-	}
-	t.Setenv("APP_ENV", "development")
-	t.Setenv("AUTH_MODE", "mock")
-	t.Setenv("DATABASE_URL", "unused")
-	cfg, err := LoadConfig()
-	if err != nil {
+func TestProductionLegacySessionCookieIsHostOnly(t *testing.T) {
+	pool := integrationPool(t)
+	ctx := context.Background()
+	if err := Seed(ctx, pool, "development"); err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Issuer != "http://localhost:9090" || cfg.ClientID != "portal-dev" || cfg.ClientSecret != "dev-only" {
-		t.Fatal("missing standalone mock defaults")
+	cfg := Config{Env: "production", DatabaseURL: "unused", PublicURL: "https://portal.example.org", AuthMode: "oidc", UploadDir: t.TempDir(), StaticDir: t.TempDir()}
+	app := &App{DB: pool, Config: cfg, Mail: NewMailService(pool, cfg.Mail), Blobs: NewBlobStore(cfg), imageSlots: make(chan struct{}, 2)}
+	if err := app.syncAuthMode(ctx); err != nil {
+		t.Fatal(err)
 	}
+	app.routes()
+	token, csrf := randomToken(), randomToken()
+	if _, err := pool.Exec(ctx, "INSERT INTO sessions(token_hash,user_id,csrf,expires_at) VALUES($1,$2,$3,$4)", digest(token), MiaID, csrf, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	request := func(method, path, name string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, nil)
+		req.AddCookie(&http.Cookie{Name: name, Value: token})
+		req.Header.Set("X-CSRF-Token", csrf)
+		res := httptest.NewRecorder()
+		app.ServeHTTP(res, req)
+		return res
+	}
+	// A cookie without the prefix could have been tossed from a subdomain: refused.
+	if res := request("GET", "/api/v1/me", "portal_session"); res.Code != 401 {
+		t.Fatalf("unprefixed session accepted: %d", res.Code)
+	}
+	if res := request("GET", "/api/v1/me", "__Host-portal_session"); res.Code != 200 {
+		t.Fatalf("__Host- session refused: %d", res.Code)
+	}
+	// The deletion cookie must match the prefix, path and Secure flag, or the browser keeps the session.
+	res := request("POST", "/auth/logout", "__Host-portal_session")
+	if res.Code != 200 {
+		t.Fatalf("logout: %d", res.Code)
+	}
+	assertHostCookies(t, res.Header(), "__Host-portal_session")
 }

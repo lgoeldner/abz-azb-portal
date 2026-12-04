@@ -3,16 +3,19 @@ package portal
 import "time"
 
 type User struct {
-	ID           string    `json:"id"`
-	Name         string    `json:"name"`
-	Role         string    `json:"role" enum:"student,manager,admin"`
-	Admitted     bool      `json:"admitted"`
-	CohortMember bool      `json:"cohort_member"`
-	CategoryIDs  []string  `json:"category_ids"`
-	CreatedAt    time.Time `json:"created_at"`
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	Role        string    `json:"role" enum:"student,manager,admin"`
+	Status      string    `json:"status" enum:"commissioned,active,disabled,deleted" description:"Lifecycle state: commissioned (provisioned, no access yet), active, disabled (login shows the appeal screen only), deleted (tombstone, never listed)."`
+	CategoryIDs []string  `json:"category_ids"`
+	CreatedAt   time.Time `json:"created_at"`
 	// Email is the sign-in address ("" without one). Only the person themselves (/me) and admins see it.
 	Email string `json:"email"`
 }
+
+// Active reports the "admitted" state: only status active may use the portal API.
+func (u User) Active() bool { return u.Status == "active" }
+
 type Category struct {
 	ID             string               `json:"id"`
 	Name           string               `json:"name"`
@@ -27,7 +30,7 @@ type Category struct {
 	ClosesAt       *time.Time           `json:"closes_at" description:"Automatic closing instant for bounded collections; null when ongoing. Open collections are effectively closed at this instant."`
 	Status         string               `json:"status" enum:"draft,open,closed" description:"All kinds support draft, open and closed; the closing deadline also makes open collections effectively closed. Draft means hidden from students, including previously opened polls; opened_at distinguishes editable new drafts from locked hidden polls."`
 	AllowSelfVote  bool                 `json:"allow_self_vote"`
-	AllPeople      bool                 `json:"all_people" description:"Person polls only: all admitted cohort members, refreshed when opening and fixed thereafter. Existing polls retain explicit candidates."`
+	AllPeople      bool                 `json:"all_people" description:"Person polls only: every commissioned, active or disabled user, refreshed when opening and fixed thereafter. Existing polls retain explicit candidates."`
 	MaxChoices     int                  `json:"max_choices" minimum:"1" maximum:"500" description:"Maximum selections for person/proposal polls or words per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1."`
 	EmailReminders bool                 `json:"email_reminders" description:"Bounded collections: people who have not taken part yet get reminder emails before the deadline (within the admin mail budget and their own preference). Always false when ongoing."`
 	Options        []PollOption         `json:"options" description:"Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ words."`
@@ -38,11 +41,11 @@ type Category struct {
 	CreatedAt      time.Time            `json:"created_at"`
 	OpenedAt       *time.Time           `json:"opened_at" description:"Set once when a single-answer category moves from draft to open; creation time for repeatable ones."`
 	BallotCount    *int                 `json:"ballot_count" description:"Number of distinct current voters. Editors only; null for students and contribution categories."`
-	Participation  *VotingParticipation `json:"participation" description:"Current voting participation among admitted cohort members, regardless of role. Both counts use the same population and database snapshot. Editors only; null for students and contribution categories. Preserved ballots from people no longer eligible are excluded here but remain in ballot_count."`
+	Participation  *VotingParticipation `json:"participation" description:"Current voting participation among active users, regardless of role. Both counts use the same population and database snapshot. Editors only; null for students and contribution categories. Preserved ballots from people no longer eligible are excluded here but remain in ballot_count."`
 }
 type VotingParticipation struct {
 	Voted    int `json:"voted" minimum:"0" description:"Currently eligible people with a current ballot in this collection."`
-	Eligible int `json:"eligible" minimum:"0" description:"All currently admitted cohort members."`
+	Eligible int `json:"eligible" minimum:"0" description:"All currently active users."`
 }
 type Attachment struct {
 	ID         string `json:"id"`

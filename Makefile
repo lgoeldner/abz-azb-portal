@@ -18,7 +18,7 @@ dev\:auth:
 	DEV_AUTH=real bash scripts/dev.sh
 
 # Allowlist: add or update logins from a private CSV (default roster.csv, gitignored). Dry run unless APPLY=1.
-# Columns: id,email,name,role,admitted,cohort_member,login_enabled. See docs/auth-email-operations.md.
+# Columns: id,email,name,role,status. See docs/auth-email-operations.md.
 allowlist:
 	MAIL_FROM=$${MAIL_FROM:-unused@example.test} BREVO_TRACKING_DISABLED=true $(DEV_COMPOSE) -f compose.dev.real-auth.yaml run --rm --no-deps -v "$(abspath $(or $(FILE),roster.csv))":/run/roster.csv:ro portal users import --file /run/roster.csv --allow-elevated $(if $(APPLY),--apply,--dry-run)
 
@@ -32,7 +32,9 @@ down:
 	$(DEV_COMPOSE) -f compose.dev.real-auth.yaml --profile production down
 
 check:
-	bash -n scripts/*.sh deployables/backup/*.sh deployables/portal/entrypoint.sh
+	bash -n scripts/*.sh deployables/backup/*.sh deployables/portal/entrypoint.sh ops/ansible/roles/test_host/files/preview-sync.sh
+	bash scripts/test-preview-slug.sh
+	bash scripts/test-preview-cleanup.sh
 	bash deployables/backup/test-backup-lock.sh
 	bash deployables/backup/test-restore-safety.sh
 	cd deployables/portal/server && go test -race ./... && go vet ./...
@@ -45,7 +47,7 @@ check:
 
 # The linter is built with go.mod's Go, matching CI.
 lint:
-	shellcheck -S warning scripts/*.sh deployables/backup/*.sh deployables/portal/entrypoint.sh
+	shellcheck -S warning scripts/*.sh deployables/backup/*.sh deployables/portal/entrypoint.sh ops/ansible/roles/test_host/files/preview-sync.sh
 	cd deployables/portal/server && go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...
 	cd deployables/auth-mock && go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run ./...
 	cd deployables/auth && npm run check

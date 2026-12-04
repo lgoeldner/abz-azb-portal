@@ -20,7 +20,8 @@ export const PEOPLE = {
   sam: '00000000-0000-4000-8000-000000000002', // Redaktion
   mia: '00000000-0000-4000-8000-000000000003', // Jahrgang
   leon: '00000000-0000-4000-8000-000000000004', // Jahrgang
-  pat: '00000000-0000-4000-8000-000000000006', // waiting for approval
+  pat: '00000000-0000-4000-8000-000000000006', // prepared (commissioned): cannot sign in yet
+  dana: '00000000-0000-4000-8000-000000000007', // disabled: signs in to the appeal screen only
 } as const;
 
 // Signs in through the development picker of the authentication service and waits for the home screen

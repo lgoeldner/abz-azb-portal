@@ -1,4 +1,4 @@
-import type { User } from './api-types';
+import type { User, UserEdit } from './api-types';
 export type * from './api-types';
 export class ApiError extends Error {
   constructor(
@@ -38,14 +38,13 @@ export const json = (method: string, value?: unknown): RequestInit => ({
   method,
   ...(value === undefined ? {} : { body: JSON.stringify(value) }),
 });
-export const patchUser = (u: User, change: Partial<User>) =>
+export const patchUser = (u: User, change: Partial<Omit<User, 'status'>> & { status?: UserEdit['status'] }) =>
   api(
     `/admin/users/${u.id}`,
     json('PATCH', {
       name: u.name,
       role: u.role,
-      admitted: u.admitted,
-      cohort_member: u.cohort_member,
+      status: u.status as UserEdit['status'],
       category_ids: u.category_ids,
       ...change,
     }),
@@ -62,5 +61,6 @@ export const statusLabels = {
   open: 'Offen',
   closed: 'Beendet',
 };
+export const day = (value: string) => new Intl.DateTimeFormat('de-DE').format(new Date(value));
 export const date = (value: string) =>
   new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));

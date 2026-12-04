@@ -121,7 +121,7 @@ function client(serviceURL, origin, serviceSecret) {
 }
 
 // Isolated schema with all portal migrations applied, in the given auth mode.
-async function openSchema(mode) {
+async function openSchema(mode, authURL = "http://localhost:3000") {
   const { Pool } = await import("pg");
   const { resolveMode } = await import("../policy.mjs");
   const adminPool = new Pool({ connectionString: testDatabaseURL, max: 2, application_name: "abizeitbetrug-passkey-test-admin" });
@@ -138,7 +138,7 @@ async function openSchema(mode) {
     AUTH_SERVICE_SECRET: "test-service-secret-" + "x".repeat(32),
     BETTER_AUTH_SECRET: "test-better-auth-secret-" + "y".repeat(32),
     MOCK_AUTH_SECRET: "dev-only-mock-secret-at-least-32-bytes",
-    BETTER_AUTH_URL: "http://localhost:3000",
+    BETTER_AUTH_URL: authURL,
   };
   const config = resolveMode(env);
   const migrationDir = new URL("../../portal/server/migrations/", import.meta.url);
@@ -155,6 +155,21 @@ async function openSchema(mode) {
   return { pool, identityLockPool, env, config, close };
 }
 
+// Over HTTPS a subdomain could otherwise toss a Domain=parent cookie at us: only the
+// __Host- prefix makes the browser refuse Domain. Every cookie must carry it.
+function assertHostCookies(lines, step) {
+  assert.ok(lines.length > 0, step + " sets cookies");
+  for (const line of lines) {
+    const [pair, ...attributes] = line.split(";").map((part) => part.trim());
+    const name = pair.slice(0, pair.indexOf("="));
+    const keys = attributes.map((attribute) => attribute.split("=", 1)[0].toLowerCase());
+    assert.match(name, /^__Host-/u, step + ": " + name + " lacks the __Host- prefix");
+    assert.ok(keys.includes("secure"), step + ": " + name + " is not Secure");
+    assert.ok(attributes.some((attribute) => attribute.toLowerCase() === "path=/"), step + ": " + name + " is not Path=/");
+    assert.ok(!keys.includes("domain"), step + ": " + name + " has a Domain");
+  }
+}
+
 // Every inline page script must at least parse.
 function assertScriptsParse(html) {
   const scripts = [...html.matchAll(/<script nonce="[^"]+">([\s\S]*?)<\/script>/gu)];
@@ -168,15 +183,15 @@ test("passkeys register, sign in, and stay inside the allowlist and identity rul
 
   const { pool, identityLockPool, env, config, close } = await openSchema("better_auth");
   const suffix = randomUUID().slice(0, 8);
-  const people = Object.fromEntries(["alice", "bob", "dora", "emil"].map((name) => [name, { id: randomUUID(), email: name + "-" + suffix + "@example.org" }]));
+  const people = Object.fromEntries(["alice", "bob", "dora", "emil", "fred"].map((name) => [name, { id: randomUUID(), email: name + "-" + suffix + "@example.org" }]));
   const captures = [];
   let server;
 
   try {
     for (const [name, person] of Object.entries(people)) {
       await pool.query(
-        `INSERT INTO users (id, subject, name, role, admitted, cohort_member, login_email, email_verified, login_enabled)
-         VALUES ($1, NULL, $2, 'student', true, true, $3, false, true)`,
+        `INSERT INTO users (id, subject, name, role, status, login_email, email_verified)
+         VALUES ($1, NULL, $2, 'student', 'active', $3, false)`,
         [person.id, "Synthetic " + name, person.email],
       );
     }
@@ -252,9 +267,12 @@ test("passkeys register, sign in, and stay inside the allowlist and identity rul
     assert.equal(await passkeyCount(alice.id), 1);
     assert.equal((await send("POST", "delete-passkey", { jar: bobJar, body: { id: "not-a-uuid" } })).status, 404);
     assert.equal((await send("POST", "delete-passkey", { body: { id: list[0].id } })).status, 401);
+    // Nor rename it.
+    assert.equal((await send("POST", "update-passkey", { jar: bobJar, body: { id: list[0].id, name: "Bobs" } })).status, 404);
+    assert.equal((await send("POST", "update-passkey", { body: { id: list[0].id, name: "Anonym" } })).status, 401);
 
     // Origin and allowlist.
-    for (const path of ["generate-register-options", "verify-registration", "generate-authenticate-options", "verify-authentication", "delete-passkey"]) {
+    for (const path of ["generate-register-options", "verify-registration", "generate-authenticate-options", "verify-authentication", "delete-passkey", "update-passkey"]) {
       for (const headers of [{ origin: "https://evil.example" }, { origin: "" }]) {
         const denied = await send("POST", path, { jar: aliceJar, body: { response: {}, id: list[0].id }, headers });
         assert.equal(denied.status, 403, path);
@@ -263,28 +281,54 @@ test("passkeys register, sign in, and stay inside the allowlist and identity rul
     }
     assert.equal((await send("POST", "delete-passkey", { jar: aliceJar, body: { id: list[0].id }, headers: { "sec-fetch-site": "cross-site" } })).status, 403);
     assert.equal(await passkeyCount(alice.id), 1);
-    for (const [method, path] of [["POST", "update-passkey"], ["POST", "other"], ["POST", "constructor"], ["GET", "generate-register-options"], ["POST", "list-user-passkeys"], ["GET", "delete-passkey"]]) {
+    for (const [method, path] of [["GET", "update-passkey"], ["POST", "other"], ["POST", "constructor"], ["GET", "generate-register-options"], ["POST", "list-user-passkeys"], ["GET", "delete-passkey"]]) {
       const response = await send(method, path, { jar: aliceJar, ...(method === "POST" ? { body: { id: list[0].id, name: "renamed" } } : {}) });
       assert.equal(response.status, 404, method + " " + path);
       assert.deepEqual(await response.json(), { error: "not_found" });
     }
     assert.equal((await pool.query("SELECT name FROM auth_passkeys WHERE user_id = $1", [alice.id])).rows[0].name, null);
 
-    // Disabled and non-admitted users are refused at passkey sign-in, and recover with the flags.
+    // The owner names a passkey: trimmed, 1 to 60 characters, and nothing but the name changes.
+    for (const name of ["", "   ", "x".repeat(61), 7, null]) {
+      const invalid = await send("POST", "update-passkey", { jar: aliceJar, body: { id: list[0].id, name } });
+      assert.equal(invalid.status, 400, JSON.stringify(name));
+      assert.deepEqual(await invalid.json(), { error: "invalid_name" });
+    }
+    const renamed = await send("POST", "update-passkey", { jar: aliceJar, body: { id: list[0].id, name: "  Mein iPhone  ", userId: people.bob.id, publicKey: "x" } });
+    assert.equal(renamed.status, 204);
+    assert.equal(await renamed.text(), "", "no key material in the answer");
+    const afterRename = (await pool.query("SELECT name, user_id, public_key FROM auth_passkeys WHERE id = $1", [list[0].id])).rows[0];
+    assert.deepEqual(afterRename, { name: "Mein iPhone", user_id: alice.id, public_key: stored.public_key });
+    assert.equal((await (await send("GET", "list-user-passkeys", { jar: aliceJar })).json())[0].name, "Mein iPhone");
+
+    // A disabled user keeps the passkey and signs in with it (to reach the appeal screen), but cannot enrol a new
+    // one. A deleted user (login_enabled false) is refused at passkey sign-in. Reinstatement restores enrolment.
     const dora = people.dora;
     const doraKey = createAuthenticator(config.authOrigin, "localhost");
-    const doraEnrollment = await enroll(await login(dora), doraKey);
+    const doraJar = await login(dora);
+    const doraEnrollment = await enroll(doraJar, doraKey);
     assert.equal(doraEnrollment.verified.status, 204);
-    for (const change of ["login_enabled = false", "admitted = false"]) {
-      await pool.query("UPDATE users SET " + change + " WHERE id = $1", [dora.id]);
-      const refused = await signIn(doraKey);
-      assert.equal(refused.verified.status, 401, change);
-      assert.deepEqual(await refused.verified.json(), { error: "invalid_passkey" });
-      assert.deepEqual(refused.verified.headers.getSetCookie(), []);
-      await pool.query("UPDATE users SET login_enabled = true, admitted = true WHERE id = $1", [dora.id]);
-    }
-    const restored = await signIn(doraKey);
-    assert.equal(restored.verified.status, 204);
+    await pool.query("UPDATE users SET status = 'disabled' WHERE id = $1", [dora.id]);
+    const disabledSignIn = await signIn(doraKey);
+    assert.equal(disabledSignIn.verified.status, 204, "a disabled user signs in with an existing passkey");
+    const disabledJar = disabledSignIn.jar;
+    absorb(disabledJar, disabledSignIn.verified);
+    assert.equal(await sessionFor(disabledJar), dora.id);
+    const blockedEnrollment = await send("POST", "generate-register-options", { jar: disabledJar });
+    assert.equal(blockedEnrollment.status, 403, "a disabled user cannot enrol another passkey");
+    assert.deepEqual(await blockedEnrollment.json(), { error: "not_admitted" });
+    await pool.query("UPDATE users SET status = 'active' WHERE id = $1", [dora.id]);
+    assert.equal((await signIn(doraKey)).verified.status, 204);
+
+    const fred = people.fred;
+    const fredKey = createAuthenticator(config.authOrigin, "localhost");
+    assert.equal((await enroll(await login(fred), fredKey)).verified.status, 204);
+    await pool.query("UPDATE users SET status = 'disabled' WHERE id = $1", [fred.id]);
+    await pool.query("UPDATE users SET status = 'deleted', erased_at = now() WHERE id = $1", [fred.id]);
+    const refused = await signIn(fredKey);
+    assert.equal(refused.verified.status, 401, "a user without login access is refused");
+    assert.deepEqual(await refused.verified.json(), { error: "invalid_passkey" });
+    assert.deepEqual(refused.verified.headers.getSetCookie(), []);
 
     // A login email change revokes the passkeys.
     const emil = people.emil;
@@ -313,6 +357,7 @@ test("passkeys register, sign in, and stay inside the allowlist and identity rul
     // The login page offers the native passkey button (the mock picker has none, see the mock test).
     const html = await (await fetch(serviceURL + "/auth/login")).text();
     assert.match(html, /Mit Passkey anmelden/u);
+    assert.match(html, /Login mit Fingerabdruck \/ Face ID/u);
     assert.match(html, /parseRequestOptionsFromJSON/u);
     assertScriptsParse(html);
   } finally {
@@ -342,5 +387,100 @@ test("the development mock offers no passkeys", { skip: skipReason }, async () =
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));
     await close();
+  }
+});
+
+test("over HTTPS every cookie the service sets is __Host- prefixed, Secure, Path=/ and host-only", { skip: skipReason }, async () => {
+  const { createAuth } = await import("../auth-config.mjs");
+  const { createAuthHTTPServer } = await import("../server-core.mjs");
+  const { createMockHelpers } = await import("../mock-server.mjs");
+  const { testUtils } = await import("better-auth/plugins");
+  const listen = async (server) => {
+    await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", resolve);
+    });
+    return "http://127.0.0.1:" + server.address().port;
+  };
+
+  // Real mode: magic-link login, passkey enrollment and sign-in, sign-out.
+  const real = await openSchema("better_auth", "https://localhost");
+  let server;
+  try {
+    const person = { id: randomUUID(), email: "host-" + randomUUID().slice(0, 8) + "@example.org" };
+    await real.pool.query(
+      `INSERT INTO users (id, subject, name, role, status, login_email, email_verified)
+       VALUES ($1, NULL, 'Synthetic host-cookie user', 'student', 'active', $2, false)`,
+      [person.id, person.email],
+    );
+    const captures = [];
+    const { auth, hasSessionAccess } = await createAuth({ mode: "better_auth", pool: real.pool, env: real.env, testSendMagicLink: async (message) => captures.push(message) });
+    server = createAuthHTTPServer({ auth, pool: real.pool, identityLockPool: real.identityLockPool, mode: "better_auth", authOrigin: real.config.authOrigin, serviceSecret: real.env.AUTH_SERVICE_SECRET, hasSessionAccess });
+    const serviceURL = await listen(server);
+    const { baseHeaders, send, sessionFor } = client(serviceURL, real.config.authOrigin, real.env.AUTH_SERVICE_SECRET);
+
+    assert.equal((await fetch(serviceURL + "/api/auth/sign-in/magic-link", { method: "POST", headers: baseHeaders, body: JSON.stringify({ email: person.email }) })).status, 200);
+    const token = new URL(captures[0].url).hash.slice(1);
+    const confirmed = await fetch(serviceURL + "/api/auth/magic-link/confirm", { method: "POST", headers: baseHeaders, body: JSON.stringify({ token }) });
+    assert.equal(confirmed.status, 204);
+    assertHostCookies(confirmed.headers.getSetCookie(), "magic-link session");
+    const jar = new Map();
+    absorb(jar, confirmed);
+    assert.equal(await sessionFor(jar), person.id, "the __Host- session cookie is read back");
+
+    const key = createAuthenticator(real.config.authOrigin, "localhost");
+    const registerOptions = await send("POST", "generate-register-options", { jar });
+    assert.equal(registerOptions.status, 200);
+    assertHostCookies(registerOptions.headers.getSetCookie(), "passkey registration challenge");
+    absorb(jar, registerOptions);
+    const registered = await send("POST", "verify-registration", { jar, body: { response: key.register(await registerOptions.json()) } });
+    assert.equal(registered.status, 204, "the __Host- challenge cookie is recognized");
+
+    const signInJar = new Map();
+    const authOptions = await send("POST", "generate-authenticate-options");
+    assert.equal(authOptions.status, 200);
+    assertHostCookies(authOptions.headers.getSetCookie(), "passkey sign-in challenge");
+    absorb(signInJar, authOptions);
+    const verified = await send("POST", "verify-authentication", { jar: signInJar, body: { response: key.sign(await authOptions.json()) } });
+    assert.equal(verified.status, 204);
+    assertHostCookies(verified.headers.getSetCookie(), "passkey session");
+    absorb(signInJar, verified);
+    assert.equal(await sessionFor(signInJar), person.id);
+
+    // Deletion cookies must match the prefix and path too, or the browser keeps the session.
+    const signedOut = await fetch(serviceURL + "/api/auth/sign-out", { method: "POST", headers: { ...baseHeaders, cookie: cookieOf(signInJar) } });
+    assert.ok(signedOut.status < 400, "sign-out " + signedOut.status);
+    assertHostCookies(signedOut.headers.getSetCookie(), "sign-out");
+    absorb(signInJar, signedOut);
+    assert.equal(await sessionFor(signInJar), null);
+  } finally {
+    if (server) await new Promise((resolve) => server.close(resolve));
+    server = undefined;
+    await real.close();
+  }
+
+  // Development mock behind the HTTPS dev proxy: the picker login uses the same rules.
+  const mock = await openSchema("mock", "https://localhost");
+  try {
+    const userId = randomUUID();
+    await mock.pool.query(
+      `INSERT INTO users (id, subject, name, role, status, login_email, email_verified)
+       VALUES ($1, NULL, 'Synthetic mock user', 'student', 'active', NULL, false)`,
+      [userId],
+    );
+    const runtime = await createAuth({ mode: "mock", pool: mock.pool, env: mock.env, extraPlugins: [testUtils()] });
+    const mockHelpers = createMockHelpers(runtime, mock.config);
+    server = createAuthHTTPServer({ getAuthRuntime: async () => ({ auth: runtime.auth, hasSessionAccess: runtime.hasSessionAccess, mockHelpers }), pool: mock.pool, identityLockPool: mock.identityLockPool, mode: "mock", authOrigin: mock.config.authOrigin, serviceSecret: mock.env.AUTH_SERVICE_SECRET });
+    const serviceURL = await listen(server);
+    const login = await fetch(serviceURL + "/auth/mock-login", { method: "POST", headers: { origin: mock.config.authOrigin, "content-type": "application/json" }, body: JSON.stringify({ user_id: userId }), redirect: "manual" });
+    assert.equal(login.status, 303);
+    assertHostCookies(login.headers.getSetCookie(), "mock login");
+    const jar = new Map();
+    absorb(jar, login);
+    const { sessionFor } = client(serviceURL, mock.config.authOrigin, mock.env.AUTH_SERVICE_SECRET);
+    assert.equal(await sessionFor(jar), userId);
+  } finally {
+    if (server) await new Promise((resolve) => server.close(resolve));
+    await mock.close();
   }
 });

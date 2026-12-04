@@ -192,8 +192,8 @@ function RedaktionSections() {
     enabled: admin,
   });
   const all: Category[] = cats.data ?? [];
-  const waitingCount = (users.data ?? []).filter((u) => !u.admitted).length;
-  const eligible = (users.data ?? []).filter((u) => u.admitted && u.cohort_member).length || undefined;
+  const waitingCount = (users.data ?? []).filter((u) => u.status === 'commissioned').length;
+  const eligible = (users.data ?? []).filter((u) => u.status === 'active').length || undefined;
   return (
     <>
       {projectsEnabled(session) && <DocumentsSection />}
@@ -215,7 +215,7 @@ function RedaktionSections() {
               icon={<RI.people />}
               label="Personen"
               to="/verwaltung/personen"
-              value={waitingCount ? <span className="nav-val badge-val">{waitingCount} warten</span> : undefined}
+              value={waitingCount ? <span className="nav-val badge-val">{waitingCount} vorbereitet</span> : undefined}
             />
             <NavRow
               icon={<RI.mail />}

@@ -96,7 +96,7 @@ describe('contributions', () => {
   });
 
   it('only admins and the managers of a Sammlung may edit it', () => {
-    const base = { id: 'u', name: 'U', admitted: true, cohort_member: true, created_at: '', email: '' };
+    const base = { id: 'u', name: 'U', status: 'active' as const, created_at: '', email: '' };
     expect(canEdit({ ...base, role: 'admin', category_ids: [] }, 'c')).toBe(true);
     expect(canEdit({ ...base, role: 'manager', category_ids: ['c'] }, 'c')).toBe(true);
     expect(canEdit({ ...base, role: 'manager', category_ids: ['x'] }, 'c')).toBe(false);

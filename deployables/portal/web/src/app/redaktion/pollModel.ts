@@ -97,8 +97,7 @@ export async function setManagers(team: User[], id: string, want: Set<string>) {
         json('PATCH', {
           name: u.name,
           role: u.role,
-          admitted: u.admitted,
-          cohort_member: u.cohort_member,
+          status: u.status,
           category_ids: want.has(u.id) ? [...u.category_ids, id] : u.category_ids.filter((x) => x !== id),
         }),
       ),

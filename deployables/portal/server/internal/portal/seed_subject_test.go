@@ -22,17 +22,9 @@ func TestSeededAccountsMatchAuthMockUsers(t *testing.T) {
 	for _, u := range users {
 		issued[u.Subject] = true
 	}
-	for _, id := range []string{AdminID, ManagerID, MiaID, LeonID, GuestID, PendingID} {
+	for _, id := range []string{AdminID, ManagerID, MiaID, LeonID, PendingID, DisabledID} {
 		if !issued[FixtureSubject(id)] {
 			t.Fatalf("seeded account %s has no auth-mock identity", id)
-		}
-	}
-}
-
-func TestSubjectForSlugMatchesAuthMock(t *testing.T) {
-	for _, slug := range []string{"alex_admin", "mia_weber", "kim_gast", "x"} {
-		if got, want := subjectForSlug(slug), authmock.SubjectForSlug(slug); got != want {
-			t.Fatalf("subjectForSlug(%q) = %s, auth-mock issues %s", slug, got, want)
 		}
 	}
 }

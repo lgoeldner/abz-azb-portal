@@ -74,35 +74,22 @@ export function SignIn() {
   );
 }
 
-export function PendingApproval({ recheck }: { recheck: () => Promise<{ data?: { user: { admitted: boolean } } }> }) {
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState('');
+// Disabled accounts (dev's user lifecycle) only reach /me: they see how to appeal and can sign out. Commissioned
+// accounts cannot sign in at all, so there is no waiting screen any more.
+export function AccountDisabled({ contact }: { contact: string }) {
   return (
     <AuthCard
-      title="Dein Platz ist reserviert."
-      sub="Die Administration muss deinen Zugang noch freigeben. Melde dich beim Abizeitungsteam."
+      title="Dein Zugang ist gesperrt."
+      sub="Du kannst keine Beiträge mehr sehen oder hinzufügen. Wenn du das für einen Fehler hältst, schreib an die Administration."
     >
       <div className="auth-acts">
-        <button
-          type="button"
-          className={`card-cta${busy ? ' busy' : ''}`}
-          onClick={async () => {
-            setBusy(true);
-            const r = await recheck();
-            setBusy(false);
-            if (!r.data?.user.admitted)
-              setMsg('Noch nicht freigegeben. Sobald es so weit ist, kommst du hier direkt rein.');
-          }}
-        >
-          {busy ? <Busy text="Wird geprüft" /> : 'Freigabe prüfen'}
-        </button>
+        <a className="card-cta" href={`mailto:${contact}`} style={{ display: 'grid', placeItems: 'center' }}>
+          {contact}
+        </a>
         <button type="button" className="card-cta secondary" onClick={logout}>
           Abmelden
         </button>
       </div>
-      <p className="auth-msg" role="status" aria-live="polite">
-        {msg}
-      </p>
     </AuthCard>
   );
 }

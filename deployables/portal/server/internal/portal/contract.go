@@ -11,8 +11,8 @@ import (
 )
 
 type CategoryInput struct {
-	Name           string           `json:"name"`
-	Description    string           `json:"description"`
+	Name           string           `json:"name" maxLength:"100"`
+	Description    string           `json:"description" maxLength:"500"`
 	Kind           string           `json:"kind" enum:"idea,quote,memory,photo,steckbrief,person,proposal,words"`
 	Template       string           `json:"template" required:"false" enum:",standard" description:"Steckbrief collections only; defaults to standard on creation and is fixed afterwards. Other kinds require it empty or omitted."`
 	ShortName      string           `json:"short_name" required:"false" maxLength:"60" description:"Memory and idea collections only: short pill label (empty: the name). Omitted on edit preserves it; other kinds require it empty."`
@@ -23,7 +23,7 @@ type CategoryInput struct {
 	Repeatable     bool             `json:"repeatable" required:"false" description:"Allow multiple contributions per person independently of kind. Omission defaults from kind on create and preserves the stored flag on edit."`
 	AllowSelfVote  bool             `json:"allow_self_vote" required:"false"`
 	Options        []CategoryOption `json:"options" required:"false" description:"Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ words."`
-	AllPeople      bool             `json:"all_people" required:"false" description:"Person polls: all admitted cohort members instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false."`
+	AllPeople      bool             `json:"all_people" required:"false" description:"Person polls: every commissioned, active or disabled user instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false."`
 	MaxChoices     int              `json:"max_choices" required:"false" minimum:"1" maximum:"500" description:"Maximum selections for person/proposal polls or words per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1."`
 	EmailReminders bool             `json:"email_reminders" required:"false" description:"Reminder emails before the deadline to people who have not taken part. Only kept for bounded collections (false when ongoing). Defaults false on creation; omitted on edit preserves it. Together with version (and optionally closes_at) a sparse request changes it on a published bounded poll."`
 }
@@ -47,16 +47,15 @@ type SubmissionEdit struct {
 }
 
 type UserEdit struct {
-	Name         string   `json:"name"`
-	Role         string   `json:"role" enum:"student,manager,admin"`
-	Admitted     bool     `json:"admitted"`
-	CohortMember bool     `json:"cohort_member"`
-	CategoryIDs  []string `json:"category_ids"`
+	Name        string   `json:"name"`
+	Role        string   `json:"role" enum:"student,manager,admin"`
+	Status      string   `json:"status" enum:"commissioned,active,disabled" description:"Target lifecycle state. Allowed changes: commissioned to active (sends the invite), active to disabled, disabled to active; anything else is 409 invalid_transition."`
+	CategoryIDs []string `json:"category_ids"`
 }
 
 type CategoryEdit struct {
-	Name           string           `json:"name" required:"false"`
-	Description    string           `json:"description" required:"false"`
+	Name           string           `json:"name" required:"false" maxLength:"100"`
+	Description    string           `json:"description" required:"false" maxLength:"500"`
 	Kind           string           `json:"kind" required:"false" enum:"idea,quote,memory,photo,steckbrief,person,proposal,words"`
 	Template       string           `json:"template" required:"false" enum:",standard" description:"Fixed after creation: omitted preserves the stored value, a different value is rejected."`
 	ShortName      string           `json:"short_name" required:"false" maxLength:"60" description:"Memory and idea collections only: short pill label (empty: the name). Omitted on edit preserves it; other kinds require it empty."`
@@ -68,7 +67,7 @@ type CategoryEdit struct {
 	AllowSelfVote  bool             `json:"allow_self_vote" required:"false"`
 	Options        []CategoryOption `json:"options" required:"false" description:"Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ words."`
 	Version        int              `json:"version"`
-	AllPeople      bool             `json:"all_people" required:"false" description:"Person polls: all admitted cohort members instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false."`
+	AllPeople      bool             `json:"all_people" required:"false" description:"Person polls: every commissioned, active or disabled user instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false."`
 	MaxChoices     int              `json:"max_choices" required:"false" minimum:"1" maximum:"500" description:"Maximum selections for person/proposal polls or words per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1."`
 	EmailReminders bool             `json:"email_reminders" required:"false" description:"Reminder emails before the deadline to people who have not taken part. Only kept for bounded collections (false when ongoing). Defaults false on creation; omitted on edit preserves it. Together with version (and optionally closes_at) a sparse request changes it on a published bounded poll."`
 }
@@ -134,6 +133,15 @@ type Me struct {
 	ConsentRequired bool `json:"consent_required"`
 	// ProjectManagement mirrors the global PROJECT_MANAGEMENT flag; when false the ticket, Bereich and document routes answer 404.
 	ProjectManagement bool `json:"project_management,omitempty"`
+	// ContactEmail is the appeal address shown to disabled users: info@ in production (ENV_LABEL prod), test@ everywhere else.
+	ContactEmail string `json:"contact_email"`
+}
+
+// UserDeletionPreview counts what the web delete of a user removes; it carries no names.
+type UserDeletionPreview struct {
+	Submissions int `json:"submissions" minimum:"0" description:"The person's own contributions, including their revisions, attachments and corrections."`
+	Files       int `json:"files" minimum:"0" description:"Stored upload files removed with those contributions: one original and one preview per attachment."`
+	Ballots     int `json:"ballots" minimum:"0" description:"The person's own current ballot rows. Other people's votes for them stay."`
 }
 
 type Consent struct {

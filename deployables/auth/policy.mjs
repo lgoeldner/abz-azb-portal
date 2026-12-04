@@ -58,8 +58,20 @@ export function resolveMode(env = process.env) {
     }
   }
 
+  googleCredentials(env);
   if (!env.DATABASE_URL) throw new Error("DATABASE_URL is required");
   return { appEnv, mode, authURL: new URL(env.BETTER_AUTH_URL), authOrigin: new URL(env.BETTER_AUTH_URL).origin };
+}
+
+// Google sign-in is on when both values are set. One without the other is a configuration error.
+export function googleCredentials(env = process.env) {
+  const clientId = env.GOOGLE_CLIENT_ID || "";
+  const clientSecret = env.GOOGLE_CLIENT_SECRET || "";
+  if (!clientId && !clientSecret) return null;
+  if (!clientId.endsWith(".apps.googleusercontent.com") || clientSecret.length < 20) {
+    throw new Error("GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set together");
+  }
+  return { clientId, clientSecret };
 }
 
 export function normalizeEmail(value) {
@@ -84,6 +96,10 @@ export function hasServiceAuthorization(header, secret) {
   return supplied.length === expected.length && timingSafeEqual(supplied, expected);
 }
 
-export function cookiePrefixFor(mode) {
-  return mode === "mock" ? "abz-mock" : "abz-auth";
+// Over HTTPS every cookie is __Host- prefixed: the browser then refuses a Domain
+// attribute, so a sibling subdomain (test, preview slots) cannot toss or shadow it.
+// Plain-HTTP development keeps unprefixed names; browsers reject __Host- without Secure.
+export function cookiePrefixFor(mode, secure) {
+  const name = mode === "mock" ? "abz-mock" : "abz-auth";
+  return secure ? "__Host-" + name : name;
 }

@@ -79,7 +79,7 @@ function busyHelpers() {
 }
 
 /* ─────────── Sign in: a link by mail or a passkey ─────────── */
-const loginCard = (passkeys) =>
+const loginCard = (passkeys, google) =>
   '<div id="ask" class="auth-part">' +
   '<div class="auth-head"><h1 class="auth-title">Schön, dass du da bist.</h1><p class="auth-sub">Gib deine E-Mail-Adresse ein. Wir schicken dir einen Anmeldelink.</p></div>' +
   '<form class="auth-acts" id="login" novalidate><div class="grp"><div class="row f-field"><input class="f-in" id="email" name="email" type="email" autocomplete="email' +
@@ -87,7 +87,12 @@ const loginCard = (passkeys) =>
   '" inputmode="email" placeholder="name@beispiel.de" aria-label="E-Mail-Adresse" maxlength="254" required></div></div>' +
   '<button type="submit" class="card-cta" id="submit">Anmeldelink anfordern</button></form>' +
   (passkeys
-    ? '<div class="auth-or" id="or" hidden>oder</div><button type="button" class="card-cta secondary" id="passkey" hidden>Mit Passkey anmelden</button>'
+    ? '<div class="auth-or" id="or" hidden>oder</div><button type="button" class="card-cta secondary" id="passkey" aria-label="Mit Passkey anmelden (Login mit Fingerabdruck / Face ID)" hidden>Mit Passkey anmelden</button>'
+    : "") +
+  // Google works only for accounts that linked it in the settings (dev: one login screen with Google).
+  (google
+    ? (passkeys ? "" : '<div class="auth-or">oder</div>') +
+      '<button type="button" class="card-cta secondary" id="google" aria-label="Mit Google anmelden">Mit Google anmelden</button>'
     : "") +
   '<p class="auth-msg" id="message" role="status" aria-live="polite"></p>' +
   '<p class="auth-small">Privater Bereich für den Jahrgang LMGU 2027. Nur zugelassene Konten erhalten einen Link.</p></div>' +
@@ -160,7 +165,11 @@ function passkeyClient() {
       credentials: "same-origin",
       ...(body && { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
     });
-  const showError = () => window.abzSay("Anmeldung mit Passkey nicht möglich.", true);
+  const showError = () =>
+    window.abzSay(
+      "Anmeldung mit Passkey nicht möglich. Ist in den Einstellungen ein Passkey (Login mit Fingerabdruck / Face ID) eingerichtet? Sonst hilft der Anmeldelink per E-Mail.",
+      true,
+    );
 
   // mediation: undefined = browser dialog, "conditional" = suggestions in the email field.
   async function signIn(mediation) {
@@ -213,6 +222,32 @@ function passkeyClient() {
     }
     suggestInEmailField();
   })();
+}
+
+// Google sign-in only works for accounts that linked Google in the settings; the failure text says so for everyone.
+function googleClient() {
+  const button = document.querySelector("#google");
+  if (new URLSearchParams(location.search).get("google") === "failed") {
+    history.replaceState(null, "", location.pathname);
+    window.abzSay("Anmeldung mit Google nicht möglich. Google muss zuerst in den Einstellungen verknüpft werden; bis dahin hilft der Anmeldelink per E-Mail.", true);
+  }
+  button.addEventListener("click", async () => {
+    window.abzSay("");
+    window.abzBusy(button, "Weiter zu Google");
+    try {
+      const response = await fetch("/api/auth/sign-in/social", { method: "POST", credentials: "same-origin" });
+      if (response.status === 429) {
+        window.abzIdle(button);
+        window.abzSay("Zu viele Versuche. Bitte warte eine Minute.", true);
+        return;
+      }
+      if (!response.ok) throw new Error("social");
+      location.assign((await response.json()).url);
+    } catch {
+      window.abzIdle(button);
+      window.abzSay("Der Anmeldedienst ist gerade nicht verfügbar.", true);
+    }
+  });
 }
 
 /* ─────────── Development: pick a synthetic account ─────────── */
@@ -312,9 +347,9 @@ function confirmClient() {
   });
 }
 
-export function loginHTML(mode) {
+export function loginHTML(mode, google = false) {
   if (mode === "mock") return page("Anmelden", mockCard, run(busyHelpers) + run(mockClient), true);
-  return page("Anmelden", loginCard(true), run(busyHelpers) + run(loginClient) + run(passkeyClient));
+  return page("Anmelden", loginCard(true, google), run(busyHelpers) + run(loginClient) + run(passkeyClient) + (google ? run(googleClient) : ""));
 }
 
 export function confirmHTML() {

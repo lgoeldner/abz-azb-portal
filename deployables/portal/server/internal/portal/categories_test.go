@@ -126,7 +126,7 @@ func TestSubmissionsRequireRepeatableCategoryAndBallotsRequireSingleAnswer(t *te
 
 func TestCategoryVisibilityByRole(t *testing.T) {
 	app, pool := timelineApp(t)
-	for _, student := range []string{MiaID, LeonID, GuestID} {
+	for _, student := range []string{MiaID, LeonID} {
 		cats := categoriesFor(t, app, student)
 		if _, ok := cats[pollDraft]; ok {
 			t.Fatalf("%s sees a draft category", student)
@@ -161,7 +161,7 @@ func TestCategoryVisibilityByRole(t *testing.T) {
 		actor, path string
 		want        int
 	}{
-		{MiaID, "/results", 403}, {GuestID, "/results", 403}, {ManagerID, "/results", 200}, {AdminID, "/results", 200},
+		{MiaID, "/results", 403}, {ManagerID, "/results", 200}, {AdminID, "/results", 200},
 		{MiaID, "/audit", 403}, {ManagerID, "/audit", 403}, {AdminID, "/audit", 200},
 	} {
 		if res := authenticatedRequest(t, app, pool, tc.actor, http.MethodGet, "/api/v1/categories/"+pollOpen+tc.path, ""); res.Code != tc.want {
@@ -388,7 +388,7 @@ func TestMigration004TurnsPollsIntoCategoriesKeepingBallots(t *testing.T) {
 		o1, o2, d1, d2         = "60000000-0000-4000-8000-000000000001", "60000000-0000-4000-8000-000000000002", "60000000-0000-4000-8000-000000000003", "60000000-0000-4000-8000-000000000004"
 	)
 	for _, q := range []string{
-		"INSERT INTO categories(id,name,description,kind) VALUES('" + cat + "','Ideen','Ideen-Sammlung','idea')",
+		"INSERT INTO categories(id,name,description,kind) VALUES('" + cat + "','Ideen','Ideen-Abstimmung','idea')",
 		"INSERT INTO users(id,subject,name,role,admitted,cohort_member,category_ids) VALUES('" + mgr + "','m','Mgr','manager',true,true,'{" + cat + "}'),('" + other + "','o','Other','manager',true,true,'{}'),('" + ann + "','a','Ann','student',true,true,'{}'),('" + bob + "','b','Bob','student',true,true,'{}')",
 		"INSERT INTO submissions(id,category_id,author_id,title,idempotency_key,request_hash) VALUES('70000000-0000-4000-8000-000000000001','" + cat + "','" + ann + "','Idee','k-12345678','h')",
 		"INSERT INTO polls(id,category_id,title,description,kind,status,allow_self_vote,version,created_at,opened_at) VALUES('" + poll + "','" + cat + "','Motto','Beschreibung','proposal','open',true,4,now()-interval '10 days',now()-interval '7 days'),('" + draft + "','" + cat + "','Cover','','proposal','draft',false,1,now()-interval '2 days',NULL)",
@@ -415,7 +415,7 @@ func TestMigration004TurnsPollsIntoCategoriesKeepingBallots(t *testing.T) {
 
 	app := appForPool(t, pool, issuer)
 	admin := "50000000-0000-4000-8000-0000000000ad"
-	if _, err := pool.Exec(ctx, "INSERT INTO users(id,subject,name,role,admitted,cohort_member) VALUES($1,'adm','Adm','admin',true,true)", admin); err != nil {
+	if _, err := pool.Exec(ctx, "INSERT INTO users(id,subject,name,role,status) VALUES($1,'adm','Adm','admin','active')", admin); err != nil {
 		t.Fatal(err)
 	}
 	// The poll keeps its id and definition; the old repeatable category is open and unchanged.
@@ -498,4 +498,21 @@ func sortedCopy(in []string) []string {
 	out := slices.Clone(in)
 	slices.Sort(out)
 	return out
+}
+
+func TestCategoryTextCapsCountCharacters(t *testing.T) {
+	app, pool := timelineApp(t)
+	for _, tc := range []struct {
+		name, description string
+		want              int
+	}{
+		{strings.Repeat("ä", 100), strings.Repeat("ü", 500), http.StatusCreated},
+		{strings.Repeat("a", 101), "", http.StatusBadRequest},
+		{"Name", strings.Repeat("a", 501), http.StatusBadRequest},
+	} {
+		body := fmt.Sprintf(`{"name":%q,"description":%q,"kind":"idea"}`, tc.name, tc.description)
+		if res := authenticatedRequest(t, app, pool, AdminID, http.MethodPost, "/api/v1/categories", body); res.Code != tc.want {
+			t.Errorf("name %d, description %d bytes: %d %s", len(tc.name), len(tc.description), res.Code, res.Body)
+		}
+	}
 }

@@ -40,12 +40,12 @@ INSERT INTO ticket_steps(ticket_id,kind,actor_id,created_at)
  SELECT id,'created',created_by,created_at FROM tickets;
 
 -- The first assignee (by name) stands for "who handed it in".
-CREATE TEMP TABLE ticket_022_doer AS
+CREATE TEMP TABLE ticket_026_doer AS
  SELECT DISTINCT ON (a.ticket_id) a.ticket_id,a.user_id
  FROM ticket_assignees a JOIN users u ON u.id=a.user_id
  ORDER BY a.ticket_id,u.name,a.user_id;
 -- A binding approval in the current round: who approved it.
-CREATE TEMP TABLE ticket_022_approval AS
+CREATE TEMP TABLE ticket_026_approval AS
  SELECT DISTINCT ON (r.ticket_id) r.ticket_id,r.user_id,r.updated_at
  FROM ticket_reviews r JOIN tickets t ON t.id=r.ticket_id AND r.round=t.round
  WHERE r.verdict='approve' AND r.binding
@@ -54,23 +54,23 @@ CREATE TEMP TABLE ticket_022_approval AS
 -- In review: handed in, waiting for the check (or finished, when there is nobody else to check it).
 INSERT INTO ticket_steps(ticket_id,kind,actor_id,created_at)
  SELECT t.id,CASE WHEN t.review THEN 'submitted' ELSE 'finished' END,d.user_id,greatest(t.status_changed_at,t.created_at+interval '1 millisecond')
- FROM tickets t JOIN ticket_022_doer d ON d.ticket_id=t.id WHERE t.status='review';
+ FROM tickets t JOIN ticket_026_doer d ON d.ticket_id=t.id WHERE t.status='review';
 -- Done with an approval: handed in, then approved by the approver.
 INSERT INTO ticket_steps(ticket_id,kind,actor_id,created_at)
  SELECT t.id,'submitted',d.user_id,greatest(t.status_changed_at,t.created_at+interval '1 millisecond')
- FROM tickets t JOIN ticket_022_doer d ON d.ticket_id=t.id JOIN ticket_022_approval p ON p.ticket_id=t.id
+ FROM tickets t JOIN ticket_026_doer d ON d.ticket_id=t.id JOIN ticket_026_approval p ON p.ticket_id=t.id
  WHERE t.status='done' AND t.review;
 INSERT INTO ticket_steps(ticket_id,kind,actor_id,created_at)
  SELECT t.id,'approved',p.user_id,greatest(p.updated_at,t.status_changed_at,t.created_at)+interval '2 milliseconds'
- FROM tickets t JOIN ticket_022_approval p ON p.ticket_id=t.id
+ FROM tickets t JOIN ticket_026_approval p ON p.ticket_id=t.id
  WHERE t.status='done' AND t.review;
 -- Done otherwise: finished.
 INSERT INTO ticket_steps(ticket_id,kind,actor_id,created_at)
  SELECT t.id,'finished',d.user_id,greatest(t.status_changed_at,t.created_at+interval '1 millisecond')
- FROM tickets t JOIN ticket_022_doer d ON d.ticket_id=t.id
- WHERE t.status='done' AND NOT (t.review AND EXISTS(SELECT 1 FROM ticket_022_approval p WHERE p.ticket_id=t.id));
+ FROM tickets t JOIN ticket_026_doer d ON d.ticket_id=t.id
+ WHERE t.status='done' AND NOT (t.review AND EXISTS(SELECT 1 FROM ticket_026_approval p WHERE p.ticket_id=t.id));
 
-DROP TABLE ticket_022_doer, ticket_022_approval;
+DROP TABLE ticket_026_doer, ticket_026_approval;
 DROP TABLE ticket_reviews;
 DROP TABLE ticket_former_assignees;
 DROP TABLE ticket_events;

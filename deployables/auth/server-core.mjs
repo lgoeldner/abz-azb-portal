@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { isIP } from "node:net";
 import { asset, confirmHTML, loginHTML } from "./pages.mjs";
 import { hasServiceAuthorization, isUUID, normalizeEmail } from "./policy.mjs";
+import { getAuthenticatorName } from "@better-auth/passkey";
 
 const BODY_LIMIT = 16 * 1024;
 const IP_WINDOW_SECONDS = 60;
@@ -16,7 +17,15 @@ const PASSKEY_METHODS = {
   "verify-authentication": "POST",
   "list-user-passkeys": "GET",
   "delete-passkey": "POST",
+  "update-passkey": "POST",
 };
+const PASSKEY_NAME_MAX = 60;
+const GOOGLE_ORIGIN = "https://accounts.google.com";
+const SETTINGS_PATH = "/einstellungen";
+const LOGIN_FAILED = "/auth/login?google=failed";
+const FRESH_SESSION_MS = 60 * 60 * 1000; // session.freshAge in auth-config.mjs
+// The callback calls Google while holding the global identity lock; a hanging Google must not block other logins.
+const GOOGLE_CALLBACK_TIMEOUT_MS = 10_000;
 
 export function createAuthHTTPServer({
   auth,
@@ -28,6 +37,7 @@ export function createAuthHTTPServer({
   serviceSecret,
   hasSessionAccess,
   mockHelpers,
+  google = false,
   beforeMagicLinkVerify,
   onTestFailure,
 }) {
@@ -39,6 +49,12 @@ export function createAuthHTTPServer({
       return sendJSON(res, 503, { error: "service_unavailable" });
     });
   });
+
+  // Sign-in works for disabled users (login_enabled), but new credentials may only be enrolled by admitted users.
+  async function mayEnrol(userId) {
+    const result = await pool.query("SELECT 1 FROM users WHERE id = $1 AND admitted = true AND login_enabled = true", [userId]);
+    return result.rowCount === 1;
+  }
 
   async function route(req, res) {
     const method = req.method || "GET";
@@ -92,7 +108,7 @@ export function createAuthHTTPServer({
       return res.end(file);
     }
     if (method === "GET" && url.pathname === "/auth/login") {
-      return sendHTML(res, loginPage(mode));
+      return sendHTML(res, loginPage(mode, google));
     }
     if (method === "GET" && url.pathname === "/auth/magic-link") {
       return sendHTML(res, magicLinkPage());
@@ -233,12 +249,123 @@ export function createAuthHTTPServer({
       }
     }
 
+    // google is false in mock mode (auth-config.mjs never configures the provider there).
+    if (google && url.pathname === "/api/auth/callback/google" && method === "GET") {
+      try {
+        return await googleCallback(req, res, url, await getRuntime());
+      } catch (error) {
+        onTestFailure?.("google_callback", error);
+        return sendJSON(res, 303, null, { location: LOGIN_FAILED });
+      }
+    }
+    const googleRoute = {
+      "/api/auth/sign-in/social": "POST",
+      "/api/auth/link-social": "POST",
+      "/api/auth/list-accounts": "GET",
+      "/api/auth/unlink-account": "POST",
+    }[url.pathname];
+    if (google && googleRoute === method) {
+      if (method === "POST" && !isSameOrigin(req, origin)) return sendJSON(res, 403, { error: "origin_denied" });
+      try {
+        return await googleAccountRoute(url.pathname.slice("/api/auth/".length), req, res, await getRuntime());
+      } catch (error) {
+        if (error?.message === "body too large") throw error;
+        onTestFailure?.("google_" + url.pathname, error);
+        return sendJSON(res, 503, { error: "auth_unavailable" });
+      }
+    }
+
     if (url.pathname.startsWith("/api/auth/")) return sendJSON(res, 404, { error: "not_found" });
     return sendJSON(res, 404, { error: "not_found" });
   }
 
+  // Google calls are rebuilt like passkey calls: fixed path and body, only the forwarding headers and the cookie.
+  function googleCall(runtime, httpMethod, path, req, body) {
+    const headers = new Headers({ origin });
+    for (const key of ["x-forwarded-for", "user-agent", "cookie"]) if (req.headers[key]) headers.set(key, req.headers[key]);
+    if (body) headers.set("content-type", "application/json");
+    return runtime.auth.handler(new Request(origin + "/api/auth/" + path, {
+      method: httpMethod,
+      headers,
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    }));
+  }
+
+  // Answers with the Google authorization URL; the page navigates there itself (form-action stays 'self').
+  async function sendAuthorizationURL(res, response) {
+    if (response.status === 429) return sendJSON(res, 429, { error: "rate_limited" }, { "retry-after": response.headers.get("x-retry-after") || "60" });
+    const target = response.ok ? (await response.json())?.url : "";
+    if (typeof target !== "string" || !target.startsWith(GOOGLE_ORIGIN + "/")) return sendJSON(res, 503, { error: "auth_unavailable" });
+    return sendJSON(res, 200, { url: target }, { setCookie: response.headers.getSetCookie?.() || [] });
+  }
+
+  async function googleAccountRoute(name, req, res, runtime) {
+    const body = method => method === "POST" ? readJSON(req) : null;
+    if (name === "sign-in/social") {
+      await body("POST");
+      const response = await googleCall(runtime, "POST", name, { headers: { ...req.headers, cookie: undefined } }, {
+        provider: "google",
+        callbackURL: "/",
+        errorCallbackURL: LOGIN_FAILED,
+        disableRedirect: true,
+      });
+      return sendAuthorizationURL(res, response);
+    }
+    if (name === "link-social") {
+      await body("POST");
+      // Better Auth only asks for a session here; linking a new way to sign in requires a recent login.
+      const sessionData = req.headers.cookie
+        ? await runtime.auth.api.getSession({ headers: new Headers({ cookie: req.headers.cookie }) })
+        : null;
+      if (!sessionData?.session || !(await runtime.hasSessionAccess(sessionData.user.id))) return sessionFailure(res, 401);
+      if (!(await mayEnrol(sessionData.user.id))) return sendJSON(res, 403, { error: "not_admitted" });
+      if (Date.now() - new Date(sessionData.session.createdAt).getTime() >= FRESH_SESSION_MS) return sessionFailure(res, 403);
+      const response = await googleCall(runtime, "POST", name, req, {
+        provider: "google",
+        callbackURL: SETTINGS_PATH,
+        errorCallbackURL: SETTINGS_PATH,
+        disableRedirect: true,
+      });
+      if (!response.ok && response.status !== 429) return sessionFailure(res, response.status);
+      return sendAuthorizationURL(res, response);
+    }
+    const listed = await googleCall(runtime, "GET", "list-accounts", req);
+    if (!listed.ok) return sessionFailure(res, listed.status);
+    const accounts = (await listed.json()).filter((row) => row.providerId === "google");
+    if (name === "list-accounts") {
+      return sendJSON(res, 200, accounts.map((row) => ({ id: row.id, email: row.email ?? null, created_at: row.createdAt })));
+    }
+    const { id } = (await body("POST")) || {};
+    if (!isUUID(id) || !accounts.some((row) => row.id === id)) return sendJSON(res, 404, { error: "not_found" });
+    const response = await googleCall(runtime, "POST", "unlink-account", req, { accountId: id });
+    if (response.ok) return sendJSON(res, 204, null);
+    return response.status === 401 || response.status === 403 ? sessionFailure(res, response.status) : sendJSON(res, 404, { error: "not_found" });
+  }
+
+  // Top-level navigation back from Google: state cookie and PKCE protect it, so no Origin check. Every failure
+  // lands on one fixed address, so the outcome never tells whether an email belongs to an account.
+  async function googleCallback(req, res, url, runtime) {
+    const callbackURL = new URL("/api/auth/callback/google", origin);
+    for (const key of ["code", "state", "error", "iss"]) {
+      const value = url.searchParams.get(key);
+      if (value !== null) callbackURL.searchParams.set(key, value);
+    }
+    const headers = new Headers();
+    for (const key of ["x-forwarded-for", "user-agent", "cookie"]) if (req.headers[key]) headers.set(key, req.headers[key]);
+    const response = await withIdentityLock(identityLockPool, () => Promise.race([
+      runtime.auth.handler(new Request(callbackURL, { method: "GET", headers })),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("google callback timeout")), GOOGLE_CALLBACK_TIMEOUT_MS).unref()),
+    ]));
+    const location = response.headers.get("location");
+    const redirect = location ? new URL(location, origin) : null;
+    const linking = redirect?.origin === origin && redirect.pathname === SETTINGS_PATH;
+    const ok = redirect?.origin === origin && !redirect.searchParams.has("error") && response.status >= 300 && response.status < 400;
+    const target = linking ? SETTINGS_PATH + (ok ? "?google=linked" : "?google=failed") : ok ? "/" : LOGIN_FAILED;
+    return sendJSON(res, 303, null, { location: target, setCookie: response.headers.getSetCookie?.() || [] });
+  }
+
   // Passkey calls are rebuilt from validated fields only: fixed headers, fixed paths, no query, and a body
-  // containing nothing but the credential response or the passkey id.
+  // containing nothing but the credential response, the passkey id or a trimmed name.
   function passkeyCall(runtime, httpMethod, path, req, { cookie = true, body } = {}) {
     const headers = new Headers({ origin });
     for (const key of ["x-forwarded-for", "user-agent"]) if (req.headers[key]) headers.set(key, req.headers[key]);
@@ -259,6 +386,10 @@ export function createAuthHTTPServer({
 
   async function passkeyRoute(name, req, res, runtime) {
     const cookies = (response) => response.headers.getSetCookie?.() || [];
+    if ((name === "generate-register-options" || name === "verify-registration") && req.headers.cookie) {
+      const sessionData = await runtime.auth.api.getSession({ headers: new Headers({ cookie: req.headers.cookie }) });
+      if (sessionData?.user && !(await mayEnrol(sessionData.user.id))) return sendJSON(res, 403, { error: "not_admitted" });
+    }
     if (name === "generate-register-options" || name === "generate-authenticate-options") {
       const registering = name === "generate-register-options";
       const response = await passkeyCall(runtime, "GET", name, req, { cookie: registering });
@@ -269,15 +400,18 @@ export function createAuthHTTPServer({
       const response = await passkeyCall(runtime, "GET", name, req);
       if (!response.ok) return sessionFailure(res, response.status);
       const rows = await response.json();
-      return sendJSON(res, 200, rows.map((row) => ({ id: row.id, name: row.name ?? null, created_at: row.createdAt })));
+      // Without a chosen name, the provider known from the AAGUID ("Apple Passwords", "Windows Hello", …).
+      return sendJSON(res, 200, rows.map((row) => ({ id: row.id, name: row.name || getAuthenticatorName(row.aaguid) || null, created_at: row.createdAt })));
     }
     const body = await readJSON(req);
-    if (name === "delete-passkey") {
+    if (name === "delete-passkey" || name === "update-passkey") {
       if (!isUUID(body?.id)) return sendJSON(res, 404, { error: "not_found" });
+      const label = typeof body.name === "string" ? body.name.trim() : "";
+      if (name === "update-passkey" && (!label || label.length > PASSKEY_NAME_MAX)) return sendJSON(res, 400, { error: "invalid_name" });
       const listed = await passkeyCall(runtime, "GET", "list-user-passkeys", req);
       if (!listed.ok) return sessionFailure(res, listed.status);
       if (!(await listed.json()).some((row) => row.id === body.id)) return sendJSON(res, 404, { error: "not_found" });
-      const response = await passkeyCall(runtime, "POST", name, req, { body: { id: body.id } });
+      const response = await passkeyCall(runtime, "POST", name, req, { body: name === "update-passkey" ? { id: body.id, name: label } : { id: body.id } });
       if (response.ok) return sendJSON(res, 204, null);
       return response.status === 401 ? sessionFailure(res, 401) : sendJSON(res, 404, { error: "not_found" });
     }
@@ -440,16 +574,17 @@ function makePage(body, policy) {
   return { body: body.replaceAll("__NONCE__", nonce), nonce, policy };
 }
 
-function loginPage(mode) {
-  return makePage(loginHTML(mode), pageCSP);
+function loginPage(mode, google) {
+  return makePage(loginHTML(mode, google), pageCSP);
 }
 
 function magicLinkPage() {
   return makePage(confirmHTML(), pageCSP);
 }
 
+// Always Path=/ and never a Domain (the test helper reports one), as __Host- cookies require.
 function formatMockCookie(cookie) {
-  const parts = [cookie.name + "=" + cookie.value, "Path=" + (cookie.path || "/"), "HttpOnly", "SameSite=Lax", "Max-Age=86400"];
+  const parts = [cookie.name + "=" + cookie.value, "Path=/", "HttpOnly", "SameSite=Lax", "Max-Age=86400"];
   if (cookie.secure) parts.push("Secure");
   return parts.join("; ");
 }

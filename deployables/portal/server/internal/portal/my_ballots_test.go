@@ -146,7 +146,11 @@ func TestMyBallotsReturnsOnlyGroupedCurrentEntriesForEveryRole(t *testing.T) {
 	if pending.Code != http.StatusForbidden {
 		t.Fatalf("pending account status=%d, want 403", pending.Code)
 	}
-	empty := authenticatedRequest(t, app, pool, GuestID, http.MethodGet, "/api/v1/me/ballots", "")
+	nobody := ID()
+	if _, err := pool.Exec(ctx, "INSERT INTO users(id,subject,name,role,status) VALUES($1,$2,'Ohne Stimme','student','active')", nobody, "no-ballots-"+nobody); err != nil {
+		t.Fatal(err)
+	}
+	empty := authenticatedRequest(t, app, pool, nobody, http.MethodGet, "/api/v1/me/ballots", "")
 	if empty.Code != http.StatusOK || strings.TrimSpace(empty.Body.String()) != "[]" {
 		t.Fatalf("unanswered user response=%d %s, want 200 []", empty.Code, empty.Body)
 	}

@@ -1,6 +1,6 @@
 # Email and authentication implementation plan
 
-Status: first release implemented, 30 October 2026. Better Auth, provisioning, Brevo, admin quota/audit and opt-in reminders are available; Google remains an optional later addition; passkeys are implemented (see [passkeys-implementation-plan.md](passkeys-implementation-plan.md)). See [operating instructions](auth-email-operations.md) and implementation-contract.md for the runtime contract. Provider credentials/sender verification are required before real delivery.
+Status: first release implemented, 30 October 2026. Better Auth, provisioning, Brevo, admin quota/audit and opt-in reminders are available; Google sign-in is implemented with explicit linking (see implementation-contract.md, "Google login"); passkeys are implemented (see [passkeys-implementation-plan.md](passkeys-implementation-plan.md)). See [operating instructions](auth-email-operations.md) and implementation-contract.md for the runtime contract. Provider credentials/sender verification are required before real delivery.
 
 ## Decisions
 
@@ -187,4 +187,4 @@ Update `docs/implementation-contract.md`, `docs/openapi.json` and TypeScript con
 
 Run focused dependency/browser/invariant tests and `make check`, using TEST_DATABASE_URL only for a disposable PostgreSQL database. Extend checks to the new auth module. Use captured synthetic mail for most tests; validate sender setup with one controlled mailbox. Exercise migrations, database/file backup and restore together, not just backup creation. Review dependency upgrades and the generated schema before applying them.
 
-Rollout: integration spike; migrate/backfill reviewed UUID mappings; configure sender/DNS; dry-run/apply roster import; pilot dependency login; explicitly switch production mode; verify admin quota/audit page; preview reminder counts; finally enable the worker. Rollback disables sending and selects a tested real auth path, never production mock. Commit logical phases, merge completed work into main, push main and remove its worktree according to repository policy.
+Rollout: integration spike; migrate/backfill reviewed UUID mappings; configure sender/DNS; dry-run/apply roster import; pilot dependency login; explicitly switch production mode; verify admin quota/audit page; preview reminder counts; finally enable the worker. Rollback disables sending and selects a tested real auth path, never production mock. Commit logical phases, merge completed work into dev, push dev and remove its worktree according to repository policy.

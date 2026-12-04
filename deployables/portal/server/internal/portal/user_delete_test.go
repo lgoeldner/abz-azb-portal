@@ -24,12 +24,12 @@ func TestAdminUserDeleteInvariants(t *testing.T) {
 	del := func(actor, id string) *httptest.ResponseRecorder {
 		return authenticatedRequest(t, app, pool, actor, http.MethodDelete, "/api/v1/admin/users/"+id, "")
 	}
-	exists := func(id string) bool {
-		var n int
-		if err := pool.QueryRow(ctx, "SELECT count(*) FROM users WHERE id=$1", id).Scan(&n); err != nil {
+	status := func(id string) string {
+		var s string
+		if err := pool.QueryRow(ctx, "SELECT status FROM users WHERE id=$1", id).Scan(&s); err != nil {
 			t.Fatal(err)
 		}
-		return n == 1
+		return s
 	}
 	listed := func(id string) bool {
 		res := authenticatedRequest(t, app, pool, AdminID, http.MethodGet, "/api/v1/admin/users", "")
@@ -46,16 +46,17 @@ func TestAdminUserDeleteInvariants(t *testing.T) {
 		return ""
 	}
 	fresh := "00000000-0000-4000-8000-0000000000f1"
-	if _, err := pool.Exec(ctx, "INSERT INTO users(id,subject,name,role,admitted) VALUES($1,'fresh-subject','Fresh','student',true)", fresh); err != nil {
+	if _, err := pool.Exec(ctx, "INSERT INTO users(id,subject,name,role,status) VALUES($1,'fresh-subject','Fresh','student','commissioned')", fresh); err != nil {
 		t.Fatal(err)
 	}
-	// A live session of the doomed user must not block deletion and must vanish.
-	authenticatedRequest(t, app, pool, fresh, http.MethodGet, "/api/v1/me", "")
+	if _, err := pool.Exec(ctx, "INSERT INTO sessions(token_hash,user_id,csrf,expires_at) VALUES('fresh-session',$1,'c',now()+interval '1 hour')", fresh); err != nil {
+		t.Fatal(err)
+	}
 
 	// Non-admins are refused and nothing is deleted.
 	for _, actor := range []string{MiaID, ManagerID} {
-		if res := del(actor, fresh); res.Code != http.StatusForbidden || !exists(fresh) {
-			t.Fatalf("non-admin %s delete status=%d exists=%v", actor, res.Code, exists(fresh))
+		if res := del(actor, fresh); res.Code != http.StatusForbidden || status(fresh) != "commissioned" {
+			t.Fatalf("non-admin %s delete status=%d user=%s", actor, res.Code, status(fresh))
 		}
 	}
 	// Unknown and malformed ids are 404.
@@ -65,29 +66,34 @@ func TestAdminUserDeleteInvariants(t *testing.T) {
 		}
 	}
 	// Self-delete is refused.
-	if res := del(AdminID, AdminID); res.Code != http.StatusConflict || code(res) != "self_delete" || !exists(AdminID) {
+	if res := del(AdminID, AdminID); res.Code != http.StatusConflict || code(res) != "self_delete" || status(AdminID) != "active" {
 		t.Fatalf("self delete status=%d body=%s", res.Code, res.Body)
 	}
-	// Users with submissions keep their account and history.
-	if res := del(AdminID, MiaID); res.Code != http.StatusConflict || code(res) != "has_content" || !exists(MiaID) {
-		t.Fatalf("user with content status=%d body=%s", res.Code, res.Body)
+	// An active user (here with contributions) must be disabled first.
+	if res := del(AdminID, MiaID); res.Code != http.StatusConflict || code(res) != "active_user" || status(MiaID) != "active" {
+		t.Fatalf("active user status=%d body=%s", res.Code, res.Body)
 	}
-	// With another admitted admin present, a content-free admin can be deleted. The last_admin
-	// guard is unreachable over HTTP (the only admitted admin is always the actor, hence self_delete).
+	// A second active admin cannot be deleted either; only after being disabled.
 	second := "00000000-0000-4000-8000-0000000000f2"
-	if _, err := pool.Exec(ctx, "INSERT INTO users(id,subject,name,role,admitted) VALUES($1,'second-admin','Second','admin',true)", second); err != nil {
+	if _, err := pool.Exec(ctx, "INSERT INTO users(id,subject,name,role,status) VALUES($1,'second-admin','Second','admin','active')", second); err != nil {
 		t.Fatal(err)
 	}
-	if res := del(AdminID, second); res.Code != http.StatusNoContent || exists(second) {
-		t.Fatalf("delete second admin status=%d body=%s", res.Code, res.Body)
+	if res := del(AdminID, second); res.Code != http.StatusConflict || code(res) != "active_user" {
+		t.Fatalf("active admin status=%d body=%s", res.Code, res.Body)
+	}
+	if _, err := pool.Exec(ctx, "UPDATE users SET status='disabled' WHERE id=$1", second); err != nil {
+		t.Fatal(err)
+	}
+	if res := del(AdminID, second); res.Code != http.StatusNoContent || status(second) != "deleted" {
+		t.Fatalf("delete disabled admin status=%d body=%s", res.Code, res.Body)
 	}
 
-	// A content-free user is deleted, sessions go, audit is written, listing no longer shows them.
+	// A commissioned user is deleted: sessions go, audit is written, the listing no longer shows them.
 	if res := del(AdminID, fresh); res.Code != http.StatusNoContent || res.Body.Len() != 0 {
 		t.Fatalf("delete status=%d body=%s", res.Code, res.Body)
 	}
-	if exists(fresh) || listed(fresh) {
-		t.Fatal("deleted user still present")
+	if status(fresh) != "deleted" || listed(fresh) {
+		t.Fatal("deleted user still active or listed")
 	}
 	var sessions, events int
 	if err := pool.QueryRow(ctx, "SELECT count(*) FROM sessions WHERE user_id=$1", fresh).Scan(&sessions); err != nil {
@@ -99,7 +105,12 @@ func TestAdminUserDeleteInvariants(t *testing.T) {
 	if sessions != 0 || events != 1 {
 		t.Fatalf("sessions=%d audit events=%d", sessions, events)
 	}
+	// Repeating the delete is a 404, and a deleted user cannot be edited.
 	if res := del(AdminID, fresh); res.Code != http.StatusNotFound {
 		t.Fatalf("repeat delete status=%d", res.Code)
+	}
+	body := `{"name":"Zombie","role":"student","status":"active","category_ids":[]}`
+	if res := authenticatedRequest(t, app, pool, AdminID, http.MethodPatch, "/api/v1/admin/users/"+fresh, body); res.Code != http.StatusNotFound || status(fresh) != "deleted" {
+		t.Fatalf("edit of a deleted user status=%d", res.Code)
 	}
 }

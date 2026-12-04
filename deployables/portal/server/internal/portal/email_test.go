@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -129,7 +131,7 @@ func TestReminderEligibilityDedupAndOptOut(t *testing.T) {
 	ctx := context.Background()
 	categoryID := ID()
 	deadline := time.Now().UTC().Add(48 * time.Hour).Truncate(time.Second)
-	if _, err := pool.Exec(ctx, `UPDATE users SET cohort_member=(id=$1),admitted=true,login_enabled=true,email_reminders_enabled=true`, MiaID); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE users SET status='active',email_reminders_enabled=(id=$1)`, MiaID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, `INSERT INTO categories(id,name,description,kind,status,repeatable,ongoing,closes_at,email_reminders_enabled)
@@ -190,13 +192,13 @@ func TestEmailAdminSettingsVersionAndInternalLoginRedaction(t *testing.T) {
 	ctx := context.Background()
 	app := &App{DB: pool, Mail: service, Config: Config{AuthServiceSecret: strings.Repeat("s", 32)}}
 	studentReq := httptest.NewRequest(http.MethodGet, "/api/v1/admin/email/status", nil)
-	studentReq = studentReq.WithContext(context.WithValue(studentReq.Context(), contextKey{}, requestUser{User: User{ID: MiaID, Role: "student", Admitted: true}}))
+	studentReq = studentReq.WithContext(context.WithValue(studentReq.Context(), contextKey{}, requestUser{User: User{ID: MiaID, Role: "student", Status: "active"}}))
 	studentResponse := httptest.NewRecorder()
 	app.endpoint(app.emailStatus).ServeHTTP(studentResponse, studentReq)
 	if studentResponse.Code != http.StatusForbidden {
 		t.Fatalf("student email status returned %d", studentResponse.Code)
 	}
-	admin := User{ID: AdminID, Role: "admin", Admitted: true}
+	admin := User{ID: AdminID, Role: "admin", Status: "active"}
 	settings := `{"version":1,"paused":true,"pause_all":false,"daily_limit":300,"reminder_limit":150,"login_reserve":150}`
 	request := httptest.NewRequest(http.MethodPatch, "/api/v1/admin/email/settings", strings.NewReader(settings))
 	request = request.WithContext(context.WithValue(request.Context(), contextKey{}, requestUser{User: admin}))
@@ -351,7 +353,7 @@ func TestBrevoEventReconcileFailsClosedAtPaginationCap(t *testing.T) {
 func TestDeliveredComplaintSuppressesAddressAcrossCategories(t *testing.T) {
 	pool, service := mailTestService(t, false)
 	ctx := context.Background()
-	if _, err := pool.Exec(ctx, `UPDATE users SET cohort_member=(id=$1),admitted=true,login_enabled=true,email_reminders_enabled=true`, MiaID); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE users SET status='active',email_reminders_enabled=(id=$1)`, MiaID); err != nil {
 		t.Fatal(err)
 	}
 	categoryID := ID()
@@ -429,7 +431,7 @@ VALUES($1,$2,'login','accepted',$3,$4,$4)`, id, MiaID, fmt.Sprintf("page-%d", i)
 		}
 	}
 	app := &App{DB: pool, Mail: service}
-	admin := User{ID: AdminID, Role: "admin", Admitted: true}
+	admin := User{ID: AdminID, Role: "admin", Status: "active"}
 	from := now.Add(-7 * 24 * time.Hour).Format(time.RFC3339)
 	to := now.Add(time.Minute).Format(time.RFC3339)
 	path := "/api/v1/admin/email/messages?kind=login&from=" + url.QueryEscape(from) + "&to=" + url.QueryEscape(to) + "&limit=1"
@@ -499,5 +501,84 @@ VALUES($1,'CLI reminder','','idea','open',false,false,now()+interval '1 day')`, 
 	}
 	if err := pool.QueryRow(ctx, `SELECT email_reminders_enabled FROM categories WHERE id=$1`, categoryID).Scan(&enabled); err != nil || !enabled {
 		t.Fatalf("apply did not enable category reminders: %v err=%v", enabled, err)
+	}
+}
+
+func TestInviteMailOnGainingAccess(t *testing.T) {
+	app, pool := timelineApp(t)
+	app.Mail = NewMailService(pool, MailConfig{Provider: "capture", PublicURL: "https://portal.example.test", DailyLimit: 300, ReminderLimit: 150, LoginReserve: 150})
+	if _, err := pool.Exec(context.Background(), "UPDATE users SET login_email=id::text||'@example.test' WHERE id IN ($1,$2)", PendingID, MiaID); err != nil {
+		t.Fatal(err)
+	}
+	invites := func(id string) (n int) {
+		if err := pool.QueryRow(context.Background(), "SELECT count(*) FROM mail_messages WHERE user_id=$1", id).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	patch := func(id, name, role, status string) {
+		t.Helper()
+		body := fmt.Sprintf(`{"name":%q,"role":%q,"status":%q,"category_ids":[]}`, name, role, status)
+		if res := authenticatedRequest(t, app, pool, AdminID, http.MethodPatch, "/api/v1/admin/users/"+id, body); res.Code != http.StatusOK {
+			t.Fatalf("patch: %d %s", res.Code, res.Body)
+		}
+	}
+	patch(PendingID, "Pat", "student", "commissioned")
+	patch(MiaID, "Mia 2", "student", "active")
+	if invites(PendingID) != 0 || invites(MiaID) != 0 {
+		t.Fatal("invite sent without gaining access")
+	}
+	patch(PendingID, "Pat", "student", "active")
+	patch(MiaID, "Mia 2", "manager", "active")
+	if invites(PendingID) != 1 || invites(MiaID) != 0 {
+		t.Fatalf("want an invite for the admitted user only, not for a promotion; got %d and %d", invites(PendingID), invites(MiaID))
+	}
+	patch(PendingID, "Pat 2", "student", "active")
+	if invites(PendingID) != 1 {
+		t.Fatal("unrelated edit re-sent the invite")
+	}
+	// Banning and releasing again is not a first activation: no second invite.
+	patch(PendingID, "Pat 2", "student", "disabled")
+	patch(PendingID, "Pat 2", "student", "active")
+	if invites(PendingID) != 1 {
+		t.Fatal("releasing a disabled user sent an invite")
+	}
+}
+
+func TestRosterImportInvitesOnlyNewlyAccessibleUsers(t *testing.T) {
+	pool := integrationPool(t)
+	ctx := context.Background()
+	if err := Seed(ctx, pool, "development"); err != nil {
+		t.Fatal(err)
+	}
+	mailer := NewMailService(pool, MailConfig{Provider: "capture", PublicURL: "https://portal.example.test", DailyLimit: 300, ReminderLimit: 150, LoginReserve: 150})
+	path := filepath.Join(t.TempDir(), "roster.csv")
+	// Mia already has access (re-import), Neu is a new user with access, Stumm is new without access,
+	// Dana is disabled and released again by the import: no invite for her either.
+	data := "id,email,name,status\n" + MiaID + ",mia@example.test,Mia,active\n,neu@example.test,Neu,active\n,stumm@example.test,Stumm,commissioned\n" + DisabledID + ",dana@example.test,Dana,active\n"
+	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	sent := func() (n int) {
+		if err := pool.QueryRow(ctx, "SELECT count(*) FROM mail_messages m JOIN mail_destinations d ON d.message_id=m.id").Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	var out bytes.Buffer
+	if err := RunUserCommand(ctx, pool, mailer, []string{"import", "--file", path, "--dry-run"}, &out); err != nil || sent() != 0 {
+		t.Fatalf("dry run mailed: %v %d", err, sent())
+	}
+	for i := 0; i < 2; i++ {
+		if err := RunUserCommand(ctx, pool, mailer, []string{"import", "--file", path, "--apply"}, &out); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var to string
+	if sent() != 1 {
+		t.Fatalf("want exactly one invite across two applies, got %d", sent())
+	}
+	if err := pool.QueryRow(ctx, "SELECT recipient_snapshot FROM mail_destinations").Scan(&to); err != nil || to != "neu@example.test" {
+		t.Fatalf("invite went to %q: %v", to, err)
 	}
 }

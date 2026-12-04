@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -181,7 +182,7 @@ func (a *App) protected(next http.Handler) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		cookie, e := r.Cookie("portal_session")
+		cookie, e := r.Cookie(a.Config.cookieName("portal_session"))
 		if e != nil {
 			respondError(w, fail(401, "unauthenticated", "Bitte anmelden."))
 			return
@@ -205,7 +206,7 @@ func (a *App) protected(next http.Handler) http.Handler {
 			respondError(w, e)
 			return
 		}
-		if !u.Admitted && r.URL.Path != "/api/v1/me" && r.URL.Path != "/auth/logout" {
+		if !u.Active() && r.URL.Path != "/api/v1/me" && r.URL.Path != "/auth/logout" {
 			respondError(w, forbidden())
 			return
 		}
@@ -264,9 +265,30 @@ func (a *App) routes() {
 			http.ServeFile(w, r, p)
 			return
 		}
-		http.ServeFile(w, r, filepath.Join(a.Config.StaticDir, "index.html"))
+		a.serveIndex(w, r)
 	})
 	a.handler = m
+}
+
+// serveIndex serves the SPA shell. Non-production deployments (ENV_LABEL dev, preview,
+// test) get data-env on <html>; the stylesheet draws the environment marker from it.
+// The file is read per request so a rebuilt frontend is picked up like ServeFile does.
+func (a *App) serveIndex(w http.ResponseWriter, r *http.Request) {
+	p := filepath.Join(a.Config.StaticDir, "index.html")
+	if a.Config.EnvLabel == "" || a.Config.EnvLabel == "prod" {
+		http.ServeFile(w, r, p)
+		return
+	}
+	st, err := os.Stat(p)
+	page, readErr := os.ReadFile(p)
+	if err != nil || readErr != nil {
+		http.ServeFile(w, r, p) // same error responses as the unlabelled path
+		return
+	}
+	// EnvLabel comes from the Validate allowlist, so it needs no escaping.
+	page = bytes.Replace(page, []byte("<html"), []byte(`<html data-env="`+a.Config.EnvLabel+`"`), 1)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	http.ServeContent(w, r, "index.html", st.ModTime(), bytes.NewReader(page))
 }
 
 func (a *App) me(w http.ResponseWriter, r *http.Request) error {
@@ -275,7 +297,11 @@ func (a *App) me(w http.ResponseWriter, r *http.Request) error {
 	if e != nil {
 		return e
 	}
-	jsonOut(w, 200, Me{User: u.User, CSRFToken: u.CSRF, ConsentRequired: !ok, ProjectManagement: a.Config.ProjectManagement})
+	contact := "test@abizeitbetrug.de"
+	if a.Config.EnvLabel == "prod" {
+		contact = "info@abizeitbetrug.de"
+	}
+	jsonOut(w, 200, Me{User: u.User, CSRFToken: u.CSRF, ConsentRequired: !ok, ProjectManagement: a.Config.ProjectManagement, ContactEmail: contact})
 	return nil
 }
 
@@ -325,8 +351,9 @@ func (a *App) apiRoutes() []apiRoute {
 		{"GET /api/v1/categories/{id}/audit", a.ballotAudit, opDoc{Summary: "Admin-only named ballot history (single-answer only)", Res: []BallotAudit{}}},
 		{"GET /api/v1/roster", a.roster, opDoc{Summary: "Verified cohort names", Res: []RosterEntry{}}},
 		{"GET /api/v1/admin/users", a.users, opDoc{Summary: "Admin user list", Res: []User{}}},
-		{"PATCH /api/v1/admin/users/{id}", a.editUser, opDoc{Summary: "Admin admission and grants", Req: UserEdit{}, Res: User{}}},
-		{"DELETE /api/v1/admin/users/{id}", a.deleteUser, opDoc{Summary: "Delete user without content", Status: 204}},
+		{"PATCH /api/v1/admin/users/{id}", a.editUser, opDoc{Summary: "Admin status, role and grants; status changes follow the lifecycle (commissioned to active sends the invite, active to disabled, disabled to active; others 409 invalid_transition)", Req: UserEdit{}, Res: User{}}},
+		{"GET /api/v1/admin/users/{id}/deletion", a.deletionPreview, opDoc{Summary: "Counts of contributions, files and own ballots the web delete of this user removes (admin)", Res: UserDeletionPreview{}}},
+		{"DELETE /api/v1/admin/users/{id}", a.deleteUser, opDoc{Summary: "Delete a commissioned or disabled user (admin): the person becomes a numbered tombstone, own contributions and ballots are removed, votes for them stay; 409 active_user, self_delete, backup_running", Status: 204}},
 		{"GET /api/v1/admin/audit", a.auditEvents, opDoc{Summary: "Recent administrative audit events", Res: []AuditEvent{}}},
 		{"GET /api/v1/admin/status", a.systemStatus, opDoc{Summary: "Backup freshness and storage", Res: SystemStatus{}}},
 		{"GET /api/v1/me/email-reminders", a.emailReminderPreference, opDoc{Summary: "Current user reminder delivery preference", Res: ReminderPreference{}}},

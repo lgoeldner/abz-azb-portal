@@ -1,0 +1,9 @@
+[Unit]
+Description=Fallback: pull new AbiZeitBetrug test images hourly (the webhook normally triggers it)
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1h
+
+[Install]
+WantedBy=timers.target

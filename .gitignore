@@ -18,6 +18,14 @@ deployables/portal/server/portal
 deployables/portal/server/bin/
 .taste-skill/
 .claude/worktrees/
+plans/
 .claude-brevo-key
 # Operator-supplied legal texts (impressum.html, datenschutz.html), mounted read-only into the portal.
 legal/
+.env.dev.dist
+mise.toml
+.claude/settings.json
+azb_ci_key
+.vault-pass
+# Google OAuth client downloads; the secret belongs in the Ansible vault.
+client_secret_*.json

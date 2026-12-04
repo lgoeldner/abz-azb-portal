@@ -121,8 +121,8 @@ func fillBallots(ctx context.Context, db DB, u User, cs []Category) error {
 	// Count current eligibility and ballots in the same statement snapshot. Stored
 	// ballots remain in ballot_count, while participation only counts eligible voters.
 	rows, e = db.Query(ctx, `SELECT p.id::text,count(DISTINCT b.user_id)::int,
-		count(DISTINCT b.user_id) FILTER (WHERE u.admitted AND u.cohort_member)::int,
-		(SELECT count(*)::int FROM users WHERE admitted AND cohort_member)
+		count(DISTINCT b.user_id) FILTER (WHERE u.admitted)::int,
+		(SELECT count(*)::int FROM users WHERE admitted)
 		FROM unnest($1::uuid[]) AS p(id)
 		LEFT JOIN ballots b ON b.poll_id=p.id
 		LEFT JOIN users u ON u.id=b.user_id
@@ -173,16 +173,16 @@ func checkContributionCategory(ctx context.Context, db DB, id, authorID, exclude
 	var closesAt *time.Time
 	e := db.QueryRow(ctx, "SELECT kind,repeatable,status,closes_at FROM categories WHERE id=$1 FOR SHARE", id).Scan(&kind, &repeatable, &status, &closesAt)
 	if errors.Is(e, pgx.ErrNoRows) {
-		return bad("Sammlung nicht gefunden.")
+		return bad("Abstimmung nicht gefunden.")
 	}
 	if e != nil {
 		return e
 	}
 	if !contributionKind(kind) {
-		return bad("In dieser Sammlung können keine Beiträge eingereicht werden.")
+		return bad("In dieser Abstimmung können keine Beiträge eingereicht werden.")
 	}
 	if requireOpen && (status != "open" || closesAt != nil && !closesAt.After(time.Now())) {
-		return bad("In diese Sammlung können nur bei geöffnetem Status Beiträge eingereicht oder verschoben werden.")
+		return bad("In diese Abstimmung können nur bei geöffnetem Status Beiträge eingereicht oder verschoben werden.")
 	}
 	if !repeatable {
 		var exists bool
@@ -190,7 +190,7 @@ func checkContributionCategory(ctx context.Context, db DB, id, authorID, exclude
 			return e
 		}
 		if exists {
-			return bad("Für diese Sammlung ist nur ein Beitrag pro Person möglich.")
+			return bad("Für diese Abstimmung ist nur ein Beitrag pro Person möglich.")
 		}
 	}
 	return nil
@@ -310,11 +310,11 @@ func validateLabels(in categoryInput) error {
 }
 
 func validateCategory(in categoryInput) error {
-	if strings.TrimSpace(in.Name) == "" || len(in.Name) > 300 || len(in.Description) > 10000 {
-		return bad("Name erforderlich (max. 300 Zeichen); Beschreibung zu lang.")
+	if strings.TrimSpace(in.Name) == "" || utf8.RuneCountInString(in.Name) > 100 || utf8.RuneCountInString(in.Description) > 500 {
+		return bad("Name erforderlich (max. 100 Zeichen); Beschreibung höchstens 500 Zeichen.")
 	}
 	if !validKind(in.Kind) {
-		return bad("Ungültiger Sammlungstyp.")
+		return bad("Ungültiger Abstimmungstyp.")
 	}
 	if e := validateLabels(in); e != nil {
 		return e
@@ -337,7 +337,7 @@ func validateCategory(in categoryInput) error {
 	}
 	if contributionKind(in.Kind) {
 		if len(in.Options) != 0 {
-			return bad("Diese Sammlung hat keine Optionen.")
+			return bad("Diese Abstimmung hat keine Optionen.")
 		}
 		return nil
 	}
@@ -515,7 +515,7 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 				return e
 			}
 			if hasPhotos {
-				return bad("Eine Fotosammlung mit Bildern kann nicht in eine andere Sammlungsart geändert werden.")
+				return bad("Eine Fotosammlung mit Bildern kann nicht in eine andere Abstimmungsart geändert werden.")
 			}
 		}
 		if *in.Repeatable != old.Repeatable {
@@ -528,7 +528,7 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 			closesAt = nil
 		} else {
 			if old.ClosesAt == nil {
-				return bad("Für eine nicht fortlaufende Sammlung ist ein Endzeitpunkt erforderlich.")
+				return bad("Für eine nicht fortlaufende Abstimmung ist ein Endzeitpunkt erforderlich.")
 			}
 			closesAt = old.ClosesAt
 			if ballotKind(old.Kind) && in.hasClosesAt && (in.ClosesAt == nil || !in.ClosesAt.Equal(*old.ClosesAt) && !in.ClosesAt.After(time.Now())) {
@@ -555,7 +555,7 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 		}
 		if !*in.Ongoing {
 			if in.ClosesAt == nil || !in.ClosesAt.After(time.Now()) {
-				return bad("Für eine nicht fortlaufende Sammlung ist ein zukünftiger Endzeitpunkt erforderlich.")
+				return bad("Für eine nicht fortlaufende Abstimmung ist ein zukünftiger Endzeitpunkt erforderlich.")
 			}
 			closesAt = in.ClosesAt
 		}
@@ -620,7 +620,7 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 	for i, o := range in.Options {
 		label := strings.TrimSpace(o.Label)
 		if o.UserID != nil {
-			e = tx.QueryRow(r.Context(), "SELECT name FROM users WHERE id=$1 AND admitted AND cohort_member", *o.UserID).Scan(&label)
+			e = tx.QueryRow(r.Context(), "SELECT name FROM users WHERE id=$1 AND status IN ('commissioned','active','disabled')", *o.UserID).Scan(&label)
 			if errors.Is(e, pgx.ErrNoRows) {
 				return bad("Person ist kein zugelassenes Jahrgangsmitglied.")
 			}
@@ -769,12 +769,12 @@ func (a *App) deleteCategory(w http.ResponseWriter, r *http.Request) error {
 }
 
 // All-person polls snapshot the admitted roster when saved and once more when opened.
-// Open polls keep their option IDs and labels even if cohort membership later changes.
+// Open polls keep their option IDs and labels even if a candidate's status later changes.
 func refreshPeopleOptions(ctx context.Context, tx pgx.Tx, id string) error {
 	if _, err := tx.Exec(ctx, "DELETE FROM poll_options WHERE poll_id=$1", id); err != nil {
 		return err
 	}
-	rows, err := tx.Query(ctx, "SELECT id::text,name FROM users WHERE admitted AND cohort_member ORDER BY name,id")
+	rows, err := tx.Query(ctx, "SELECT id::text,name FROM users WHERE status IN ('commissioned','active','disabled') ORDER BY name,id")
 	if err != nil {
 		return err
 	}

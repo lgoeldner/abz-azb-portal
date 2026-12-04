@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 
 const testDatabaseURL = process.env.TEST_DATABASE_URL;
 const optIn = process.env.TEST_DATABASE_DISPOSABLE === "YES";
@@ -44,32 +44,20 @@ test("magic links are allowlisted, single-use, and never expose a portal profile
     BETTER_AUTH_URL: "http://localhost:3000",
   };
   const config = resolveMode(env);
-  const migrations = [
-    "001_initial.sql",
-    "002_poll_timeline.sql",
-    "003_user_created_at.sql",
-    "004_polls_become_categories.sql",
-    "005_people_multiselect.sql",
-    "006_proposal_multiselect.sql",
-    "007_word_polls.sql",
-    "008_collection_repeatability.sql",
-    "009_photo_captions.sql",
-    "010_better_auth.sql",
-    "011_email.sql",
-    "012_user_provisioning.sql",
-  ];
-  for (const name of migrations) {
-    const sql = await readFile(new URL("../../portal/server/migrations/" + name, import.meta.url), "utf8");
-    await pool.query(sql);
+  const migrationDir = new URL("../../portal/server/migrations/", import.meta.url);
+  for (const name of (await readdir(migrationDir)).filter((entry) => entry.endsWith(".sql")).sort()) {
+    await pool.query(await readFile(new URL(name, migrationDir), "utf8"));
   }
   await pool.query("INSERT INTO auth_runtime_state (singleton, mode) VALUES (true, 'better_auth')");
 
   const userId = randomUUID();
+  const commissionedUserId = randomUUID();
   const disabledUserId = randomUUID();
   const raceUserId = randomUUID();
   const reassignmentUserId = randomUUID();
   const suffix = randomUUID().slice(0, 8);
   const email = "auth-test-" + suffix + "@example.org";
+  const commissionedEmail = "auth-commissioned-" + suffix + "@example.org";
   const disabledEmail = "auth-disabled-" + suffix + "@example.org";
   const raceEmail = "auth-race-" + suffix + "@example.org";
   const captures = [];
@@ -83,12 +71,13 @@ test("magic links are allowlisted, single-use, and never expose a portal profile
 
   try {
     await pool.query(
-      `INSERT INTO users (id, subject, name, role, admitted, cohort_member, login_email, email_verified, login_enabled)
-       VALUES ($1, NULL, 'Synthetic auth user', 'student', true, true, $2, false, true),
-              ($3, NULL, 'Synthetic disabled user', 'student', true, true, $4, false, false),
-              ($5, NULL, 'Synthetic race user', 'student', true, true, $6, false, true),
-              ($7, NULL, 'Synthetic reassignment user', 'student', true, true, NULL, false, true)`,
-      [userId, email, disabledUserId, disabledEmail, raceUserId, raceEmail, reassignmentUserId],
+      `INSERT INTO users (id, subject, name, role, status, login_email, email_verified)
+       VALUES ($1, NULL, 'Synthetic auth user', 'student', 'active', $2, false),
+              ($3, NULL, 'Synthetic commissioned user', 'student', 'commissioned', $4, false),
+              ($5, NULL, 'Synthetic race user', 'student', 'active', $6, false),
+              ($7, NULL, 'Synthetic reassignment user', 'student', 'active', NULL, false),
+              ($8, NULL, 'Synthetic disabled user', 'student', 'disabled', $9, false)`,
+      [userId, email, commissionedUserId, commissionedEmail, raceUserId, raceEmail, reassignmentUserId, disabledUserId, disabledEmail],
     );
 
     const { auth, hasSessionAccess } = await createAuth({
@@ -140,12 +129,15 @@ test("magic links are allowlisted, single-use, and never expose a portal profile
     assert.match(captures[0].url, /^http:\/\/localhost:3000\/auth\/magic-link#/u);
 
     const unknown = await requestLink("not-provisioned-" + suffix + "@example.org");
-    const disabled = await requestLink(disabledEmail);
+    const commissioned = await requestLink(commissionedEmail);
     assert.equal(unknown.status, known.status);
     assert.deepEqual(await unknown.json(), { status: true });
-    assert.equal(disabled.status, known.status);
-    assert.deepEqual(await disabled.json(), { status: true });
-    assert.equal(captures.length, 1, "unknown and disabled users receive no mail handoff");
+    assert.equal(commissioned.status, known.status);
+    assert.deepEqual(await commissioned.json(), { status: true });
+    assert.equal(captures.length, 1, "unknown and commissioned users receive no mail handoff");
+    assert.equal(await hasSessionAccess(commissionedUserId), false, "a commissioned user cannot hold a session");
+    assert.equal(await hasSessionAccess(disabledUserId), true, "a disabled user may sign in to reach the appeal screen");
+    assert.equal(await hasSessionAccess(userId), true);
 
     const token = new URL(captures[0].url).hash.slice(1);
     const directGet = await fetch(serviceURL + "/api/auth/magic-link/verify?token=" + token, {
@@ -154,17 +146,18 @@ test("magic links are allowlisted, single-use, and never expose a portal profile
     });
     assert.equal(directGet.status, 404, "scanner GET cannot consume the token");
 
-    await pool.query("UPDATE users SET login_enabled = false WHERE id = $1", [userId]);
+    // Disabling revokes pending links (and sessions), so a link requested before it cannot be redeemed afterwards.
+    await pool.query("UPDATE users SET status = 'disabled' WHERE id = $1", [userId]);
     const denied = await fetch(serviceURL + "/api/auth/magic-link/confirm", {
       method: "POST",
       headers,
       body: JSON.stringify({ token }),
       redirect: "manual",
     });
-    assert.equal(denied.status, 401, "session creation rechecks current login_enabled");
+    assert.equal(denied.status, 401, "a link requested before the user was disabled is revoked");
     assert.equal(denied.headers.get("set-cookie"), null);
 
-    await pool.query("UPDATE users SET login_enabled = true WHERE id = $1", [userId]);
+    await pool.query("UPDATE users SET status = 'active' WHERE id = $1", [userId]);
     const nextLink = await requestLink(email);
     assert.equal(nextLink.status, 200);
     const nextToken = new URL(captures[1].url).hash.slice(1);
@@ -296,6 +289,38 @@ test("magic links are allowlisted, single-use, and never expose a portal profile
       assert.equal(response.headers.get("set-cookie"), null, "rejected parallel replay receives no cookie");
     }
 
+    // A disabled user signs in with a magic link, so the portal can show the appeal screen, but cannot enrol new
+    // credentials. A commissioned user never gets a link.
+    const disabledLink = await requestLink(disabledEmail);
+    assert.equal(disabledLink.status, 200);
+    assert.equal(captures.length, 7, "a disabled user receives the login mail");
+    assert.equal(captures[6].user_id, disabledUserId);
+    const disabledConfirmation = await fetch(serviceURL + "/api/auth/magic-link/confirm", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ token: new URL(captures[6].url).hash.slice(1) }),
+      redirect: "manual",
+    });
+    assert.equal(disabledConfirmation.status, 204, "a disabled user gets a session");
+    const disabledCookie = disabledConfirmation.headers.getSetCookie().map((value) => value.split(";", 1)[0]).join("; ");
+    const disabledSession = await fetch(serviceURL + "/internal/session", {
+      headers: { cookie: disabledCookie, authorization: "Bearer " + env.AUTH_SERVICE_SECRET },
+    });
+    assert.equal(disabledSession.status, 200);
+    assert.equal((await disabledSession.json()).user_id, disabledUserId);
+    const disabledEnrolment = await fetch(serviceURL + "/api/auth/passkey/generate-register-options", {
+      method: "POST",
+      headers: { ...headers, cookie: disabledCookie },
+    });
+    assert.equal(disabledEnrolment.status, 403, "a disabled user cannot enrol a passkey");
+    await pool.query("UPDATE users SET status = 'active' WHERE id = $1", [disabledUserId]);
+    const reenabledEnrolment = await fetch(serviceURL + "/api/auth/passkey/generate-register-options", {
+      method: "POST",
+      headers: { ...headers, cookie: disabledCookie },
+    });
+    assert.notEqual(reenabledEnrolment.status, 403, "after reinstatement enrolment is allowed again");
+    await pool.query("UPDATE users SET status = 'disabled' WHERE id = $1", [disabledUserId]);
+
     const { testUtils } = await import("better-auth/plugins");
     await pool.query("UPDATE auth_runtime_state SET mode = 'mock' WHERE singleton = true");
     const mockEnv = {
@@ -311,11 +336,13 @@ test("magic links are allowlisted, single-use, and never expose a portal profile
       "development HTTPS mock cookies retain the Secure attribute");
     const mockSession = await mockRuntime.auth.api.getSession({ headers: mockLogin.headers });
     assert.equal(mockSession?.user?.id, userId, "the mock login cookie verifies with MOCK_AUTH_SECRET");
+    await mockRuntime.context.test.login({ userId: disabledUserId });
+    await assert.rejects(mockRuntime.context.test.login({ userId: commissionedUserId }), "mock login follows the same rule as real login");
   } finally {
     resumeVerification();
     if (server) await new Promise((resolve) => server.close(resolve));
     await identityLockPool.end();
-    await pool.query("DELETE FROM users WHERE id = ANY($1::uuid[])", [[userId, disabledUserId, raceUserId, reassignmentUserId]]).catch(() => {});
+    await pool.query("DELETE FROM users WHERE id = ANY($1::uuid[])", [[userId, commissionedUserId, disabledUserId, raceUserId, reassignmentUserId]]).catch(() => {});
     await pool.end();
     await adminPool.query("DROP SCHEMA IF EXISTS \"" + schemaName + "\" CASCADE").catch(() => {});
     await adminPool.end();

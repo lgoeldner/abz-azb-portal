@@ -1,0 +1,16 @@
+# Copy the keys into group_vars/test/vault.yml and encrypt (password file: ansible.cfg vault_password_file):
+#   ansible-vault create group_vars/test/vault.yml
+# Generate: openssl rand -hex 32.
+# The edge vault (group_vars/edge/vault.yml) holds one key, the shared PR preview password as a bcrypt hash:
+#   vault_edge_preview_basic_auth_hash: "$2a$14$..."  # caddy hash-password (README, "Preview deployments")
+
+# group_vars/test/vault.yml
+vault_test_mail_from: "" # AbiZeitBetrug Test <verified-brevo-sender@example.org>
+vault_test_postgres_password: ""
+vault_test_auth_service_secret: ""
+vault_test_better_auth_secret: "" # must differ from the service secret
+vault_test_session_secret: ""
+vault_test_google_client_secret: "" # Google OAuth web client secret; required while test_google_client_id is set
+vault_test_brevo_api_key: ""
+vault_test_restic_password: ""
+vault_test_webhook_secret: "" # GitHub webhook HMAC secret

@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"abizeitbetrug/server/migrations"
 	"context"
 	"net/http"
 	"strings"
@@ -126,10 +127,10 @@ func TestPhotoStichwortAndTitleRules(t *testing.T) {
 	}
 }
 
-// Migration 021 only adds empty labels and Stichwörter: existing collections, batches and history keep
+// Migration 025 only adds empty labels and Stichwörter: existing collections, batches and history keep
 // every stored value.
-func TestMigration021KeepsExistingRows(t *testing.T) {
-	pool, _ := migrateTo(t, "020_ticket_assignees.sql")
+func TestMigration025KeepsExistingRows(t *testing.T) {
+	pool, _ := migrateTo(t, "024_no_guests.sql")
 	ctx := context.Background()
 	const (
 		author = "50000000-0000-4000-8000-000000000003"
@@ -137,13 +138,13 @@ func TestMigration021KeepsExistingRows(t *testing.T) {
 		sub    = "20000000-0000-4000-8000-000000000001"
 	)
 	for _, query := range []string{
-		"INSERT INTO users(id,subject,name,role,admitted,cohort_member,category_ids) VALUES ('" + author + "','author','Author','student',true,true,'{}')",
+		"INSERT INTO users(id,subject,name,role,status,category_ids) VALUES ('" + author + "','author','Author','student','active','{}')",
 		"INSERT INTO categories(id,name,description,kind,status) VALUES ('" + photo + "','Fotos','Alte Sammlung','photo','open')",
 		"INSERT INTO submissions(id,category_id,author_id,title,body,context,status,version,idempotency_key,request_hash) VALUES ('" + sub + "','" + photo + "','" + author + "','Bootstour','','Tag 3','pending',2,'seed-00000001','saved-hash')",
 		"INSERT INTO revisions(id,submission_id,version,actor_id,title,body,context,status) VALUES (gen_random_uuid(),'" + sub + "',1,'" + author + "','Boot','','','pending')",
 	} {
 		if _, err := pool.Exec(ctx, query); err != nil {
-			t.Fatalf("prepare pre-021 records: %v", err)
+			t.Fatalf("prepare pre-025 records: %v", err)
 		}
 	}
 	queries := []string{
@@ -151,7 +152,7 @@ func TestMigration021KeepsExistingRows(t *testing.T) {
 		`SELECT jsonb_agg(to_jsonb(s))::text FROM submissions s`,
 		`SELECT jsonb_agg(to_jsonb(r))::text FROM revisions r`,
 	}
-	// Every row as JSON, without the columns migration 021 adds (absent before, empty after).
+	// Every row as JSON, without the columns migration 025 adds (absent before, empty after).
 	snapshot := func(query string) string {
 		t.Helper()
 		var data string
@@ -166,7 +167,7 @@ func TestMigration021KeepsExistingRows(t *testing.T) {
 	}
 	for i, query := range queries {
 		if after := snapshot(query); after != before[i] {
-			t.Fatalf("migration 021 changed existing rows (query %d): before %s after %s", i, before[i], after)
+			t.Fatalf("migration 025 changed existing rows (query %d): before %s after %s", i, before[i], after)
 		}
 	}
 	var shortName, prompt, tag, revTag string
@@ -211,5 +212,39 @@ func TestCollectionReminderOptIn(t *testing.T) {
 	}
 	if res := authenticatedRequest(t, app, pool, AdminID, http.MethodPatch, "/api/v1/categories/"+ongoing.ID, `{"version":1,"email_reminders":true}`); res.Code != http.StatusBadRequest {
 		t.Fatalf("ongoing collection took reminders: %d %s", res.Code, res.Body)
+	}
+}
+
+// The redesign's migrations first reached preview databases as 021 and 022, before dev's 021–024 existed there.
+// Such a database must not run them again under their new numbers, and still gets dev's migrations.
+func TestRenumberedRedesignMigrationsStayApplied(t *testing.T) {
+	pool, _ := migrateTo(t, "020_ticket_assignees.sql")
+	ctx := context.Background()
+	for old, renamed := range map[string]string{"021_collection_labels_photo_tags.sql": "025_collection_labels_photo_tags.sql", "022_ticket_timeline.sql": "026_ticket_timeline.sql"} {
+		sql, err := migrations.Files.ReadFile(renamed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = pool.Exec(ctx, string(sql)); err != nil {
+			t.Fatalf("%s: %v", renamed, err)
+		}
+		if _, err = pool.Exec(ctx, "INSERT INTO schema_migrations(version) VALUES($1)", old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Running them twice would fail (columns and ticket_steps exist already).
+	if err := Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	var versions []string
+	if err := pool.QueryRow(ctx, "SELECT array_agg(version ORDER BY version) FROM schema_migrations WHERE version >= '021'").Scan(&versions); err != nil {
+		t.Fatal(err)
+	}
+	want := "021_google_revoke.sql 022_user_lifecycle.sql 023_google_account_email.sql 024_no_guests.sql 025_collection_labels_photo_tags.sql 026_ticket_timeline.sql"
+	if got := strings.Join(versions, " "); got != want {
+		t.Fatalf("applied migrations %q, want %q", got, want)
+	}
+	if err := Migrate(ctx, pool); err != nil {
+		t.Fatalf("second run: %v", err)
 	}
 }

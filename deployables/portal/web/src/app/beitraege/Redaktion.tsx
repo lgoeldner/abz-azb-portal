@@ -146,7 +146,7 @@ function Collection({ c, title }: { c: Category; title?: string }) {
   const gone = list.filter((s) => s.status === 'withdrawn');
   const n = all.filter((s) => s.status !== 'withdrawn');
   const people = new Set(n.map((s) => s.author_id)).size;
-  const eligible = (users.data ?? []).filter((u) => u.admitted && u.cohort_member).length;
+  const eligible = (users.data ?? []).filter((u) => u.status === 'active').length;
   const to = (s: Submission) => s.id;
   const hero =
     c.kind === 'steckbrief'

@@ -41,6 +41,13 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	if _, e = tx.Exec(ctx, "CREATE TABLE IF NOT EXISTS schema_migrations (version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"); e != nil {
 		return e
 	}
+	// The redesign's migrations were first numbered 021 and 022 and reached preview databases under those names;
+	// they were renumbered after dev's 021-024. A database that applied them keeps them applied.
+	for _, r := range [][2]string{{"021_collection_labels_photo_tags.sql", "025_collection_labels_photo_tags.sql"}, {"022_ticket_timeline.sql", "026_ticket_timeline.sql"}} {
+		if _, e = tx.Exec(ctx, "UPDATE schema_migrations SET version=$2 WHERE version=$1 AND NOT EXISTS(SELECT 1 FROM schema_migrations WHERE version=$2)", r[0], r[1]); e != nil {
+			return e
+		}
+	}
 	files, e := migrations.Files.ReadDir(".")
 	if e != nil {
 		return e
@@ -72,14 +79,14 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 }
 func scanUser(row pgx.Row) (User, error) {
 	u := User{}
-	e := row.Scan(&u.ID, &u.Name, &u.Role, &u.Admitted, &u.CohortMember, &u.CategoryIDs, &u.CreatedAt, &u.Email)
+	e := row.Scan(&u.ID, &u.Name, &u.Role, &u.Status, &u.CategoryIDs, &u.CreatedAt, &u.Email)
 	if u.CategoryIDs == nil {
 		u.CategoryIDs = []string{}
 	}
 	return u, e
 }
 
-const userCols = "id::text,name,role,admitted,cohort_member,category_ids::text[],created_at,coalesce(login_email,'')"
+const userCols = "id::text,name,role,status,category_ids::text[],created_at,coalesce(login_email,'')"
 
 func audit(ctx context.Context, db DB, u User, action, entity string) error {
 	_, e := db.Exec(ctx, "INSERT INTO audit_events(id,actor_id,action,entity_id) VALUES($1,$2,$3,$4)", ID(), u.ID, action, entity)

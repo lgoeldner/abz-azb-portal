@@ -180,13 +180,13 @@ func ticketActor(r *http.Request) (User, error) {
 	return u, nil
 }
 
-// requireEditorUser checks that the id names a currently admitted manager or admin (row-locked for the transaction).
+// requireEditorUser checks that the id names a currently active manager or admin (row-locked for the transaction).
 func requireEditorUser(ctx context.Context, db DB, id, message string) error {
 	if !validID(id) {
 		return bad(message)
 	}
 	var one int
-	e := db.QueryRow(ctx, "SELECT 1 FROM users WHERE id=$1 AND admitted AND role IN ('manager','admin') FOR SHARE", id).Scan(&one)
+	e := db.QueryRow(ctx, "SELECT 1 FROM users WHERE id=$1 AND status='active' AND role IN ('manager','admin') FOR SHARE", id).Scan(&one)
 	if errors.Is(e, pgx.ErrNoRows) {
 		return bad(message)
 	}
@@ -346,12 +346,12 @@ func uniqueArea(e error) error {
 
 // ---- Tickets ----
 
-// ticketPeople lists everyone who can work on tickets (admitted managers and admins), for the "Für" picker.
+// ticketPeople lists everyone who can work on tickets (active managers and admins), for the "Für" picker.
 func (a *App) ticketPeople(w http.ResponseWriter, r *http.Request) error {
 	if _, e := ticketActor(r); e != nil {
 		return e
 	}
-	rows, e := a.DB.Query(r.Context(), "SELECT id::text,name FROM users WHERE admitted AND role IN ('manager','admin') ORDER BY name,id")
+	rows, e := a.DB.Query(r.Context(), "SELECT id::text,name FROM users WHERE status='active' AND role IN ('manager','admin') ORDER BY name,id")
 	if e != nil {
 		return e
 	}

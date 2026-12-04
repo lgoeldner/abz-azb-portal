@@ -27,7 +27,7 @@ if [[ -d "$RESTORE_UPLOAD_DIR" ]] && [[ -n "$(find "$RESTORE_UPLOAD_DIR" -mindep
   exit 2
 fi
 
-work=$(mktemp -d)
+work=$(mktemp -d "${TMPDIR:-/tmp}/restore.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 restic restore "$RESTORE_SNAPSHOT" --target "$work/restored"
 payload=$(find "$work/restored" -type f -name database.dump -print -quit | sed 's|/database.dump$||')
@@ -65,6 +65,9 @@ BEGIN
   END IF;
   IF to_regclass('public.auth_passkeys') IS NOT NULL THEN
     EXECUTE 'DELETE FROM public.auth_passkeys';
+  END IF;
+  IF to_regclass('public.auth_accounts') IS NOT NULL THEN
+    EXECUTE $sql$DELETE FROM public.auth_accounts WHERE provider_id='google'$sql$;
   END IF;
   IF to_regclass('public.mail_attempts') IS NOT NULL THEN
     EXECUTE $sql$
