@@ -4,7 +4,7 @@ import { expect, test } from './fixtures';
 // Development identities use the same permanent UUIDs as the application roster.
 async function signInAs(page: Page, role: 'Jahrgang' | 'Redaktion' | 'Administration') {
   await page.goto('/');
-  await page.getByRole('link', { name: /^Anmelden$/ }).click();
+  await page.waitForURL((url) => url.pathname === '/auth/login');
   const id =
     role === 'Jahrgang'
       ? '00000000-0000-4000-8000-000000000003'
