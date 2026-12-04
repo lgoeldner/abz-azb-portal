@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { Category } from './api';
-import { PollStack } from './PollStack';
+import { PollStack, sharedHeight } from './PollStack';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Session } from './ui';
 import type { ReactNode } from 'react';
@@ -82,8 +82,7 @@ describe('PollStack', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Zusammen' }));
     fireEvent.click(screen.getByRole('button', { name: /Stimme speichern/ }));
     expect(screen.getByRole('heading', { name: 'Abimotto' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Nächste Abstimmung' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Nächste Abstimmung' }));
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Zusammen' }), { key: 'ArrowRight' });
     expect(screen.getByRole('heading', { name: 'Abimotto' })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/v1/categories/poll-1/ballot',
@@ -91,8 +90,8 @@ describe('PollStack', () => {
     );
     resolveVote(Response.json({ option_ids: ['option-1'], option_id: 'option-1' }));
     await waitFor(() => expect(invalidate).toHaveBeenCalled());
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Zusammen' }), { key: 'ArrowRight' });
     expect(screen.getByRole('heading', { name: 'Abimotto' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Nächste Abstimmung' })).toBeDisabled();
     rerender(<PollStack items={[next]} />);
     expect(screen.getByRole('heading', { name: 'Nächste Frage' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Zusammen' })).toBeDisabled();
@@ -127,13 +126,278 @@ describe('PollStack', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Stimme speichern' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Bitte erneut versuchen.');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Nächste Abstimmung' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Vorherige Abstimmung' }));
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Zusammen' }), { key: 'ArrowRight' });
+    expect(screen.getByRole('heading', { name: 'Andere Abstimmung' })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Zusammen' }), { key: 'ArrowLeft' });
     expect(screen.getByRole('button', { name: 'Zusammen' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Stimme speichern' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
 
     expect(requests[0].ballot_id).toEqual(expect.any(String));
     expect(requests[1].ballot_id).toBe(requests[0].ballot_id);
+  });
+
+  it('shows one layer behind the card per other open poll and thins out as polls are done', () => {
+    const layers = () => document.querySelectorAll('.poll-stack__rear').length;
+    const polls = ['a', 'b', 'c'].map((id) => category({ id, name: `Frage ${id}` }));
+    const { rerender } = renderStack(polls);
+    expect(layers()).toBe(2);
+    rerender(<PollStack items={polls.slice(1)} />);
+    expect(layers()).toBe(1);
+    rerender(<PollStack items={polls.slice(2)} />);
+    expect(layers()).toBe(0);
+    rerender(<PollStack items={Array.from({ length: 9 }, (_, i) => category({ id: `p${i}` }))} />);
+    expect(layers()).toBe(4);
+  });
+
+  it('brings up the next card with either arrow key, but not while typing in a field', () => {
+    renderStack([category(), category({ id: 'poll-2', name: 'Nächste Frage', kind: 'words' })]);
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Zusammen' }), { key: 'ArrowRight' });
+    expect(screen.getByRole('heading', { name: 'Nächste Frage' })).toBeInTheDocument();
+    const field = screen.getAllByRole('textbox')[0];
+    fireEvent.keyDown(field, { key: 'ArrowLeft' });
+    expect(screen.getByRole('heading', { name: 'Nächste Frage' })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('heading', { name: 'Nächste Frage' }), { key: 'ArrowLeft' });
+    expect(screen.getByRole('heading', { name: 'Abimotto' })).toBeInTheDocument();
+  });
+
+  it('sizes cards for at least 90% of them and lets only the rest grow', () => {
+    const heights = [300, 320, 310, 305, 330, 315, 325, 300, 310, 900];
+    const shared = sharedHeight(heights);
+    expect(heights.filter((h) => h <= shared).length / heights.length).toBeGreaterThanOrEqual(0.9);
+    expect(shared).toBe(330); // the one outlier does not stretch every card
+    expect(sharedHeight([258, 609, 493])).toBe(609); // with few cards, 90% means all of them
+    expect(sharedHeight([])).toBe(0);
+  });
+
+  describe('gestures', () => {
+    const polls = () => [
+      category({ id: 'a', name: 'Erste Frage' }),
+      category({ id: 'b', name: 'Zweite Frage' }),
+      category({ id: 'c', name: 'Dritte Frage' }),
+    ];
+
+    function swipe(card: HTMLElement, dx: number, dy: number) {
+      const point = (x: number, y: number) => ({ clientX: 200 + x, clientY: 200 + y, pointerId: 1 });
+      fireEvent.pointerDown(card, point(0, 0));
+      fireEvent.pointerMove(card, point(dx / 2, dy / 2));
+      fireEvent.pointerMove(card, point(dx, dy));
+      fireEvent.pointerUp(card, point(dx, dy));
+    }
+
+    const card = () => screen.getByRole('article');
+    const heading = (name: string) => screen.getByRole('heading', { name });
+
+    function stubVote() {
+      const fetchMock = vi.fn(async () => Response.json({ option_ids: ['option-1'], option_id: 'option-1' }));
+      vi.stubGlobal('fetch', fetchMock);
+      return fetchMock;
+    }
+
+    it('submits a valid card once when it is pulled down past the threshold', async () => {
+      const fetchMock = stubVote();
+      renderStack([category({ id: 'a', name: 'Erste Frage' }), category({ id: 'b', name: 'Zweite Frage' })]);
+      fireEvent.click(screen.getByRole('button', { name: 'Zusammen' }));
+      swipe(card(), 0, 140);
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/categories/a/ballot',
+        expect.objectContaining({ method: 'PUT', body: JSON.stringify({ option_ids: ['option-1'] }) }),
+      );
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Zweite Frage' })).toBeInTheDocument());
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the card and its draft when a pulled-down save fails', async () => {
+      const fetchMock = vi.fn(async () =>
+        Response.json({ error: { message: 'Bitte erneut versuchen.' } }, { status: 500 }),
+      );
+      vi.stubGlobal('fetch', fetchMock);
+      renderStack([category({ id: 'a', name: 'Erste Frage' }), category({ id: 'b', name: 'Zweite Frage' })]);
+      fireEvent.click(screen.getByRole('button', { name: 'Zusammen' }));
+      swipe(card(), 0, 140);
+      expect(await screen.findByRole('alert')).toHaveTextContent('Bitte erneut versuchen.');
+      expect(heading('Erste Frage')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Zusammen' })).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('does not submit when the choice is missing or the pull is too short', async () => {
+      const fetchMock = stubVote();
+      renderStack([category({ id: 'a', name: 'Erste Frage' }), category({ id: 'b', name: 'Zweite Frage' })]);
+      swipe(card(), 0, 200);
+      expect(card().style.transform).toBe('');
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      fireEvent.click(screen.getByRole('button', { name: 'Zusammen' }));
+      expect(screen.getByRole('button', { name: 'Zusammen' })).toHaveAttribute('aria-pressed', 'true');
+      swipe(card(), 0, 40);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(heading('Erste Frage')).toBeInTheDocument();
+    });
+
+    it('brings up the next card on a swipe either way and wraps after the last', async () => {
+      renderStack(polls());
+      swipe(card(), -140, 4);
+      await screen.findByRole('heading', { name: 'Zweite Frage' });
+      expect(screen.queryByRole('heading', { name: 'Dritte Frage' })).not.toBeInTheDocument();
+      swipe(card(), 140, 4);
+      await screen.findByRole('heading', { name: 'Dritte Frage' });
+      swipe(card(), 140, 4);
+      await screen.findByRole('heading', { name: 'Erste Frage' });
+    });
+
+    it('springs back when there is no other card', async () => {
+      renderStack([category({ id: 'a', name: 'Erste Frage' })]);
+      swipe(card(), 140, 4);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      expect(heading('Erste Frage')).toBeInTheDocument();
+      expect(card().style.transform).toBe('');
+    });
+
+    it('ignores a short horizontal drag and a vertical-up drag', async () => {
+      renderStack(polls());
+      swipe(card(), -30, 2);
+      swipe(card(), 2, -150);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      expect(heading('Erste Frage')).toBeInTheDocument();
+    });
+
+    it('does not start a drag from a text field, so typing and selecting keep working', async () => {
+      renderStack([category({ id: 'w', name: 'Wörter', kind: 'words', max_choices: 3 }), ...polls()]);
+      swipe(screen.getByRole('textbox'), -160, 0);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      expect(heading('Wörter')).toBeInTheDocument();
+    });
+
+    it('changes the card at once when reduced motion is requested', () => {
+      vi.spyOn(window, 'matchMedia').mockImplementation(
+        (query) =>
+          ({
+            matches: query.includes('reduce'),
+            media: query,
+            addEventListener() {},
+            removeEventListener() {},
+          }) as never,
+      );
+      renderStack(polls());
+      swipe(card(), -140, 0);
+      expect(heading('Zweite Frage')).toBeInTheDocument();
+    });
+
+    describe('trackpad', () => {
+      const wheel = (deck: HTMLElement, init: WheelEventInit) => act(() => void fireEvent.wheel(deck, init));
+      const advance = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+
+      it('skips at most one card per gesture and one more after a pause', () => {
+        vi.useFakeTimers();
+        try {
+          renderStack(polls());
+          const deck = card().parentElement!;
+          for (let i = 0; i < 30; i++) {
+            wheel(deck, { deltaX: 30 });
+            advance(20);
+          }
+          advance(50);
+          expect(heading('Zweite Frage')).toBeInTheDocument();
+          expect(screen.queryByRole('heading', { name: 'Dritte Frage' })).not.toBeInTheDocument();
+          advance(400);
+          for (let i = 0; i < 30; i++) {
+            wheel(deck, { deltaX: 30 });
+            advance(20);
+          }
+          advance(50);
+          expect(heading('Dritte Frage')).toBeInTheDocument();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      // A real macOS swipe: deltas ramp up while the fingers move, then a long decaying momentum tail.
+      const swipeDeltas = [4, 10, 20, 34, 48, 56, 60, 58, 50, 42, 35, 29, 24, 20, 16, 13, 10, 8, 6, 5, 4, 3, 2, 2, 1];
+
+      it('takes a new swipe that starts while the last one is still coasting', () => {
+        vi.useFakeTimers();
+        try {
+          renderStack(polls());
+          const deck = card().parentElement!;
+          // Second swipe starts mid-tail, without any pause that would end the first gesture.
+          for (const d of [...swipeDeltas.slice(0, 16), ...swipeDeltas]) {
+            wheel(deck, { deltaX: d });
+            advance(16);
+          }
+          advance(400);
+          expect(heading('Dritte Frage')).toBeInTheDocument();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('skips once for a single swipe with its whole momentum tail', () => {
+        vi.useFakeTimers();
+        try {
+          renderStack(polls());
+          const deck = card().parentElement!;
+          for (const d of swipeDeltas) {
+            wheel(deck, { deltaX: d });
+            advance(16);
+          }
+          advance(400);
+          expect(heading('Zweite Frage')).toBeInTheDocument();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('does not lose a swipe made while the previous card is still flying out', () => {
+        vi.useFakeTimers();
+        try {
+          renderStack(polls());
+          const deck = card().parentElement!;
+          wheel(deck, { deltaX: 80 });
+          advance(190); // the gesture has ended, the first card is still leaving
+          wheel(deck, { deltaX: 80 });
+          advance(30); // flight over
+          wheel(deck, { deltaX: 20 });
+          advance(400);
+          expect(heading('Dritte Frage')).toBeInTheDocument();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('moves the visible card with the fingers and settles it back after a short swipe', () => {
+        vi.useFakeTimers();
+        try {
+          renderStack(polls());
+          const deck = card().parentElement!;
+          wheel(deck, { deltaX: 30 });
+          expect(card().style.transform).toContain('translate3d(-30px');
+          advance(400);
+          expect(card().style.transform).toBe('');
+          expect(heading('Erste Frage')).toBeInTheDocument();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('lets vertical scrolling through and does not skip', () => {
+        vi.useFakeTimers();
+        try {
+          renderStack(polls());
+          const deck = card().parentElement!;
+          let prevented = 0;
+          for (let i = 0; i < 20; i++) {
+            if (!fireEvent.wheel(deck, { deltaY: 120, deltaX: 4 })) prevented++;
+            advance(20);
+          }
+          advance(400);
+          expect(prevented).toBe(0);
+          expect(heading('Erste Frage')).toBeInTheDocument();
+          expect(fireEvent.wheel(deck, { deltaX: 80 })).toBe(false);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+    });
   });
 });

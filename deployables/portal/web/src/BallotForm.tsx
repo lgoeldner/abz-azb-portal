@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useId, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { Category } from './api';
 import { api, json } from './api';
 import { PeoplePicker } from './PeoplePicker';
@@ -171,6 +171,7 @@ function WordsBallotForm({
   disabled?: boolean;
 }) {
   const { user } = useSession();
+  const fieldId = useId(); // unique even when the same poll renders twice (PollStack measures hidden copies)
   const action = useAction();
   const savedWords = poll.my_words ?? [];
   const [input, setInput] = useState('');
@@ -261,11 +262,11 @@ function WordsBallotForm({
       <form className="space-y-4" onSubmit={submit}>
         {poll.status === 'open' && (
           <>
-            <label className="block text-sm font-bold" htmlFor={`word-input-${poll.id}`}>
+            <label className="block text-sm font-bold" htmlFor={`${fieldId}-word-input`}>
               Wörter eingeben (bis zu {poll.max_choices})
               <span className="sr-only">, jeweils ein Wort mit Enter oder Komma hinzufügen</span>
               <input
-                id={`word-input-${poll.id}`}
+                id={`${fieldId}-word-input`}
                 className="mt-1.5 block min-h-12 w-full rounded-ui border-2 border-line bg-white px-4 py-2 text-[15px] font-normal text-ink placeholder:text-muted focus:border-ink"
                 value={input}
                 maxLength={256}
@@ -276,11 +277,11 @@ function WordsBallotForm({
                   setInputError('');
                 }}
                 onKeyDown={onWordKeyDown}
-                aria-describedby={`word-help-${poll.id}`}
+                aria-describedby={`${fieldId}-word-help`}
               />
             </label>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p id={`word-help-${poll.id}`} className="text-sm text-muted">
+              <p id={`${fieldId}-word-help`} className="text-sm text-muted">
                 Ein Wort pro Eintrag, höchstens 64 Zeichen.
               </p>
               <button

@@ -16,16 +16,47 @@
   pointer-events: none;
 }
 
-.poll-stack__rear--back {
-  transform: translate(0.45rem, 0.35rem) rotate(3deg);
-  opacity: 0.7;
+.poll-stack__rear {
+  /* --depth 1 is right behind the card; every further open card fans out a little more, alternating sides. */
+  transform: translate(calc(var(--side) * 0.15rem * var(--depth)), calc(0.18rem * var(--depth)))
+    rotate(calc(var(--side) * 0.75deg * var(--depth)));
+  opacity: calc(0.85 - 0.12 * var(--depth));
 }
 
 .poll-stack__rear--front {
   inset-inline: 0.7rem;
-  transform: translate(-0.2rem, 0.15rem) rotate(-2deg);
-  background: var(--color-pop);
-  opacity: 0.8;
+  /* --deck-progress (0..1) is set while a card is dragged sideways: the card behind straightens up. */
+  transform: translate(calc(-0.2rem * (1 - var(--deck-progress, 0))), calc(0.15rem * (1 - var(--deck-progress, 0))))
+    rotate(calc(-2deg * (1 - var(--deck-progress, 0))));
+  transition: transform 160ms ease-out;
+}
+
+.poll-stack__dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.375rem;
+}
+
+.poll-stack__dots span {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: var(--color-line);
+  transition: background-color 150ms ease-out;
+}
+
+.poll-stack__dots .is-active {
+  background: var(--color-ink);
+}
+
+.poll-stack__measure {
+  position: absolute;
+  inset: 0.75rem 0.5rem auto; /* the card's width */
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .poll-stack__card,
@@ -35,7 +66,6 @@
   display: flex;
   min-height: 17rem;
   flex-direction: column;
-  justify-content: space-between;
   gap: 1.5rem;
   padding: clamp(1.25rem, 5vw, 2rem);
   border: 1px solid var(--color-line);
@@ -45,9 +75,50 @@
   text-decoration: none;
 }
 
+/* Cards share one height (PollStack measures them): content stays at the top, the action sits at the bottom. */
+.poll-stack__card > form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.poll-stack__card > form > button:not([type='button']),
+.poll-stack__bottomline {
+  margin-top: auto;
+}
+
 .poll-stack__card {
   animation: poll-stack-arrive-next 320ms cubic-bezier(0.2, 0.75, 0.25, 1) backwards;
-  transition: transform 180ms ease;
+  /* Releasing a drag: the card settles back, no overshoot. */
+  transition: transform 200ms ease-out;
+}
+
+/* Following the pointer: no easing, no arrival animation. */
+.poll-stack__card.is-dragging {
+  animation: none;
+  transition: none;
+  cursor: grabbing;
+  user-select: none;
+  will-change: transform;
+}
+
+/* Skipped away: the card leaves to the side and the next one takes its place. */
+.poll-stack__card.is-leaving {
+  animation: none;
+  transition:
+    transform 200ms ease-out,
+    opacity 200ms ease-out;
+  pointer-events: none;
+}
+
+/* Armed by the downward pull: releasing now saves the vote. */
+.poll-stack__card[data-armed] {
+  border-color: var(--color-ink);
+}
+
+.poll-stack__card a,
+.poll-stack__card img {
+  -webkit-user-drag: none;
 }
 
 .poll-stack__card[data-direction='previous'] {
@@ -107,46 +178,6 @@
   flex-wrap: wrap;
 }
 
-.poll-stack__controls {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1rem;
-}
-
-.poll-stack__count {
-  color: var(--color-muted);
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-}
-
-.poll-stack__arrows {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.poll-stack__arrow {
-  display: grid;
-  width: 2.75rem;
-  height: 2.75rem;
-  place-items: center;
-  border: 1px solid var(--color-line);
-  border-radius: 999px;
-  background: white;
-  color: var(--color-ink);
-}
-
-.poll-stack__arrow:hover:not(:disabled) {
-  background: var(--color-pop);
-}
-
-.poll-stack__arrow svg {
-  width: 1.25rem;
-  height: 1.25rem;
-}
-
 .poll-stack__empty {
   min-height: 10rem;
   align-items: center;
@@ -189,8 +220,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .poll-stack__card,
-  .poll-stack__rear,
-  .poll-stack__arrow {
+  .poll-stack__card.is-leaving,
+  .poll-stack__rear {
     animation: none;
     transition: none;
   }
