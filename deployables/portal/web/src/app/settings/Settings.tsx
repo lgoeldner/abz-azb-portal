@@ -1,19 +1,21 @@
 /* Account settings (design-drafts/einstellungen.html): who you are (read-only, the Administration changes it),
-   passkeys, reminder mail, the consent and legal texts, signing out. Your consent opens on its own page. */
-import { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+   passkeys (named, renamable), the linked Google account, reminder mail, the consent and legal texts, signing out.
+   Your consent opens on its own page. */
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, json, type Consent } from '../../api';
 import { useSession } from '../session';
 import { ConsentPage } from '../auth/AuthPages';
 import { Switch } from '../chrome/controls';
-import { useOverlays } from '../chrome/overlays';
+import { Sheet, useModal, useOverlays } from '../chrome/overlays';
 import { PageFrame } from '../chrome/PageFrame';
 import { SectionTitle } from '../chrome/SectionTitle';
 import type { Mode } from '../chrome/frame';
 import { Icon } from '../lib/icons';
 
 type Passkey = { id: string; name: string | null; created_at: string };
+type GoogleLink = { id: string; email: string | null; created_at: string };
 const PK = '/api/auth/passkey';
 const ROLE = { student: 'Jahrgang', manager: 'Redaktion', admin: 'Administration' } as const;
 const day = (iso: string) =>
@@ -22,6 +24,45 @@ const supported = () =>
   typeof PublicKeyCredential !== 'undefined' && 'parseCreationOptionsFromJSON' in PublicKeyCredential;
 // The login page then asks for this passkey right away (same key as the sign-in page uses)
 const HINT = 'abizeit-passkey';
+// The auth service fills in the provider ("Apple Passwords", "Windows Hello", …) when it knows the authenticator.
+const keyLabel = (k: Passkey) => k.name ?? `Passkey vom ${day(k.created_at)}`;
+// Where the Google linking flow comes back to (?google=linked|failed, set by the auth service)
+const GOOGLE_RETURN = {
+  linked: 'Google ist verknüpft. Du kannst dich jetzt mit Google anmelden.',
+  failed:
+    'Google konnte nicht verknüpft werden. Dieses Google-Konto ist vielleicht schon mit einem anderen Zugang verbunden.',
+} as const;
+const staleSession = (e: unknown) => e instanceof ApiError && e.code === 'session_not_fresh';
+
+function RenameSheet({ k, onSave }: { k: Passkey; onSave: (name: string) => Promise<void> }) {
+  const { close } = useModal();
+  const [name, setName] = useState(k.name ?? '');
+  const save = async () => {
+    await onSave(name.trim());
+    close();
+  };
+  return (
+    <Sheet title="Passkey umbenennen" cta="Sichern" ready={!!name.trim()} onOk={() => void save()}>
+      <div className="grp">
+        <div className="row f-field">
+          <input
+            className="f-in"
+            type="text"
+            maxLength={100}
+            autoFocus
+            placeholder="z. B. iPhone oder Laptop"
+            aria-label="Name des Passkeys"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing && name.trim()) void save();
+            }}
+          />
+        </div>
+      </div>
+    </Sheet>
+  );
+}
 
 const Key = () => (
   <svg
@@ -56,6 +97,20 @@ export function SettingsPage() {
     queryFn: () => api<{ enabled: boolean }>('/me/email-reminders'),
   });
   const consent = useQuery({ queryKey: ['/me/consent'], queryFn: () => api<Consent>('/me/consent') });
+  // 404 while Google sign-in is not configured: then the section stays hidden
+  const google = useQuery({
+    queryKey: ['/api/auth/list-accounts'],
+    queryFn: () => api<GoogleLink[]>('/api/auth/list-accounts'),
+    retry: false,
+  });
+  const noGoogle = google.error instanceof ApiError && google.error.status === 404;
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    const back = params.get('google') as keyof typeof GOOGLE_RETURN | null;
+    if (!back) return;
+    setParams({}, { replace: true });
+    if (GOOGLE_RETURN[back]) ov.toast(GOOGLE_RETURN[back]);
+  }, [params, setParams, ov]);
   const [adding, setAdding] = useState(false);
   const keys = passkeys.data ?? [];
   // Deployments without the authentication service (local mock sign-in) have no passkeys
@@ -89,22 +144,67 @@ export function SettingsPage() {
       if (e instanceof DOMException && e.name === 'NotAllowedError') return; // cancelled or timed out
       if (e instanceof DOMException && e.name === 'InvalidStateError')
         ov.toast('Auf diesem Gerät gibt es schon einen Passkey für dein Konto.');
-      else if (e instanceof ApiError && e.code === 'session_not_fresh') {
-        const again = await ov.confirm({
-          title: 'Bitte neu anmelden',
-          text: 'Deine Anmeldung ist älter als eine Stunde. Melde dich kurz neu an, dann kannst du den Passkey hinzufügen.',
-          ok: 'Neu anmelden',
-        });
-        if (again) window.location.assign('/auth/login');
-      } else ov.toast((e as Error).message);
+      else if (staleSession(e)) await askFreshLogin('den Passkey hinzufügen');
+      else ov.toast((e as Error).message);
     } finally {
       setAdding(false);
     }
   };
+  // Passkey and Google changes need a sign-in from the last hour
+  const askFreshLogin = async (what: string) => {
+    const again = await ov.confirm({
+      title: 'Bitte neu anmelden',
+      text: `Deine Anmeldung ist älter als eine Stunde. Melde dich kurz neu an, dann kannst du ${what}.`,
+      ok: 'Neu anmelden',
+    });
+    if (again) window.location.assign('/auth/login');
+  };
+  const rename = (k: Passkey) =>
+    ov.show(
+      <RenameSheet
+        k={k}
+        onSave={async (name) => {
+          try {
+            await api(`${PK}/update-passkey`, json('POST', { id: k.id, name }));
+            await passkeys.refetch();
+            ov.toast('Name gesichert');
+          } catch (e) {
+            if (staleSession(e)) await askFreshLogin('den Passkey umbenennen');
+            else ov.toast((e as Error).message);
+          }
+        }}
+      />,
+    );
+  const linkGoogle = async () => {
+    try {
+      const { url } = await api<{ url: string }>('/api/auth/link-social', json('POST'));
+      window.location.assign(url);
+    } catch (e) {
+      if (staleSession(e)) await askFreshLogin('Google verknüpfen');
+      else ov.toast((e as Error).message);
+    }
+  };
+  const unlinkGoogle = async (g: GoogleLink) => {
+    const ok = await ov.confirm({
+      title: 'Google-Verknüpfung entfernen?',
+      text: 'Mit Google kannst du dich danach nicht mehr anmelden. Der Anmeldelink per E-Mail geht weiter.',
+      ok: 'Entfernen',
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await api('/api/auth/unlink-account', json('POST', { id: g.id }));
+      await google.refetch();
+      ov.toast('Google-Verknüpfung entfernt');
+    } catch (e) {
+      if (staleSession(e)) await askFreshLogin('Google ändern');
+      else ov.toast((e as Error).message);
+    }
+  };
   const remove = async (k: Passkey) => {
     const ok = await ov.confirm({
-      title: 'Passkey entfernen?',
-      text: `Mit dem Passkey vom ${day(k.created_at)} kannst du dich danach nicht mehr anmelden.`,
+      title: `${keyLabel(k)} entfernen?`,
+      text: `Mit diesem Passkey kannst du dich danach nicht mehr anmelden.`,
       ok: 'Entfernen',
       destructive: true,
     });
@@ -175,9 +275,23 @@ export function SettingsPage() {
                   <Key />
                 </span>
                 <span className="p-main">
-                  <span className="p-title">Passkey vom {day(k.created_at)}</span>
+                  <span className="p-title">{keyLabel(k)}</span>
+                  {k.name && <span className="p-sub">seit {day(k.created_at)}</span>}
                 </span>
-                <button type="button" className="row-btn danger" onClick={() => remove(k)}>
+                <button
+                  type="button"
+                  className="row-btn"
+                  onClick={() => rename(k)}
+                  aria-label={`Umbenennen: ${keyLabel(k)}`}
+                >
+                  Umbenennen
+                </button>
+                <button
+                  type="button"
+                  className="row-btn danger"
+                  onClick={() => remove(k)}
+                  aria-label={`Entfernen: ${keyLabel(k)}`}
+                >
                   Entfernen
                 </button>
               </div>
@@ -188,9 +302,45 @@ export function SettingsPage() {
           </div>
           <p className="sec-foot">
             {keys.length
-              ? 'Mit einem Passkey meldest du dich ohne E-Mail-Link an, zum Beispiel mit Face ID.'
-              : 'Du hast noch keinen Passkey. Damit meldest du dich ohne E-Mail-Link an, zum Beispiel mit Face ID.'}{' '}
+              ? 'Mit einem Passkey meldest du dich ohne E-Mail-Link an (Login mit Fingerabdruck / Face ID).'
+              : 'Du hast noch keinen Passkey. Damit meldest du dich ohne E-Mail-Link an (Login mit Fingerabdruck / Face ID).'}{' '}
             Der Anmeldelink per E-Mail bleibt als Ersatz.
+          </p>
+        </section>
+      )}
+
+      {!noGoogle && (
+        <section className="sec">
+          <div className="sec-head">
+            <SectionTitle>Google</SectionTitle>
+          </div>
+          <div className="ig">
+            {(google.data ?? []).map((g) => (
+              <div className="irow prow" key={g.id}>
+                <span className="p-main">
+                  <span className="p-title">{g.email ?? 'Google-Konto'}</span>
+                  <span className="p-sub">verknüpft seit {day(g.created_at)}</span>
+                </span>
+                <button
+                  type="button"
+                  className="row-btn danger"
+                  onClick={() => unlinkGoogle(g)}
+                  aria-label="Entfernen: Google-Verknüpfung"
+                >
+                  Entfernen
+                </button>
+              </div>
+            ))}
+            {google.data && google.data.length === 0 && (
+              <button type="button" className="irow vrow add-row" onClick={linkGoogle}>
+                <span className="v-label">Google verknüpfen</span>
+              </button>
+            )}
+          </div>
+          <p className="sec-foot">
+            {google.error
+              ? google.error.message
+              : 'Verknüpfe dein Google-Konto, um dich mit „Mit Google anmelden“ einzuloggen. Der Anmeldelink per E-Mail bleibt als Ersatz.'}
           </p>
         </section>
       )}
