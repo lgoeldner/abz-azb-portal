@@ -415,7 +415,7 @@ describe('verwaltung', () => {
     expect(screen.queryByText(/Richte unter Einstellungen/)).toBeNull();
   });
 
-  it('counts only open one-off work in the ring and keeps settings and logout behind the avatar', async () => {
+  it('counts only open one-off work and shows settings and logout in the account sheet', async () => {
     mount('/', student, undefined, undefined, [
       sammlung('voted', 'Wer wird Lehrer?', 'person', { my_option_id: 'x' }),
       sammlung('todo', 'Wer kommt zu spät?', 'person'),
@@ -423,7 +423,7 @@ describe('verwaltung', () => {
       sammlung('gone', 'Alte Wahl', 'person', { status: 'closed' }),
       category,
     ]);
-    const ring = await screen.findByRole('button', { name: '1 von 2 erledigt' });
+    const ring = await screen.findByRole('button', { name: 'Abgaben: 1 von 2 erledigt' });
     const konto = screen.getByRole('region', { name: 'Konto' });
     expect(within(konto).queryByRole('link', { name: 'Einstellungen' })).toBeNull();
     fireEvent.click(ring);
@@ -434,16 +434,17 @@ describe('verwaltung', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     fireEvent.click(within(konto).getByRole('button', { name: 'Konto öffnen' }));
     const account = await screen.findByRole('dialog');
-    expect(within(account).getByRole('link', { name: 'Einstellungen' })).toHaveAttribute('href', '/einstellungen');
+    expect(within(account).getByRole('heading', { name: 'Kontoeinstellungen' })).toBeInTheDocument();
+    expect(within(account).getByRole('heading', { name: 'Passkeys' })).toBeInTheDocument();
     expect(within(account).getByRole('button', { name: 'Abmelden' })).toBeInTheDocument();
   });
 
   it('never shows the ring as complete before the lists have loaded', async () => {
     mount('/', student);
-    expect(await screen.findByRole('button', { name: 'Deine Beiträge' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Abgaben: Deine Beiträge' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /erledigt|nichts offen/ })).toBeNull();
     // memory is repeatable, so nothing counts once loaded
-    expect(await screen.findByRole('button', { name: 'Gerade nichts offen' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Abgaben: Gerade nichts offen' })).toBeInTheDocument();
   });
 
   it('offers the Redaktion menu to editors on every page, but never to students', async () => {
@@ -452,6 +453,13 @@ describe('verwaltung', () => {
     expect(screen.queryByRole('button', { name: 'Redaktionsmenü' })).toBeNull();
     cleanup();
     mount('/', editor);
+    const mode = await screen.findByRole('navigation', { name: 'Bereich wechseln' });
+    expect(within(mode).getByRole('link', { name: 'Jahrgang' })).toHaveAttribute('aria-current', 'page');
+    fireEvent.click(within(mode).getByRole('link', { name: 'Redaktion' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Redaktion' })).toBeInTheDocument();
+    const redaktionMode = screen.getByRole('navigation', { name: 'Bereich wechseln' });
+    expect(within(redaktionMode).getByRole('link', { name: 'Redaktion' })).toHaveAttribute('aria-current', 'page');
+    fireEvent.click(within(redaktionMode).getByRole('link', { name: 'Jahrgang' }));
     const go = async (name: string) => {
       fireEvent.click(await screen.findByRole('button', { name: 'Redaktionsmenü' }));
       const menu = await screen.findByRole('navigation', { name: 'Redaktionsmenü' });

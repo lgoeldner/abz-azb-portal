@@ -14,7 +14,6 @@ import {
   Mail,
   Plus,
   ScrollText,
-  Settings,
   SquareKanban,
   UserCheck,
   UserRound,
@@ -299,11 +298,15 @@ function Mark({ className = 'size-8', workspace }: { className?: string; workspa
     </svg>
   );
 }
-function Brand() {
+function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <span className="inline-flex items-center gap-2.5">
       <Mark className="size-8" />
-      <span className="font-serif text-[1.575rem] leading-7 tracking-tighter">abizeitbetrug.de</span>
+      <span
+        className={`${compact ? 'hidden min-[440px]:inline' : ''} font-serif text-[1.575rem] leading-7 tracking-tighter`}
+      >
+        abizeitbetrug.de
+      </span>
     </span>
   );
 }
@@ -363,6 +366,9 @@ const floatBottom = 'bottom-[max(1rem,env(safe-area-inset-bottom))]';
 function Layout() {
   const { user } = useSession();
   const { pathname } = useLocation();
+  const pagePath = pathname.replace(/\/+$/, '') || '/';
+  const homeMode = editorial(user) && (pagePath === '/' || pagePath === '/redaktion');
+  const redaktionMode = pagePath === '/redaktion';
   // Styling belongs to the page: editorial pages get the Redaktion theme, all others the default one.
   const redaktion =
     editorial(user) &&
@@ -391,13 +397,16 @@ function Layout() {
             id="inhalt"
             className={`mx-auto w-full flex-1 px-6 py-6 sm:px-8 sm:py-8 ${pathname === '/tickets' ? 'max-w-[96rem]' : 'max-w-[calc(85ch+4rem)] has-[[data-wide]]:max-w-5xl'}`}
           >
-            <Link
-              to={redaktion ? '/redaktion' : '/'}
-              aria-label="AbiZeitBetrug Startseite"
-              className="mb-8 inline-flex rounded-full"
-            >
-              <Brand />
-            </Link>
+            <div className="mb-8 flex min-w-0 items-center justify-start gap-2">
+              <Link
+                to={redaktion ? '/redaktion' : '/'}
+                aria-label="AbiZeitBetrug Startseite"
+                className="inline-flex min-w-0 flex-none rounded-full"
+              >
+                <Brand compact={homeMode} />
+              </Link>
+              {homeMode && <HomeModeSwitch active={redaktionMode ? 'redaktion' : 'jahrgang'} />}
+            </div>
             <Outlet />
             {import.meta.env.DEV && (
               <div className="mt-8">
@@ -432,6 +441,7 @@ const settingsHintKey = 'abizeit-settings-hint';
 function Dock() {
   const { user } = useSession();
   const location = useLocation();
+  const settingsPageOpen = location.pathname.replace(/\/+$/, '') === '/einstellungen';
   const categories = useData<Category[]>('/categories');
   const submissions = useData<Submission[]>('/submissions');
   const myBallots = useData<MyBallot[]>('/me/ballots');
@@ -473,6 +483,7 @@ function Dock() {
         </span>
       )}
       <Panel
+        key={`settings:${location.key}`}
         label="Konto öffnen"
         trigger={<Avatar user={user} className="size-12 border-[3px] border-white text-lg ring-1 ring-black/10" />}
         title={
@@ -481,14 +492,16 @@ function Dock() {
             <span className="min-w-0 break-words">{user.name}</span>
           </>
         }
+        sheet
+        bottomAnchored
+        onOpen={closeHint}
       >
-        <DrawerLink to="/einstellungen" icon={Settings} onClick={closeHint}>
-          Einstellungen
-        </DrawerLink>
+        {!settingsPageOpen && <AccountSettings compact />}
         <Logout row />
       </Panel>
       <Panel
-        label={status}
+        key={`abgaben:${location.key}`}
+        label={`Abgaben: ${status}`}
         trigger={<Ring done={tasks?.done.length ?? 0} total={total} loading={!tasks} />}
         title={
           <>
@@ -499,6 +512,8 @@ function Dock() {
             </span>
           </>
         }
+        sheet
+        bottomAnchored
       >
         {categories.error || submissions.error || myBallots.error ? (
           <Failure
@@ -660,6 +675,8 @@ function Panel({
   container,
   nav,
   sheet = false,
+  bottomAnchored = false,
+  onOpen,
   children,
 }: {
   label: string;
@@ -668,6 +685,8 @@ function Panel({
   container?: HTMLElement | null;
   nav?: string;
   sheet?: boolean; // a bottom sheet on phones instead of the card above the row
+  bottomAnchored?: boolean; // the dock's account and Abgaben sheets also stay bottom-anchored on desktop
+  onOpen?: () => void;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -679,16 +698,25 @@ function Panel({
       el.style.transformOrigin = `${t.left + t.width / 2 - el.offsetLeft}px ${t.top + t.height / 2 - el.offsetTop}px`;
   };
   return (
-    <Drawer.Root open={open} onOpenChange={setOpen} swipeDirection="down">
+    <Drawer.Root
+      open={open}
+      onOpenChange={(nextOpen) => {
+        setOpen(nextOpen);
+        if (nextOpen) onOpen?.();
+      }}
+      swipeDirection="down"
+    >
       <Drawer.Trigger ref={triggerRef} aria-label={label} className="flex-none rounded-full">
         {trigger}
       </Drawer.Trigger>
       <Drawer.Portal container={container}>
-        <Drawer.Backdrop className="fixed inset-0 z-50 bg-black/20 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none min-[651px]:bg-transparent" />
+        <Drawer.Backdrop
+          className={`fixed inset-0 z-50 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none ${bottomAnchored ? 'bg-black/20' : 'bg-black/20 min-[651px]:bg-transparent'}`}
+        />
         <Drawer.Viewport className="fixed inset-0 z-50">
           <Drawer.Popup
             ref={growFromTrigger}
-            className={`fixed inset-x-4 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+70px)] flex max-h-[min(36rem,calc(100dvh-8rem))] flex-col rounded-[30px] bg-white text-ink shadow-lg outline-none ring-1 ring-black/5 [--color-pill:#e4e6e9] transition-[transform,opacity] duration-200 ease-out [transform:translateY(var(--drawer-swipe-movement-y,0px))] data-[swiping]:transition-none data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 data-[ending-style]:[transform:scale(.96)] data-[starting-style]:[transform:scale(.96)] motion-reduce:transition-none min-[651px]:bottom-[94px] min-[651px]:left-6 min-[651px]:right-auto min-[651px]:w-[360px] ${sheet ? phoneSheet : ''}`}
+            className={`flex flex-col bg-white text-ink shadow-lg outline-none ring-1 ring-black/5 [--color-pill:#e4e6e9] transition-[transform,opacity] duration-200 ease-out [transform:translateY(var(--drawer-swipe-movement-y,0px))] data-[swiping]:transition-none motion-reduce:transition-none ${bottomAnchored ? dockBottomSheet : sheet ? adaptiveSheet : popoverPanel}`}
           >
             {sheet && (
               <span
@@ -711,7 +739,9 @@ function Panel({
               render={nav ? <nav aria-label={nav} /> : undefined}
               className="flex flex-col overflow-y-auto overscroll-contain px-1.5 pb-1.5"
               onClick={(e) => {
-                if ((e.target as Element).closest('a')) setOpen(false);
+                const link = (e.target as Element).closest('a');
+                if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                setOpen(false);
               }}
             >
               {children}
@@ -723,10 +753,14 @@ function Panel({
   );
 }
 
-// Phones: edge to edge at the bottom, sliding up; the ::after block continues the sheet below its edge, so the
-// upward rubber band never shows the page.
-const phoneSheet =
-  'max-[651px]:inset-x-0 max-[651px]:bottom-0 max-[651px]:max-h-[85dvh] max-[651px]:rounded-b-none max-[651px]:pb-[env(safe-area-inset-bottom)] max-[651px]:after:absolute max-[651px]:after:inset-x-0 max-[651px]:after:top-full max-[651px]:after:h-[50dvh] max-[651px]:after:bg-white max-[651px]:data-[ending-style]:opacity-100 max-[651px]:data-[starting-style]:opacity-100 max-[651px]:data-[ending-style]:[transform:translateY(100%)] max-[651px]:data-[starting-style]:[transform:translateY(100%)]';
+// Account and Abgaben sheets stay bottom-anchored at every viewport, with a readable width on desktop.
+const dockBottomSheet =
+  'fixed inset-x-0 bottom-0 mx-auto max-h-[85dvh] w-full max-w-[42rem] rounded-t-[30px] rounded-b-none pb-[env(safe-area-inset-bottom)] data-[ending-style]:[transform:translateY(100%)] data-[starting-style]:[transform:translateY(100%)] after:absolute after:inset-x-0 after:top-full after:h-[50dvh] after:bg-white';
+// The Redaktionsmenü keeps its mobile sheet and desktop popover geometry.
+const adaptiveSheet =
+  'fixed inset-x-4 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+70px)] max-h-[min(36rem,calc(100dvh-8rem))] rounded-[30px] [transform:translateY(var(--drawer-swipe-movement-y,0px))] transition-[transform,opacity] data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 data-[ending-style]:[transform:scale(.96)] data-[starting-style]:[transform:scale(.96)] min-[651px]:bottom-[94px] min-[651px]:left-6 min-[651px]:right-auto min-[651px]:w-[360px] max-[651px]:inset-x-0 max-[651px]:bottom-0 max-[651px]:max-h-[85dvh] max-[651px]:rounded-b-none max-[651px]:pb-[env(safe-area-inset-bottom)] max-[651px]:after:absolute max-[651px]:after:inset-x-0 max-[651px]:after:top-full max-[651px]:after:h-[50dvh] max-[651px]:after:bg-white max-[651px]:data-[ending-style]:opacity-100 max-[651px]:data-[starting-style]:opacity-100 max-[651px]:data-[ending-style]:[transform:translateY(100%)] max-[651px]:data-[starting-style]:[transform:translateY(100%)]';
+const popoverPanel =
+  'fixed inset-x-4 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+70px)] max-h-[min(36rem,calc(100dvh-8rem))] rounded-[30px] [transform:translateY(var(--drawer-swipe-movement-y,0px))] transition-[transform,opacity] data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 data-[ending-style]:[transform:scale(.96)] data-[starting-style]:[transform:scale(.96)] min-[651px]:bottom-[94px] min-[651px]:left-6 min-[651px]:right-auto min-[651px]:w-[360px]';
 
 // Redaktionsmenü for editors on every page, in Redaktion blue, next to the account pill.
 // Static links only; individual Abstimmungen and Beiträge stay on their list pages.
@@ -874,19 +908,19 @@ function RoleGuard({
 /** Editors can move between the student and editorial home without opening the navigation drawer. */
 function HomeModeSwitch({ active }: { active: 'jahrgang' | 'redaktion' }) {
   return (
-    <nav aria-label="Bereich wechseln" className="mb-8 flex justify-center">
-      <div className="flex w-full max-w-[28rem] rounded-full border border-line bg-white p-1.5">
+    <nav aria-label="Bereich wechseln" className="flex min-w-0 flex-none justify-center">
+      <div className="flex rounded-full border border-line bg-white p-1">
         <Link
           to="/"
           aria-current={active === 'jahrgang' ? 'page' : undefined}
-          className={`min-h-12 min-w-0 flex-1 rounded-full px-3 py-3 text-center text-base font-bold transition-colors ${active === 'jahrgang' ? 'bg-ink text-white' : 'text-ink hover:bg-soft'}`}
+          className={`min-h-10 rounded-full px-2.5 py-2 text-center text-sm font-bold transition-colors sm:px-3 ${active === 'jahrgang' ? 'bg-ink text-white' : 'text-ink hover:bg-soft'}`}
         >
           Jahrgang
         </Link>
         <Link
           to="/redaktion"
           aria-current={active === 'redaktion' ? 'page' : undefined}
-          className={`min-h-12 min-w-0 flex-1 rounded-full px-3 py-3 text-center text-base font-bold transition-colors ${active === 'redaktion' ? 'bg-redaktion text-white' : 'text-ink hover:bg-soft'}`}
+          className={`min-h-10 rounded-full px-2.5 py-2 text-center text-sm font-bold transition-colors sm:px-3 ${active === 'redaktion' ? 'bg-redaktion text-white' : 'text-ink hover:bg-soft'}`}
         >
           Redaktion
         </Link>
@@ -922,7 +956,6 @@ function StudentHome() {
       : `Hey ${first}.`;
   return (
     <>
-      {editorial(user) && <HomeModeSwitch active="jahrgang" />}
       <PageHead title={title}>
         {waiting.length > 0
           ? 'Deine Stimme und deine Geschichten machen unsere Abizeitung.'
@@ -1208,7 +1241,6 @@ function EditorialHome() {
   );
   return (
     <>
-      <HomeModeSwitch active="redaktion" />
       <PageHead
         title="Redaktion"
         action={
@@ -1237,7 +1269,9 @@ function EditorialHome() {
         </section>
       )}
       <section aria-labelledby="home-arbeitsbereich" className="mb-10">
-        <h2 id="home-arbeitsbereich" className={`${heading} mb-3`}>Arbeitsbereich</h2>
+        <h2 id="home-arbeitsbereich" className={`${heading} mb-3`}>
+          Arbeitsbereich
+        </h2>
         <div data-wide className={`grid items-start gap-4 ${projects ? 'lg:grid-cols-2' : ''}`}>
           {collections}
           {projects && <DocumentTiles limit={6} />}
