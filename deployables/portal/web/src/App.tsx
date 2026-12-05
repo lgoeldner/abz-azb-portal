@@ -871,6 +871,30 @@ function RoleGuard({
 
 // ---------- home ----------
 
+/** Editors can move between the student and editorial home without opening the navigation drawer. */
+function HomeModeSwitch({ active }: { active: 'jahrgang' | 'redaktion' }) {
+  return (
+    <nav aria-label="Bereich wechseln" className="mb-8 flex justify-center">
+      <div className="flex w-full max-w-[28rem] rounded-full border border-line bg-white p-1.5">
+        <Link
+          to="/"
+          aria-current={active === 'jahrgang' ? 'page' : undefined}
+          className={`min-h-12 min-w-0 flex-1 rounded-full px-3 py-3 text-center text-base font-bold transition-colors ${active === 'jahrgang' ? 'bg-ink text-white' : 'text-ink hover:bg-soft'}`}
+        >
+          Jahrgang
+        </Link>
+        <Link
+          to="/redaktion"
+          aria-current={active === 'redaktion' ? 'page' : undefined}
+          className={`min-h-12 min-w-0 flex-1 rounded-full px-3 py-3 text-center text-base font-bold transition-colors ${active === 'redaktion' ? 'bg-redaktion text-white' : 'text-ink hover:bg-soft'}`}
+        >
+          Redaktion
+        </Link>
+      </div>
+    </nav>
+  );
+}
+
 function StudentHome() {
   const { user } = useSession();
   const categories = useData<Category[]>('/categories');
@@ -898,16 +922,8 @@ function StudentHome() {
       : `Hey ${first}.`;
   return (
     <>
-      <PageHead
-        title={title}
-        action={
-          editorial(user) && (
-            <Link to="/redaktion" className={btn.redaktion}>
-              Zum Redaktionsbereich <Arrow />
-            </Link>
-          )
-        }
-      >
+      {editorial(user) && <HomeModeSwitch active="jahrgang" />}
+      <PageHead title={title}>
         {waiting.length > 0
           ? 'Deine Stimme und deine Geschichten machen unsere Abizeitung.'
           : 'Vielleicht fällt dir noch eine Geschichte ein, die in die Abizeitung gehört.'}
@@ -1192,6 +1208,7 @@ function EditorialHome() {
   );
   return (
     <>
+      <HomeModeSwitch active="redaktion" />
       <PageHead
         title="Redaktion"
         action={
@@ -1206,16 +1223,26 @@ function EditorialHome() {
             ? undefined
             : 'Überblick über Rubriken und Beiträge aus den Abstimmungen, die dir zugewiesen sind.'}
       </PageHead>
-      {/* DOM order puts the tasks first on phones. */}
-      <div data-wide className={`mb-10 grid items-start gap-4 ${projects ? 'lg:grid-cols-2' : ''}`}>
-        {projects && <MyTasks user={session} />}
-        {collections}
-      </div>
       {projects && (
-        <div className="mb-10">
-          <DocumentTiles limit={6} />
-        </div>
+        <section aria-labelledby="home-tickets" className="mb-8">
+          <div className="mb-3 flex items-baseline justify-between gap-4">
+            <h2 id="home-tickets" className={heading}>
+              Tickets
+            </h2>
+            <Link to="/tickets" className={btn.text}>
+              Alle Tickets <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+            </Link>
+          </div>
+          <MyTasks user={session} />
+        </section>
       )}
+      <section aria-labelledby="home-arbeitsbereich" className="mb-10">
+        <h2 id="home-arbeitsbereich" className={`${heading} mb-3`}>Arbeitsbereich</h2>
+        <div data-wide className={`grid items-start gap-4 ${projects ? 'lg:grid-cols-2' : ''}`}>
+          {collections}
+          {projects && <DocumentTiles limit={6} />}
+        </div>
+      </section>
       {(isAdmin || !projects) && (
         <section aria-labelledby="home-sammlungen" className="mb-10">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">

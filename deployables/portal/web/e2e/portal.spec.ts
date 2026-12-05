@@ -37,8 +37,11 @@ test('each page has its own style, and the settings look the same for everyone',
   await signInAs(page, 'Redaktion');
   const editorialStyle = page.locator('[data-workspace="redaktion"]');
   await expect(editorialStyle).toHaveCount(0);
-  await page.getByRole('link', { name: 'Zum Redaktionsbereich' }).click();
+  const modeSwitch = page.getByRole('navigation', { name: 'Bereich wechseln' });
+  await expect(modeSwitch.getByRole('link', { name: 'Jahrgang' })).toHaveAttribute('aria-current', 'page');
+  await modeSwitch.getByRole('link', { name: 'Redaktion' }).click();
   await expect(page).toHaveURL(/\/redaktion$/);
+  await expect(modeSwitch.getByRole('link', { name: 'Redaktion' })).toHaveAttribute('aria-current', 'page');
   await expect(editorialStyle).toHaveCount(1);
   await page.getByRole('region', { name: 'Konto' }).getByRole('button', { name: 'Konto öffnen' }).click();
   await page.getByRole('dialog').getByRole('link', { name: 'Einstellungen' }).click();
@@ -81,7 +84,7 @@ test('editor reads and annotates an original, exports without approval, and sees
 
   await page.context().clearCookies();
   await signInAs(page, 'Redaktion');
-  await page.getByRole('link', { name: 'Zum Redaktionsbereich' }).click();
+  await page.getByRole('navigation', { name: 'Bereich wechseln' }).getByRole('link', { name: 'Redaktion' }).click();
   await page.getByRole('link', { name: 'Alle Beiträge' }).click();
   await expect(page).toHaveURL(/\/redaktion\/beitraege$/);
   await page.getByPlaceholder('Titel, Text, Name …').fill(title);

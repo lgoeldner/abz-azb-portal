@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, FileText } from 'lucide-react';
+import { FileText, Plus } from 'lucide-react';
 import type { Area, Me, Ticket } from './api';
-import { AreaTag, Empty, Failure, Loading, StatusPill, btn, card, heading, useData } from './ui';
+import { AreaTag, Empty, Failure, Loading, StatusPill, btn, card, useData } from './ui';
 
 const LIMIT = 6;
 
@@ -45,22 +45,33 @@ export function summarizeTickets(tickets: Ticket[], areas: Area[], viewerId: str
   return { canReview, mine, waiting };
 }
 
-const row =
-  '-mx-2 flex min-h-12 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2 transition-colors hover:bg-pop/30 active:bg-pop/30';
-
-function TaskList({ tickets, positions }: { tickets: Ticket[]; positions: Map<string, number> }) {
+function TaskList({
+  tickets,
+  positions,
+  label,
+}: {
+  tickets: Ticket[];
+  positions: Map<string, number>;
+  label: string;
+}) {
   return (
     <>
-      <ul className="divide-y divide-line">
+      <ul aria-label={label} tabIndex={0} className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2">
         {tickets.slice(0, LIMIT).map((ticket) => (
-          <li key={ticket.id}>
-            <Link to={`/tickets/${ticket.id}`} className={row}>
-              <FileText aria-hidden="true" strokeWidth={1.75} className="size-4 shrink-0 text-muted" />
-              {/* Narrow card: title gets its own line, tags wrap below it. */}
-              <span className="min-w-0 flex-1 basis-[calc(100%-1.75rem)] truncate text-[15px] font-semibold @md:basis-0">
-                {ticket.title}
+          <li
+            key={ticket.id}
+            className="w-[min(calc(100%-1.5rem),22rem)] flex-none snap-start only:w-[min(100%,22rem)]"
+          >
+            <Link
+              to={`/tickets/${ticket.id}`}
+              className="flex h-full min-h-40 flex-col items-start gap-3 rounded-ui border border-line bg-soft p-4 transition-colors hover:border-accent"
+            >
+              <span className="flex min-w-0 items-start gap-2 text-[15px] font-semibold leading-snug">
+                <FileText aria-hidden="true" strokeWidth={1.75} className="mt-0.5 size-4 shrink-0 text-muted" />
+                <span className="line-clamp-3 break-words">{ticket.title}</span>
               </span>
-              <span className="flex gap-2 pl-7 @md:pl-0">
+              {ticket.goal && <span className="line-clamp-2 min-w-0 break-words text-sm text-muted">{ticket.goal}</span>}
+              <span className="mt-auto flex flex-wrap gap-2">
                 <AreaTag name={ticket.area_name} position={positions.get(ticket.area_id) ?? 1} />
                 <StatusPill status={ticket.status} />
               </span>
@@ -88,12 +99,16 @@ export function MyTasks({ user }: { user: Me }) {
   const s = tickets.data && areas.data ? summarizeTickets(tickets.data, areas.data, viewer.id) : null;
   const positions = new Map((areas.data ?? []).map((area) => [area.id, area.position]));
   return (
-    <section aria-labelledby="my-tasks" className={`${card} @container`}>
-      <h2 id="my-tasks" className={heading}>
-        Meine Aufgaben
-      </h2>
-      {/* Focusable so keyboard users can scroll it; the padding keeps the rows' hover overhang inside. */}
-      <div role="group" aria-labelledby="my-tasks" tabIndex={0} className="-mx-2 mt-3 max-h-96 overflow-y-auto px-2">
+    <section aria-labelledby="my-tasks" className={card}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 id="my-tasks" className="text-base font-bold">
+          Meine Aufgaben
+        </h3>
+        <Link to="/tickets/neu" className={`${btn.redaktion} min-h-10 px-4 py-2 text-sm`}>
+          <Plus aria-hidden="true" className="size-4 shrink-0" /> Neues Ticket
+        </Link>
+      </div>
+      <div className="mt-3">
         {error ? (
           <Failure
             error={error}
@@ -105,29 +120,19 @@ export function MyTasks({ user }: { user: Me }) {
         ) : !s ? (
           <Loading />
         ) : s.mine.length === 0 ? (
-          <Empty>
-            <p>Dir ist gerade nichts zugewiesen.</p>
-            <Link to="/tickets" className="mt-1 inline-flex min-h-11 items-center">
-              Zum Board
-            </Link>
-          </Empty>
+          <Empty>Dir sind gerade keine offenen Tickets zugewiesen.</Empty>
         ) : (
-          <TaskList tickets={s.mine} positions={positions} />
+          <TaskList tickets={s.mine} positions={positions} label="Meine offenen Tickets" />
         )}
         {s && s.canReview && s.waiting.length > 0 && (
           <div className="mt-8">
             <h3 className="text-base font-extrabold tracking-tight">Wartet auf deine Freigabe</h3>
             <div className="mt-2">
-              <TaskList tickets={s.waiting} positions={positions} />
+              <TaskList tickets={s.waiting} positions={positions} label="Tickets warten auf Freigabe" />
             </div>
           </div>
         )}
       </div>
-      {s && s.mine.length > 0 && (
-        <Link to="/tickets" className={`${btn.text} mt-4 min-h-11`}>
-          Zum Board <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
-        </Link>
-      )}
     </section>
   );
 }
