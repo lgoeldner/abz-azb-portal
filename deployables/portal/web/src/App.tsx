@@ -1,4 +1,5 @@
 import { Drawer } from '@base-ui/react/drawer';
+import { Popover } from '@base-ui/react/popover';
 import {
   ArrowRight,
   Check,
@@ -23,7 +24,15 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from 'react';
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import {
   api,
@@ -484,6 +493,7 @@ function Dock() {
       )}
       <Panel
         key={`settings:${location.key}`}
+        variant="account"
         label="Konto öffnen"
         trigger={<Avatar user={user} className="size-12 border-[3px] border-white text-lg ring-1 ring-black/10" />}
         title={
@@ -492,8 +502,6 @@ function Dock() {
             <span className="min-w-0 break-words">{user.name}</span>
           </>
         }
-        sheet
-        bottomAnchored
       >
         <DrawerLink to="/einstellungen" icon={Settings} onClick={closeHint}>
           Einstellungen
@@ -502,6 +510,7 @@ function Dock() {
       </Panel>
       <Panel
         key={`abgaben:${location.key}`}
+        variant="progress"
         label={`Abgaben: ${status}`}
         trigger={<Ring done={tasks?.done.length ?? 0} total={total} loading={!tasks} />}
         title={
@@ -513,8 +522,6 @@ function Dock() {
             </span>
           </>
         }
-        sheet
-        bottomAnchored
       >
         {categories.error || submissions.error || myBallots.error ? (
           <Failure
@@ -590,9 +597,10 @@ function TaskGroup({ label, children }: { label: string; children: ReactNode[] }
   if (!children.length) return null;
   return (
     <section>
-      <h3 className="px-4 pb-1.5 pt-3 text-sm font-bold text-muted">{label}</h3>
-      {/* 24px = the panel's 30px corner minus the 6px inset */}
-      <ul className="divide-y divide-line overflow-hidden rounded-[24px] border border-line bg-white">{children}</ul>
+      <h3 className="px-3 pb-2 text-sm font-bold text-muted">{label}</h3>
+      <ul className="divide-y divide-line overflow-hidden rounded-[var(--progress-content-radius)] border border-line bg-white">
+        {children}
+      </ul>
     </section>
   );
 }
@@ -614,20 +622,24 @@ function TaskRow({
 }) {
   return (
     <li>
-      <Link to={to} className="flex min-h-[58px] items-center gap-3 px-3 py-2 transition-colors hover:bg-soft">
+      <Link to={to} className="flex min-h-16 items-center gap-3 px-3 py-3 transition-colors hover:bg-soft">
         <span
           className={`grid size-7 flex-none place-items-center rounded-full ${state === 'done' ? 'bg-ok text-white' : 'bg-pill text-muted'}`}
         >
           {taskIcon[state]}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className={`truncate text-[15px] font-semibold ${state === 'closed' ? 'text-muted' : ''}`}>
+          <span
+            className={`text-[15px] font-semibold leading-5 [overflow-wrap:anywhere] ${state === 'closed' ? 'text-muted' : ''}`}
+          >
             {title}
           </span>
-          <span className="truncate text-sm text-muted">{detail}</span>
+          <span className="mt-1 text-[13px] leading-4 text-muted [overflow-wrap:anywhere]">{detail}</span>
         </span>
         {state !== 'closed' && (
-          <span className="flex-none rounded-full bg-pill px-3 py-1 text-sm font-semibold">Ändern</span>
+          <span className="flex-none whitespace-nowrap rounded-full bg-pill px-3 py-1.5 text-[13px] font-semibold leading-4">
+            Ändern
+          </span>
         )}
       </Link>
     </li>
@@ -666,36 +678,88 @@ function Ring({ done, total, loading }: { done: number; total: number; loading: 
   );
 }
 
-// A Base UI Drawer opening as a card right above the floating row and growing out of its trigger (like the
-// ui-redesign bar): as wide as the row on phones, 360px from 651px. Closes when one of its links is used.
-// ponytail: bottom offsets = row offset + 60px pill + 10px gap; follow the row in Layout if it changes.
+// Account and progress open as bottom sheets on phones. Desktop progress uses an anchored popover.
+// The editorial drawer opens above the dock on desktop. Its bottom offset follows the dock in Layout.
 function Panel({
+  variant,
   label,
   trigger,
   title,
   container,
   nav,
-  sheet = false,
-  bottomAnchored = false,
   children,
 }: {
+  variant: 'account' | 'progress' | 'navigation';
   label: string;
   trigger: ReactNode;
   title: ReactNode;
   container?: HTMLElement | null;
   nav?: string;
-  sheet?: boolean; // a bottom sheet on phones instead of the card above the row
-  bottomAnchored?: boolean; // the dock's account and Abgaben sheets also stay bottom-anchored on desktop
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const isDesktop = useDesktopViewport();
+  const isProgress = variant === 'progress';
+  const useDesktopPopover = isProgress && isDesktop;
+  const bottomAnchored = variant !== 'navigation';
+  const headerClass = 'flex flex-none items-center justify-between gap-3 p-1.5';
+  const titleClass = 'flex min-w-0 items-center gap-3 text-xl font-extrabold leading-tight tracking-tight';
+  const closeClass = 'grid size-12 flex-none place-items-center rounded-full hover:bg-pill';
+  const bodyClass = isProgress
+    ? 'flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pb-4'
+    : 'flex flex-col overflow-y-auto overscroll-contain px-1.5 pb-1.5';
+  const closeOnLink = (event: ReactMouseEvent<HTMLElement>) => {
+    const link = (event.target as Element).closest('a');
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    setOpen(false);
+  };
   // Scale out of the trigger's centre; offsetLeft/Top ignore the running transform.
   const growFromTrigger = (el: HTMLElement | null) => {
     const t = triggerRef.current?.getBoundingClientRect();
     if (el && t)
       el.style.transformOrigin = `${t.left + t.width / 2 - el.offsetLeft}px ${t.top + t.height / 2 - el.offsetTop}px`;
   };
+
+  if (useDesktopPopover) {
+    return (
+      <Popover.Root open={open} onOpenChange={setOpen} modal={false}>
+        <Popover.Trigger ref={triggerRef} aria-label={label} className="flex-none rounded-full">
+          {trigger}
+        </Popover.Trigger>
+        <Popover.Portal container={container}>
+          <Popover.Positioner
+            side="top"
+            align="start"
+            alignOffset={-progressChromeInset}
+            sideOffset={10}
+            collisionPadding={16}
+            positionMethod="fixed"
+            className="z-50"
+          >
+            <Popover.Popup
+              style={{
+                ...progressPanelGeometry,
+                maxHeight: 'min(36rem, calc(100dvh - 8rem), var(--available-height, 100dvh))',
+              }}
+              className="relative flex w-[360px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[var(--progress-shell-radius)] bg-white text-ink shadow-lg outline-none ring-1 ring-black/5 [--color-pill:#e4e6e9] transition-[transform,opacity] duration-150 ease-out data-[starting-style]:translate-y-1 data-[ending-style]:translate-y-1 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 motion-reduce:transition-none"
+            >
+              <div className={headerClass}>
+                <Popover.Title className={titleClass}>{title}</Popover.Title>
+                <Popover.Close aria-label="Schließen" className={closeClass}>
+                  <X aria-hidden="true" className="size-5" />
+                </Popover.Close>
+              </div>
+              <div className={bodyClass} onClick={closeOnLink}>
+                {children}
+              </div>
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    );
+  }
+
   return (
     <Drawer.Root open={open} onOpenChange={setOpen} swipeDirection="down">
       <Drawer.Trigger ref={triggerRef} aria-label={label} className="flex-none rounded-full">
@@ -708,33 +772,23 @@ function Panel({
         <Drawer.Viewport className="fixed inset-0 z-50">
           <Drawer.Popup
             ref={growFromTrigger}
-            className={`flex flex-col bg-white text-ink shadow-lg outline-none ring-1 ring-black/5 [--color-pill:#e4e6e9] transition-[transform,opacity] duration-200 ease-out [transform:translateY(var(--drawer-swipe-movement-y,0px))] data-[swiping]:transition-none motion-reduce:transition-none ${bottomAnchored ? dockBottomSheet : sheet ? adaptiveSheet : popoverPanel}`}
+            style={isProgress ? progressPanelGeometry : undefined}
+            className={`flex flex-col bg-white text-ink shadow-lg outline-none ring-1 ring-black/5 [--color-pill:#e4e6e9] transition-[transform,opacity] duration-200 ease-out [transform:translateY(var(--drawer-swipe-movement-y,0px))] data-[swiping]:transition-none motion-reduce:transition-none ${bottomAnchored ? dockBottomSheet : adaptiveSheet}`}
           >
-            {sheet && (
-              <span
-                aria-hidden="true"
-                className="mx-auto mt-2.5 h-1.5 w-10 flex-none rounded-full bg-pill min-[651px]:hidden"
-              />
-            )}
-            <div className="flex flex-none items-center justify-between gap-3 p-1.5">
-              <Drawer.Title className="flex min-w-0 items-center gap-3 text-xl font-extrabold leading-tight tracking-tight">
-                {title}
-              </Drawer.Title>
-              <Drawer.Close
-                aria-label="Schließen"
-                className="grid size-12 flex-none place-items-center rounded-full hover:bg-pill"
-              >
+            <span
+              aria-hidden="true"
+              className={`w-10 rounded-full bg-pill min-[651px]:hidden ${isProgress ? 'absolute top-1 left-1/2 h-1 -translate-x-1/2' : 'mx-auto mt-2.5 h-1.5 flex-none'}`}
+            />
+            <div className={headerClass}>
+              <Drawer.Title className={titleClass}>{title}</Drawer.Title>
+              <Drawer.Close aria-label="Schließen" className={closeClass}>
                 <X aria-hidden="true" className="size-5" />
               </Drawer.Close>
             </div>
             <Drawer.Content
               render={nav ? <nav aria-label={nav} /> : undefined}
-              className="flex flex-col overflow-y-auto overscroll-contain px-1.5 pb-1.5"
-              onClick={(e) => {
-                const link = (e.target as Element).closest('a');
-                if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-                setOpen(false);
-              }}
+              className={bodyClass}
+              onClick={closeOnLink}
             >
               {children}
             </Drawer.Content>
@@ -745,14 +799,32 @@ function Panel({
   );
 }
 
+const desktopPanelQuery = '(min-width: 651px)';
+const progressChromeInset = 6;
+const progressContentInset = 16;
+const progressPanelGeometry = {
+  '--progress-shell-radius': '30px',
+  '--progress-content-inset': `${progressContentInset}px`,
+  '--progress-content-radius': 'calc(var(--progress-shell-radius) - var(--progress-content-inset))',
+} as CSSProperties;
+function useDesktopViewport() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(desktopPanelQuery);
+      query.addEventListener('change', onChange);
+      return () => query.removeEventListener('change', onChange);
+    },
+    () => window.matchMedia(desktopPanelQuery).matches,
+    () => false,
+  );
+}
+
 // Account and Abgaben sheets stay bottom-anchored at every viewport, with a readable width on desktop.
 const dockBottomSheet =
   'fixed inset-x-0 bottom-0 mx-auto max-h-[85dvh] w-full max-w-[42rem] rounded-t-[30px] rounded-b-none pb-[env(safe-area-inset-bottom)] data-[ending-style]:[transform:translateY(100%)] data-[starting-style]:[transform:translateY(100%)] after:absolute after:inset-x-0 after:top-full after:h-[50dvh] after:bg-white';
 // The Redaktionsmenü keeps its mobile sheet and desktop popover geometry.
 const adaptiveSheet =
   'fixed inset-x-4 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+70px)] max-h-[min(36rem,calc(100dvh-8rem))] rounded-[30px] [transform:translateY(var(--drawer-swipe-movement-y,0px))] transition-[transform,opacity] data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 data-[ending-style]:[transform:scale(.96)] data-[starting-style]:[transform:scale(.96)] min-[651px]:bottom-[94px] min-[651px]:left-6 min-[651px]:right-auto min-[651px]:w-[360px] max-[651px]:inset-x-0 max-[651px]:bottom-0 max-[651px]:max-h-[85dvh] max-[651px]:rounded-b-none max-[651px]:pb-[env(safe-area-inset-bottom)] max-[651px]:after:absolute max-[651px]:after:inset-x-0 max-[651px]:after:top-full max-[651px]:after:h-[50dvh] max-[651px]:after:bg-white max-[651px]:data-[ending-style]:opacity-100 max-[651px]:data-[starting-style]:opacity-100 max-[651px]:data-[ending-style]:[transform:translateY(100%)] max-[651px]:data-[starting-style]:[transform:translateY(100%)]';
-const popoverPanel =
-  'fixed inset-x-4 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+70px)] max-h-[min(36rem,calc(100dvh-8rem))] rounded-[30px] [transform:translateY(var(--drawer-swipe-movement-y,0px))] transition-[transform,opacity] data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 data-[ending-style]:[transform:scale(.96)] data-[starting-style]:[transform:scale(.96)] min-[651px]:bottom-[94px] min-[651px]:left-6 min-[651px]:right-auto min-[651px]:w-[360px]';
 
 // Redaktionsmenü for editors on every page, in Redaktion blue, next to the account pill.
 // Static links only; individual Abstimmungen and Beiträge stay on their list pages.
@@ -765,9 +837,9 @@ function NavDrawer({ container }: { container: HTMLElement | null }) {
   return (
     <span className="flex-none rounded-[30px] bg-white p-1.5 shadow-lg ring-1 ring-black/5">
       <Panel
+        variant="navigation"
         label="Redaktionsmenü"
         nav="Redaktionsmenü"
-        sheet
         container={container}
         trigger={
           <span

@@ -16,7 +16,7 @@ Innerhalb einer Gruppe liegen zusammengehörige Elemente dicht beieinander. Zwis
 
 - Lass den Container über den Abstand zwischen seinen Kindern entscheiden, etwa mit `gap`. Ein Panel erhält einen gemeinsamen Innenrand. Die Zeile erhält zusätzlich ihren eigenen Innenabstand. Titel, Listen und Aktionen richten sich je nach Ebene an derselben Kante aus.
 - Trenne die Größe eines Icons von seiner Klickfläche. Für eigenständige Icon-Buttons gilt die 44-px-Vorgabe aus dem Style Guide. Listenzeilen mit mehreren Textzeilen dürfen höher werden.
-- Die schwebende Konto-Pille und der Kopf des Fortschritts-Popovers verwenden dieselbe Geometrie. Ein 48-px-Ring mit 24 px Radius sitzt 6 px vom Rand entfernt. Der passende Außenradius beträgt 30 px. Für Text und Listengruppen gilt der reguläre Innenabstand.
+- Die schwebende Konto-Pille und der Kopf des Fortschrittsbereichs verwenden dieselbe Geometrie. Ein 48-px-Ring mit 24 px Radius sitzt 6 px vom Rand entfernt. Der passende Außenradius beträgt 30 px. Für Text und Listengruppen gilt der reguläre Innenabstand.
 
 ## Popover und Bottom Sheet
 
