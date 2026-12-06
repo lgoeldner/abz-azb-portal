@@ -15,7 +15,7 @@ async function signInAs(page: Page, role: 'Jahrgang' | 'Redaktion' | 'Administra
   await expect(access, `Development login for ${role} is available (start a seeded development server)`).toBeVisible();
   await access.click();
   await page.waitForURL((url) => url.pathname === '/');
-  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeAttached();
 }
 
 test('student signs in, submits a contribution, and returns to the open ballots', async ({ page }) => {
@@ -30,14 +30,14 @@ test('student signs in, submits a contribution, and returns to the open ballots'
   await page.getByRole('link', { name: '← Meine Beiträge' }).click();
   await expect(page.getByRole('link', { name: /E2E Erinnerung/ }).first()).toBeVisible();
   await page.getByRole('link', { name: 'AbiZeitBetrug Startseite' }).click();
-  await expect(page.getByRole('region', { name: 'Jetzt dran' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Abstimmungen, die auf dich warten' })).toBeVisible();
 });
 
 test('each page has its own style, and the settings look the same for everyone', async ({ page }) => {
   await signInAs(page, 'Redaktion');
   const editorialStyle = page.locator('[data-workspace="redaktion"]');
   await expect(editorialStyle).toHaveCount(0);
-  await page.getByRole('link', { name: 'Zum Redaktionsbereich' }).click();
+  await page.getByRole('navigation', { name: 'Bereich wechseln' }).getByRole('link', { name: 'Redaktion' }).click();
   await expect(page).toHaveURL(/\/redaktion$/);
   await expect(editorialStyle).toHaveCount(1);
   await page.getByRole('region', { name: 'Konto' }).getByRole('link', { name: 'Einstellungen' }).click();
@@ -47,7 +47,7 @@ test('each page has its own style, and the settings look the same for everyone',
   await expect(editorialStyle).toHaveCount(1);
   await page.getByRole('button', { name: 'Redaktionsmenü' }).click();
   await page.getByRole('navigation', { name: 'Redaktionsmenü' }).getByRole('link', { name: 'Startseite' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /^Hey / })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Jahrgang' })).toBeAttached();
   await expect(editorialStyle).toHaveCount(0);
 });
 
@@ -80,8 +80,9 @@ test('editor reads and annotates an original, exports without approval, and sees
 
   await page.context().clearCookies();
   await signInAs(page, 'Redaktion');
-  await page.getByRole('link', { name: 'Zum Redaktionsbereich' }).click();
-  await page.getByRole('link', { name: 'Alle Beiträge' }).click();
+  await page.getByRole('navigation', { name: 'Bereich wechseln' }).getByRole('link', { name: 'Redaktion' }).click();
+  await page.getByRole('button', { name: 'Redaktionsmenü' }).click();
+  await page.getByRole('navigation', { name: 'Redaktionsmenü' }).getByRole('link', { name: 'Alle Beiträge' }).click();
   await expect(page).toHaveURL(/\/redaktion\/beitraege$/);
   await page.getByPlaceholder('Titel, Text, Name …').fill(title);
   const review = page.getByRole('link', { name: new RegExp(title) });

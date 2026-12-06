@@ -1,0 +1,34 @@
+.ticket-carousel {
+  container-type: inline-size;
+}
+
+.ticket-carousel__track {
+  --slide-width: min(82cqw, 34rem);
+  display: grid;
+  grid-auto-columns: var(--slide-width);
+  grid-auto-flow: column;
+  gap: 0.75rem;
+  padding: 0.25rem calc((100cqw - var(--slide-width)) / 2);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.ticket-carousel__track:has(> :only-child) {
+  --slide-width: 100cqw;
+  padding-inline: 0;
+}
+
+.ticket-carousel__slide {
+  min-width: 0;
+  scroll-snap-align: center;
+}
+
+.ticket-carousel__link {
+  corner-shape: squircle;
+}
+
+.ticket-carousel__link:focus-visible {
+  outline-offset: -3px;
+}
