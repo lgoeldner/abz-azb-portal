@@ -10,15 +10,15 @@ trap 'rm -rf "$tmp"' EXIT
 now=1800000000
 day=86400
 iso() { jq -rn --argjson t "$1" '$t | todate'; }
-ago() { iso $((now - $1 * day)); }
-jq -n --arg old "$(ago 5)" --arg new "$(ago 1)" '[
+ago() { iso $((now - $1 * day - ${2:-0})); }
+jq -n --arg old "$(ago 10 1)" --arg new "$(ago 10)" '[
   {id:10, environment:"preview/pr-1", created_at:$old},
   {id:11, environment:"preview/pr-2", created_at:$new},
   {id:12, environment:"preview/pr-3", created_at:$old},
   {id:13, environment:"production",   created_at:$old},
   {id:14, environment:"preview/pr-1", created_at:$new}]' >"$tmp/deployments.json"
-jq -n --arg d10 "$(ago 10)" --arg d5 "$(ago 5)" --arg d3 "$(ago 3)" \
-  '[{id:100, created_at:$d5}, {id:101, created_at:$d3}, {id:102, created_at:$d10}]' >"$tmp/versions.json"
+jq -n --arg expired "$(ago 11 1)" --arg kept "$(ago 11)" --arg older "$(ago 15)" \
+  '[{id:100, created_at:$expired}, {id:101, created_at:$kept}, {id:102, created_at:$older}]' >"$tmp/versions.json"
 
 mkdir "$tmp/bin"
 cat >"$tmp/bin/gh" <<'EOF'
@@ -45,8 +45,8 @@ run close 9
 if run close 'x; rm' 2>/dev/null; then fail 'bad PR number accepted'; fi
 
 run sweep
-[ "$(touched POST)" = '10 ' ] || fail "sweep deactivated '$(touched POST)' (want only 10: 11 is recent, 12 already inactive, 13 is not a preview)"
-[ "$(touched DELETE)" = '100 102 100 102 ' ] || fail "sweep deleted '$(touched DELETE)' (want 100 and 102 of both packages, not the 3 day old 101)"
+[ "$(touched POST)" = '10 ' ] || fail "sweep deactivated '$(touched POST)' (want only 10: 11 is exactly 10 days old, 12 already inactive, 13 is production)"
+[ "$(touched DELETE)" = '100 102 100 102 ' ] || fail "sweep deleted '$(touched DELETE)' (want 100 and 102 of both packages, 101 is exactly 11 days old)"
 # A missing package is fine, a refused listing (403) fails the run: that is how a token without package rights shows up.
 export FAKE_VERSIONS_HTTP=404
 run sweep || fail 'a missing package failed the sweep'

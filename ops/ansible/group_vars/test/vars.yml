@@ -27,7 +27,7 @@ test_preview_enabled: true
 test_preview_dir: /opt/abizeitbetrug-preview
 test_preview_repo: "{{ test_webhook_repo }}"
 test_preview_max: 3
-test_preview_ttl_days: 3
+test_preview_ttl_days: 10
 test_preview_http_port: 18083 # loopback ports on this host; the preview tunnel forwards them to the edge
 test_preview_ask_port: 18084
 test_preview_pulls_url: "" # tests only: replaces the GitHub pull list (file:// works)

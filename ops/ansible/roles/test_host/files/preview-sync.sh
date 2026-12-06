@@ -5,7 +5,7 @@
 # - Eligible PR: open, not draft, not a bot, branch in this repo (never a fork), usable slug, verified Ansible-free diff,
 #   both images exist. If the diff is unavailable, no new preview is deployed and an existing one can age out normally.
 # - Deploy: head sha differs from the running one -> recreate with a fresh database.
-# - Teardown: PR closed/draft/ineligible, 3 days after the last deploy, or evicted by newer deploys (3 live at most).
+# - Teardown: PR closed/draft/ineligible, 10 days after the last deploy, or evicted by newer deploys (3 live at most).
 #   Expired and evicted PRs are "parked" with the sha they had: they come back with a new push or a successful re-run of
 #   the Preview workflow for that sha. A PR that never got a slot "waits" and takes the next free slot; it never evicts.
 # - Certificates (edge /ask) are approved for live previews and for every eligible open PR; any other name on the
@@ -19,7 +19,7 @@ repo=${PREVIEW_REPO:?PREVIEW_REPO}
 domain=${PREVIEW_DOMAIN:-test.abizeitbetrug.de}
 prefix=${PREVIEW_IMAGE_PREFIX:-}
 max=${PREVIEW_MAX:-3}
-ttl=${PREVIEW_TTL_SECONDS:-259200}
+ttl=${PREVIEW_TTL_SECONDS:-$((10 * 86400))}
 http_port=${PREVIEW_HTTP_PORT:-18083}
 ask_port=${PREVIEW_ASK_PORT:-18084}
 pulls_url=${PREVIEW_PULLS_URL:-https://api.github.com/repos/$repo/pulls?state=open&per_page=100}
@@ -215,7 +215,7 @@ load_live
 # Caddyfile: one block per live preview; any other name gets the "no preview" page. The edge's /ask approves live
 # previews and every eligible open PR (so its link shows the page instead of a TLS error). Values were validated
 # above; the host label is re-checked here.
-gone_page='<!doctype html><meta charset=utf-8><title>No preview here</title><body style="font:16px system-ui;max-width:32rem;margin:15vh auto;padding:0 1rem"><h1>No preview here</h1><p>No preview is running at this address. The pull request may be closed, the preview may have expired (3 days after the last push) or been replaced by newer ones (3 run at once), or it is not built yet.</p><p>Push a commit or re-run the Preview workflow on the pull request to bring it back.</p></body>'
+gone_page='<!doctype html><meta charset=utf-8><title>No preview here</title><body style="font:16px system-ui;max-width:32rem;margin:15vh auto;padding:0 1rem"><h1>No preview here</h1><p>No preview is running at this address. The pull request may be closed, the preview may have expired or been replaced by newer ones (3 run at once), or it is still waiting for a build.</p><p>Push a commit or re-run the Preview workflow on the pull request to bring it back.</p></body>'
 write_caddyfile() {
   local n host hosts=() blocks=""
   for n in $(printf '%s\n' "${!live_sha[@]}" | sort -n); do
