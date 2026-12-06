@@ -29,7 +29,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type CSSProperties,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from 'react';
@@ -320,18 +319,15 @@ function Brand({ compact = false }: { compact?: boolean }) {
     </span>
   );
 }
-function Logout({ row = false }: { row?: boolean }) {
+function Logout({ iconOnly = false }: { iconOnly?: boolean }) {
   const action = useAction();
   return (
     <>
-      {action.feedback}
       <button
         type="button"
-        className={
-          row
-            ? 'flex min-h-11 items-center gap-3 rounded-full px-4 text-left text-[15px] font-semibold text-red-700 transition-transform hover:bg-red-100 active:scale-[.98] disabled:opacity-50'
-            : btn.text
-        }
+        className={iconOnly ? `${btn.iconDanger} disabled:opacity-50` : btn.text}
+        aria-label={iconOnly ? 'Abmelden' : undefined}
+        title={iconOnly ? 'Abmelden' : undefined}
         disabled={action.busy}
         onClick={() =>
           action.run(async () => {
@@ -340,16 +336,15 @@ function Logout({ row = false }: { row?: boolean }) {
           })
         }
       >
-        {row ? (
-          <>
-            <LogOut aria-hidden="true" className="size-5 shrink-0" /> Abmelden
-          </>
+        {iconOnly ? (
+          <LogOut aria-hidden="true" className="size-5" />
         ) : (
           <>
             Abmelden <Arrow />
           </>
         )}
       </button>
+      {action.feedback}
     </>
   );
 }
@@ -442,12 +437,10 @@ function Layout() {
   );
 }
 
-// Set by the auth service's magic-link page after each of the first three email logins on a browser without a
-// passkey; the hint above the settings gear stays until closed or the gear is used.
+// Set after each of the first three email logins on a browser without a passkey.
 const settingsHintKey = 'abizeit-settings-hint';
 
-// Account controls, the same pill on every screen: the avatar opens Einstellungen and Abmelden, the ring
-// shows how much of the open work is done and opens the own contributions.
+// The avatar and progress ring open the same account and contributions panel on every page.
 function Dock() {
   const { user } = useSession();
   const location = useLocation();
@@ -472,7 +465,7 @@ function Dock() {
     // Pinned to a neutral grey, so the floating controls look the same on every page.
     <section
       aria-label="Konto"
-      className="relative flex items-center gap-1.5 rounded-[30px] bg-white p-1.5 shadow-lg ring-1 ring-black/5 [--color-pill:#e4e6e9]"
+      className="relative rounded-[30px] bg-white p-1.5 shadow-lg ring-1 ring-black/5 [--color-pill:#e4e6e9]"
     >
       {hint && location.pathname !== '/einstellungen' && (
         <span
@@ -492,37 +485,43 @@ function Dock() {
         </span>
       )}
       <Panel
-        key={`settings:${location.key}`}
+        key={location.key}
         variant="account"
-        label="Konto öffnen"
-        trigger={<Avatar user={user} className="size-12 border-[3px] border-white text-lg ring-1 ring-black/10" />}
+        label={`Konto öffnen: ${status}`}
+        trigger={
+          <>
+            <Avatar user={user} className="size-12 border-[3px] border-white text-lg ring-1 ring-black/10" />
+            <Ring done={tasks?.done.length ?? 0} total={total} loading={!tasks} />
+          </>
+        }
         title={
           <>
             <Avatar user={user} className="size-12 text-lg" />
-            <span className="min-w-0 break-words">{user.name}</span>
-          </>
-        }
-      >
-        <DrawerLink to="/einstellungen" icon={Settings} onClick={closeHint}>
-          Einstellungen
-        </DrawerLink>
-        <Logout row />
-      </Panel>
-      <Panel
-        key={`abgaben:${location.key}`}
-        variant="progress"
-        label={`Abgaben: ${status}`}
-        trigger={<Ring done={tasks?.done.length ?? 0} total={total} loading={!tasks} />}
-        title={
-          <>
-            <Ring done={tasks?.done.length ?? 0} total={total} loading={!tasks} />
-            <span className="flex min-w-0 flex-col">
-              Deine Beiträge
-              <span className="text-sm font-semibold tracking-normal text-muted">{status}</span>
+            <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]" title={user.name}>
+              {user.name}
             </span>
           </>
         }
+        actions={
+          <>
+            <Link
+              to="/einstellungen"
+              aria-current={location.pathname === '/einstellungen' ? 'page' : undefined}
+              aria-label="Einstellungen"
+              title="Einstellungen"
+              className={btn.icon}
+              onClick={closeHint}
+            >
+              <Settings aria-hidden="true" className="size-5" />
+            </Link>
+            <Logout iconOnly />
+          </>
+        }
       >
+        <div className="grid gap-1">
+          <h3 className="font-display text-lg font-bold">Deine Beiträge</h3>
+          {tasks && <p className="text-sm font-semibold text-muted">{status}</p>}
+        </div>
         {categories.error || submissions.error || myBallots.error ? (
           <Failure
             error={(categories.error ?? submissions.error ?? myBallots.error)!}
@@ -552,11 +551,11 @@ function Dock() {
               </TaskGroup>
             ))}
             {!own.length && !myBallots.data.length && <Empty>Noch nichts abgegeben.</Empty>}
-            <DrawerLink to="/beitraege" icon={ArrowRight}>
-              Meine Beiträge
-            </DrawerLink>
           </>
         )}
+        <DrawerLink to="/beitraege" icon={ArrowRight}>
+          Meine Beiträge
+        </DrawerLink>
       </Panel>
     </section>
   );
@@ -597,10 +596,8 @@ function TaskGroup({ label, children }: { label: string; children: ReactNode[] }
   if (!children.length) return null;
   return (
     <section>
-      <h3 className="px-3 pb-2 text-sm font-bold text-muted">{label}</h3>
-      <ul className="divide-y divide-line overflow-hidden rounded-[var(--progress-content-radius)] border border-line bg-white">
-        {children}
-      </ul>
+      <h4 className="px-3 pb-2 text-sm font-bold text-muted">{label}</h4>
+      <ul className="divide-y divide-line overflow-hidden rounded-[14px] border border-line bg-white">{children}</ul>
     </section>
   );
 }
@@ -678,21 +675,23 @@ function Ring({ done, total, loading }: { done: number; total: number; loading: 
   );
 }
 
-// Account and progress open as bottom sheets on phones. Desktop progress uses an anchored popover.
+// The account opens as a bottom sheet on phones and an anchored popover on desktop.
 // The editorial drawer opens above the dock on desktop. Its bottom offset follows the dock in Layout.
 function Panel({
   variant,
   label,
   trigger,
   title,
+  actions,
   container,
   nav,
   children,
 }: {
-  variant: 'account' | 'progress' | 'navigation';
+  variant: 'account' | 'navigation';
   label: string;
   trigger: ReactNode;
   title: ReactNode;
+  actions?: ReactNode;
   container?: HTMLElement | null;
   nav?: string;
   children: ReactNode;
@@ -700,13 +699,14 @@ function Panel({
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const isDesktop = useDesktopViewport();
-  const isProgress = variant === 'progress';
-  const useDesktopPopover = isProgress && isDesktop;
-  const bottomAnchored = variant !== 'navigation';
-  const headerClass = 'flex flex-none items-center justify-between gap-3 p-1.5';
+  const isAccount = variant === 'account';
+  const triggerClass = isAccount ? 'flex items-center gap-1.5 rounded-full' : 'flex-none rounded-full';
+  const headerClass = isAccount
+    ? 'grid flex-none grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1.5 px-1.5 pt-1.5 pb-3 [&>[role=alert]]:col-span-full'
+    : 'flex flex-none items-center justify-between gap-3 p-1.5';
   const titleClass = 'flex min-w-0 items-center gap-3 text-xl font-extrabold leading-tight tracking-tight';
   const closeClass = 'grid size-12 flex-none place-items-center rounded-full hover:bg-pill';
-  const bodyClass = isProgress
+  const bodyClass = isAccount
     ? 'flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pb-4'
     : 'flex flex-col overflow-y-auto overscroll-contain px-1.5 pb-1.5';
   const closeOnLink = (event: ReactMouseEvent<HTMLElement>) => {
@@ -721,34 +721,26 @@ function Panel({
       el.style.transformOrigin = `${t.left + t.width / 2 - el.offsetLeft}px ${t.top + t.height / 2 - el.offsetTop}px`;
   };
 
-  if (useDesktopPopover) {
+  if (isAccount && isDesktop) {
     return (
       <Popover.Root open={open} onOpenChange={setOpen} modal={false}>
-        <Popover.Trigger ref={triggerRef} aria-label={label} className="flex-none rounded-full">
+        <Popover.Trigger aria-label={label} className={triggerClass}>
           {trigger}
         </Popover.Trigger>
         <Popover.Portal container={container}>
           <Popover.Positioner
             side="top"
             align="start"
-            alignOffset={-progressChromeInset}
+            alignOffset={-6}
             sideOffset={10}
             collisionPadding={16}
             positionMethod="fixed"
             className="z-50"
           >
-            <Popover.Popup
-              style={{
-                ...progressPanelGeometry,
-                maxHeight: 'min(36rem, calc(100dvh - 8rem), var(--available-height, 100dvh))',
-              }}
-              className="relative flex w-[360px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[var(--progress-shell-radius)] bg-white text-ink shadow-lg outline-none ring-1 ring-black/5 [--color-pill:#e4e6e9] transition-[transform,opacity] duration-150 ease-out data-[starting-style]:translate-y-1 data-[ending-style]:translate-y-1 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 motion-reduce:transition-none"
-            >
-              <div className={headerClass}>
+            <Popover.Popup className="relative flex max-h-[min(36rem,calc(100dvh-8rem),var(--available-height,100dvh))] w-[360px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[30px] bg-white text-ink shadow-lg outline-none ring-1 ring-black/5 [--color-pill:#e4e6e9] transition-[transform,opacity] duration-150 ease-out data-[starting-style]:translate-y-1 data-[ending-style]:translate-y-1 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 motion-reduce:transition-none">
+              <div className={headerClass} onClick={closeOnLink}>
                 <Popover.Title className={titleClass}>{title}</Popover.Title>
-                <Popover.Close aria-label="Schließen" className={closeClass}>
-                  <X aria-hidden="true" className="size-5" />
-                </Popover.Close>
+                {actions}
               </div>
               <div className={bodyClass} onClick={closeOnLink}>
                 {children}
@@ -762,28 +754,31 @@ function Panel({
 
   return (
     <Drawer.Root open={open} onOpenChange={setOpen} swipeDirection="down">
-      <Drawer.Trigger ref={triggerRef} aria-label={label} className="flex-none rounded-full">
+      <Drawer.Trigger ref={triggerRef} aria-label={label} className={triggerClass}>
         {trigger}
       </Drawer.Trigger>
       <Drawer.Portal container={container}>
         <Drawer.Backdrop
-          className={`fixed inset-0 z-50 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none ${bottomAnchored ? 'bg-black/20' : 'bg-black/20 min-[651px]:bg-transparent'}`}
+          className={`fixed inset-0 z-50 bg-black/20 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none ${isAccount ? '' : 'min-[651px]:bg-transparent'}`}
         />
         <Drawer.Viewport className="fixed inset-0 z-50">
           <Drawer.Popup
             ref={growFromTrigger}
-            style={isProgress ? progressPanelGeometry : undefined}
-            className={`flex flex-col bg-white text-ink shadow-lg outline-none ring-1 ring-black/5 [--color-pill:#e4e6e9] transition-[transform,opacity] duration-200 ease-out [transform:translateY(var(--drawer-swipe-movement-y,0px))] data-[swiping]:transition-none motion-reduce:transition-none ${bottomAnchored ? dockBottomSheet : adaptiveSheet}`}
+            className={`flex flex-col bg-white text-ink shadow-lg outline-none ring-1 ring-black/5 [--color-pill:#e4e6e9] transition-[transform,opacity] duration-200 ease-out [transform:translateY(var(--drawer-swipe-movement-y,0px))] data-[swiping]:transition-none motion-reduce:transition-none ${isAccount ? dockBottomSheet : adaptiveSheet}`}
           >
             <span
               aria-hidden="true"
-              className={`w-10 rounded-full bg-pill min-[651px]:hidden ${isProgress ? 'absolute top-1 left-1/2 h-1 -translate-x-1/2' : 'mx-auto mt-2.5 h-1.5 flex-none'}`}
+              className={`w-10 rounded-full bg-pill min-[651px]:hidden ${isAccount ? 'absolute top-1 left-1/2 h-1 -translate-x-1/2' : 'mx-auto mt-2.5 h-1.5 flex-none'}`}
             />
-            <div className={headerClass}>
+            <div className={headerClass} onClick={closeOnLink}>
               <Drawer.Title className={titleClass}>{title}</Drawer.Title>
-              <Drawer.Close aria-label="Schließen" className={closeClass}>
-                <X aria-hidden="true" className="size-5" />
-              </Drawer.Close>
+              {isAccount ? (
+                actions
+              ) : (
+                <Drawer.Close aria-label="Schließen" className={closeClass}>
+                  <X aria-hidden="true" className="size-5" />
+                </Drawer.Close>
+              )}
             </div>
             <Drawer.Content
               render={nav ? <nav aria-label={nav} /> : undefined}
@@ -792,6 +787,11 @@ function Panel({
             >
               {children}
             </Drawer.Content>
+            {isAccount && (
+              <Drawer.Close className="min-h-11 flex-none border-t border-line text-sm font-bold text-muted hover:bg-soft">
+                Schließen
+              </Drawer.Close>
+            )}
           </Drawer.Popup>
         </Drawer.Viewport>
       </Drawer.Portal>
@@ -800,13 +800,6 @@ function Panel({
 }
 
 const desktopPanelQuery = '(min-width: 651px)';
-const progressChromeInset = 6;
-const progressContentInset = 16;
-const progressPanelGeometry = {
-  '--progress-shell-radius': '30px',
-  '--progress-content-inset': `${progressContentInset}px`,
-  '--progress-content-radius': 'calc(var(--progress-shell-radius) - var(--progress-content-inset))',
-} as CSSProperties;
 function useDesktopViewport() {
   return useSyncExternalStore(
     (onChange) => {
@@ -819,7 +812,7 @@ function useDesktopViewport() {
   );
 }
 
-// Account and Abgaben sheets stay bottom-anchored at every viewport, with a readable width on desktop.
+// The account sheet is bottom-anchored below the desktop breakpoint.
 const dockBottomSheet =
   'fixed inset-x-0 bottom-0 mx-auto max-h-[85dvh] w-full max-w-[42rem] rounded-t-[30px] rounded-b-none pb-[env(safe-area-inset-bottom)] data-[ending-style]:[transform:translateY(100%)] data-[starting-style]:[transform:translateY(100%)] after:absolute after:inset-x-0 after:top-full after:h-[50dvh] after:bg-white';
 // The Redaktionsmenü keeps its mobile sheet and desktop popover geometry.
@@ -918,23 +911,12 @@ function NavDrawer({ container }: { container: HTMLElement | null }) {
   );
 }
 
-function DrawerLink({
-  to,
-  icon: Icon,
-  onClick,
-  children,
-}: {
-  to: string;
-  icon: LucideIcon;
-  onClick?: () => void;
-  children: ReactNode;
-}) {
+function DrawerLink({ to, icon: Icon, children }: { to: string; icon: LucideIcon; children: ReactNode }) {
   const location = useLocation();
   const active = location.pathname + location.search === to;
   return (
     <Link
       to={to}
-      onClick={onClick}
       aria-current={active ? 'page' : undefined}
       className={`flex min-h-11 items-center gap-3 rounded-full px-4 text-[15px] font-semibold transition-transform active:scale-[.98] ${active ? 'bg-ink text-pop' : 'hover:bg-pill'}`}
     >

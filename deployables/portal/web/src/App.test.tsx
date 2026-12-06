@@ -414,15 +414,15 @@ describe('verwaltung', () => {
     mount('/', student);
     const accountDock = await screen.findByRole('region', { name: 'Konto' });
     expect(within(accountDock).getByRole('status')).toHaveTextContent('Passkey (Login mit Fingerabdruck / Face ID)');
-    fireEvent.click(within(accountDock).getByRole('button', { name: 'Konto öffnen' }));
-    const accountSheet = await screen.findByRole('dialog');
+    fireEvent.click(within(accountDock).getByRole('button', { name: /^Konto öffnen:/ }));
+    const accountSheet = await screen.findByRole('dialog', { name: student.name });
     expect(accountDock.querySelector('[role="status"]')).toBeInTheDocument();
     fireEvent.click(within(accountSheet).getByRole('link', { name: 'Einstellungen' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Einstellungen' })).toBeInTheDocument();
     expect(localStorage.getItem('abizeit-settings-hint')).toBeNull();
   });
 
-  it('counts only open one-off work and shows settings and logout in the account sheet', async () => {
+  it('opens one account sheet with settings, logout and own contributions while counting only open one-off work', async () => {
     mount('/', student, undefined, undefined, [
       sammlung('voted', 'Wer wird Lehrer?', 'person', { my_option_id: 'x' }),
       sammlung('todo', 'Wer kommt zu spät?', 'person'),
@@ -430,30 +430,31 @@ describe('verwaltung', () => {
       sammlung('gone', 'Alte Wahl', 'person', { status: 'closed' }),
       category,
     ]);
-    const ring = await screen.findByRole('button', { name: 'Abgaben: 1 von 2 erledigt' });
-    const konto = screen.getByRole('region', { name: 'Konto' });
-    expect(within(konto).queryByRole('link', { name: 'Einstellungen' })).toBeNull();
-    fireEvent.click(ring);
-    const sheet = await screen.findByRole('dialog');
+    const konto = await screen.findByRole('region', { name: 'Konto' });
+    const trigger = await within(konto).findByRole('button', { name: 'Konto öffnen: 1 von 2 erledigt' });
+    expect(within(konto).getAllByRole('button')).toEqual([trigger]);
+    fireEvent.click(trigger);
+    const sheet = await screen.findByRole('dialog', { name: student.name });
+    expect(within(sheet).getByRole('link', { name: 'Einstellungen' })).toHaveAttribute('href', '/einstellungen');
+    expect(within(sheet).getByRole('button', { name: 'Abmelden' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('heading', { name: 'Deine Beiträge' })).toBeInTheDocument();
+    expect(await within(sheet).findByText('Noch nichts abgegeben.')).toBeInTheDocument();
     expect(within(sheet).queryByRole('link', { name: /Wer kommt zu spät/ })).toBeNull();
-    expect(within(sheet).getByText('Noch nichts abgegeben.')).toBeInTheDocument();
+    expect(within(sheet).getByRole('link', { name: 'Meine Beiträge' })).toHaveAttribute('href', '/beitraege');
     fireEvent.click(within(sheet).getByRole('button', { name: 'Schließen' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    fireEvent.click(within(konto).getByRole('button', { name: 'Konto öffnen' }));
-    const account = await screen.findByRole('dialog');
-    expect(within(account).getByRole('link', { name: 'Einstellungen' })).toHaveAttribute('href', '/einstellungen');
-    expect(within(account).getByRole('button', { name: 'Abmelden' })).toBeInTheDocument();
-    fireEvent.click(within(account).getByRole('link', { name: 'Einstellungen' }));
+    fireEvent.click(trigger);
+    fireEvent.click(await screen.findByRole('link', { name: 'Einstellungen' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Einstellungen' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('never shows the ring as complete before the lists have loaded', async () => {
     mount('/', student);
-    expect(await screen.findByRole('button', { name: 'Abgaben: Deine Beiträge' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Konto öffnen: Deine Beiträge' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /erledigt|nichts offen/ })).toBeNull();
     // memory is repeatable, so nothing counts once loaded
-    expect(await screen.findByRole('button', { name: 'Abgaben: Gerade nichts offen' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Konto öffnen: Gerade nichts offen' })).toBeInTheDocument();
   });
 
   it('offers the Redaktion menu to editors on every page, but never to students', async () => {

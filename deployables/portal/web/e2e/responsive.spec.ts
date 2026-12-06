@@ -136,91 +136,99 @@ for (const role of ['student', 'manager', 'admin'] as const) {
       }));
       expect(layout.document, `document overflow: ${JSON.stringify(layout.offenders)}`).toBeLessThanOrEqual(width);
       const account = page.getByRole('region', { name: 'Konto' });
-      await expect(account.getByRole('button', { name: 'Konto öffnen' })).toBeInViewport();
-      await expect(account.getByRole('button', { name: /erledigt|nichts offen/ })).toBeInViewport();
+      await expect(
+        account.getByRole('button', { name: /^Konto öffnen: (.* erledigt|Gerade nichts offen)$/ }),
+      ).toBeInViewport();
       await expect(page.getByRole('button', { name: 'Redaktionsmenü' })).toBeVisible({ visible: role !== 'student' });
     }
 
     await page.setViewportSize({ width: 640, height: 360 });
     await page.goto(path);
     await expect(
-      page.getByRole('region', { name: 'Konto' }).getByRole('button', { name: 'Konto öffnen' }),
+      page.getByRole('region', { name: 'Konto' }).getByRole('button', { name: /^Konto öffnen:/ }),
     ).toBeInViewport();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }
 
-test('Abgaben opens a concentric, nonmodal popover from 651px', async ({ page }) => {
+test('the account pill opens a nonmodal popover above the dock from 651px', async ({ page }) => {
   await page.setViewportSize({ width: 651, height: 360 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await useFixtures(page, 'student');
   await page.goto('/beitraege');
 
   const dock = page.getByRole('region', { name: 'Konto' });
-  const trigger = dock.getByRole('button', { name: 'Abgaben: 0 von 1 erledigt' });
-  const progress = page.getByRole('dialog', { name: /Deine Beiträge/ });
+  const trigger = dock.getByRole('button', { name: 'Konto öffnen: 0 von 1 erledigt' });
+  const menu = page.getByRole('dialog', { name: longName });
   await trigger.click();
-  await expect(progress).toBeVisible();
+  await expect(menu).toBeVisible();
 
-  const triggerBox = (await trigger.boundingBox())!;
+  const dockBox = (await dock.boundingBox())!;
   await expect
     .poll(async () => {
-      const box = (await progress.boundingBox())!;
+      const box = (await menu.boundingBox())!;
       return box.y + box.height;
     })
-    .toBeLessThan(triggerBox.y);
-  const dockBox = (await dock.boundingBox())!;
-  const progressBox = (await progress.boundingBox())!;
-  const headerRing = progress
-    .getByRole('heading', { name: /Deine Beiträge/ })
-    .locator('[aria-hidden="true"]')
-    .first();
-  const ringBox = (await headerRing.boundingBox())!;
-  const pillInset = triggerBox.y - dockBox.y;
-  const popoverRadius = await progress.evaluate((element) => parseFloat(getComputedStyle(element).borderTopLeftRadius));
+    .toBeLessThan(dockBox.y);
+  expect((await menu.boundingBox())!.x).toBeCloseTo(dockBox.x, 0);
 
-  expect(ringBox.x - progressBox.x).toBeCloseTo(pillInset, 0);
-  expect(ringBox.y - progressBox.y).toBeCloseTo(pillInset, 0);
-  expect(popoverRadius).toBe(ringBox.width / 2 + pillInset);
+  const name = menu.getByRole('heading', { name: longName });
+  const contributions = menu.getByRole('heading', { name: 'Deine Beiträge' });
+  await expect(name).toBeInViewport();
+  await expect(contributions).toBeInViewport();
+  const nameBox = (await name.boundingBox())!;
+  const contributionsBox = (await contributions.boundingBox())!;
+  expect(nameBox.y + nameBox.height).toBeLessThanOrEqual(contributionsBox.y);
+  for (const action of [
+    menu.getByRole('link', { name: 'Einstellungen' }),
+    menu.getByRole('button', { name: 'Abmelden' }),
+  ]) {
+    await expect(action).toBeInViewport();
+    const box = (await action.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.y + box.height).toBeLessThanOrEqual(contributionsBox.y);
+  }
 
   await page.keyboard.press('Escape');
-  await expect(progress).toBeHidden();
+  await expect(menu).toBeHidden();
   await expect(trigger).toBeFocused();
 
   await trigger.press('Enter');
-  await expect(progress).toBeVisible();
+  await expect(menu).toBeVisible();
   await page.getByRole('link', { name: 'AbiZeitBetrug Startseite' }).click({ position: { x: 8, y: 8 } });
   await expect(page).toHaveURL(/\/$/);
-  await expect(progress).toBeHidden();
+  await expect(menu).toBeHidden();
 });
 
-test('Abgaben opens a bottom sheet below 651px and closes when navigating from it', async ({ page }) => {
+test('the account pill opens a bottom sheet below 651px and closes when navigating from it', async ({ page }) => {
   await page.setViewportSize({ width: 650, height: 360 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await useFixtures(page, 'student');
   await page.goto('/');
 
-  await page.getByRole('button', { name: 'Abgaben: 0 von 1 erledigt' }).click();
-  const progress = page.getByRole('dialog', { name: /Deine Beiträge/ });
-  await expect(progress).toBeVisible();
+  await page.getByRole('button', { name: 'Konto öffnen: 0 von 1 erledigt' }).click();
+  const menu = page.getByRole('dialog', { name: longName });
+  await expect(menu).toBeVisible();
   await expect
     .poll(async () => {
-      const box = (await progress.boundingBox())!;
+      const box = (await menu.boundingBox())!;
       return box.y + box.height;
     })
     .toBeCloseTo(360, 0);
-  const box = (await progress.boundingBox())!;
+  const box = (await menu.boundingBox())!;
   expect(box.x).toBe(0);
   expect(box.width).toBe(650);
-  const headerRing = progress
-    .getByRole('heading', { name: /Deine Beiträge/ })
-    .locator('[aria-hidden="true"]')
-    .first();
-  const ringBox = (await headerRing.boundingBox())!;
-  expect(ringBox.x - box.x).toBeCloseTo(6, 0);
-  expect(ringBox.y - box.y).toBeCloseTo(6, 0);
+  await expect(menu.getByRole('heading', { name: longName })).toBeInViewport();
+  await expect(menu.getByRole('link', { name: 'Einstellungen' })).toBeInViewport();
+  await expect(menu.getByRole('button', { name: 'Abmelden' })).toBeInViewport();
+  await expect(menu.getByRole('heading', { name: 'Deine Beiträge' })).toBeInViewport();
 
-  await progress.getByRole('link', { name: 'Meine Beiträge' }).click();
+  await expect(menu.getByRole('link', { name: new RegExp(category.name) })).toHaveAttribute(
+    'href',
+    `/sammlungen/${category.id}`,
+  );
+  await menu.getByRole('link', { name: 'Meine Beiträge' }).click();
   await expect(page).toHaveURL(/\/beitraege$/);
-  await expect(progress).toBeHidden();
+  await expect(menu).toBeHidden();
 });

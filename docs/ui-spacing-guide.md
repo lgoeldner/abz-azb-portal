@@ -16,18 +16,18 @@ Innerhalb einer Gruppe liegen zusammengehörige Elemente dicht beieinander. Zwis
 
 - Lass den Container über den Abstand zwischen seinen Kindern entscheiden, etwa mit `gap`. Ein Panel erhält einen gemeinsamen Innenrand. Die Zeile erhält zusätzlich ihren eigenen Innenabstand. Titel, Listen und Aktionen richten sich je nach Ebene an derselben Kante aus.
 - Trenne die Größe eines Icons von seiner Klickfläche. Für eigenständige Icon-Buttons gilt die 44-px-Vorgabe aus dem Style Guide. Listenzeilen mit mehreren Textzeilen dürfen höher werden.
-- Die schwebende Konto-Pille und der Kopf des Fortschrittsbereichs verwenden dieselbe Geometrie. Ein 48-px-Ring mit 24 px Radius sitzt 6 px vom Rand entfernt. Der passende Außenradius beträgt 30 px. Für Text und Listengruppen gilt der reguläre Innenabstand.
+- Avatar und Fortschrittsring bilden zusammen die Konto-Pille. Beide sind 48 px groß und sitzen 6 px vom Rand entfernt. Die Pille und das aufgeklappte Menü haben einen Außenradius von 30 px. Im Menükopf stehen der Name und die Aktionen für Einstellungen und Abmeldung. Darunter folgen die eigenen Beiträge.
 
 ## Popover und Bottom Sheet
 
-- **Popover** für einen kurzen Überblick oder ergänzende Aktionen. Auf Desktop öffnet der Fortschrittsring ein Popover über dem Auslöser. Die Seite bleibt bedienbar und ein Klick außerhalb schließt das Popover. Base UI übernimmt Ankerposition, Kollision mit dem Fensterrand, Escape und Fokusverwaltung. [Base UI · Popover](https://base-ui.com/react/components/popover)
+- **Popover** für einen kurzen Überblick oder ergänzende Aktionen. Auf Desktop öffnet die Konto-Pille ein Popover über dem Auslöser. Die Seite bleibt bedienbar und ein Klick außerhalb schließt das Popover. Base UI übernimmt Ankerposition, Kollision mit dem Fensterrand, Escape und Fokusverwaltung. [Base UI · Popover](https://base-ui.com/react/components/popover)
 - **Bottom Sheet** auf schmalen Viewports, wenn dieselben Inhalte mehr Platz und eine gut erreichbare Fläche brauchen. Das Sheet hat eine sichtbare Schließen-Aktion, Platz für die Safe Area und einen scrollbar begrenzten Inhalt. Der Kopf bleibt beim Scrollen sichtbar. Eine Wischgeste ergänzt die Schließen-Aktion. [Base UI · Drawer](https://base-ui.com/react/components/drawer)
-- Bis 650 px öffnet sich der Fortschrittsbereich als Bottom Sheet am unteren Fensterrand, ab 651 px als Popover am Ring. Plane die Höhe mit ein, damit die letzte Aktion auch in einem niedrigen Fenster oder im Querformat erreichbar bleibt.
+- Bis 650 px öffnet sich das Kontomenü als Bottom Sheet am unteren Fensterrand, ab 651 px als Popover an der Pille. Plane die Höhe mit ein, damit die letzte Aktion auch in einem niedrigen Fenster oder im Querformat erreichbar bleibt.
 
 ## Verhalten aus `origin/ui-redesign` übertragen
 
 1. Benenne das Verhalten am konkreten Element. Bei Luca Bovellis `Dock` in `deployables/portal/web/src/app/chrome/frame.tsx` ist das zum Beispiel die räumliche Verbindung zwischen Fortschrittsring und aufgeklapptem Bereich.
-2. Setze das Verhalten mit den Komponenten und Styles des Portals um. Der Fortschritt nutzt die vorhandene Konto-Pille, die eigenen Farben und Schriftrollen sowie Base UI für die Interaktion. Der Titel und der Status bilden eine Gruppe. Beitragslisten und der Link „Meine Beiträge“ bleiben leicht zu finden.
+2. Setze das Verhalten mit den Komponenten und Styles des Portals um. Das Kontomenü nutzt die vorhandene Konto-Pille, die Farben und Schriftrollen des Portals sowie Base UI für die Interaktion. Die Überschrift der Beiträge und der Fortschrittsstatus bilden eine Gruppe. Beitragslisten und der Link „Meine Beiträge“ bleiben leicht zu finden.
 3. Vergleiche beide Zustände im Browser. Prüfe bei 320/390 px, an der Grenze 650/651 px und auf Desktop, dazu in einem niedrigen Fenster. Teste leere und lange Listen, lange deutsche Titel, Tastaturfokus, Escape, Klick außerhalb und die Navigation aus dem Panel. Erfasse Vergleichsbilder mit Testdaten.
 
 ## Agent-Skills für UI-Arbeit
