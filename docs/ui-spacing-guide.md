@@ -16,7 +16,7 @@ Innerhalb einer Gruppe liegen zusammengehörige Elemente dicht beieinander. Zwis
 
 - Lass den Container über den Abstand zwischen seinen Kindern entscheiden, etwa mit `gap`. Ein Panel erhält einen gemeinsamen Innenrand. Die Zeile erhält zusätzlich ihren eigenen Innenabstand. Titel, Listen und Aktionen richten sich je nach Ebene an derselben Kante aus.
 - Trenne die Größe eines Icons von seiner Klickfläche. Für eigenständige Icon-Buttons gilt die 44-px-Vorgabe aus dem Style Guide. Listenzeilen mit mehreren Textzeilen dürfen höher werden.
-- Avatar und Fortschrittsring bilden zusammen die Konto-Pille. Beide sind 48 px groß und sitzen 6 px vom Rand entfernt. Die Pille und das aufgeklappte Menü haben einen Außenradius von 30 px. Im Menükopf stehen der Name und die Aktionen für Einstellungen und Abmeldung. Darunter folgen die eigenen Beiträge.
+- Avatar und Fortschrittsring bilden zusammen die Konto-Pille. Beide sind 48 px groß und sitzen 6 px vom Rand entfernt. Die Pille und das aufgeklappte Menü haben einen Außenradius von 30 px. Im Menükopf sorgen 16 px Innenabstand und 16 px zwischen Avatar und Name für Platz. Einstellungen und Abmelden haben gefüllte, runde 56-px-Buttons. Darunter folgen die eigenen Beiträge.
 
 ## Popover und Bottom Sheet
 

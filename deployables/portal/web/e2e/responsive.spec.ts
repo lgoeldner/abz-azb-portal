@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
@@ -108,6 +108,34 @@ async function useFixtures(page: Page, role: 'student' | 'manager' | 'admin') {
   });
 }
 
+async function expectAccountMenuHeader(menu: Locator) {
+  const name = menu.getByRole('heading', { name: longName });
+  const avatar = name.locator('[aria-hidden="true"]');
+  const contributions = menu.getByRole('heading', { name: 'Deine Beiträge' });
+  await expect(name).toBeInViewport();
+  await expect(avatar).toBeInViewport();
+  await expect(contributions).toBeInViewport();
+
+  const menuBox = (await menu.boundingBox())!;
+  const avatarBox = (await avatar.boundingBox())!;
+  const contributionsBox = (await contributions.boundingBox())!;
+  expect(avatarBox.x - menuBox.x).toBeGreaterThanOrEqual(16);
+  expect(avatarBox.y - menuBox.y).toBeGreaterThanOrEqual(16);
+  expect(avatarBox.y + avatarBox.height).toBeLessThan(contributionsBox.y);
+
+  for (const action of [
+    menu.getByRole('link', { name: 'Einstellungen' }),
+    menu.getByRole('button', { name: 'Abmelden' }),
+  ]) {
+    await expect(action).toBeInViewport({ ratio: 1 });
+    await expect(action).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    const box = (await action.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(56);
+    expect(box.height).toBeGreaterThanOrEqual(56);
+    expect(box.y + box.height).toBeLessThanOrEqual(contributionsBox.y);
+  }
+}
+
 for (const role of ['student', 'manager', 'admin'] as const) {
   test(`${role} pages fit the supported viewport widths and navigation remains usable`, async ({ page }) => {
     await useFixtures(page, role);
@@ -172,23 +200,7 @@ test('the account pill opens a nonmodal popover above the dock from 651px', asyn
     .toBeLessThan(dockBox.y);
   expect((await menu.boundingBox())!.x).toBeCloseTo(dockBox.x, 0);
 
-  const name = menu.getByRole('heading', { name: longName });
-  const contributions = menu.getByRole('heading', { name: 'Deine Beiträge' });
-  await expect(name).toBeInViewport();
-  await expect(contributions).toBeInViewport();
-  const nameBox = (await name.boundingBox())!;
-  const contributionsBox = (await contributions.boundingBox())!;
-  expect(nameBox.y + nameBox.height).toBeLessThanOrEqual(contributionsBox.y);
-  for (const action of [
-    menu.getByRole('link', { name: 'Einstellungen' }),
-    menu.getByRole('button', { name: 'Abmelden' }),
-  ]) {
-    await expect(action).toBeInViewport();
-    const box = (await action.boundingBox())!;
-    expect(box.width).toBeGreaterThanOrEqual(44);
-    expect(box.height).toBeGreaterThanOrEqual(44);
-    expect(box.y + box.height).toBeLessThanOrEqual(contributionsBox.y);
-  }
+  await expectAccountMenuHeader(menu);
 
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
@@ -219,10 +231,10 @@ test('the account pill opens a bottom sheet below 651px and closes when navigati
   const box = (await menu.boundingBox())!;
   expect(box.x).toBe(0);
   expect(box.width).toBe(650);
-  await expect(menu.getByRole('heading', { name: longName })).toBeInViewport();
-  await expect(menu.getByRole('link', { name: 'Einstellungen' })).toBeInViewport();
-  await expect(menu.getByRole('button', { name: 'Abmelden' })).toBeInViewport();
-  await expect(menu.getByRole('heading', { name: 'Deine Beiträge' })).toBeInViewport();
+
+  await page.setViewportSize({ width: 320, height: 360 });
+  await expect.poll(async () => (await menu.boundingBox())!.width).toBe(320);
+  await expectAccountMenuHeader(menu);
 
   await expect(menu.getByRole('link', { name: new RegExp(category.name) })).toHaveAttribute(
     'href',

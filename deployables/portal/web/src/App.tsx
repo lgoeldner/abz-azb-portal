@@ -325,7 +325,9 @@ function Logout({ iconOnly = false }: { iconOnly?: boolean }) {
     <>
       <button
         type="button"
-        className={iconOnly ? `${btn.iconDanger} disabled:opacity-50` : btn.text}
+        className={
+          iconOnly ? `${accountAction} bg-bad-tint text-bad enabled:hover:bg-bad enabled:hover:text-white` : btn.text
+        }
         aria-label={iconOnly ? 'Abmelden' : undefined}
         title={iconOnly ? 'Abmelden' : undefined}
         disabled={action.busy}
@@ -337,7 +339,7 @@ function Logout({ iconOnly = false }: { iconOnly?: boolean }) {
         }
       >
         {iconOnly ? (
-          <LogOut aria-hidden="true" className="size-5" />
+          <LogOut aria-hidden="true" className="size-6" />
         ) : (
           <>
             Abmelden <Arrow />
@@ -366,6 +368,8 @@ function Login() {
 // outer radius = 24px item radius + 6px = 30px.
 const roundButton =
   'grid size-12 flex-none place-items-center rounded-full border border-black/10 transition-[translate,border-color,box-shadow] duration-100 hover:-translate-y-1 active:translate-y-0.5 active:shadow-none';
+const accountAction =
+  'grid size-14 place-items-center rounded-full border border-black/10 transition-colors active:scale-95 motion-reduce:transition-none';
 const floatBottom = 'bottom-[max(1rem,env(safe-area-inset-bottom))]';
 
 function Layout() {
@@ -509,10 +513,10 @@ function Dock() {
               aria-current={location.pathname === '/einstellungen' ? 'page' : undefined}
               aria-label="Einstellungen"
               title="Einstellungen"
-              className={btn.icon}
+              className={`${accountAction} bg-pill text-ink hover:bg-ink hover:text-white`}
               onClick={closeHint}
             >
-              <Settings aria-hidden="true" className="size-5" />
+              <Settings aria-hidden="true" className="size-6" />
             </Link>
             <Logout iconOnly />
           </>
@@ -702,9 +706,9 @@ function Panel({
   const isAccount = variant === 'account';
   const triggerClass = isAccount ? 'flex items-center gap-1.5 rounded-full' : 'flex-none rounded-full';
   const headerClass = isAccount
-    ? 'grid flex-none grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1.5 px-1.5 pt-1.5 pb-3 [&>[role=alert]]:col-span-full'
+    ? 'grid flex-none grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 p-4 [&>[role=alert]]:col-span-full'
     : 'flex flex-none items-center justify-between gap-3 p-1.5';
-  const titleClass = 'flex min-w-0 items-center gap-3 text-xl font-extrabold leading-tight tracking-tight';
+  const titleClass = `flex min-w-0 items-center ${isAccount ? 'gap-4' : 'gap-3'} text-xl font-extrabold leading-tight tracking-tight`;
   const closeClass = 'grid size-12 flex-none place-items-center rounded-full hover:bg-pill';
   const bodyClass = isAccount
     ? 'flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pb-4'
