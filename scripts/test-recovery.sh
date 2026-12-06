@@ -239,7 +239,7 @@ if [[ "$before_uploads" != "$after_uploads" ]]; then
   exit 1
 fi
 if ! dc exec "$pg" psql -X -qAt -U portal -d portal_restore -c \
-  "SELECT count(*) FROM attachments a WHERE a.id='$attachment_id' AND a.sha256='$original_hash'" | grep -qx 1; then
+  "SELECT count(*) FROM attachments a WHERE a.id='$attachment_id' AND a.sha256='$original_hash'" | grep -x 1 >/dev/null; then
   echo 'Restored attachment reference does not match its immutable file hash' >&2
   exit 1
 fi

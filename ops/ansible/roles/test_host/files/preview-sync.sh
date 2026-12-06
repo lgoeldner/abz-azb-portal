@@ -244,7 +244,7 @@ changed=0
 write_caddyfile && changed=1
 export PREVIEW_HTTP_PORT=$http_port PREVIEW_ASK_PORT=$ask_port
 caddy=(docker compose -p preview-caddy -f "$dir/compose.preview-caddy.yaml" --env-file /dev/null)
-if ! "${caddy[@]}" ps --status running --quiet 2>/dev/null | grep -q .; then
+if ! caddy_ids=$("${caddy[@]}" ps --status running --quiet 2>/dev/null) || [ -z "$caddy_ids" ]; then
   "${caddy[@]}" up -d >/dev/null
 elif [ "$changed" = 1 ]; then
   "${caddy[@]}" exec -T caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1 || { log 'caddy reload failed'; failed=1; }
