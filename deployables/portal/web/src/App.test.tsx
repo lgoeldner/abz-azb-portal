@@ -410,9 +410,16 @@ describe('verwaltung', () => {
     expect(within(konto).queryByRole('status')).toBeNull();
     expect(localStorage.getItem('abizeit-settings-hint')).toBeNull();
     cleanup();
+    localStorage.setItem('abizeit-settings-hint', '1');
     mount('/', student);
-    await screen.findByRole('region', { name: 'Konto' });
-    expect(screen.queryByText(/Richte unter Einstellungen/)).toBeNull();
+    const accountDock = await screen.findByRole('region', { name: 'Konto' });
+    expect(within(accountDock).getByRole('status')).toHaveTextContent('Passkey (Login mit Fingerabdruck / Face ID)');
+    fireEvent.click(within(accountDock).getByRole('button', { name: 'Konto öffnen' }));
+    const accountSheet = await screen.findByRole('dialog');
+    expect(accountDock.querySelector('[role="status"]')).toBeInTheDocument();
+    fireEvent.click(within(accountSheet).getByRole('link', { name: 'Einstellungen' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Einstellungen' })).toBeInTheDocument();
+    expect(localStorage.getItem('abizeit-settings-hint')).toBeNull();
   });
 
   it('counts only open one-off work and shows settings and logout in the account sheet', async () => {
@@ -434,9 +441,11 @@ describe('verwaltung', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     fireEvent.click(within(konto).getByRole('button', { name: 'Konto öffnen' }));
     const account = await screen.findByRole('dialog');
-    expect(within(account).getByRole('heading', { name: 'Kontoeinstellungen' })).toBeInTheDocument();
-    expect(within(account).getByRole('heading', { name: 'Passkeys' })).toBeInTheDocument();
+    expect(within(account).getByRole('link', { name: 'Einstellungen' })).toHaveAttribute('href', '/einstellungen');
     expect(within(account).getByRole('button', { name: 'Abmelden' })).toBeInTheDocument();
+    fireEvent.click(within(account).getByRole('link', { name: 'Einstellungen' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Einstellungen' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('never shows the ring as complete before the lists have loaded', async () => {

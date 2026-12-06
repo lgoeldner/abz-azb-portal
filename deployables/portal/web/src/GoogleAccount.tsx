@@ -37,21 +37,21 @@ function GoogleLogo() {
 }
 
 // The auth service answers 404 for these routes while Google sign-in is not configured: then the section stays hidden.
-export function GoogleAccount({ processReturn = true }: { processReturn?: boolean }) {
+export function GoogleAccount() {
   const accounts = useData<Account[]>('/api/auth/list-accounts');
   const action = useAction();
   const [params, setParams] = useSearchParams();
   const [status, setStatus] = useState(() => {
     const result = params.get('google');
-    return processReturn && (result === 'linked' || result === 'failed') ? returned[result] : '';
+    return result === 'linked' || result === 'failed' ? returned[result] : '';
   });
   useEffect(() => {
-    if (processReturn && params.has('google')) {
+    if (params.has('google')) {
       const next = new URLSearchParams(params);
       next.delete('google');
       setParams(next, { replace: true });
     }
-  }, [params, processReturn, setParams]);
+  }, [params, setParams]);
   if (accounts.error instanceof ApiError && accounts.error.status === 404) return null;
   const stale = action.error instanceof ApiError && action.error.code === 'session_not_fresh';
   const link = () =>

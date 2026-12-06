@@ -14,6 +14,7 @@ import {
   Mail,
   Plus,
   ScrollText,
+  Settings,
   SquareKanban,
   UserCheck,
   UserRound,
@@ -441,7 +442,6 @@ const settingsHintKey = 'abizeit-settings-hint';
 function Dock() {
   const { user } = useSession();
   const location = useLocation();
-  const settingsPageOpen = location.pathname.replace(/\/+$/, '') === '/einstellungen';
   const categories = useData<Category[]>('/categories');
   const submissions = useData<Submission[]>('/submissions');
   const myBallots = useData<MyBallot[]>('/me/ballots');
@@ -494,9 +494,10 @@ function Dock() {
         }
         sheet
         bottomAnchored
-        onOpen={closeHint}
       >
-        {!settingsPageOpen && <AccountSettings compact />}
+        <DrawerLink to="/einstellungen" icon={Settings} onClick={closeHint}>
+          Einstellungen
+        </DrawerLink>
         <Logout row />
       </Panel>
       <Panel
@@ -676,7 +677,6 @@ function Panel({
   nav,
   sheet = false,
   bottomAnchored = false,
-  onOpen,
   children,
 }: {
   label: string;
@@ -686,7 +686,6 @@ function Panel({
   nav?: string;
   sheet?: boolean; // a bottom sheet on phones instead of the card above the row
   bottomAnchored?: boolean; // the dock's account and Abgaben sheets also stay bottom-anchored on desktop
-  onOpen?: () => void;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -698,14 +697,7 @@ function Panel({
       el.style.transformOrigin = `${t.left + t.width / 2 - el.offsetLeft}px ${t.top + t.height / 2 - el.offsetTop}px`;
   };
   return (
-    <Drawer.Root
-      open={open}
-      onOpenChange={(nextOpen) => {
-        setOpen(nextOpen);
-        if (nextOpen) onOpen?.();
-      }}
-      swipeDirection="down"
-    >
+    <Drawer.Root open={open} onOpenChange={setOpen} swipeDirection="down">
       <Drawer.Trigger ref={triggerRef} aria-label={label} className="flex-none rounded-full">
         {trigger}
       </Drawer.Trigger>

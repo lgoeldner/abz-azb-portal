@@ -44,10 +44,8 @@ test('each page has its own style, and the settings look the same for everyone',
   await expect(modeSwitch.getByRole('link', { name: 'Redaktion' })).toHaveAttribute('aria-current', 'page');
   await expect(editorialStyle).toHaveCount(1);
   await page.getByRole('region', { name: 'Konto' }).getByRole('button', { name: 'Konto öffnen' }).click();
-  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Kontoeinstellungen' })).toBeVisible();
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Abmelden' })).toBeVisible();
-  await page.getByRole('dialog').getByRole('button', { name: 'Schließen' }).click();
-  await page.goto('/einstellungen');
+  await page.getByRole('dialog').getByRole('link', { name: 'Einstellungen' }).click();
   await expect(page).toHaveURL(/\/einstellungen$/);
   await expect(editorialStyle).toHaveCount(0);
   await page.goBack();
