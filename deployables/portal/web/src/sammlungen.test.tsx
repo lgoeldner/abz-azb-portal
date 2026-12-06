@@ -221,7 +221,7 @@ describe('words polls', () => {
     expect(screen.getAllByText('feier')).toHaveLength(1);
     fireEvent.change(input, { target: { value: 'Zusammenhalt' } });
     fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
-    expect(screen.getByText('2 von 2 ausgewählt')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Stimme speichern/ })).toBeEnabled();
     expect(screen.getByLabelText(/Wörter eingeben/)).toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: /Stimme speichern/ }));
@@ -467,7 +467,7 @@ describe('Abstimmungen person polls', () => {
     expect(await screen.findByRole('button', { name: /Mia Beispiel.*Eigene Stimme nicht erlaubt/ })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Alice Beispiel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Bob Beispiel' }));
-    expect(screen.getByText('2 von 2 ausgewählt')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Stimme speichern/ })).toBeEnabled();
     expect(screen.getByRole('button', { name: /Cara Beispiel/ })).toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Alice Beispiel entfernen' }));
@@ -484,7 +484,10 @@ describe('Abstimmungen person polls', () => {
     await screen.findByText('Alles erledigt. Danke fürs Mitmachen!');
     fireEvent.click(screen.getByRole('link', { name: /Zur Übersicht/ }));
     fireEvent.click(await screen.findByRole('link', { name: /Abimotto-Team/ }));
-    expect(await screen.findByText('Gespeicherte Stimmen: Bob Beispiel, Cara Beispiel')).toBeInTheDocument();
+    const selected = await screen.findByRole('list', { name: 'Ausgewählt' });
+    expect(within(selected).getByRole('button', { name: 'Bob Beispiel entfernen' })).toBeInTheDocument();
+    expect(within(selected).getByRole('button', { name: 'Cara Beispiel entfernen' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Stimme ändern' })).toBeEnabled();
     expect(screen.queryByRole('heading', { name: 'Gesamtergebnisse' })).not.toBeInTheDocument();
   });
 });

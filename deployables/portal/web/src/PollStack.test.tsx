@@ -32,7 +32,11 @@ function category(overrides: Partial<Category> = {}): Category {
   };
 }
 
-function renderStack(items: Category[], client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+function renderStack(
+  items: Category[],
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  initialEntry = '/',
+) {
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={client}>
@@ -51,7 +55,7 @@ function renderStack(items: Category[], client = new QueryClient({ defaultOption
             csrf_token: 'csrf',
           }}
         >
-          <MemoryRouter>{children}</MemoryRouter>
+          <MemoryRouter initialEntries={[initialEntry]}>{children}</MemoryRouter>
         </Session.Provider>
       </QueryClientProvider>
     );
@@ -78,7 +82,7 @@ describe('PollStack', () => {
         }),
     );
     const next = category({ id: 'poll-2', name: 'Nächste Frage' });
-    const { rerender } = renderStack([category(), next], client);
+    renderStack([category(), next], client);
     fireEvent.click(screen.getByRole('button', { name: 'Zusammen' }));
     fireEvent.click(screen.getByRole('button', { name: /Stimme speichern/ }));
     expect(screen.getByRole('heading', { name: 'Abimotto' })).toBeInTheDocument();
@@ -93,14 +97,12 @@ describe('PollStack', () => {
     await waitFor(() => expect(invalidate).toHaveBeenCalled());
     expect(screen.getByRole('heading', { name: 'Abimotto' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Nächste Abstimmung' })).toBeDisabled();
-    rerender(<PollStack items={[next]} />);
-    expect(screen.getByRole('heading', { name: 'Nächste Frage' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Zusammen' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Stimme speichern' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Nächste Abstimmung' }));
+    expect(screen.getByRole('heading', { name: 'Abimotto' })).toBeInTheDocument();
     finishRefresh();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Zusammen' })).toBeEnabled());
     await screen.findByRole('heading', { name: 'Nächste Frage' });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Stimme speichern' })).toBeDisabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Zusammen' })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: '0 von 1' })).toBeDisabled());
     fireEvent.click(screen.getByRole('button', { name: 'Zusammen' }));
     fireEvent.click(screen.getByRole('button', { name: /Stimme speichern/ }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
@@ -135,5 +137,66 @@ describe('PollStack', () => {
 
     expect(requests[0].ballot_id).toEqual(expect.any(String));
     expect(requests[1].ballot_id).toBe(requests[0].ballot_id);
+  });
+
+  it('shows the paper plane when empty and links safely back to the overview', () => {
+    renderStack([], undefined, '/beitraege');
+
+    expect(screen.getByRole('img', { name: 'Papierflieger' })).toBeInTheDocument();
+    expect(screen.getByText('Alles erledigt. Danke fürs Mitmachen!')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Abstimmungen durchblättern' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Zur Übersicht' }));
+    expect(screen.queryByRole('link', { name: 'Zur Übersicht' })).not.toBeInTheDocument();
+  });
+
+  it('keeps only one ballot form mounted while cards wait behind the active card', () => {
+    const polls = ['a', 'b', 'c', 'd', 'e'].map((id) => category({ id, name: `Frage ${id}` }));
+    renderStack(polls);
+
+    expect(document.querySelectorAll('.poll-stack__deck form')).toHaveLength(1);
+    expect(document.querySelectorAll('.poll-stack__card.is-behind')).toHaveLength(3);
+  });
+
+  it('keeps long question text fully available in a keyboard-scrollable prompt area', () => {
+    const name = ('Abimotto ' + 'mit sehr vielen Wörtern '.repeat(5)).trim();
+    const description = 'Bitte lies die ganze Beschreibung. '.repeat(9).trim();
+    renderStack([category({ name, description })]);
+
+    const prompt = screen.getByRole('group', { name: 'Text der Abstimmung' });
+    expect(prompt).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('heading', { name })).toBeInTheDocument();
+    expect(screen.getByText(description)).toBeInTheDocument();
+  });
+
+  it('pages horizontally, wraps the queue, and leaves vertical movement to scrolling', async () => {
+    const polls = [
+      category({ id: 'a', name: 'Erste Frage' }),
+      category({ id: 'b', name: 'Zweite Frage' }),
+      category({ id: 'c', name: 'Dritte Frage' }),
+    ];
+    const fetchMock = vi.fn(async () => Response.json({ option_ids: ['option-1'] }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderStack(polls);
+    fireEvent.click(screen.getByRole('button', { name: 'Zusammen' }));
+    const swipe = (dx: number, dy: number) => {
+      const card = screen.getByRole('article');
+      const point = (x: number, y: number) => ({ clientX: 200 + x, clientY: 200 + y, pointerId: 1 });
+      fireEvent.pointerDown(card, point(0, 0));
+      fireEvent.pointerMove(card, point(dx / 2, dy / 2));
+      fireEvent.pointerMove(card, point(dx, dy));
+      fireEvent.pointerUp(card, point(dx, dy));
+    };
+
+    swipe(-140, 0);
+    expect(await screen.findByRole('heading', { name: 'Zweite Frage' })).toBeInTheDocument();
+    swipe(140, 0);
+    expect(await screen.findByRole('heading', { name: 'Dritte Frage' })).toBeInTheDocument();
+    swipe(140, 0);
+    expect(await screen.findByRole('heading', { name: 'Erste Frage' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Zusammen' })).toHaveAttribute('aria-pressed', 'true');
+    swipe(0, 140);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByRole('heading', { name: 'Erste Frage' })).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

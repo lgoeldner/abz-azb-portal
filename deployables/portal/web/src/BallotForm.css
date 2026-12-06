@@ -1,0 +1,247 @@
+.ballot-form {
+  display: flex;
+  min-height: 0;
+  width: 100%;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.ballot-picker {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.ballot-selected-chips {
+  display: flex;
+  width: 100%;
+  height: 2.75rem;
+  min-height: 2.75rem;
+  flex: 0 0 2.75rem;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.3rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.1rem;
+  overscroll-behavior: contain;
+  white-space: nowrap;
+}
+
+.ballot-selected-chips > li {
+  flex: none;
+}
+
+.ballot-selected-chips > li > button {
+  min-height: 2.5rem;
+  padding: 0.25rem 0.55rem;
+  font-size: 0.8rem;
+}
+
+.ballot-picker-list,
+.ballot-choice-list {
+  min-height: 0;
+  max-height: 11rem;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ballot-choice-list {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.1rem;
+}
+
+.ballot-choice-row {
+  display: flex;
+  width: 100%;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-ui);
+  background: white;
+  color: var(--color-ink);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.ballot-choice-row:hover:not(:disabled) {
+  border-color: var(--color-ink);
+  background: var(--color-soft);
+}
+
+.ballot-choice-row.is-selected {
+  border-color: var(--color-ink);
+  background: var(--color-pop);
+}
+
+.ballot-choice-row.is-unavailable {
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+
+.ballot-choice-row:focus-visible,
+.ballot-save-button:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 3px;
+}
+
+.ballot-choice-mark {
+  width: 1.65rem;
+  height: 1.65rem;
+  flex: none;
+}
+
+.ballot-choice-mark circle {
+  fill: white;
+  stroke: var(--color-line);
+  stroke-width: 1.5;
+}
+
+.ballot-choice-mark path {
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-linecap: round;
+  stroke-width: 1.8;
+}
+
+.ballot-choice-row.is-selected .ballot-choice-mark circle {
+  fill: var(--color-ink);
+  stroke: var(--color-ink);
+}
+
+.ballot-choice-row.is-selected .ballot-choice-mark path {
+  stroke: white;
+}
+
+.ballot-save-button {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  width: 100%;
+  min-height: 3rem;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid var(--color-ink);
+  border-radius: 9999px;
+  background: var(--color-soft);
+  color: var(--color-ink);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.ballot-save-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.ballot-save-button:disabled {
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+.ballot-save-button.is-complete {
+  background: var(--color-ink);
+  color: white;
+}
+
+.ballot-save-fill {
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 0;
+  width: var(--ballot-progress, 0%);
+  background: var(--color-pop);
+  transition: width 180ms ease;
+}
+
+.ballot-save-button.is-complete .ballot-save-fill {
+  background: var(--color-ink);
+}
+
+.ballot-save-content {
+  position: relative;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0 1.15rem;
+}
+
+.ballot-save-count {
+  margin-left: auto;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.ballot-save-button.is-complete .ballot-save-count {
+  color: inherit;
+}
+
+.ballot-form--words {
+  flex: 1 1 auto;
+}
+
+.ballot-word-chips {
+  display: flex;
+  width: 100%;
+  height: 2.75rem;
+  min-height: 2.75rem;
+  flex: 0 0 2.75rem;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.35rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.1rem;
+  overscroll-behavior: contain;
+  white-space: nowrap;
+}
+
+.ballot-word-chip {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 0.25rem;
+  overflow-wrap: anywhere;
+  border-radius: 9999px;
+  background: var(--color-pop);
+  color: var(--color-ink);
+  padding: 0.3rem 0.6rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+@supports (corner-shape: squircle) {
+  .ballot-choice-row,
+  .ballot-save-button,
+  .ballot-selected-chips > li > button,
+  .ballot-word-chip {
+    border-radius: 1rem;
+    corner-shape: squircle;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ballot-choice-row,
+  .ballot-save-button,
+  .ballot-save-fill {
+    transition: none;
+  }
+}
