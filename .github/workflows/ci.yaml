@@ -133,6 +133,7 @@ jobs:
         run: cd deployables/auth && npm ci && npm run check
       - name: Ops shell and restore safety checks
         run: |
+          bash scripts/test-preview-paths.sh
           bash deployables/backup/test-backup-lock.sh
           bash deployables/backup/test-restore-safety.sh
       - name: Start migrated and seeded app

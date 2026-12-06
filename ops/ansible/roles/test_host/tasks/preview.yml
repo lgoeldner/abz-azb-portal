@@ -19,7 +19,7 @@
     mode: "0644"
   loop: [compose.preview.yaml, compose.preview-caddy.yaml]
 
-# The slug script is shared with the Preview workflow; the sync script finds it next to itself.
+# The slug and path checks are shared with the Preview workflow.
 - name: Preview scripts
   ansible.builtin.copy:
     src: "{{ item.src }}"
@@ -28,6 +28,7 @@
   loop:
     - { src: preview-sync.sh, dest: preview-sync.sh }
     - { src: "{{ playbook_dir }}/../../scripts/preview-slug.sh", dest: preview-slug.sh }
+    - { src: "{{ playbook_dir }}/../../scripts/preview-paths.sh", dest: preview-paths.sh }
 
 # force: false keeps pages the operator replaced by hand.
 - name: Preview placeholder legal pages

@@ -26,6 +26,13 @@ edge_ip=$(orb -m abz-edge hostname -I | tr ' ' '\n' | grep -m1 -E '^[0-9]+\.')
 preview_password=$(openssl rand -hex 8)
 preview_hash=$(docker run --rm caddy:2.10-alpine caddy hash-password --plaintext "$preview_password")
 echo '[]' | orb -m abz-home sudo tee /tmp/preview-pulls.json >/dev/null
+orb -m abz-home sudo mkdir -p /tmp/preview-fixtures/compare
+base_sha=$(printf 'f%.0s' $(seq 40))
+for d in a b c d e; do
+  orb -m abz-home sudo tee "/tmp/preview-fixtures/compare/${base_sha}...$(printf "$d%.0s" $(seq 40))" >/dev/null <<'EOF'
+{"files":[{"filename":"deployables/portal/README.md","status":"modified"}]}
+EOF
+done
 secret() { openssl rand -hex 32; }
 webhook_secret=$(secret)
 cat >"$tmp/vars.yml" <<EOF
@@ -37,6 +44,7 @@ test_pull_images: false
 test_auto_update: false
 test_webhook_manage: false
 test_preview_pulls_url: file:///tmp/preview-pulls.json
+test_preview_compare_url: file:///tmp/preview-fixtures/compare
 edge_preview_basic_auth_hash: '$preview_hash'
 vault_test_webhook_secret: $webhook_secret
 vault_test_mail_from: "AbiZeitBetrug Test <test@example.org>"
@@ -130,15 +138,16 @@ if edge curl -s -o /dev/null --max-time 5 "http://$home_lan:80/"; then echo 'FAI
 # ---- PR previews ----
 repo_full=lgoeldner/abz-azb-portal
 sha() { printf "$1%.0s" $(seq 40); } # one hex digit repeated 40 times
-sync_env=(PREVIEW_DIR=/opt/abizeitbetrug-preview "PREVIEW_REPO=$repo_full" "PREVIEW_DOMAIN=$host" PREVIEW_IMAGE_PREFIX= PREVIEW_PULLS_URL=file:///tmp/preview-pulls.json PREVIEW_RUNS_URL=file:///tmp/preview-runs.json PREVIEW_HTTP_PORT=18083 PREVIEW_ASK_PORT=18084)
+sync_env=(PREVIEW_DIR=/opt/abizeitbetrug-preview "PREVIEW_REPO=$repo_full" "PREVIEW_DOMAIN=$host" PREVIEW_IMAGE_PREFIX= PREVIEW_PULLS_URL=file:///tmp/preview-pulls.json PREVIEW_RUNS_URL=file:///tmp/preview-runs.json PREVIEW_COMPARE_URL=file:///tmp/preview-fixtures/compare PREVIEW_HTTP_PORT=18083 PREVIEW_ASK_PORT=18084)
 # The sync removes preview images nobody runs, so the stand-ins for GHCR are tagged again before every run.
 sync() { for d in a b c d e; do tag_images "$d"; done; home sudo env "${sync_env[@]}" "$@" bash /opt/abizeitbetrug-preview/preview-sync.sh; }
 pull() { # number branch sha-digit updated_at
-  jq -n --argjson n "$1" --arg ref "$2" --arg sha "$(sha "$3")" --arg upd "$4" --arg repo "$repo_full" \
-    '{number:$n,state:"open",draft:false,user:{type:"User"},updated_at:$upd,head:{ref:$ref,sha:$sha,repo:{full_name:$repo}},base:{repo:{full_name:$repo}}}'
+  jq -n --argjson n "$1" --arg ref "$2" --arg sha "$(sha "$3")" --arg upd "$4" --arg repo "$repo_full" --arg base "$base_sha" \
+    '{number:$n,state:"open",draft:false,user:{type:"User"},updated_at:$upd,head:{ref:$ref,sha:$sha,repo:{full_name:$repo}},base:{sha:$base,repo:{full_name:$repo}}}'
 }
 set_pulls() { jq -s . | home sudo tee /tmp/preview-pulls.json >/dev/null; }
 set_runs() { jq -s '{workflow_runs: .}' | home sudo tee /tmp/preview-runs.json >/dev/null; } # successful Preview runs
+set_compare() { home sudo tee "/tmp/preview-fixtures/compare/$base_sha...$(sha "$1")" >/dev/null; }
 run_of() { jq -n --arg t "Preview #$1 $(sha "$2")" --arg at "$3" '{conclusion:"success", display_title:$t, updated_at:$at}'; } # pr sha-digit updated_at
 echo | set_runs
 live() { home sudo docker ps -a --filter label=azb.preview.pr --format '{{.Label "azb.preview.pr"}}' | sort -n | tr '\n' ' '; }
@@ -198,6 +207,31 @@ if sync PREVIEW_PULLS_URL=file:///nonexistent; then echo 'FAIL: sync passed with
 echo '{"not":"an array"}' | home sudo tee /tmp/preview-garbage.json >/dev/null
 if sync PREVIEW_PULLS_URL=file:///tmp/preview-garbage.json; then echo 'FAIL: sync accepted a malformed pull list' >&2; exit 1; fi
 [ "$(container_id 1)" = "$before" ] || { echo 'FAIL: API failure changed the preview' >&2; exit 1; }
+
+# A confirmed mixed application + Ansible diff blocks even a pre-existing preview and tears it down.
+cat <<'EOF' | set_compare b
+{"files":[{"filename":"deployables/portal/README.md","status":"modified"},{"filename":"ops/ansible/roles/test_host/tasks/main.yml","status":"modified"}]}
+EOF
+sync
+expect_live ''
+[ -z "$(container_id 1)" ] || { echo 'FAIL: blocked preview container was not torn down' >&2; exit 1; }
+
+# Restore a safe diff, then make the compare endpoint unavailable for a new head. The existing container must stay
+# running until the diff can be verified; after verification, the new head replaces it.
+cat <<'EOF' | set_compare b
+{"files":[{"filename":"deployables/portal/README.md","status":"modified"}]}
+EOF
+sync
+before=$(container_id 1)
+[ -n "$before" ] || { echo 'FAIL: safe preview was not restored' >&2; exit 1; }
+{ pull 1 Feature/One c 2026-11-20T12:00:00Z; } | set_pulls
+sync PREVIEW_COMPARE_URL=file:///tmp/preview-fixtures/unavailable/compare
+[ "$(container_id 1)" = "$before" ] || { echo 'FAIL: unavailable compare replaced the existing preview' >&2; exit 1; }
+cat <<'EOF' | set_compare c
+{"files":[{"filename":"deployables/portal/README.md","status":"modified"}]}
+EOF
+sync
+[ "$(container_id 1)" != "$before" ] || { echo 'FAIL: verified new head did not replace the preview' >&2; exit 1; }
 
 # More PRs than slots: the oldest deploy is evicted, stays down until it gets a new commit.
 { pull 1 Feature/One b 2026-11-20T11:00:00Z; pull 2 two c 2026-11-21T10:00:00Z; pull 3 three c 2026-11-21T11:00:00Z; pull 4 four d 2026-11-22T10:00:00Z; } | set_pulls
