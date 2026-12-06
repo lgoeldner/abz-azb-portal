@@ -4,7 +4,7 @@ run-name: Preview #${{ github.event.pull_request.number }} ${{ github.event.pull
 # Builds the preview images of a same-repo pull request. The home server's sync (ops/ansible, test_host) deploys them
 # to <branch-slug>.test.abizeitbetrug.de and deletes them again; the "Preview" workflow_run webhook wakes it.
 # pull_request_target on purpose: plain pull_request does not run while the PR has a merge conflict, and a conflicted
-# branch needs its preview too. It runs this file from the base branch and gets a write token, so it only ever builds
+# branch needs its preview too. It runs this file from the default branch and gets a write token, so it only ever builds
 # same-repo branches (their authors can run any workflow anyway); forks get nothing. The run name carries PR and sha:
 # the sync reads it to see a re-run. The image names are separate from the production ones so their cache and packages are too.
 # The build cache is a registry tag (:buildcache): this event's runtime token may not write the Actions cache ("cache
@@ -35,14 +35,31 @@ jobs:
     timeout-minutes: 5
     outputs:
       slug: ${{ steps.slug.outputs.slug }}
-      reason: ${{ steps.slug.outputs.reason }}
+      reason: ${{ steps.guard.outputs.reason || steps.slug.outputs.reason }}
+      rename_branch: ${{ steps.slug.outputs.rename_branch }}
     steps:
-      # The base branch's script, never the PR's.
+      # Use the script from the trusted workflow snapshot.
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: Check preview paths
+        id: guard
+        env:
+          PREVIEW_GH_TOKEN: ${{ github.token }}
+          COMPARE_URL_BASE: ${{ github.api_url }}/repos/${{ github.repository }}/compare
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if bash scripts/preview-paths.sh "$COMPARE_URL_BASE" "$BASE_SHA" "$HEAD_SHA"; then
+            echo 'allowed=true' >>"$GITHUB_OUTPUT"
+          elif [ "$?" -eq 1 ]; then
+            echo 'reason=This pull request changes `ops/ansible/`, which disables automatic previews' >>"$GITHUB_OUTPUT"
+          else
+            echo 'reason=Could not verify the full list of changed paths' >>"$GITHUB_OUTPUT"
+          fi
       - name: Preview name
         id: slug
+        if: steps.guard.outputs.allowed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ github.event.pull_request.head.ref }}
@@ -52,6 +69,7 @@ jobs:
             echo "slug=$slug" >>"$GITHUB_OUTPUT"
           else
             echo "reason=$(cat err.txt)" >>"$GITHUB_OUTPUT"
+            echo 'rename_branch=true' >>"$GITHUB_OUTPUT"
           fi
 
   build:
@@ -115,6 +133,7 @@ jobs:
           SHA: ${{ github.event.pull_request.head.sha }}
           SLUG: ${{ needs.slug.outputs.slug }}
           REASON: ${{ needs.slug.outputs.reason }}
+          RENAME_BRANCH: ${{ needs.slug.outputs.rename_branch }}
         run: |
           marker='<!-- azb-preview -->'
           if [ -n "$SLUG" ]; then
@@ -124,7 +143,8 @@ jobs:
           Fresh database with fixture data and mock login on every push. It appears within a few minutes and is removed 3 days after the last push or when the PR closes. Behind the shared preview password; ask a maintainer. Gone after expiry? Re-run the Preview workflow."
           else
             body="$marker
-          **No preview:** $REASON. Rename the branch to get one."
+          **No preview:** $REASON."
+            if [ "$RENAME_BRANCH" = true ]; then body+=" Rename the branch to get one."; fi
           fi
           id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n1)
           if [ -n "$id" ]; then

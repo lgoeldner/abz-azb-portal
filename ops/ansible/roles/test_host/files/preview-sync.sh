@@ -2,14 +2,15 @@
 # Reconciles the running PR previews with GitHub's open pull requests. Runs as a systemd oneshot (root) from a
 # 10 minute timer and from the "Preview" workflow_run webhook. Needs bash, curl, jq, docker compose, openssl, flock.
 #
-# - Eligible PR: open, not draft, not a bot, branch in this repo (never a fork), usable slug, both images exist.
+# - Eligible PR: open, not draft, not a bot, branch in this repo (never a fork), usable slug, verified Ansible-free diff,
+#   both images exist. If the diff is unavailable, no new preview is deployed and an existing one can age out normally.
 # - Deploy: head sha differs from the running one -> recreate with a fresh database.
 # - Teardown: PR closed/draft/ineligible, 3 days after the last deploy, or evicted by newer deploys (3 live at most).
 #   Expired and evicted PRs are "parked" with the sha they had: they come back with a new push or a successful re-run of
 #   the Preview workflow for that sha. A PR that never got a slot "waits" and takes the next free slot; it never evicts.
 # - Certificates (edge /ask) are approved for live previews and for every eligible open PR; any other name on the
 #   preview Caddy gets a small "no preview here" page instead of an empty 404.
-# - Any GitHub API or parse failure changes nothing and exits non-zero.
+# - A pull-list API or parse failure changes nothing and exits non-zero.
 # State is the containers themselves (labels, Created time) plus parked/<pr> ("<sha> <epoch>") and waiting/<pr> (a sha).
 set -euo pipefail
 
@@ -22,6 +23,7 @@ ttl=${PREVIEW_TTL_SECONDS:-259200}
 http_port=${PREVIEW_HTTP_PORT:-18083}
 ask_port=${PREVIEW_ASK_PORT:-18084}
 pulls_url=${PREVIEW_PULLS_URL:-https://api.github.com/repos/$repo/pulls?state=open&per_page=100}
+compare_url=${PREVIEW_COMPARE_URL:-https://api.github.com/repos/$repo/compare}
 runs_url=${PREVIEW_RUNS_URL:-https://api.github.com/repos/$repo/actions/workflows/preview.yaml/runs?status=success&per_page=50}
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 now=${PREVIEW_NOW:-$(date +%s)}
@@ -32,7 +34,7 @@ mkdir -p parked waiting caddy
 exec 9>"$dir/lock"
 flock -n 9 || { log 'another sync is running; the timer will catch up'; exit 0; }
 
-# GitHub's pull list is the only input. ponytail: first 100 open PRs, paginate if the repo ever has more.
+# First 100 open PRs. Paginate if the repo ever has more.
 fetch_pulls() {
   local code header=() auth=()
   [ -s pulls.json ] && [ -s pulls.etag ] && header=(-H "If-None-Match: $(cat pulls.etag)")
@@ -51,20 +53,27 @@ fetch_pulls() {
 }
 fetch_pulls || { log 'GitHub pull list unavailable or malformed; nothing changed'; exit 1; }
 
-# number TAB sha TAB updated_at TAB branch, for PRs this repo may preview.
+# number TAB head sha TAB updated_at TAB branch TAB base sha, for PRs this repo may preview.
 candidates=$(jq -r --arg repo "$repo" '.[]
   | select((.draft // false) == false and (.user.type // "") != "Bot" and .head.repo.full_name == $repo and .base.repo.full_name == $repo)
-  | [.number, .head.sha, (.updated_at | fromdateiso8601), .head.ref] | @tsv' pulls.json)
+  | [.number, .head.sha, (.updated_at | fromdateiso8601), .head.ref, .base.sha] | @tsv' pulls.json)
 open_numbers=$(jq -r '.[].number' pulls.json)
 
-declare -A cand_sha cand_updated cand_slug live_sha live_host live_created
-while IFS=$'\t' read -r n sha updated ref; do
+declare -A cand_sha cand_updated cand_slug unverified_diff live_sha live_host live_created
+while IFS=$'\t' read -r n sha updated ref base_sha; do
   [ -n "$n" ] || continue
   [[ $n =~ ^[0-9]+$ && $sha =~ ^[0-9a-f]{40}$ && $updated =~ ^[0-9]+$ ]] || { log "skipping malformed PR entry '$n'"; continue; }
-  if slug=$("$here/preview-slug.sh" "$ref" "$n" <pulls.json 2>/dev/null); then
-    cand_sha[$n]=$sha cand_updated[$n]=$updated cand_slug[$n]=$slug
-  else
+  if ! slug=$("$here/preview-slug.sh" "$ref" "$n" <pulls.json 2>/dev/null); then
     log "PR #$n has no preview name"
+    continue
+  fi
+  if "$here/preview-paths.sh" "$compare_url" "$base_sha" "$sha"; then
+    cand_sha[$n]=$sha cand_updated[$n]=$updated cand_slug[$n]=$slug
+  elif [ "$?" -eq 1 ]; then
+    log "PR #$n: preview blocked because the diff touches ops/ansible/"
+  else
+    unverified_diff[$n]=1
+    log "PR #$n: could not verify changed paths; skipping new deployment"
   fi
 done <<<"$candidates"
 
@@ -125,7 +134,7 @@ unpark_rerun() {
 unpark_rerun
 
 for n in "${!live_sha[@]}"; do
-  if [ -z "${cand_sha[$n]:-}" ]; then
+  if [ -z "${cand_sha[$n]:-}${unverified_diff[$n]:-}" ]; then
     teardown "$n" 'closed or no longer eligible'
     unset "live_sha[$n]"
   elif [ $((now - live_created[$n])) -gt "$ttl" ]; then
@@ -138,9 +147,13 @@ done
 image_ref() { printf '%s%s-preview:%s' "$prefix" "$1" "$2"; } # image sha
 image_exists() { docker image inspect "$1" >/dev/null 2>&1 || docker manifest inspect "$1" >/dev/null 2>&1; }
 
-# Rank what should run: 2 = new commit or new PR (newest PR activity first), 1 = running previews by last deploy,
+# Rank what should run: 3 = preserve a running preview when its diff could not be verified,
+# 2 = new commit or new PR (newest PR activity first), 1 = running previews by last deploy,
 # 0 = PRs that already found no slot (they only take free slots, they never evict).
 rank=()
+for n in "${!unverified_diff[@]}"; do
+  if [ -n "${live_sha[$n]:-}" ]; then rank+=("3 ${live_created[$n]} $n"); fi
+done
 for n in "${!cand_sha[@]}"; do
   sha=${cand_sha[$n]}
   if [ "${live_sha[$n]:-}" = "$sha" ]; then
@@ -165,7 +178,7 @@ while read -r kind _ n; do
   i=$((i + 1))
   if [ "$i" -le "$max" ]; then
     keep+=("$n")
-    if [ "$kind" != 1 ]; then deploy+=("$n"); fi
+    if [ "$kind" = 2 ] || [ "$kind" = 0 ]; then deploy+=("$n"); fi
   elif [ -n "${live_sha[$n]:-}" ]; then
     teardown "$n" 'evicted by newer previews'
     park "$n" "${live_sha[$n]}"
@@ -244,7 +257,7 @@ changed=0
 write_caddyfile && changed=1
 export PREVIEW_HTTP_PORT=$http_port PREVIEW_ASK_PORT=$ask_port
 caddy=(docker compose -p preview-caddy -f "$dir/compose.preview-caddy.yaml" --env-file /dev/null)
-if ! "${caddy[@]}" ps --status running --quiet 2>/dev/null | grep -q .; then
+if ! caddy_ids=$("${caddy[@]}" ps --status running --quiet 2>/dev/null) || [ -z "$caddy_ids" ]; then
   "${caddy[@]}" up -d >/dev/null
 elif [ "$changed" = 1 ]; then
   "${caddy[@]}" exec -T caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1 || { log 'caddy reload failed'; failed=1; }

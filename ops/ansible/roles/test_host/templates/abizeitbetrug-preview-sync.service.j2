@@ -17,6 +17,9 @@ Environment=PREVIEW_ASK_PORT={{ test_preview_ask_port }}
 {% if test_preview_pulls_url %}
 Environment=PREVIEW_PULLS_URL={{ test_preview_pulls_url }}
 {% endif %}
+{% if test_preview_compare_url %}
+Environment=PREVIEW_COMPARE_URL={{ test_preview_compare_url }}
+{% endif %}
 EnvironmentFile=-/etc/abizeitbetrug-preview.env
 # Through bash: SELinux (Fedora) lets init run bin_t, not necessarily a script under /opt.
 ExecStart=/usr/bin/bash {{ test_preview_dir }}/preview-sync.sh
