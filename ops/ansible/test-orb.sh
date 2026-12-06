@@ -234,7 +234,7 @@ sync
 [ "$(container_id 1)" != "$before" ] || { echo 'FAIL: verified new head did not replace the preview' >&2; exit 1; }
 
 # More PRs than slots: the oldest deploy is evicted, stays down until it gets a new commit.
-{ pull 1 Feature/One b 2026-11-20T11:00:00Z; pull 2 two c 2026-11-21T10:00:00Z; pull 3 three c 2026-11-21T11:00:00Z; pull 4 four d 2026-11-22T10:00:00Z; } | set_pulls
+{ pull 1 Feature/One c 2026-11-20T12:00:00Z; pull 2 two c 2026-11-21T10:00:00Z; pull 3 three c 2026-11-21T11:00:00Z; pull 4 four d 2026-11-22T10:00:00Z; } | set_pulls
 sync
 expect_live '2 3 4 '
 sync
