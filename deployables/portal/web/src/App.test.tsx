@@ -430,10 +430,8 @@ describe('verwaltung', () => {
     await go('Alle Abstimmungen');
     expect(await screen.findByRole('heading', { level: 1, name: 'Abstimmungen' })).toBeInTheDocument();
     expect(document.querySelector('[data-workspace="redaktion"]')).toBeInTheDocument();
-    expect(screen.queryByRole('navigation', { name: 'Bereich wechseln' })).toBeNull();
     await go('Startseite');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Jahrgang' })).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'Bereich wechseln' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /^Hey / })).toBeInTheDocument();
     expect(document.querySelector('[data-workspace]')).toBeNull();
   });
 
@@ -451,8 +449,7 @@ describe('verwaltung', () => {
     'redirects students from the editorial page %s to the start page',
     async (path) => {
       mount(path, student);
-      expect(await screen.findByRole('heading', { level: 1, name: 'Jahrgang' })).toBeInTheDocument();
-      expect(screen.queryByRole('navigation', { name: 'Bereich wechseln' })).toBeNull();
+      expect(await screen.findByRole('heading', { level: 1, name: /^Hey / })).toBeInTheDocument();
       expect(document.querySelector('[data-workspace]')).toBeNull();
     },
   );
@@ -684,7 +681,7 @@ describe('verwaltung', () => {
 describe('student start page', () => {
   const now = Date.now();
   const iso = (daysAgo: number) => new Date(now - daysAgo * 86_400_000).toISOString();
-  const fixed = [category, sammlung('quotes', 'Zitate für den Jahrgang', 'quote', { description: 'Sprüche' })];
+  const fixed = [category, sammlung('quotes', 'Zitate', 'quote', { description: 'Sprüche' })];
   const poll = (id: string, name: string, extra: Record<string, unknown> = {}) =>
     sammlung(id, name, 'proposal', {
       description: 'Beschreibung',
@@ -713,7 +710,6 @@ describe('student start page', () => {
   function mount(
     who: Record<string, unknown>,
     data: { polls: unknown[]; submissions: unknown[] | 'error' | 'pending' },
-    path = '/',
   ) {
     localStorage.clear();
     const urls: string[] = [];
@@ -740,7 +736,7 @@ describe('student start page', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[path]}>
+        <MemoryRouter>
           <App />
         </MemoryRouter>
       </QueryClientProvider>,
@@ -755,33 +751,11 @@ describe('student start page', () => {
       submissions: [submission('photo-own', 'photo-once', user.id)],
     });
 
-    const stack = await screen.findByRole('region', { name: 'Abstimmungen, die auf dich warten' });
-    expect(within(stack).getByRole('img', { name: 'Papierflieger' })).toBeInTheDocument();
-    expect(within(stack).getByText('Alles erledigt. Danke fürs Mitmachen!')).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Jetzt dran' });
     const main = within(screen.getByRole('main'));
     expect(await main.findByRole('region', { name: 'Wiederholbar' })).toBeInTheDocument();
-    expect(main.queryByText('Jetzt dran')).toBeNull();
-    expect(main.queryByText('Hey Mia.')).toBeNull();
-    expect(main.queryByRole('heading', { name: 'Jahrgang' })).toBeInTheDocument();
-    expect(within(stack).queryByText('Einmalfoto')).toBeNull();
-    expect(main.getByRole('heading', { name: 'Zitate für den Jahrgang' })).toBeInTheDocument();
-    expect(main.queryByText('Zitate', { exact: true })).toBeNull();
-  });
-
-  it('shows the home mode switch for editors on both home routes and keeps it off category pages', async () => {
-    const manager = { ...user, role: 'manager' };
-    const data = { polls: [], submissions: [] };
-    mount(manager, data, '/');
-    const switcher = await screen.findByRole('navigation', { name: 'Bereich wechseln' });
-    expect(within(switcher).getByRole('link', { name: 'Jahrgang' })).toHaveAttribute('aria-current', 'page');
-    expect(within(switcher).getByRole('link', { name: 'Redaktion' })).toHaveAttribute('href', '/redaktion');
-  });
-
-  it('marks Redaktion as active on its home route', async () => {
-    mount({ ...user, role: 'manager' }, { polls: [], submissions: [] }, '/redaktion');
-    const switcher = await screen.findByRole('navigation', { name: 'Bereich wechseln' });
-    expect(within(switcher).getByRole('link', { name: 'Redaktion' })).toHaveAttribute('aria-current', 'page');
-    expect(within(switcher).getByRole('link', { name: 'Jahrgang' })).toHaveAttribute('href', '/');
+    const todo = main.getByRole('region', { name: 'Jetzt dran' });
+    expect(within(todo).queryByText('Einmalfoto')).toBeNull();
   });
 
   it('treats multi-selection and saved-word ballots as submitted without a legacy single-option field', async () => {
@@ -792,9 +766,7 @@ describe('student start page', () => {
       ],
       submissions: [],
     });
-    const stack = await screen.findByRole('region', { name: 'Abstimmungen, die auf dich warten' });
-    expect(within(stack).getByText('Alles erledigt. Danke fürs Mitmachen!')).toBeInTheDocument();
-    expect(stack.querySelector('svg')).toBeInTheDocument();
+    await screen.findByRole('heading', { level: 1, name: /Gerade ist alles erledigt|warten|wartet/ });
     const main = screen.getByRole('main');
     expect(within(main).queryByRole('heading', { name: 'Mehrfachwahl' })).toBeNull();
     expect(within(main).queryByRole('heading', { name: 'Wortwolke' })).toBeNull();

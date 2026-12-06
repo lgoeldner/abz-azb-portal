@@ -44,9 +44,6 @@
     font-family: var(--font-body);
     line-height: 1.5;
   }
-  html:has(main[data-home-mode]) {
-    scrollbar-gutter: stable;
-  }
   h1 {
     font-family: var(--font-serif);
     font-weight: 400;

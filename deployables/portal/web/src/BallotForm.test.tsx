@@ -97,79 +97,7 @@ describe('BallotForm', () => {
     renderForm({ client, onSaved });
 
     fireEvent.click(screen.getByRole('button', { name: 'Zusammen' }));
-    expect(screen.getByRole('button', { name: '1 von 2' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Einmalig' }));
     fireEvent.click(screen.getByRole('button', { name: 'Stimme speichern' }));
-
-    await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith(
-        '/api/v1/categories/poll-1/ballot',
-        expect.objectContaining({ method: 'PUT', body: JSON.stringify({ option_ids: ['option-1', 'option-2'] }) }),
-      ),
-    );
-    await waitFor(() => expect(invalidate).toHaveBeenCalled());
-    expect(onSaved).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows accessible proposal rows, removable chips, and progress until the full selection is ready', () => {
-    renderForm();
-
-    const emptyProgress = screen.getByRole('button', { name: '0 von 2' });
-    expect(emptyProgress).toBeDisabled();
-    expect(emptyProgress.style.getPropertyValue('--ballot-progress')).toBe('0%');
-    expect(screen.queryByText('0 von 2 ausgewählt')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Zusammen' })).toHaveAttribute('aria-pressed', 'false');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Zusammen' }));
-    const partialProgress = screen.getByRole('button', { name: '1 von 2' });
-    expect(partialProgress).toBeDisabled();
-    expect(partialProgress.style.getPropertyValue('--ballot-progress')).toBe('50%');
-    expect(screen.getByRole('button', { name: 'Zusammen entfernen' })).toBeInTheDocument();
-    expect(screen.queryByText('1 von 2 ausgewählt')).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Zusammen entfernen' }));
-    expect(screen.getByRole('button', { name: 'Zusammen' })).toHaveAttribute('aria-pressed', 'false');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Zusammen' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Einmalig' }));
-    const ready = screen.getByRole('button', { name: 'Stimme speichern' });
-    expect(ready).toBeEnabled();
-    expect(ready.style.getPropertyValue('--ballot-progress')).toBe('100%');
-  });
-
-  it('uses the available option count when it is below max_choices', () => {
-    const ballot = poll({
-      max_choices: 5,
-      options: [
-        { id: 'option-1', label: 'Zusammen' },
-        { id: 'option-2', label: 'Einmalig' },
-      ],
-    });
-    renderForm({ ballot });
-
-    expect(screen.getByRole('button', { name: '0 von 2' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Zusammen' }));
-    expect(screen.getByRole('button', { name: '1 von 2' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Einmalig' }));
-    expect(screen.getByRole('button', { name: 'Stimme speichern' })).toBeEnabled();
-  });
-
-  it('keeps the empty option target finite when a poll has no available options', () => {
-    renderForm({ ballot: poll({ options: [] }) });
-
-    expect(screen.getByText('Keine Auswahlmöglichkeiten gefunden.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '0 von 1' })).toBeDisabled();
-  });
-
-  it('keeps a saved underfilled proposal ballot editable', async () => {
-    const fetchMock = mockFetch();
-    const ballot = poll({ max_choices: 3, my_option_ids: ['option-1'] });
-    renderForm({ ballot, choices: ['option-1'] });
-
-    const save = screen.getByRole('button', { name: /Stimme ändern/ });
-    expect(save).toBeEnabled();
-    expect(save).toHaveAccessibleName('Stimme ändern 1 von 3');
-    fireEvent.click(save);
 
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
@@ -177,44 +105,8 @@ describe('BallotForm', () => {
         expect.objectContaining({ method: 'PUT', body: JSON.stringify({ option_ids: ['option-1'] }) }),
       ),
     );
-  });
-
-  it('keeps partial person and word ballots saveable while showing progress', async () => {
-    const fetchMock = mockFetch();
-    const personBallot = poll({
-      kind: 'person',
-      max_choices: 2,
-      options: [
-        { id: 'person-1', label: 'Luca Bovelli', user_id: 'person-user-1' },
-        { id: 'person-2', label: 'Mia Beispiel', user_id: 'person-user-2' },
-      ],
-    });
-    const view = renderForm({ ballot: personBallot, choices: ['person-1'] });
-    const personSave = screen.getByRole('button', { name: 'Stimme speichern 1 von 2' });
-    expect(personSave).toBeEnabled();
-    fireEvent.click(personSave);
-
-    await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith(
-        '/api/v1/categories/poll-1/ballot',
-        expect.objectContaining({ body: JSON.stringify({ option_ids: ['person-1'] }) }),
-      ),
-    );
-    view.unmount();
-
-    const wordsFetch = mockFetch();
-    const wordBallot = poll({ kind: 'words', options: [], max_choices: 3 });
-    renderForm({ ballot: wordBallot, choices: ['zusammenhalt'] });
-    const wordSave = screen.getByRole('button', { name: 'Stimme speichern 1 von 3' });
-    expect(wordSave).toBeEnabled();
-    fireEvent.click(wordSave);
-
-    await waitFor(() =>
-      expect(wordsFetch).toHaveBeenCalledWith(
-        '/api/v1/categories/poll-1/ballot',
-        expect.objectContaining({ body: JSON.stringify({ words: ['zusammenhalt'] }) }),
-      ),
-    );
+    await waitFor(() => expect(invalidate).toHaveBeenCalled());
+    expect(onSaved).toHaveBeenCalledTimes(1);
   });
 
   it('keeps changed choices when saving fails', async () => {
@@ -223,7 +115,6 @@ describe('BallotForm', () => {
     renderForm({ onSaved });
 
     fireEvent.click(screen.getByRole('button', { name: 'Zusammen' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Einmalig' }));
     fireEvent.click(screen.getByRole('button', { name: 'Stimme speichern' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Die Stimme konnte nicht gespeichert werden.');
@@ -241,7 +132,6 @@ describe('BallotForm', () => {
     renderForm({ ballot: poll({ repeatable: true }) });
 
     fireEvent.click(screen.getByRole('button', { name: 'Zusammen' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Einmalig' }));
     fireEvent.click(screen.getByRole('button', { name: 'Stimme speichern' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     expect(screen.queryByText(/Namentliche Abstimmung/)).toBeNull();
@@ -251,8 +141,8 @@ describe('BallotForm', () => {
 
     const firstId = requests[0].ballot_id;
     expect(firstId).toEqual(expect.any(String));
-    expect(requests[0].option_ids).toEqual(['option-1', 'option-2']);
-    expect(requests[1].option_ids).toEqual(['option-1', 'option-2']);
+    expect(requests[0].option_ids).toEqual(['option-1']);
+    expect(requests[1].option_ids).toEqual(['option-1']);
     expect(requests[1].ballot_id).not.toBe(firstId);
   });
 
@@ -270,7 +160,6 @@ describe('BallotForm', () => {
     renderForm({ ballot: poll({ repeatable: true }) });
 
     fireEvent.click(screen.getByRole('button', { name: 'Zusammen' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Einmalig' }));
     fireEvent.click(screen.getByRole('button', { name: 'Stimme speichern' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Bitte erneut versuchen.');
     fireEvent.click(screen.getByRole('button', { name: 'Stimme speichern' }));
@@ -294,18 +183,15 @@ describe('BallotForm', () => {
     renderForm({ ballot: poll({ repeatable: true }) });
 
     fireEvent.click(screen.getByRole('button', { name: 'Zusammen' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Einmalig' }));
     fireEvent.click(screen.getByRole('button', { name: 'Stimme speichern' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Bitte erneut versuchen.');
-    fireEvent.click(screen.getByRole('button', { name: 'Zusammen' }));
-    expect(screen.getByRole('button', { name: '1 von 2' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Für immer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Einmalig' }));
     fireEvent.click(screen.getByRole('button', { name: 'Stimme speichern' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
 
     expect(requests[0].ballot_id).not.toBe(requests[1].ballot_id);
-    expect(requests[0].option_ids).toEqual(['option-1', 'option-2']);
-    expect(requests[1].option_ids).toEqual(['option-2', 'option-3']);
+    expect(requests[0].option_ids).toEqual(['option-1']);
+    expect(requests[1].option_ids).toEqual(['option-1', 'option-2']);
   });
 
   it('reuses a repeatable word ballot id across remounts and creates a new id after success', async () => {
@@ -347,12 +233,6 @@ describe('BallotForm', () => {
     },
     { reason: 'a closed poll', ballot: poll({ status: 'closed' }), user: student, choices: ['option-1'] },
     { reason: 'an empty selection', ballot: poll(), user: student, choices: [] },
-    {
-      reason: 'a new proposal selection below its required count',
-      ballot: poll(),
-      user: student,
-      choices: ['option-1'],
-    },
     { reason: 'too many choices', ballot: poll({ max_choices: 1 }), user: student, choices: ['option-1', 'option-2'] },
     { reason: 'an unknown choice', ballot: poll(), user: student, choices: ['missing-option'] },
     { reason: 'a duplicate choice', ballot: poll(), user: student, choices: ['option-1', 'option-1'] },
@@ -382,7 +262,7 @@ describe('BallotForm', () => {
         }),
     );
     vi.stubGlobal('fetch', fetchMock);
-    const { container } = renderForm({ ballot: poll({ max_choices: 1 }), choices: ['option-1'] });
+    const { container } = renderForm({ choices: ['option-1'] });
     const form = container.querySelector('form');
 
     fireEvent.submit(form!);

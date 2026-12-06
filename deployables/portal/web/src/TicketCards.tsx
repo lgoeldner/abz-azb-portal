@@ -1,9 +1,9 @@
-import { useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowRight, FileText } from 'lucide-react';
 import type { Area, Me, Ticket } from './api';
-import { AreaTag, Failure, Loading, StatusPill, btn, heading, useData } from './ui';
-import './TicketCards.css';
+import { AreaTag, Empty, Failure, Loading, StatusPill, btn, card, heading, useData } from './ui';
+
+const LIMIT = 6;
 
 /** A ticket is finished when it is done and approved by a binding review of the current round. */
 export const isFinishedTicket = (ticket: Ticket) => ticket.status === 'done' && ticket.approved;
@@ -45,155 +45,55 @@ export function summarizeTickets(tickets: Ticket[], areas: Area[], viewerId: str
   return { canReview, mine, waiting };
 }
 
-function TicketSlides({ queue, positions }: { queue: MyTasksData; positions: Map<string, number> }) {
-  const slides = [...queue.mine, ...queue.waiting];
-  const track = useRef<HTMLUListElement>(null);
-  const trackId = useId();
-  const [current, setCurrent] = useState(0);
-  const active = Math.min(current, slides.length - 1);
+const row =
+  '-mx-2 flex min-h-12 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2 transition-colors hover:bg-pop/30 active:bg-pop/30';
 
-  function centerPosition(element: HTMLUListElement, index: number) {
-    const slide = element.children[index];
-    const slideBounds = slide.getBoundingClientRect();
-    const trackBounds = element.getBoundingClientRect();
-    return slideBounds.left - trackBounds.left + (slideBounds.width - trackBounds.width) / 2;
-  }
-
-  function move(index: number) {
-    const element = track.current;
-    if (!element || index < 0 || index >= slides.length) return;
-    element.scrollBy({
-      left: centerPosition(element, index),
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-    });
-  }
-
-  function onScroll(element: HTMLUListElement) {
-    if (slides.length < 2) return;
-    const first = centerPosition(element, 0);
-    const step = centerPosition(element, 1) - first;
-    if (step > 0) setCurrent(Math.max(0, Math.min(slides.length - 1, Math.round(-first / step))));
-  }
-
-  if (!slides.length) {
-    return (
-      <div className="flex items-center gap-2 text-sm text-muted">
-        <svg
-          className="size-12 shrink-0"
-          viewBox="38 13 106 105"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M56 58H104L102 88C101 99 92 104 80 104C68 104 59 99 58 88ZM103 66C114 63 119 70 117 77C115 84 108 86 102 83M42 110C62 115 100 115 122 109M70 76q3.5 3.5 7 0m8 0q3.5 3.5 7 0M76.5 86q4.5 4.5 9 0M72 50c-5-6 4-10-1-17M86 48c-5-6 3-8 0-13" />
-          <path stroke="var(--color-accent)" d="M112 34h9l-9 10h9M128 18h7l-7 8h7" />
-        </svg>
-        <p>Für dich sind gerade keine Tickets offen.</p>
-      </div>
-    );
-  }
-
+function TaskList({ tickets, positions }: { tickets: Ticket[]; positions: Map<string, number> }) {
   return (
     <>
-      <ul
-        aria-label="Offene Tickets für dich"
-        className="ticket-carousel__track"
-        id={trackId}
-        ref={track}
-        onScroll={(event) => onScroll(event.currentTarget)}
-      >
-        {slides.map((ticket, index) => (
-          <li key={ticket.id} className="ticket-carousel__slide">
-            <Link
-              to={`/tickets/${ticket.id}`}
-              className="ticket-carousel__link flex h-full min-w-0 flex-col gap-2 rounded-ui border border-line bg-white p-4 transition-colors hover:border-accent"
-              onFocus={() => move(index)}
-            >
-              <span className="line-clamp-2 break-words font-display text-base font-bold leading-snug">
+      <ul className="divide-y divide-line">
+        {tickets.slice(0, LIMIT).map((ticket) => (
+          <li key={ticket.id}>
+            <Link to={`/tickets/${ticket.id}`} className={row}>
+              <FileText aria-hidden="true" strokeWidth={1.75} className="size-4 shrink-0 text-muted" />
+              {/* Narrow card: title gets its own line, tags wrap below it. */}
+              <span className="min-w-0 flex-1 basis-[calc(100%-1.75rem)] truncate text-[15px] font-semibold @md:basis-0">
                 {ticket.title}
               </span>
-              {ticket.goal && <span className="line-clamp-2 break-words text-sm text-muted">{ticket.goal}</span>}
-              <span className="mt-auto flex flex-wrap items-center gap-2 pt-1">
+              <span className="flex gap-2 pl-7 @md:pl-0">
                 <AreaTag name={ticket.area_name} position={positions.get(ticket.area_id) ?? 1} />
                 <StatusPill status={ticket.status} />
               </span>
-              {index >= queue.mine.length && (
-                <span className="text-xs font-semibold text-muted">Wartet auf deine Freigabe</span>
-              )}
             </Link>
           </li>
         ))}
       </ul>
-      {slides.length > 1 && (
-        <div className="flex items-center justify-center gap-2">
-          <button
-            type="button"
-            className={btn.icon}
-            aria-label="Vorheriges Ticket"
-            aria-controls={trackId}
-            disabled={active <= 0}
-            onClick={() => move(active - 1)}
-          >
-            <ChevronLeft aria-hidden="true" className="size-5" />
-          </button>
-          <span className="text-xs tabular-nums text-muted" role="status">
-            <span className="sr-only">{`Ticket ${active + 1} von ${slides.length}`}</span>
-            <span aria-hidden="true">
-              {active + 1} / {slides.length}
-            </span>
-          </span>
-          <button
-            type="button"
-            className={btn.icon}
-            aria-label="Nächstes Ticket"
-            aria-controls={trackId}
-            disabled={active >= slides.length - 1}
-            onClick={() => move(active + 1)}
-          >
-            <ChevronRight aria-hidden="true" className="size-5" />
-          </button>
-        </div>
+      {tickets.length > LIMIT && (
+        <p className="mt-1 text-[13px] text-muted">
+          <Link to="/tickets" className="underline">
+            und {tickets.length - LIMIT} weitere
+          </Link>
+        </p>
       )}
     </>
   );
 }
 
-export function TicketCarousel({ user }: { user: Me }) {
+/** First card on the Redaktion home: my open tickets and, for reviewers, what waits for their approval. */
+export function MyTasks({ user }: { user: Me }) {
   const viewer = user.user;
   const tickets = useData<Ticket[]>('/tickets');
   const areas = useData<Area[]>('/areas');
   const error = tickets.error ?? areas.error;
-  const queue = tickets.data && areas.data ? summarizeTickets(tickets.data, areas.data, viewer.id) : null;
+  const s = tickets.data && areas.data ? summarizeTickets(tickets.data, areas.data, viewer.id) : null;
   const positions = new Map((areas.data ?? []).map((area) => [area.id, area.position]));
   return (
-    <section aria-labelledby="home-tickets" className="ticket-carousel mb-6 min-w-0">
-      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <h2 id="home-tickets" className={heading}>
-            Tickets
-          </h2>
-          <Link to="/tickets/neu" className={btn.icon} aria-label="Neues Ticket" title="Neues Ticket">
-            <svg
-              className="size-5"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              aria-hidden="true"
-            >
-              <path d="M12 5.75v12.5M5.75 12h12.5" />
-            </svg>
-          </Link>
-        </div>
-        <Link to="/tickets" className={`${btn.text} min-h-11`}>
-          Alle Tickets <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
-        </Link>
-      </div>
-      <div>
+    <section aria-labelledby="my-tasks" className={`${card} @container`}>
+      <h2 id="my-tasks" className={heading}>
+        Meine Aufgaben
+      </h2>
+      {/* Focusable so keyboard users can scroll it; the padding keeps the rows' hover overhang inside. */}
+      <div role="group" aria-labelledby="my-tasks" tabIndex={0} className="-mx-2 mt-3 max-h-96 overflow-y-auto px-2">
         {error ? (
           <Failure
             error={error}
@@ -202,12 +102,32 @@ export function TicketCarousel({ user }: { user: Me }) {
               areas.refetch();
             }}
           />
-        ) : !queue ? (
+        ) : !s ? (
           <Loading />
+        ) : s.mine.length === 0 ? (
+          <Empty>
+            <p>Dir ist gerade nichts zugewiesen.</p>
+            <Link to="/tickets" className="mt-1 inline-flex min-h-11 items-center">
+              Zum Board
+            </Link>
+          </Empty>
         ) : (
-          <TicketSlides queue={queue} positions={positions} />
+          <TaskList tickets={s.mine} positions={positions} />
+        )}
+        {s && s.canReview && s.waiting.length > 0 && (
+          <div className="mt-8">
+            <h3 className="text-base font-extrabold tracking-tight">Wartet auf deine Freigabe</h3>
+            <div className="mt-2">
+              <TaskList tickets={s.waiting} positions={positions} />
+            </div>
+          </div>
         )}
       </div>
+      {s && s.mine.length > 0 && (
+        <Link to="/tickets" className={`${btn.text} mt-4 min-h-11`}>
+          Zum Board <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+        </Link>
+      )}
     </section>
   );
 }

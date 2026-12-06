@@ -58,7 +58,7 @@ const poll = {
 };
 const widths = [320, 390, 640, 650, 651, 768, 850, 851, 1024, 1150, 1151, 1440, 1920];
 
-async function useFixtures(page: Page, role: 'student' | 'manager' | 'admin', projectManagement = false) {
+async function useFixtures(page: Page, role: 'student' | 'manager' | 'admin') {
   const user = {
     id: 'person-1',
     name: longName,
@@ -66,34 +66,6 @@ async function useFixtures(page: Page, role: 'student' | 'manager' | 'admin', pr
     status: 'active',
     category_ids: [category.id],
   };
-  const ticketUser = { id: user.id, name: 'Mia Beispiel' };
-  const area = { id: 'area-1', name: 'Organisation', position: 1, reviewers: [], version: 1 };
-  const tickets = [
-    { id: 'ticket-1', title: 'Rückblick verfassen' },
-    { id: 'ticket-2', title: 'Fotos auswählen' },
-    { id: 'ticket-3', title: 'Interview planen' },
-  ].map((item, index) => ({
-    ...item,
-    approved: false,
-    area_id: area.id,
-    area_name: area.name,
-    assignees: [ticketUser],
-    body: 'Aufgabe für die Abizeitung.',
-    comment_count: 0,
-    created_at: `2026-10-${20 + index}T12:00:00Z`,
-    created_by: ticketUser,
-    est_pages: null,
-    goal: 'Gemeinsam fertigstellen.',
-    number: index + 1,
-    reviews: [],
-    round: 1,
-    size: 'M',
-    status: 'todo',
-    status_changed_at: `2026-10-${20 + index}T12:00:00Z`,
-    type: 'aufgabe',
-    updated_at: `2026-10-${20 + index}T12:00:00Z`,
-    version: 1,
-  }));
   await page.route('**/api/v1/**', (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname.replace('/api/v1', '');
@@ -101,33 +73,12 @@ async function useFixtures(page: Page, role: 'student' | 'manager' | 'admin', pr
     if (path === '/me')
       data = {
         user,
-        ...(projectManagement ? { project_management: true } : {}),
         consent_required: false,
         contact_email: 'test@abizeitbetrug.de',
         csrf_token: 'local-fixture-token',
       };
-    else if (path === '/categories')
-      data = [
-        category,
-        role === 'student'
-          ? poll
-          : {
-              ...poll,
-              ballot_count: 3,
-              max_choices: projectManagement ? 2 : 1,
-              ...(projectManagement
-                ? {
-                    options: [
-                      { id: 'choice-1', label: 'Auswahl A' },
-                      { id: 'choice-2', label: 'Auswahl B' },
-                    ],
-                  }
-                : {}),
-            },
-      ];
+    else if (path === '/categories') data = [category, role === 'student' ? poll : { ...poll, ballot_count: 3 }];
     else if (path === '/submissions' || path.startsWith('/submissions?')) data = [submission];
-    else if (path === '/tickets') data = projectManagement ? tickets : [];
-    else if (path === '/areas') data = projectManagement ? [area] : [];
     else if (path === '/submissions/long-story') data = submission;
     else if (path === '/submissions/long-story/revisions')
       data = [
@@ -156,105 +107,6 @@ async function useFixtures(page: Page, role: 'student' | 'manager' | 'admin', pr
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(data) });
   });
 }
-
-test('editor home keeps its switch aligned and its ticket carousel usable', async ({ page }) => {
-  await useFixtures(page, 'manager', true);
-
-  for (const width of [320, 1280]) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto('/');
-    const main = page.getByRole('main');
-    const modeSwitch = page.getByRole('navigation', { name: 'Bereich wechseln' });
-    const logo = page.getByRole('link', { name: 'AbiZeitBetrug Startseite' });
-    const stack = main.getByRole('region', { name: 'Abstimmungen, die auf dich warten' });
-    const repeatable = main.getByRole('region', { name: 'Wiederholbar' });
-    await expect(stack).toBeVisible();
-    await expect(repeatable).toBeVisible();
-    await expect
-      .poll(() =>
-        stack.evaluate((node) =>
-          Boolean(
-            node.compareDocumentPosition(document.getElementById('home-wiederholbar')!) &
-            Node.DOCUMENT_POSITION_FOLLOWING,
-          ),
-        ),
-      )
-      .toBe(true);
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-
-    const headerBefore = {
-      logo: await logo.boundingBox(),
-      switch: await modeSwitch.boundingBox(),
-    };
-    const switchSurface = modeSwitch.locator('div').first();
-    const surfaceStyles = () =>
-      switchSurface.evaluate((element) => {
-        const { backgroundColor, borderColor, borderRadius } = getComputedStyle(element);
-        return { backgroundColor, borderColor, borderRadius };
-      });
-    const surfaceBefore = await surfaceStyles();
-    expect(Number.parseFloat(surfaceBefore.borderRadius)).toBeGreaterThan(headerBefore.switch!.height / 2);
-    const contentRight = await main.evaluate(
-      (element) => element.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(element).paddingRight),
-    );
-    expect(headerBefore.switch!.x + headerBefore.switch!.width).toBeCloseTo(contentRight);
-    await modeSwitch.getByRole('link', { name: 'Redaktion' }).click();
-    await expect(page).toHaveURL(/\/redaktion$/);
-    const headerAfter = {
-      logo: await logo.boundingBox(),
-      switch: await modeSwitch.boundingBox(),
-    };
-    expect(headerAfter).toEqual(headerBefore);
-    expect(await surfaceStyles()).toEqual(surfaceBefore);
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-
-    const ticketsSection = page.getByRole('region', { name: 'Tickets' });
-    const ticketHeading = ticketsSection.getByRole('heading', { name: 'Tickets' });
-    const newTicket = ticketsSection.getByRole('link', { name: 'Neues Ticket' });
-    await expect(ticketHeading).toBeVisible();
-    await expect(newTicket).toBeVisible();
-    expect((await newTicket.innerText()).trim()).toBe('');
-    const headingBox = (await ticketHeading.boundingBox())!;
-    const newTicketBox = (await newTicket.boundingBox())!;
-    expect(newTicketBox.y + newTicketBox.height / 2).toBeCloseTo(headingBox.y + headingBox.height / 2);
-    expect(newTicketBox.x).toBeGreaterThanOrEqual(headingBox.x + headingBox.width);
-
-    const ticketLinks = ticketsSection.getByRole('link', {
-      name: /Rückblick verfassen|Fotos auswählen|Interview planen/,
-    });
-    await expect(ticketLinks).toHaveCount(3);
-    const slidePosition = ticketsSection.getByRole('status');
-    await expect(slidePosition.getByText('Ticket 1 von 3')).toBeAttached();
-    await expect(slidePosition.getByText('1 / 3')).toBeVisible();
-    await ticketsSection.getByRole('button', { name: 'Nächstes Ticket' }).click();
-    await expect(slidePosition.getByText('Ticket 2 von 3')).toBeAttached();
-    await expect(slidePosition.getByText('2 / 3')).toBeVisible();
-    await ticketsSection.getByRole('button', { name: 'Nächstes Ticket' }).click();
-    await expect(slidePosition.getByText('3 / 3')).toBeVisible();
-    await expect(ticketsSection.getByRole('button', { name: 'Nächstes Ticket' })).toBeDisabled();
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-  }
-});
-
-test('choice progress fills the button without moving the card on a narrow phone', async ({ page }) => {
-  await useFixtures(page, 'manager', true);
-  await page.setViewportSize({ width: 320, height: 900 });
-  await page.goto('/');
-  const ballot = page.getByRole('region', { name: 'Abstimmungen, die auf dich warten' }).getByRole('article');
-  const empty = ballot.getByRole('button', { name: '0 von 2' });
-  await expect(empty).toBeDisabled();
-  const startHeight = (await ballot.boundingBox())!.height;
-  await ballot.getByRole('button', { name: 'Auswahl A' }).click();
-  const halfway = ballot.getByRole('button', { name: '1 von 2' });
-  await expect(halfway).toBeDisabled();
-  await expect(halfway).toHaveCSS('--ballot-progress', '50%');
-  expect((await ballot.boundingBox())!.height).toBe(startHeight);
-  await ballot.getByRole('button', { name: 'Auswahl B' }).click();
-  const save = ballot.getByRole('button', { name: 'Stimme speichern' });
-  await expect(save).toBeEnabled();
-  await expect(save).toHaveCSS('--ballot-progress', '100%');
-  expect((await ballot.boundingBox())!.height).toBe(startHeight);
-});
 
 for (const role of ['student', 'manager', 'admin'] as const) {
   test(`${role} pages fit the supported viewport widths and navigation remains usable`, async ({ page }) => {
