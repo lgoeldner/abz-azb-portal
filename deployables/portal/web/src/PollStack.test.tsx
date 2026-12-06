@@ -137,17 +137,26 @@ describe('PollStack', () => {
     expect(requests[1].ballot_id).toBe(requests[0].ballot_id);
   });
 
-  it('shows one layer behind the card per other open poll and thins out as polls are done', () => {
-    const layers = () => document.querySelectorAll('.poll-stack__rear').length;
-    const polls = ['a', 'b', 'c'].map((id) => category({ id, name: `Frage ${id}` }));
+  it('keeps the next open polls waiting behind the card, and the next one rises in place', () => {
+    const behind = () =>
+      [...document.querySelectorAll<HTMLElement>('.poll-stack__deck > .is-behind')]
+        .sort((a, b) => Number(a.style.getPropertyValue('--depth')) - Number(b.style.getPropertyValue('--depth')))
+        .map((el) => el.querySelector('h3')?.textContent);
+    const polls = ['a', 'b', 'c', 'd', 'e'].map((id) => category({ id, name: `Frage ${id}` }));
     const { rerender } = renderStack(polls);
-    expect(layers()).toBe(2);
-    rerender(<PollStack items={polls.slice(1)} />);
-    expect(layers()).toBe(1);
-    rerender(<PollStack items={polls.slice(2)} />);
-    expect(layers()).toBe(0);
-    rerender(<PollStack items={Array.from({ length: 9 }, (_, i) => category({ id: `p${i}` }))} />);
-    expect(layers()).toBe(4);
+    expect(behind()).toEqual(['Frage b', 'Frage c', 'Frage d']);
+    const next = document.querySelector<HTMLElement>('.poll-stack__deck > .is-behind')!;
+    expect(next).toHaveAttribute('aria-hidden', 'true');
+
+    fireEvent.keyDown(screen.getByRole('heading', { name: 'Frage a' }), { key: 'ArrowRight' });
+    // Same element, now on top: the browser can animate it moving up.
+    expect(screen.getByRole('article')).toBe(next);
+    expect(behind()).toEqual(['Frage c', 'Frage d', 'Frage e']);
+
+    rerender(<PollStack items={polls.slice(3)} />);
+    expect(behind()).toHaveLength(1);
+    rerender(<PollStack items={polls.slice(4)} />);
+    expect(behind()).toHaveLength(0);
   });
 
   it('brings up the next card with either arrow key, but not while typing in a field', () => {

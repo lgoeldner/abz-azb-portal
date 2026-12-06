@@ -230,8 +230,8 @@ export function usePollStackGestures(options: GestureOptions) {
     let fading = false; // ...and its deltas have started to decay (the fingers are off)
     let recent: number[] = [];
     let idle: number | undefined;
-    // The visible card only, not the hidden copies PollStack measures.
-    const visibleCard = () => deck.querySelector<HTMLElement>(':scope > .poll-stack__card');
+    // The top card only, not the ones waiting behind it or the hidden copies PollStack measures.
+    const visibleCard = () => deck.querySelector<HTMLElement>(':scope > .poll-stack__card:not(.is-behind)');
     const reset = () => {
       // A swipe too short to skip lets the card settle back.
       const card = visibleCard();

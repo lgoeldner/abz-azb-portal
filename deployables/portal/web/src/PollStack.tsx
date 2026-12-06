@@ -12,6 +12,13 @@ export function sharedHeight(heights: number[]) {
   return sorted[Math.ceil(sorted.length * 0.9) - 1] ?? 0;
 }
 
+// A card's own slight offset and tilt while it waits behind, stable per id: -1..1 each (string hash).
+function tilt(id: string) {
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) | 0;
+  return { x: ((h & 0xff) / 127.5 - 1).toFixed(2), r: (((h >> 8) & 0xff) / 127.5 - 1).toFixed(2) };
+}
+
 type Selection = { id: string; index: number; direction: 'next' | 'previous' };
 
 export function PollStack({ items: available, initialId }: { items: Category[]; initialId?: string }) {
@@ -32,9 +39,12 @@ export function PollStack({ items: available, initialId }: { items: Category[]; 
   const index =
     selectedIndex >= 0 ? selectedIndex : items.length === 0 ? 0 : Math.min(selection.index, items.length - 1);
   const item = items[index];
-  // One layer per other open card, so the deck thins out as polls get done; ponytail: capped at 4 layers.
-  const behind = Math.min(items.length - 1, 4);
+  // The next cards wait behind the top one (depth 3 is invisible, ready to rise); the deck thins out as polls get
+  // done. Rendered in `items` order and keyed by id, so a card keeps its element as it moves up and the browser
+  // never re-inserts it (that would cancel its transition); z-index does the stacking.
+  const depthOf = (i: number) => (i - index + items.length) % items.length;
   const hint = useId();
+  const deck = useRef<HTMLDivElement | null>(null);
   const measure = useRef<HTMLDivElement>(null);
   const [cardHeight, setCardHeight] = useState(0);
   const ids = items.map((i) => i.id).join(',');
@@ -67,6 +77,20 @@ export function PollStack({ items: available, initialId }: { items: Category[]; 
     canSkip: () => !!neighbour(),
     skip: move,
   });
+
+  // A new top card: the one that flew out keeps its element if it is still in view (now at the back), so it drops
+  // its fly-out styles and slides into its slot; the stack's drag progress starts over. Before paint, so nothing jumps.
+  useLayoutEffect(() => {
+    const el = deck.current;
+    if (!el) return;
+    el.style.removeProperty('--deck-progress');
+    for (const card of el.querySelectorAll<HTMLElement>(':scope > .poll-stack__card.is-behind')) {
+      card.classList.remove('is-dragging', 'is-leaving');
+      card.style.transform = '';
+      card.style.opacity = '';
+      delete card.dataset.armed;
+    }
+  }, [item?.id]);
 
   // Keyboard replacement for swiping: ←/→ browse, except where the keys edit or choose something.
   function onKeyDown(event: KeyboardEvent) {
@@ -137,15 +161,14 @@ export function PollStack({ items: available, initialId }: { items: Category[]; 
       <p id={hint} className="sr-only">
         Mit den Pfeiltasten links und rechts kommt die nächste Abstimmung.
       </p>
-      <div className="poll-stack__deck" data-direction={selection.direction} ref={attachDeck}>
-        {Array.from({ length: behind }, (_, i) => behind - i).map((depth) => (
-          <span
-            key={depth}
-            className={`poll-stack__rear${depth === 1 ? ' poll-stack__rear--front' : ''}`}
-            style={{ '--depth': depth, '--side': depth % 2 ? -1 : 1 } as CSSProperties}
-            aria-hidden="true"
-          />
-        ))}
+      <div
+        className="poll-stack__deck"
+        data-direction={selection.direction}
+        ref={(el) => {
+          deck.current = el;
+          attachDeck(el);
+        }}
+      >
         {/* Every open card, hidden and out of flow, measured so the visible card can take the height most of them
             need: swiping through then hardly changes the layout. */}
         <div className="poll-stack__measure" ref={measure} aria-hidden="true" inert>
@@ -156,15 +179,34 @@ export function PollStack({ items: available, initialId }: { items: Category[]; 
           ))}
         </div>
         {item ? (
-          <article
-            key={item.id}
-            className="poll-stack__card"
-            data-direction={selection.direction}
-            style={cardHeight ? { minHeight: `max(17rem, ${cardHeight}px)` } : undefined}
-            {...cardProps}
-          >
-            {cardContent(item, true)}
-          </article>
+          items.map((card, i) => {
+            const depth = depthOf(i);
+            if (depth > 3) return null;
+            if (depth === 0)
+              return (
+                <article
+                  key={card.id}
+                  className="poll-stack__card"
+                  data-direction={selection.direction}
+                  style={cardHeight ? { minHeight: `max(17rem, ${cardHeight}px)` } : undefined}
+                  {...cardProps}
+                >
+                  {cardContent(card, true)}
+                </article>
+              );
+            const jitter = tilt(card.id);
+            return (
+              <article
+                key={card.id}
+                className="poll-stack__card is-behind"
+                style={{ '--depth': depth, '--jx': jitter.x, '--jr': jitter.r } as CSSProperties}
+                aria-hidden="true"
+                inert
+              >
+                {cardContent(card, false)}
+              </article>
+            );
+          })
         ) : (
           <div className="poll-stack__empty">
             <p>Alles erledigt. Danke fürs Mitmachen!</p>
