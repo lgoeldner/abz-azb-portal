@@ -177,7 +177,7 @@ file `deployables/portal/web/src/BallotForm.css` :: bounded option lists and chi
 test `deployables/portal/web/src/BallotForm.test.tsx` :: successful PUT/refresh, repeatable ballot idempotency, failed-save choices and submit-time eligibility/selection/pending guards [poll, vote, invariants]
 file `deployables/portal/web/src/PollStack.tsx` :: inline student voting queue with horizontal swipe and keyboard navigation, draft retention and save-then-advance; pre-rendered forms on upcoming inert cards, shared card space, position indicator, and Luca Bovelli’s paper-plane illustration on completion [poll, stack, navigation, accessibility]
 file `deployables/portal/web/src/usePollStackGestures.ts` :: horizontal swipe navigation with early direction lock for touch, including from the scrollable prompt, pointer and trackpad navigation, and touch pull-to-submit across a ready ballot card, with native scrolling inside scrolled regions [poll, stack, touch]
-file `deployables/portal/web/src/PollStack.css` :: responsive layered cards, native vertical touch scrolling on cards and prompts, reserved card space, squircle corners where supported, and reduced-motion fallback [poll, stack, animation]
+file `deployables/portal/web/src/PollStack.css` :: responsive layered cards, viewport-contained horizontal animation, native vertical touch scrolling on cards and prompts, reserved card space, squircle corners where supported, and reduced-motion fallback [poll, stack, animation]
 test `deployables/portal/web/src/PollStack.test.tsx` :: inline vote advances only after success, failed repeatable vote keeps its ballot id, swipe follow/spring-back/wrap, card height rule [poll, stack, ui]
 file `deployables/portal/web/src/DevDebug.tsx` :: dev-only debug overlay [debug]
 test `deployables/portal/web/src/editorial.test.tsx` :: new submissions locked to the linked collection [redaktion, invariant]
@@ -187,7 +187,7 @@ test `deployables/portal/web/src/PeoplePicker.test.tsx` :: single replacement, s
 test `deployables/portal/web/src/sammlungen.test.tsx` :: word entry/privacy/moderation, poll hide/delete/deadline versioning, unchanged deadlines preserved, multi-vote save [poll, ui]
 test `deployables/portal/web/e2e/portal.spec.ts` :: Playwright journeys against a running seeded app [e2e]
 test `deployables/portal/web/e2e/verwaltung.spec.ts` :: Redaktion creates every collection kind without admin requests [e2e, admin]
-test `deployables/portal/web/e2e/responsive.spec.ts` :: per-role overflow and navigation checks across viewport widths, padded avatar and filled 56px account actions at 651px and 320px, nonmodal dismissal and bottom-sheet navigation, stable home switch and ballot card geometry, queue preloading, tablet voting swipes from the prompt and empty chip strip, card-wide pull-to-submit, native vertical scrolling, ticket carousel and plus-link placement [e2e, responsive, progress]
+test `deployables/portal/web/e2e/responsive.spec.ts` :: per-role overflow and navigation checks across viewport widths, padded avatar and filled 56px account actions at 651px and 320px, nonmodal dismissal and bottom-sheet navigation, stable home switch and ballot card geometry, queue preloading, tablet voting swipes from the prompt and empty chip strip, viewport stability during alternating swipes, card-wide pull-to-submit, native vertical scrolling, ticket carousel and plus-link placement [e2e, responsive, progress]
 
 ## Frontend routes
 

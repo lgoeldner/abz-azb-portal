@@ -1,3 +1,8 @@
+/* Keep transformed cards inside the viewport while letting them animate past the deck. */
+#root:has(.poll-stack__deck) {
+  overflow-x: clip;
+}
+
 .poll-stack {
   width: 100%;
 }

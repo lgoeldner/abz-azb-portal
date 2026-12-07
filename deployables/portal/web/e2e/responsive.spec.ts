@@ -362,6 +362,45 @@ test.describe('student voting on a tablet', () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 
+  test('rapid alternating swipes keep the viewport fixed while the poll stack animates', async ({ page }) => {
+    await page.goto('/');
+    const stack = page.getByRole('region', { name: 'Abstimmungen, die auf dich warten' });
+    const card = stack.getByRole('article');
+    const prompt = card.getByRole('group', { name: 'Text der Abstimmung' });
+    await expect(card.getByRole('heading', { name: poll.name })).toBeVisible();
+
+    const viewport = await page.evaluateHandle(() => {
+      const state = { overflow: 0, scrollX: 0, frame: 0 };
+      const sample = () => {
+        state.overflow = Math.max(state.overflow, document.documentElement.scrollWidth - window.innerWidth);
+        state.scrollX = Math.max(state.scrollX, Math.abs(window.scrollX));
+        state.frame = requestAnimationFrame(sample);
+      };
+      sample();
+      return state;
+    });
+    const swipe = await touchSwipe(page);
+    for (const [direction, name] of [
+      [-1, secondPoll.name],
+      [1, poll.name],
+      [-1, secondPoll.name],
+    ] as const) {
+      await swipe(prompt, 200, [
+        [direction * 20, 0],
+        [direction * 70, 0],
+        [direction * 140, 0],
+      ]);
+      await expect(card.getByRole('heading', { name })).toBeVisible();
+    }
+
+    expect(
+      await viewport.evaluate(({ frame, overflow, scrollX }) => {
+        cancelAnimationFrame(frame);
+        return { overflow, scrollX };
+      }),
+    ).toEqual({ overflow: 0, scrollX: 0 });
+  });
+
   test('swipes the prompt sideways while preserving vertical scroll and pull-to-submit', async ({ page }) => {
     await page.route('**/api/v1/categories/second-poll/ballot', (route) =>
       route.fulfill({ json: { option_ids: ['choice-2'], option_id: 'choice-2' } }),
