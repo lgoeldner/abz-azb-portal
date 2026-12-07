@@ -216,8 +216,8 @@ describe('words polls', () => {
     const { writes } = installApi([poll]);
     renderPortal(`/redaktion/sammlungen/${poll.id}`, manager);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Definition bearbeiten' }));
-    const toggle = screen.getByRole('switch', { name: 'Mehrere Wörter pro Eintrag erlauben' });
+    // A draft that was never opened is edited in place: no separate edit step.
+    const toggle = await screen.findByRole('switch', { name: 'Mehrere Wörter pro Eintrag erlauben' });
     expect(toggle).toBeChecked();
     fireEvent.click(toggle);
     fireEvent.click(screen.getByRole('button', { name: 'Abstimmung speichern' }));
@@ -315,10 +315,15 @@ describe('words polls', () => {
     const manager = { ...assignedManager, category_ids: [poll.id] };
     const { writes } = installApi([poll], [], { wordEntries: rows });
     renderPortal(`/redaktion/sammlungen/${poll.id}`, manager);
-    await screen.findByRole('heading', { name: 'Abstimmung verwalten' });
-    const aside = screen.getByRole('complementary');
-    expect(aside).toContainElement(screen.getByRole('heading', { name: 'Abstimmung verwalten' }));
-    expect(aside).not.toContainElement(screen.getByRole('heading', { name: 'Gesamtergebnisse' }));
+    const actions = await screen.findByRole('region', { name: 'Aktionen' });
+    expect(within(actions).getByRole('link', { name: 'Wortliste als CSV herunterladen' })).toHaveAttribute(
+      'href',
+      `/api/v1/categories/${poll.id}/words/export`,
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Gesamtergebnisse' }).compareDocumentPosition(actions) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     await screen.findByRole('button', { name: 'Aktionen für Begriff freiheit' });
     const firstTrigger = screen.getByRole('button', { name: 'Aktionen für Begriff freiheit' });
     const secondTrigger = screen.getByRole('button', { name: 'Aktionen für Begriff liebe' });
@@ -384,8 +389,8 @@ describe('Abstimmungen person polls', () => {
     renderPortal(`/redaktion/sammlungen/${poll.id}`, manager);
 
     expect(await screen.findByText('Verborgen')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Definition bearbeiten' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Abstimmung öffnen' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Abstimmung wieder öffnen' })).toBeInTheDocument();
   });
 
   it.each(['open', 'closed', 'draft'] as const)(
@@ -395,11 +400,12 @@ describe('Abstimmungen person polls', () => {
       const { writes } = installApi([poll]);
       renderPortal(`/redaktion/sammlungen/${poll.id}`, assignedManager);
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Enddatum bearbeiten' }));
+      fireEvent.click(await screen.findByRole('button', { name: /^Enddatum ändern/ }));
+      const sheet = await screen.findByRole('dialog', { name: 'Enddatum ändern' });
       expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
       expect(screen.queryByLabelText('Klasse')).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: '1w' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Abstimmung speichern' }));
+      fireEvent.click(within(sheet).getByRole('button', { name: '1w' }));
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Speichern' }));
 
       const end = new Date();
       const original = new Date(poll.closes_at!);
@@ -421,9 +427,11 @@ describe('Abstimmungen person polls', () => {
     const poll = personPoll({ ongoing: false, closes_at: '2099-06-01T10:00:42.123Z' });
     const { writes } = installApi([poll]);
     renderPortal(`/redaktion/sammlungen/${poll.id}`, assignedManager);
-    fireEvent.click(await screen.findByRole('button', { name: 'Enddatum bearbeiten' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Abstimmung speichern' }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Abstimmung speichern' })).not.toBeInTheDocument());
+    fireEvent.click(await screen.findByRole('button', { name: /^Enddatum ändern/ }));
+    fireEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Enddatum ändern' })).getByRole('button', { name: 'Speichern' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(writes).toEqual([]);
   });
 
@@ -446,7 +454,7 @@ describe('Abstimmungen person polls', () => {
       return fetchMock(input, init);
     });
     renderPortal(`/redaktion/sammlungen/${poll.id}`, admin);
-    fireEvent.click(await screen.findByRole('button', { name: 'Enddatum bearbeiten' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Berechtigungen bearbeiten' }));
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Redaktion Test' }));
     fireEvent.click(screen.getByRole('button', { name: '1w' }));
     fireEvent.click(screen.getByRole('button', { name: 'Abstimmung speichern' }));
@@ -458,32 +466,31 @@ describe('Abstimmungen person polls', () => {
     expect(writes[1].body).toEqual({ version: poll.version + 1, closes_at: original.toISOString() });
   });
 
-  it('does not send a delete request when an admin cancels confirmation', async () => {
+  it('asks before deleting and sends nothing when an admin cancels', async () => {
     const poll = personPoll({ status: 'closed' });
     const { writes } = installApi([poll]);
-    vi.stubGlobal(
-      'confirm',
-      vi.fn(() => false),
-    );
     renderPortal(`/redaktion/sammlungen/${poll.id}`, admin);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Abstimmung endgültig löschen' }));
 
-    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('Stimmprotokoll'));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Abstimmung endgültig löschen?' });
+    expect(within(dialog).getByText(/Stimmprotokoll/)).toBeInTheDocument();
+    expect(writes).toEqual([]);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
     expect(writes).toEqual([]);
     expect(await screen.findByRole('heading', { name: poll.name })).toBeInTheDocument();
   });
 
-  it('deletes for an admin after confirmation and navigates back to collections', async () => {
+  it('deletes for an admin only after the dialog is confirmed and navigates back to collections', async () => {
     const poll = personPoll({ status: 'draft' });
     const { writes } = installApi([poll]);
-    vi.stubGlobal(
-      'confirm',
-      vi.fn(() => true),
-    );
     renderPortal(`/redaktion/sammlungen/${poll.id}`, admin);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Abstimmung endgültig löschen' }));
+    expect(writes).toEqual([]);
+    const dialog = await screen.findByRole('alertdialog', { name: 'Abstimmung endgültig löschen?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Endgültig löschen' }));
 
     await screen.findByRole('heading', { name: 'Abstimmungen' });
     expect(writes).toContainEqual({
@@ -492,6 +499,98 @@ describe('Abstimmungen person polls', () => {
       body: { version: poll.version },
     });
     expect(screen.getByText('Hier geht’s bald los. Aktuell gibt es keine Abstimmungen.')).toBeInTheDocument();
+  });
+
+  it('closes a poll for good only after confirmation, with the current version', async () => {
+    const poll = personPoll();
+    const { writes } = installApi([poll]);
+    renderPortal(`/redaktion/sammlungen/${poll.id}`, assignedManager);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Abstimmung beenden' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Abstimmung beenden?' });
+    expect(writes).toEqual([]);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Beenden' }));
+    await waitFor(() =>
+      expect(writes).toEqual([
+        { path: `/categories/${poll.id}/status`, method: 'POST', body: { version: poll.version, status: 'closed' } },
+      ]),
+    );
+  });
+
+  it('keeps the confirmation open and shows the error when closing hits a stale version', async () => {
+    const poll = personPoll();
+    const { fetchMock } = installApi([poll]);
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).endsWith(`/categories/${poll.id}/status`)
+        ? Response.json({ error: { code: 'stale', message: 'stale' } }, { status: 409 })
+        : fetchMock(input, init),
+    );
+    renderPortal(`/redaktion/sammlungen/${poll.id}`, assignedManager);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Abstimmung beenden' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Abstimmung beenden?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Beenden' }));
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+  });
+
+  it('shows a stale-version error inside the end date sheet and keeps it open', async () => {
+    const poll = personPoll({ ongoing: false, closes_at: '2099-06-01T10:00:00.000Z' });
+    const { fetchMock } = installApi([poll]);
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) =>
+      init?.method === 'PATCH'
+        ? Response.json({ error: { code: 'stale', message: 'stale' } }, { status: 409 })
+        : fetchMock(input, init),
+    );
+    renderPortal(`/redaktion/sammlungen/${poll.id}`, assignedManager);
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Enddatum ändern/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Enddatum ändern' });
+    fireEvent.click(within(sheet).getByRole('button', { name: '1w' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Speichern' }));
+    expect(await within(sheet).findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Enddatum ändern' })).toBeInTheDocument();
+  });
+
+  it('offers the end date and the common actions in a list after the page content, destructive ones in a separate group', async () => {
+    const poll = personPoll({ ongoing: false, closes_at: '2099-06-01T10:00:00.000Z' });
+    installApi([poll]);
+    renderPortal(`/redaktion/sammlungen/${poll.id}`, admin);
+
+    const results = await screen.findByRole('heading', { name: 'Gesamtergebnisse' });
+    const actions = await screen.findByRole('region', { name: 'Aktionen' });
+    expect(results.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const groups = [...actions.children].map((group) =>
+      within(group as HTMLElement)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    );
+    expect(groups).toHaveLength(2);
+    expect(groups[0]).toEqual([
+      expect.stringMatching(/^Enddatum ändern/),
+      'Berechtigungen bearbeiten',
+      'Abstimmung verbergen',
+    ]);
+    expect(groups[1]).toEqual(['Abstimmung beenden', 'Abstimmung endgültig löschen']);
+  });
+
+  it('keeps the definition of a published poll locked: editors get no definition form, only deadline and hiding', async () => {
+    const poll = personPoll({ ongoing: false, closes_at: '2099-06-01T10:00:00.000Z' });
+    installApi([poll]);
+    renderPortal(`/redaktion/sammlungen/${poll.id}`, assignedManager);
+
+    await screen.findByRole('region', { name: 'Aktionen' });
+    expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Berechtigungen bearbeiten' })).not.toBeInTheDocument();
+  });
+
+  it('offers no actions to a reader without the grant', async () => {
+    const poll = personPoll();
+    installApi([poll]);
+    renderPortal(`/redaktion/sammlungen/${poll.id}`, { ...student, role: 'manager', category_ids: [] });
+
+    await screen.findByRole('heading', { name: poll.name });
+    expect(screen.queryByRole('region', { name: 'Aktionen' })).not.toBeInTheDocument();
   });
 
   it('preserves the exact stored deadline when editing an unrelated photo definition', async () => {

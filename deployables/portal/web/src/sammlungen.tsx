@@ -52,6 +52,8 @@ import { BallotForm, BallotPrivacyNotice } from './BallotForm';
 import { hasVoted, PollStack } from './PollStack';
 import { PhotoGallery, photosFromSubmissions } from './PhotoGallery';
 import { DevDebug } from './DevDebug';
+import { ActionRows, type Action } from './ActionRows';
+import { ConfirmDialog, Sheet, sheetButton } from './overlays';
 import { NotFound } from './pages';
 
 const isKind = (value: string | null): value is Kind => allKinds.includes(value as Kind);
@@ -250,10 +252,13 @@ function localDeadline(value?: string | null) {
 export function SammlungForm({
   sammlung,
   initialKind,
+  inline = false,
   onSaved,
 }: {
   sammlung?: Category | null;
   initialKind?: Kind | null;
+  /** Edited in place on the detail page: no heading and no Abbrechen (nothing to go back to). */
+  inline?: boolean;
   onSaved: () => void;
 }) {
   const { user } = useSession();
@@ -388,7 +393,7 @@ export function SammlungForm({
   }
   return (
     <form className={`${panel} mb-10 space-y-5`} onSubmit={save}>
-      {sammlung && (
+      {sammlung && !inline && (
         <h2 className={heading}>
           {definitionLocked && ongoing ? 'Berechtigungen bearbeiten' : 'Abstimmung bearbeiten'}
         </h2>
@@ -678,9 +683,13 @@ export function SammlungForm({
       )}
       {action.feedback}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button type="button" className={btn.secondary} onClick={onSaved}>
-          Abbrechen
-        </button>
+        {inline ? (
+          <span />
+        ) : (
+          <button type="button" className={btn.secondary} onClick={onSaved}>
+            Abbrechen
+          </button>
+        )}
         <button className={btn.primary} disabled={action.busy}>
           {definitionLocked && ongoing ? 'Berechtigungen speichern' : 'Abstimmung speichern'}
         </button>
@@ -1046,6 +1055,8 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
     redaktion && editorial(user) && poll.kind === 'words',
   );
   const [auditOpen, setAuditOpen] = useState(false);
+  const [deadlineOpen, setDeadlineOpen] = useState(false);
+  const [confirming, setConfirming] = useState<'close' | 'delete' | null>(null);
   const audit = useData<BallotAudit[]>(`/categories/${id}/audit`, redaktion && auditOpen && user.role === 'admin');
   if (syncedChoicesKey !== savedChoicesKey) {
     setSyncedChoicesKey(savedChoicesKey);
@@ -1073,20 +1084,62 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
     });
     return [...groups.entries()].map(([key, rows]) => ({ key, rows }));
   })();
+  // Runs a write and tells whether it went through, so dialogs close only on success and stay open with the error.
+  const attempt = async (fn: () => Promise<unknown>, message: string) => {
+    let ok = false;
+    await action.run(async () => {
+      await fn();
+      ok = true;
+    }, message);
+    return ok;
+  };
   const setStatus = (status: Category['status'], message: string) =>
-    action.run(() => api(`/categories/${id}/status`, json('POST', { version: poll.version, status })), message);
-  const deletePoll = () => {
-    if (
-      !window.confirm(
-        'Diese Abstimmung sowie alle Stimmen und das Stimmprotokoll werden gelöscht. Möchtest du fortfahren?',
-      )
-    )
-      return;
-    action.run(async () => {
+    attempt(() => api(`/categories/${id}/status`, json('POST', { version: poll.version, status })), message);
+  const deletePoll = async () => {
+    await attempt(async () => {
       await api<void>(`/categories/${id}`, json('DELETE', { version: poll.version }));
       navigate('/sammlungen');
     }, 'Abstimmung gelöscht.');
   };
+  // The definition is locked from the first opening; until then an editor changes it in place on this page.
+  const locked = poll.status !== 'draft' || Boolean(poll.opened_at);
+  const showForm = redaktion && writable && (!locked || editing);
+  const common: Action[] = [];
+  const final: Action[] = [];
+  if (redaktion && writable) {
+    if (poll.status === 'draft')
+      common.push({
+        label: poll.opened_at ? 'Abstimmung wieder öffnen' : 'Abstimmung öffnen',
+        onClick: () => void setStatus('open', 'Abstimmung geöffnet.'),
+        disabled: action.busy,
+      });
+    if (locked && !poll.ongoing)
+      common.push({
+        label: 'Enddatum ändern',
+        detail: poll.closes_at ? date(poll.closes_at) : undefined,
+        nav: true,
+        onClick: () => setDeadlineOpen(true),
+      });
+    if (locked && user.role === 'admin')
+      common.push({ label: 'Berechtigungen bearbeiten', nav: true, onClick: () => setEditing(true) });
+    if (poll.kind === 'words')
+      common.push({ label: 'Wortliste als CSV herunterladen', href: `/api/v1/categories/${id}/words/export` });
+    if (poll.status !== 'draft')
+      common.push({
+        label: 'Abstimmung verbergen',
+        onClick: () => void setStatus('draft', 'Abstimmung verborgen.'),
+        disabled: action.busy,
+      });
+    if (poll.status === 'open')
+      final.push({ label: 'Abstimmung beenden', onClick: () => setConfirming('close'), disabled: action.busy });
+    if (user.role === 'admin')
+      final.push({
+        label: 'Abstimmung endgültig löschen',
+        destructive: true,
+        onClick: () => setConfirming('delete'),
+        disabled: action.busy,
+      });
+  }
   return (
     <>
       <BackLink />
@@ -1098,32 +1151,25 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
         </PageHead>
       )}
       <DevDebug label="Abstimmung" data={debugData(poll)} />
-      {action.feedback}
-      {editing && writable ? (
-        <SammlungForm sammlung={poll} onSaved={() => setEditing(false)} />
+      {!confirming && action.feedback}
+      {showForm ? (
+        <SammlungForm key={poll.id} sammlung={poll} inline={!locked} onSaved={() => setEditing(false)} />
       ) : (
         <div
           data-wide={redaktion || undefined}
           className={
-            redaktion
-              ? poll.kind === 'words'
-                ? 'grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2.5fr)_minmax(220px,0.75fr)] lg:items-start'
-                : 'grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(240px,1fr)] lg:items-start'
+            redaktion && poll.kind !== 'words'
+              ? 'grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(240px,1fr)] lg:items-start'
               : undefined
           }
         >
           {redaktion && poll.kind === 'words' ? (
             <section className={`${panel} min-w-0 space-y-6`}>
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <h2 className={heading}>Gesamtergebnisse</h2>
-                  <p className="mt-1 text-sm text-muted">
-                    Nur für die Redaktion. {poll.ballot_count ?? 0} Teilnehmende, {total} gültige Nennungen.
-                  </p>
-                </div>
-                <a className={btn.text} href={`/api/v1/categories/${id}/words/export`}>
-                  Wortliste als CSV herunterladen <Arrow />
-                </a>
+              <div>
+                <h2 className={heading}>Gesamtergebnisse</h2>
+                <p className="mt-1 text-sm text-muted">
+                  Nur für die Redaktion. {poll.ballot_count ?? 0} Teilnehmende, {total} gültige Nennungen.
+                </p>
               </div>
               {results.isPending ? (
                 <Loading />
@@ -1194,63 +1240,9 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
               {redaktion && <BallotPrivacyNotice />}
             </section>
           )}
-          {redaktion && (
+          {redaktion && poll.kind !== 'words' && (
             <aside className="min-w-0 space-y-6">
-              {writable && (
-                <section className={panel}>
-                  <h3 className={heading}>Abstimmung verwalten</h3>
-                  <div className="mt-4 flex flex-col gap-3">
-                    {poll.status === 'draft' && (
-                      <>
-                        {!poll.opened_at && (
-                          <button className={btn.secondary} onClick={() => setEditing(true)}>
-                            Definition bearbeiten
-                          </button>
-                        )}
-                        <button
-                          className={btn.primary}
-                          disabled={action.busy}
-                          onClick={() => setStatus('open', 'Abstimmung geöffnet.')}
-                        >
-                          Abstimmung öffnen
-                        </button>
-                        <p className="text-sm text-muted">
-                          Die Definition kann nach dem Öffnen nicht mehr geändert werden.
-                        </p>
-                      </>
-                    )}
-                    {(user.role === 'admin' || !poll.ongoing) && (poll.status !== 'draft' || poll.opened_at) && (
-                      <button className={btn.secondary} onClick={() => setEditing(true)}>
-                        {poll.ongoing ? 'Berechtigungen bearbeiten' : 'Enddatum bearbeiten'}
-                      </button>
-                    )}
-                    {poll.status === 'open' && (
-                      <button
-                        className={btn.secondary}
-                        disabled={action.busy}
-                        onClick={() => setStatus('closed', 'Abstimmung beendet.')}
-                      >
-                        Abstimmung beenden
-                      </button>
-                    )}
-                    {poll.status !== 'draft' && (
-                      <button
-                        className={btn.secondary}
-                        disabled={action.busy}
-                        onClick={() => setStatus('draft', 'Abstimmung verborgen.')}
-                      >
-                        Abstimmung verbergen
-                      </button>
-                    )}
-                    {user.role === 'admin' && (
-                      <button className={btn.danger} disabled={action.busy} onClick={deletePoll}>
-                        Abstimmung endgültig löschen
-                      </button>
-                    )}
-                  </div>
-                </section>
-              )}
-              {editorial(user) && poll.kind !== 'words' && (
+              {editorial(user) && (
                 <section className={panel}>
                   <h3 className={heading}>Gesamtergebnisse</h3>
                   {results.isPending ? (
@@ -1334,7 +1326,80 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
           )}
         </section>
       )}
+      {!editing && <ActionRows groups={[common, final]} />}
+      {redaktion && !locked && writable && (
+        <p className="mt-3 text-sm text-muted">Die Definition kann nach dem Öffnen nicht mehr geändert werden.</p>
+      )}
+      {redaktion && writable && (
+        <>
+          <Sheet open={deadlineOpen} onOpenChange={setDeadlineOpen} title="Enddatum ändern">
+            <DeadlineForm poll={poll} onDone={() => setDeadlineOpen(false)} />
+          </Sheet>
+          <ConfirmDialog
+            open={confirming === 'close'}
+            onOpenChange={(open) => !open && setConfirming(null)}
+            title="Abstimmung beenden?"
+            confirmLabel="Beenden"
+            busy={action.busy}
+            error={confirming === 'close' ? action.feedback : undefined}
+            onConfirm={async () => {
+              if (await setStatus('closed', 'Abstimmung beendet.')) setConfirming(null);
+            }}
+          >
+            Danach kann niemand mehr abstimmen. Die abgegebenen Stimmen bleiben erhalten.
+          </ConfirmDialog>
+          <ConfirmDialog
+            open={confirming === 'delete'}
+            onOpenChange={(open) => !open && setConfirming(null)}
+            title="Abstimmung endgültig löschen?"
+            confirmLabel="Endgültig löschen"
+            destructive
+            busy={action.busy}
+            error={confirming === 'delete' ? action.feedback : undefined}
+            onConfirm={() => void deletePoll()}
+          >
+            Diese Abstimmung sowie alle Stimmen und das Stimmprotokoll werden gelöscht. Das lässt sich nicht rückgängig
+            machen.
+          </ConfirmDialog>
+        </>
+      )}
     </>
+  );
+}
+
+// The end date is the one thing a published poll still lets its editors change: a short task, so it is a sheet.
+function DeadlineForm({ poll, onDone }: { poll: Category; onDone: () => void }) {
+  const action = useAction();
+  const stored = localDeadline(poll.closes_at);
+  const [value, setValue] = useState(stored);
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (value === stored) return onDone(); // nothing changed: keep the stored deadline exactly as it is
+    let ok = false;
+    await action.run(async () => {
+      if (!value || new Date(value).getTime() <= Date.now())
+        throw new Error('Bitte ein Enddatum in der Zukunft auswählen.');
+      await api(
+        `/categories/${poll.id}`,
+        json('PATCH', { version: poll.version, closes_at: new Date(value).toISOString() }),
+      );
+      ok = true;
+    }, 'Enddatum gespeichert.');
+    if (ok) onDone();
+  }
+  return (
+    <form className="space-y-5" onSubmit={(event) => void save(event)}>
+      <EndDatePicker value={value} onChange={setValue} disabled={action.busy} />
+      {action.feedback}
+      <div className="flex flex-wrap gap-3">
+        <button type="button" className={sheetButton.secondary} disabled={action.busy} onClick={onDone}>
+          Abbrechen
+        </button>
+        <button className={sheetButton.primary} disabled={action.busy}>
+          Speichern
+        </button>
+      </div>
+    </form>
   );
 }
 

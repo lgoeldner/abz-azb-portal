@@ -1,11 +1,13 @@
-import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CalendarDays, Plus, StickyNote, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, ApiError, json } from './api';
 import type { Document } from './api';
 import { ago, btn, Failure, field, KindIcon, label, Loading, PageHead, useData, useSession } from './ui';
+import { ActionRows } from './ActionRows';
+import { ConfirmDialog } from './overlays';
 
 // The editor (Milkdown) is large: it is only fetched when a document is opened for reading or writing.
 const MarkdownEditor = lazy(() => import('./Editor'));
@@ -14,14 +16,6 @@ const EditorFallback = () => (
     Editor wird geladen …
   </div>
 );
-function Markdown({ value, name }: { value: string; name: string }) {
-  return (
-    <Suspense fallback={<div className="whitespace-pre-wrap text-[15px]">{value}</div>}>
-      <MarkdownEditor value={value} readonly label={name} />
-    </Suspense>
-  );
-}
-
 type Kind = Document['kind'];
 const KINDS: Kind[] = ['meeting', 'note'];
 const kindName: Record<Kind, string> = { meeting: 'Protokoll', note: 'Notiz' };
@@ -41,15 +35,6 @@ const excerpt = (markdown: string) =>
     .trim();
 
 const tile = 'flex min-h-40 min-w-0 flex-col rounded-ui p-4 transition-colors';
-
-function KindTag({ kind }: { kind: Kind }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-md bg-pill px-2 py-0.5 text-[13px] font-semibold text-ink">
-      <KindIcon icon={kindIcon[kind]} className="size-3.5" />
-      {kindName[kind]}
-    </span>
-  );
-}
 
 function DocTile({ doc }: { doc: Document }) {
   return (
@@ -211,39 +196,140 @@ const meetingTitle = () => {
 const errorText = (e: unknown) =>
   e instanceof ApiError && e.status === 403 ? 'Dafür fehlt dir die Berechtigung.' : (e as Error).message;
 
-export function NewDocument() {
+/** A short pause after the last change, then the document is saved by itself (existing documents only). */
+const AUTOSAVE_MS = 1500;
+
+function BackToList() {
+  return (
+    <div className="mb-4">
+      <Link to="/dokumente" className={`${btn.text} min-h-11`}>
+        <ArrowLeft aria-hidden="true" className="size-4" /> Dokumente
+      </Link>
+    </div>
+  );
+}
+
+/**
+ * A document's page is its editor: kind, title and text are edited in place, there is no read mode in between.
+ * Every save carries the version it started from. If someone else saved meanwhile (409), nothing is overwritten
+ * until the user chooses: load their version, or save theirs underneath mine.
+ */
+function DocumentEditor({ initial }: { initial: Document | null }) {
+  const me = useSession();
   const navigate = useNavigate();
   const client = useQueryClient();
-  const [kind, setKind] = useState<Kind>('meeting');
-  const [typed, setTyped] = useState<string | null>(null);
-  const [body, setBody] = useState('');
+  // The last version known from the server; every save starts from it.
+  const [cur, setCur] = useState<Document | null>(initial);
+  const [kind, setKind] = useState<Kind>(initial?.kind ?? 'meeting');
+  // Until the user types a title, a new Protokoll gets the date prefill and a new Notiz stays empty.
+  const [typed, setTyped] = useState<string | null>(initial?.title ?? null);
+  const [body, setBody] = useState(initial?.body ?? '');
+  // The Milkdown editor is uncontrolled: loading another version means a new key and a new start value.
+  const [editorKey, setEditorKey] = useState(0);
+  const [editorValue, setEditorValue] = useState(initial?.body ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  // Until the user types a title, a Protokoll gets the date prefill and a Notiz stays empty.
-  const title = typed ?? (kind === 'meeting' ? meetingTitle() : '');
-  async function submit(e: FormEvent) {
-    e.preventDefault();
+  const [conflict, setConflict] = useState<Document | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  // Only edits the user made count: the editor may normalise the markdown when it loads, which is no change.
+  const touched = useRef(false);
+  const title = typed ?? (!initial && kind === 'meeting' ? meetingTitle() : '');
+  const name = title.trim();
+  const dirty = cur ? name !== cur.title || kind !== cur.kind || body !== cur.body : name !== '' || body !== '';
+  const canSave = Boolean(name) && dirty && !busy && !conflict;
+  const mayDelete = !!cur && (cur.created_by.id === me.user.id || me.user.role === 'admin');
+  const invalidate = () => client.invalidateQueries({ queryKey: ['/documents'], exact: true });
+
+  async function save(version = cur?.version) {
     setBusy(true);
     setError('');
     try {
-      const doc = await api<Document>('/documents', json('POST', { title: title.trim(), kind, body }));
+      if (!cur) {
+        const created = await api<Document>('/documents', json('POST', { title: name, kind, body }));
+        await invalidate();
+        toast.success('Dokument gespeichert.');
+        navigate(`/dokumente/${created.id}`, { replace: true });
+        return;
+      }
+      const saved = await api<Document>(`/documents/${cur.id}`, json('PATCH', { title: name, kind, body, version }));
+      setCur(saved);
+      setConflict(null);
+      touched.current = false;
+      void invalidate();
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409 && cur) {
+        // Fetch their version to say whose it is and to be able to load it or save mine on top of it.
+        try {
+          setConflict(await api<Document>(`/documents/${cur.id}`));
+        } catch (fetchErr) {
+          setError(errorText(fetchErr));
+        }
+      } else setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const saveRef = useRef(save);
+  useEffect(() => {
+    saveRef.current = save;
+  });
+  // Autosave: once the user stops typing. Never while a conflict is open or a save is running.
+  useEffect(() => {
+    if (!cur || !dirty || !name || busy || conflict || error) return;
+    const timer = window.setTimeout(() => void saveRef.current(), AUTOSAVE_MS);
+    return () => window.clearTimeout(timer);
+  }, [cur, dirty, name, busy, conflict, error, typed, kind, body]);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  function loadTheirs() {
+    if (!conflict) return;
+    setCur(conflict);
+    setKind(conflict.kind);
+    setTyped(conflict.title);
+    setBody(conflict.body);
+    setEditorValue(conflict.body);
+    setEditorKey((k) => k + 1);
+    touched.current = false;
+    setConflict(null);
+    setError('');
+  }
+  async function remove() {
+    if (!cur) return;
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/documents/${cur.id}`, json('DELETE', { version: cur.version }));
       await client.invalidateQueries({ queryKey: ['/documents'] });
-      toast.success('Dokument gespeichert.');
-      navigate(`/dokumente/${doc.id}`);
+      toast.success('Dokument gelöscht.');
+      navigate('/dokumente');
     } catch (err) {
       setError(errorText(err));
       setBusy(false);
     }
   }
+
+  const status = busy ? 'Wird gesichert …' : !cur ? '' : dirty ? 'Noch nicht gesichert' : 'Gesichert';
+  const problem = error && (
+    <p role="alert" className="rounded-ui bg-bad-tint px-4 py-3 text-sm text-bad">
+      {error}
+    </p>
+  );
   return (
-    <>
-      <div className="mb-4">
-        <Link to="/dokumente" className={`${btn.text} min-h-11`}>
-          <ArrowLeft aria-hidden="true" className="size-4" /> Dokumente
-        </Link>
-      </div>
-      <PageHead title="Neues Dokument" />
-      <form className="flex flex-col gap-5" onSubmit={(e) => void submit(e)}>
+    <article>
+      <BackToList />
+      <PageHead title={cur ? 'Dokument' : 'Neues Dokument'}>
+        {cur && (
+          <>
+            Zuletzt geändert von {cur.updated_by.name} · {ago(cur.updated_at)}
+          </>
+        )}
+      </PageHead>
+      <div className="flex flex-col gap-5">
         <div>
           <p className={label}>Art</p>
           <KindPicker value={kind} onChange={setKind} />
@@ -252,195 +338,103 @@ export function NewDocument() {
           <label htmlFor="doc-title" className={label}>
             Titel
           </label>
-          <input id="doc-title" className={field} value={title} onChange={(e) => setTyped(e.target.value)} required />
+          <input
+            id="doc-title"
+            className={`${field} font-display text-xl font-bold`}
+            value={title}
+            maxLength={200}
+            onChange={(e) => setTyped(e.target.value)}
+          />
         </div>
-        <div>
+        <div
+          onKeyDownCapture={() => (touched.current = true)}
+          onPasteCapture={() => (touched.current = true)}
+          onCutCapture={() => (touched.current = true)}
+          onPointerDownCapture={() => (touched.current = true)}
+        >
           <p className={label}>Inhalt</p>
           <div className="mt-1.5">
             <Suspense fallback={<EditorFallback />}>
-              <MarkdownEditor value="" onChange={setBody} label="Inhalt" />
+              <MarkdownEditor
+                key={editorKey}
+                value={editorValue}
+                label="Inhalt"
+                onChange={(markdown) => touched.current && setBody(markdown)}
+              />
             </Suspense>
           </div>
-        </div>
-        {error && (
-          <p role="alert" className="rounded-ui bg-bad-tint px-4 py-3 text-sm text-bad">
-            {error}
+          <p role="status" className="mt-2 min-h-5 text-sm text-muted">
+            {status}
           </p>
-        )}
-        <div>
-          <button type="submit" className={btn.primary} disabled={busy || !title.trim()}>
-            Speichern
-          </button>
         </div>
-      </form>
-    </>
+        {conflict && (
+          <div role="alert" className="rounded-ui bg-bad-tint px-4 py-3 text-sm text-bad">
+            <p>
+              {conflict.updated_by.name} hat das Dokument inzwischen geändert. Lade die aktuelle Fassung oder sichere
+              deine darüber.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-3">
+              <button type="button" className={`${btn.text} min-h-11 text-bad`} onClick={loadTheirs}>
+                Neu laden
+              </button>
+              <button
+                type="button"
+                className={`${btn.text} min-h-11 text-bad`}
+                disabled={busy || !name}
+                onClick={() => void save(conflict.version)}
+              >
+                Meine Fassung sichern
+              </button>
+            </div>
+          </div>
+        )}
+        {problem}
+      </div>
+      <p className="mt-6 text-sm text-muted">
+        Alle mit Zugang können es lesen und bearbeiten.
+        {cur && ' Änderungen werden nach einer kurzen Pause automatisch gesichert.'}
+      </p>
+      <ActionRows
+        groups={[
+          [{ label: 'Speichern', onClick: () => void save(), disabled: !canSave }],
+          mayDelete ? [{ label: 'Dokument löschen', destructive: true, onClick: () => setDeleting(true) }] : [],
+        ]}
+      />
+      <ConfirmDialog
+        open={deleting}
+        onOpenChange={(open) => !open && setDeleting(false)}
+        title="Dokument löschen?"
+        confirmLabel="Endgültig löschen"
+        destructive
+        busy={busy}
+        error={deleting ? problem : undefined}
+        onConfirm={() => void remove()}
+      >
+        „{cur?.title}“ wird für alle gelöscht. Das lässt sich nicht rückgängig machen.
+      </ConfirmDialog>
+    </article>
   );
 }
 
+export const NewDocument = () => <DocumentEditor initial={null} />;
+
 export function DocumentPage() {
   const { id = '' } = useParams();
-  const me = useSession();
-  const navigate = useNavigate();
   const client = useQueryClient();
-  const doc = useData<Document>(`/documents/${id}`);
+  // Loaded once per visit and never refetched behind the editor's back: it must not replace what is being typed.
+  const doc = useQuery({
+    queryKey: ['document', id],
+    queryFn: () => api<Document>(`/documents/${id}`),
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
   // Opening a document records the view on the server, so the tiles must forget their unread marker.
   useEffect(() => {
     if (doc.dataUpdatedAt) void client.invalidateQueries({ queryKey: ['/documents'] });
   }, [client, doc.dataUpdatedAt]);
-  const [editing, setEditing] = useState(false);
-  const [title, setTitle] = useState('');
-  const [kind, setKind] = useState<Kind>('meeting');
-  const [body, setBody] = useState('');
-  const [baseVersion, setBaseVersion] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [stale, setStale] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-
   if (doc.error) return <Failure error={doc.error} retry={() => doc.refetch()} />;
   if (!doc.data) return <Loading />;
-  const d = doc.data;
-  const mayDelete = d.created_by.id === me.user.id || me.user.role === 'admin';
-
-  function edit() {
-    setTitle(d.title);
-    setKind(d.kind);
-    setBody(d.body);
-    setBaseVersion(d.version);
-    setError('');
-    setStale(false);
-    setEditing(true);
-  }
-  async function write(fn: () => Promise<unknown>, done: () => void) {
-    setBusy(true);
-    setError('');
-    try {
-      await fn();
-      await client.invalidateQueries({ queryKey: ['/documents'] });
-      done();
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 409) setStale(true);
-      else setError(errorText(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-  const save = (e: FormEvent) => {
-    e.preventDefault();
-    void write(
-      () => api(`/documents/${d.id}`, json('PATCH', { title: title.trim(), kind, body, version: baseVersion })),
-      () => {
-        setEditing(false);
-        void doc.refetch();
-        toast.success('Dokument gespeichert.');
-      },
-    );
-  };
-  const remove = () =>
-    void write(
-      () => api(`/documents/${d.id}`, json('DELETE', { version: d.version })),
-      () => {
-        toast.success('Dokument gelöscht.');
-        navigate('/dokumente');
-      },
-    );
-
-  const conflict = stale && (
-    <div role="alert" className="rounded-ui bg-bad-tint px-4 py-3 text-sm text-bad">
-      <p>Jemand hat das Dokument inzwischen geändert. Neu laden, um die aktuelle Fassung zu sehen.</p>
-      <button
-        type="button"
-        className={`${btn.text} mt-2 min-h-11 text-bad`}
-        onClick={() => {
-          setStale(false);
-          setEditing(false);
-          setConfirming(false);
-          void doc.refetch();
-        }}
-      >
-        Neu laden
-      </button>
-    </div>
-  );
-  const problem = error && (
-    <p role="alert" className="rounded-ui bg-bad-tint px-4 py-3 text-sm text-bad">
-      {error}
-    </p>
-  );
-
-  return (
-    <article>
-      <div className="mb-4">
-        <Link to="/dokumente" className={`${btn.text} min-h-11`}>
-          <ArrowLeft aria-hidden="true" className="size-4" /> Dokumente
-        </Link>
-      </div>
-      {editing ? (
-        <form className="flex flex-col gap-5" onSubmit={save}>
-          <div>
-            <p className={label}>Art</p>
-            <KindPicker value={kind} onChange={setKind} />
-          </div>
-          <div>
-            <label htmlFor="doc-title" className={label}>
-              Titel
-            </label>
-            <input id="doc-title" className={field} value={title} onChange={(e) => setTitle(e.target.value)} required />
-          </div>
-          <div>
-            <p className={label}>Inhalt</p>
-            <div className="mt-1.5">
-              <Suspense fallback={<EditorFallback />}>
-                <MarkdownEditor value={d.body} onChange={setBody} label="Inhalt" />
-              </Suspense>
-            </div>
-          </div>
-          {conflict}
-          {problem}
-          <div className="flex flex-wrap gap-3">
-            <button type="submit" className={btn.primary} disabled={busy || stale || !title.trim()}>
-              Speichern
-            </button>
-            <button type="button" className={btn.secondary} disabled={busy} onClick={() => setEditing(false)}>
-              Abbrechen
-            </button>
-          </div>
-        </form>
-      ) : (
-        <>
-          <KindTag kind={d.kind} />
-          <h1 className="mt-3 break-words text-4xl leading-[1.05] sm:text-5xl">{d.title}</h1>
-          <p className="mt-2 text-sm text-muted">
-            Zuletzt geändert von {d.updated_by.name} · {ago(d.updated_at)}
-          </p>
-          <div className="mt-6">
-            <Markdown key={d.version} value={d.body} name={d.title} />
-          </div>
-          {conflict}
-          {problem}
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <button type="button" className={btn.secondary} onClick={edit}>
-              Bearbeiten
-            </button>
-            {mayDelete &&
-              (confirming ? (
-                <span className="flex flex-wrap items-center gap-3 text-sm">
-                  <span className="font-semibold">Dokument wirklich löschen?</span>
-                  <button type="button" className={`${btn.danger} min-h-11`} disabled={busy} onClick={remove}>
-                    Ja, löschen
-                  </button>
-                  <button type="button" className={`${btn.text} min-h-11`} onClick={() => setConfirming(false)}>
-                    Abbrechen
-                  </button>
-                </span>
-              ) : (
-                <button type="button" className={`${btn.danger} min-h-11`} onClick={() => setConfirming(true)}>
-                  Löschen
-                </button>
-              ))}
-          </div>
-        </>
-      )}
-    </article>
-  );
+  return <DocumentEditor key={doc.data.id} initial={doc.data} />;
 }
