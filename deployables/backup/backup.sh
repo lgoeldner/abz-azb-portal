@@ -19,7 +19,7 @@ write_failure() {
 }
 
 backup_once() {
-  local work=${TMPDIR:-/tmp}/portal-backup manifest_time tmp schema_version
+  local work=${TMPDIR:-/tmp}/portal-backup manifest_time tmp schema_version uploads_ref
   mkdir -p "$(dirname "$status_file")" || return 1
   exec 9>"${status_file}.lock"
   if ! flock -n 9; then
@@ -37,10 +37,17 @@ backup_once() {
   # first and copying the immutable upload tree second includes every file the
   # dump can reference, even while new uploads arrive.
   pg_dump --format=custom --no-owner --no-acl --file "$work/payload/database.dump" || return 1
-  cp -a "$upload_dir/." "$work/payload/uploads/" || return 1
+  # With S3 uploads the bucket (versioned, noncurrent expiry) is the upload backup; the payload keeps an
+  # empty uploads/ so restore.sh and its completeness check work for both layouts.
+  uploads_ref='"uploads"'
+  if [[ -n "${S3_BUCKET:-}" ]]; then
+    uploads_ref=null
+  else
+    cp -a "$upload_dir/." "$work/payload/uploads/" || return 1
+  fi
   schema_version=$(psql --no-psqlrc --tuples-only --no-align --command "SELECT COALESCE(string_agg(version, ',' ORDER BY version), 'unknown') FROM schema_migrations") || return 1
   manifest_time=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-  printf '{"format":1,"created_at":"%s","app_version":"%s","schema_version":"%s","database":"database.dump","uploads":"uploads"}\n' "$manifest_time" "${APP_VERSION:-unknown}" "$schema_version" > "$work/payload/manifest.json" || return 1
+  printf '{"format":1,"created_at":"%s","app_version":"%s","schema_version":"%s","database":"database.dump","uploads":%s}\n' "$manifest_time" "${APP_VERSION:-unknown}" "$schema_version" "$uploads_ref" > "$work/payload/manifest.json" || return 1
   (cd "$work/payload" && find database.dump uploads manifest.json -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS) || return 1
 
   restic backup --host abizeitung-portal --tag abizeitung-portal "$work/payload" || return 1

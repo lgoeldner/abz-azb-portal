@@ -42,6 +42,12 @@ services:
       AUTH_SERVICE_SECRET: ${AUTH_SERVICE_SECRET:-}
       SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET}
       UPLOAD_DIR: /var/lib/portal/uploads
+      # All five set = uploads in S3; all empty = disk volume.
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-}
       STATIC_DIR: /app/static
       LEGAL_DIR: /legal
       BACKUP_STATUS_FILE: /var/lib/portal/status/status.json
@@ -181,6 +187,8 @@ services:
       BACKUP_HEARTBEAT_URL: ${BACKUP_HEARTBEAT_URL:?Set an external heartbeat URL}
       BACKUP_STATUS_FILE: /status/status.json
       UPLOAD_DIR: /uploads
+      # Set when uploads live in S3: the bucket's versioning is their backup, so backup.sh skips the upload copy.
+      S3_BUCKET: ${S3_BUCKET:-}
       PGSSLMODE: ${BACKUP_PGSSLMODE:-disable}
     volumes:
       - uploads:/uploads:ro

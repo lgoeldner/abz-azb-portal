@@ -1,7 +1,7 @@
 name: Images
 
 # Builds the production images on GitHub-hosted runners and pushes them to GHCR.
-# Never runs PR code: only pushes to dev and main. The test server pulls :dev, prod pins a digest.
+# Never runs PR code: only pushes to dev and main. The test server pulls :dev; pushes to main deploy :<sha> to prod (deploy-prod).
 on:
   push:
     branches: [dev, main]
@@ -47,3 +47,43 @@ jobs:
           labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  # CD: every push to main deploys these exact images to prod. Skipped while PROD_SSH_HOST is unset
+  # (before the first manual deploy, and after the Cube expired: clear the variable then).
+  deploy-prod:
+    needs: build
+    if: github.ref == 'refs/heads/main' && vars.PROD_SSH_HOST != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://abizeitbetrug.de
+    concurrency:
+      group: deploy-prod
+      cancel-in-progress: false
+    env:
+      HOST: ${{ vars.PROD_SSH_HOST }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: SSH key
+        env:
+          PROD_SSH_KEY: ${{ secrets.PROD_SSH_KEY }}
+          PROD_SSH_KNOWN_HOSTS: ${{ vars.PROD_SSH_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$PROD_SSH_KEY" >~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$PROD_SSH_KNOWN_HOSTS" >~/.ssh/known_hosts
+      # Compose files come from this commit; .env and legal/ stay on the host. The entrypoint migrates on start.
+      - name: Deploy ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          tar -cf - compose.yaml deployables/caddy/Caddyfile | ssh -o BatchMode=yes "deploy@$HOST" 'tar -xf - -C /opt/abizeitbetrug'
+          ssh -o BatchMode=yes "deploy@$HOST" "set -e; cd /opt/abizeitbetrug
+            sed -i 's/^APP_VERSION=.*/APP_VERSION=${{ github.sha }}/' .env
+            grep -qx 'APP_VERSION=${{ github.sha }}' .env
+            docker compose --profile production pull --quiet
+            docker compose --profile production up -d --remove-orphans"
+      - name: Ready
+        run: |
+          for _ in $(seq 30); do curl -fsS https://abizeitbetrug.de/readyz && exit 0; sleep 10; done
+          echo '::error::prod /readyz did not become ready'; exit 1

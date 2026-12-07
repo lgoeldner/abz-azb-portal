@@ -5,7 +5,13 @@ all:
       hosts:
         oci-edge:
           ansible_host: 92.5.178.193
-          ansible_user: ubuntu
+          ansible_user: root  # IONOS images put the ssh key on root; common creates deploy
+    prod:
+      hosts:
+        ionos-prod:
+          # Placeholder: fill from `tofu output prod_ip` (ops/tofu) once the Cube exists.
+          ansible_host: 192.0.2.1
+          ansible_user: root  # IONOS images put the ssh key on root; common creates deploy
     test:
       hosts:
         home-test:

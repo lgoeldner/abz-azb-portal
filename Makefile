@@ -36,6 +36,7 @@ check:
 	bash scripts/test-preview-slug.sh
 	bash scripts/test-preview-paths.sh
 	bash scripts/test-preview-cleanup.sh
+	bash scripts/test-tofu-plan-check.sh
 	bash deployables/backup/test-backup-lock.sh
 	bash deployables/backup/test-restore-safety.sh
 	cd deployables/portal/server && go test -race ./... && go vet ./...

@@ -8,6 +8,11 @@
   become: true
   roles: [edge]
 
+- name: Production (IONOS Cube), base setup only
+  hosts: prod
+  become: true
+  roles: [common]
+
 - name: Test server (home)
   hosts: test
   become: true
