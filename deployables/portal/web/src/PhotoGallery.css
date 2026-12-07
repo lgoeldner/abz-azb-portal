@@ -24,7 +24,7 @@
   border: 0;
   cursor: zoom-in;
   overflow: hidden;
-  border-radius: 1.2rem;
+  border-radius: var(--radius-ui);
   background: var(--color-photo);
   line-height: 0;
 }

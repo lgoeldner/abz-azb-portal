@@ -149,6 +149,13 @@ export function Badge({ status, label }: { status: keyof typeof statusLabels; la
     </span>
   );
 }
+// Students see only two states of their own contributions: handed in, or taken back by themselves.
+// What the Redaktion decides (accepted, rejected) is theirs; the server keeps all four.
+export type StudentStatus = 'pending' | 'withdrawn';
+export const studentStatus = (status: Submission['status']): StudentStatus =>
+  status === 'withdrawn' ? 'withdrawn' : 'pending';
+export const studentStatusLabel = (status: Submission['status']) =>
+  studentStatus(status) === 'withdrawn' ? 'Zurückgenommen' : 'Eingereicht';
 // One class (kind) per Abstimmung: one icon and one label for all eight, shown wherever the class is named.
 export type Kind = Category['kind'];
 export const kindIcon: Record<Kind, LucideIcon> = {
@@ -319,10 +326,11 @@ export function SubmissionList({
                     {showAuthor && <span>{s.author_name}</span>}
                     <span>{date(s.updated_at)}</span>
                     {!!s.attachments?.length && <span>{s.attachments.length} Datei(en)</span>}
+                    {!editorialView && <span>{studentStatusLabel(s.status)}</span>}
                   </span>
                 </small>
               </span>
-              <Badge status={s.status} />
+              {editorialView && <Badge status={s.status} />}
             </Link>
             {import.meta.env.DEV && (
               <div className="px-4 pb-2">

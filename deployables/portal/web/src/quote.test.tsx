@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Category, Me, Submission } from './api';
@@ -130,7 +130,9 @@ describe('quote contribution form', () => {
     expect(context).toHaveValue(saved.context);
     fireEvent.submit(result.container.querySelector('form')!);
 
-    expect(await screen.findByText('Beitrag gespeichert')).toBeInTheDocument();
+    // The page stays for the next one: the form starts over after the retry went through.
+    await waitFor(() => expect(quote).toHaveValue(''));
+    expect(attribution).toHaveValue('');
     expect(calls).toHaveLength(2);
     expect(calls[0].key).toBeTruthy();
     expect(calls[1].key).toBe(calls[0].key);
@@ -165,9 +167,10 @@ describe('quote contribution form', () => {
 
     renderNewContribution(`/beitraege/neu?kategorie=${id}`);
     if (!photo) {
-      expect(await screen.findByLabelText('Titel')).toBeInTheDocument();
-      expect(screen.getByLabelText('Dein Beitrag')).toBeInTheDocument();
-      expect(screen.getByLabelText(/Kontext & Hinweise/)).toBeInTheDocument();
+      // One text field whose placeholder is the Sammlung's name when it has no description; no title, no context.
+      expect(await screen.findByLabelText('Dein Beitrag')).toHaveAttribute('placeholder', 'Erinnerungen');
+      expect(screen.queryByLabelText('Titel')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/Kontext & Hinweise/)).not.toBeInTheDocument();
       expect(screen.queryByLabelText(/Fotos hinzufügen/)).not.toBeInTheDocument();
       expect(screen.queryByLabelText(/Bildtext/)).not.toBeInTheDocument();
     } else {
@@ -231,11 +234,10 @@ describe('quote contribution form', () => {
       target: { files: [new File(['image'], 'moment.jpg', { type: 'image/jpeg' })] },
     });
     fireEvent.click(screen.getByRole('link', { name: 'Zur Textsammlung' }));
-    fireEvent.change(await screen.findByLabelText('Titel'), { target: { value: saved.title } });
+    fireEvent.change(await screen.findByLabelText('Dein Beitrag'), { target: { value: saved.title } });
     fireEvent.submit(result.container.querySelector('form')!);
 
-    await screen.findByText('Beitrag gespeichert');
-    expect(calls).toContain('/submissions:POST');
+    await waitFor(() => expect(calls).toContain('/submissions:POST'));
     expect(calls.some((call) => call.endsWith('/attachments:POST'))).toBe(false);
   });
 });

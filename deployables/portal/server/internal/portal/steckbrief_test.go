@@ -438,7 +438,7 @@ func TestMigration016AddsSteckbriefKindWithoutChangingExistingData(t *testing.T)
 	}
 	queries := []string{
 		`SELECT COALESCE(jsonb_agg(to_jsonb(r)),'[]'::jsonb)::text FROM (SELECT id,name,description,kind,repeatable,ongoing,status,version FROM categories) r`,
-		`SELECT COALESCE(jsonb_agg(to_jsonb(r)),'[]'::jsonb)::text FROM submissions r`,
+		`SELECT COALESCE(jsonb_agg(to_jsonb(r)-'tag'),'[]'::jsonb)::text FROM submissions r`,
 	}
 	before := []string{snapshot(queries[0]), snapshot(queries[1])}
 	if err := Migrate(ctx, pool); err != nil {

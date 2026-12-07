@@ -346,9 +346,9 @@ func TestMigration009PreservesLegacyPhotosAndHistory(t *testing.T) {
 		}
 	}
 	queries := map[string]string{
-		"submissions": "SELECT jsonb_agg(to_jsonb(s))::text FROM submissions s",
+		"submissions": "SELECT jsonb_agg(to_jsonb(s)-'tag')::text FROM submissions s",
 		"attachments": "SELECT jsonb_agg(to_jsonb(a)-'caption')::text FROM attachments a",
-		"revisions":   "SELECT jsonb_agg(to_jsonb(r)-'attachments')::text FROM revisions r",
+		"revisions":   "SELECT jsonb_agg(to_jsonb(r)-'attachments'-'tag')::text FROM revisions r",
 	}
 	before := map[string]string{}
 	for name, query := range queries {

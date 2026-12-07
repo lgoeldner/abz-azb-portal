@@ -1216,6 +1216,8 @@ export interface components {
             id: string;
             /** @enum {string} */
             status: "pending" | "accepted" | "rejected" | "withdrawn";
+            /** @description The Stichwort at this revision; empty for revisions before Stichwörter existed. */
+            tag?: string;
             title: string;
             version: number;
         };
@@ -1240,6 +1242,8 @@ export interface components {
             id: string;
             /** @enum {string} */
             status: "pending" | "accepted" | "rejected" | "withdrawn";
+            /** @description Optional Stichwort of a photo batch (photo collections only; empty otherwise or when none was given). Visible only to those who may read the submission. */
+            tag?: string;
             title: string;
             /** Format: date-time */
             updated_at: string;
@@ -1249,6 +1253,8 @@ export interface components {
             body: string;
             category_id: string;
             context: string;
+            /** @description Optional Stichwort; photo collections only (400 elsewhere when not empty). Trimmed, at most 60 characters. Omitted keeps the stored one; empty clears it. */
+            tag?: string;
             title: string;
             version: number;
         };
@@ -1257,6 +1263,8 @@ export interface components {
             category_id: string;
             context: string;
             idempotency_key: string;
+            /** @description Optional Stichwort; photo collections only (400 elsewhere when not empty). Trimmed, at most 60 characters. */
+            tag?: string;
             title: string;
         };
         SubmissionUpload: {
@@ -1267,6 +1275,8 @@ export interface components {
             /** Format: binary */
             file: string;
             idempotency_key: string;
+            /** @description Optional Stichwort; photo collections only (400 elsewhere when not empty). Trimmed, at most 60 characters. */
+            tag?: string;
             /** @description Defaults to filename when omitted */
             title?: string;
         };

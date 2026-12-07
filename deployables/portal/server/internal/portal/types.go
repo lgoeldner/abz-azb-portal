@@ -59,6 +59,7 @@ type Submission struct {
 	Title       string       `json:"title"`
 	Body        string       `json:"body"`
 	Context     string       `json:"context"`
+	Tag         string       `json:"tag" required:"false" maxLength:"60" description:"Optional Stichwort of a photo batch (photo collections only; empty otherwise or when none was given). Visible only to those who may read the submission."`
 	Status      string       `json:"status" enum:"pending,accepted,rejected,withdrawn"`
 	Version     int          `json:"version"`
 	CreatedAt   time.Time    `json:"created_at"`
@@ -73,6 +74,7 @@ type Revision struct {
 	Title       string       `json:"title"`
 	Body        string       `json:"body"`
 	Context     string       `json:"context"`
+	Tag         string       `json:"tag" required:"false" maxLength:"60" description:"The Stichwort at this revision; empty for revisions before Stichwörter existed."`
 	Status      string       `json:"status" enum:"pending,accepted,rejected,withdrawn"`
 	CreatedAt   time.Time    `json:"created_at"`
 }

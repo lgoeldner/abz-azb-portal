@@ -9,16 +9,17 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 )
 
-const submissionCols = "s.id::text,s.category_id::text,s.author_id::text,u.name,s.title,s.body,s.context,s.status,s.version,s.created_at,s.updated_at"
+const submissionCols = "s.id::text,s.category_id::text,s.author_id::text,u.name,s.title,s.body,s.context,s.tag,s.status,s.version,s.created_at,s.updated_at"
 
 func scanSubmission(row pgx.Row) (Submission, error) {
 	s := Submission{Attachments: []Attachment{}}
-	e := row.Scan(&s.ID, &s.CategoryID, &s.AuthorID, &s.AuthorName, &s.Title, &s.Body, &s.Context, &s.Status, &s.Version, &s.CreatedAt, &s.UpdatedAt)
+	e := row.Scan(&s.ID, &s.CategoryID, &s.AuthorID, &s.AuthorName, &s.Title, &s.Body, &s.Context, &s.Tag, &s.Status, &s.Version, &s.CreatedAt, &s.UpdatedAt)
 	return s, e
 }
 func loadSubmission(ctx context.Context, db DB, id string, lock bool) (Submission, error) {
@@ -117,6 +118,23 @@ type submissionInput struct {
 	Body           string `json:"body"`
 	Context        string `json:"context"`
 	IdempotencyKey string `json:"idempotency_key"`
+	// Stichwort of a photo batch. Nil on edit keeps the stored one; an empty tag on create is dropped so retries hash as before.
+	Tag *string `json:"tag,omitempty"`
+}
+
+const maxTagRunes = 60
+
+// normalizeTag trims the optional Stichwort and checks its shape. Which collections accept one is decided once the kind is known.
+func normalizeTag(in *submissionInput) error {
+	if in.Tag == nil {
+		return nil
+	}
+	tag := strings.TrimSpace(*in.Tag)
+	if utf8.RuneCountInString(tag) > maxTagRunes || strings.ContainsFunc(tag, unicode.IsControl) {
+		return bad("Ein Stichwort darf höchstens 60 Zeichen lang sein und keine Steuerzeichen enthalten.")
+	}
+	in.Tag = &tag
+	return nil
 }
 
 func validateSubmission(in submissionInput) error {
@@ -182,12 +200,16 @@ func (a *App) createSubmission(w http.ResponseWriter, r *http.Request) error {
 		case <-r.Context().Done():
 			return r.Context().Err()
 		}
-		image, e := readImageUpload(w, r, "category_id", "title", "body", "context", "idempotency_key", "caption")
+		image, e := readImageUpload(w, r, "category_id", "title", "body", "context", "idempotency_key", "caption", "tag")
 		if e != nil {
 			return e
 		}
 		upload = &image
 		in = submissionInput{CategoryID: r.FormValue("category_id"), Title: r.FormValue("title"), Body: r.FormValue("body"), Context: r.FormValue("context"), IdempotencyKey: r.FormValue("idempotency_key")}
+		if _, sent := r.MultipartForm.Value["tag"]; sent {
+			tag := r.FormValue("tag")
+			in.Tag = &tag
+		}
 		if strings.TrimSpace(in.Title) == "" {
 			in.Title = image.Filename
 		}
@@ -203,6 +225,12 @@ func (a *App) createSubmission(w http.ResponseWriter, r *http.Request) error {
 	}
 	if e := validateSubmission(in); e != nil {
 		return e
+	}
+	if e := normalizeTag(&in); e != nil {
+		return e
+	}
+	if in.Tag != nil && *in.Tag == "" {
+		in.Tag = nil // no Stichwort: the request hashes like one without the field
 	}
 	if len(in.IdempotencyKey) < 8 || len(in.IdempotencyKey) > 200 {
 		return bad("Idempotenzschlüssel erforderlich (8–200 Zeichen).")
@@ -255,8 +283,15 @@ func (a *App) createSubmission(w http.ResponseWriter, r *http.Request) error {
 	} else if upload != nil {
 		return bad("Dieser Upload ist nur für Fotosammlungen vorgesehen.")
 	}
+	stichwort := ""
+	if in.Tag != nil {
+		if kind != "photo" {
+			return bad("Ein Stichwort ist nur für Fotosammlungen vorgesehen.")
+		}
+		stichwort = *in.Tag
+	}
 	id := ID()
-	tag, e := tx.Exec(r.Context(), "INSERT INTO submissions(id,category_id,author_id,title,body,context,idempotency_key,request_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(author_id,idempotency_key) DO NOTHING", id, in.CategoryID, u.ID, strings.TrimSpace(in.Title), in.Body, in.Context, in.IdempotencyKey, hash)
+	tag, e := tx.Exec(r.Context(), "INSERT INTO submissions(id,category_id,author_id,title,body,context,tag,idempotency_key,request_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(author_id,idempotency_key) DO NOTHING", id, in.CategoryID, u.ID, strings.TrimSpace(in.Title), in.Body, in.Context, stichwort, in.IdempotencyKey, hash)
 	if e != nil {
 		return e
 	}
@@ -307,6 +342,9 @@ func (a *App) editSubmission(w http.ResponseWriter, r *http.Request) error {
 	if e := validateSubmission(in); e != nil {
 		return e
 	}
+	if e := normalizeTag(&in); e != nil {
+		return e
+	}
 	u := current(r)
 	tx, e := a.DB.Begin(r.Context())
 	if e != nil {
@@ -354,7 +392,18 @@ func (a *App) editSubmission(w http.ResponseWriter, r *http.Request) error {
 	if kind == "photo" && (in.Body != "" || in.CategoryID != s.CategoryID && len(s.Attachments) == 0) {
 		return bad("Fotobeiträge benötigen ein Bild und dürfen keinen Beitragstext enthalten.")
 	}
-	_, e = tx.Exec(r.Context(), "UPDATE submissions SET category_id=$2,title=$3,body=$4,context=$5,version=version+1,updated_at=now() WHERE id=$1", s.ID, in.CategoryID, strings.TrimSpace(in.Title), in.Body, in.Context)
+	// Omitted keeps the Stichwort within photo collections; other collections never hold one.
+	stichwort := s.Tag
+	if in.Tag != nil {
+		stichwort = *in.Tag
+	}
+	if kind != "photo" {
+		if stichwort != "" && in.Tag != nil {
+			return bad("Ein Stichwort ist nur für Fotosammlungen vorgesehen.")
+		}
+		stichwort = ""
+	}
+	_, e = tx.Exec(r.Context(), "UPDATE submissions SET category_id=$2,title=$3,body=$4,context=$5,tag=$6,version=version+1,updated_at=now() WHERE id=$1", s.ID, in.CategoryID, strings.TrimSpace(in.Title), in.Body, in.Context, stichwort)
 	if e != nil {
 		return e
 	}
@@ -426,7 +475,7 @@ func (a *App) revisions(w http.ResponseWriter, r *http.Request) error {
 	if e != nil {
 		return e
 	}
-	rows, e := a.DB.Query(r.Context(), "SELECT r.id::text,r.version,u.name,r.title,r.body,r.context,r.status,r.created_at,r.attachments FROM revisions r JOIN users u ON u.id=r.actor_id WHERE r.submission_id=$1 ORDER BY r.version DESC", s.ID)
+	rows, e := a.DB.Query(r.Context(), "SELECT r.id::text,r.version,u.name,r.title,r.body,r.context,r.tag,r.status,r.created_at,r.attachments FROM revisions r JOIN users u ON u.id=r.actor_id WHERE r.submission_id=$1 ORDER BY r.version DESC", s.ID)
 	if e != nil {
 		return e
 	}
@@ -434,7 +483,7 @@ func (a *App) revisions(w http.ResponseWriter, r *http.Request) error {
 	out := []Revision{}
 	for rows.Next() {
 		var v Revision
-		if e = rows.Scan(&v.ID, &v.Version, &v.ActorName, &v.Title, &v.Body, &v.Context, &v.Status, &v.CreatedAt, &v.Attachments); e != nil {
+		if e = rows.Scan(&v.ID, &v.Version, &v.ActorName, &v.Title, &v.Body, &v.Context, &v.Tag, &v.Status, &v.CreatedAt, &v.Attachments); e != nil {
 			return e
 		}
 		out = append(out, v)

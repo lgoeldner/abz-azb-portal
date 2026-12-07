@@ -51,6 +51,7 @@ const submission: Submission = {
   title: 'Die letzte Klassenfahrt',
   body: 'Wir erinnern uns an die lange Busfahrt.',
   context: 'Im Mai 2026',
+  tag: '',
   status: 'pending',
   version: 2,
   created_at: '2026-10-20T10:00:00Z',
@@ -75,6 +76,7 @@ const revision: Revision = {
   title: 'Die letzte Klassenfahrt',
   body: 'Wir erinnern uns an die lange Busfahrt.',
   context: '',
+  tag: '',
   status: 'pending',
   created_at: '2026-10-20T10:00:00Z',
 };
@@ -142,8 +144,8 @@ describe('submission collections independent of repeatability', () => {
     const { writes } = installApi([], submission, [ideas, selected, photo, person], []);
     renderPortal(`/beitraege/neu?kategorie=${selected.id}`, student);
 
-    const title = await screen.findByLabelText('Titel');
-    expect(screen.getByRole('heading', { name: `Beitrag für „${selected.name}“` })).toBeInTheDocument();
+    const title = await screen.findByLabelText('Dein Beitrag');
+    expect(screen.getByRole('heading', { name: 'Erinnerungen' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Abstimmung')).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     fireEvent.change(title, { target: { value: 'Unser Ausflug' } });

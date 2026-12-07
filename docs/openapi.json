@@ -1448,6 +1448,11 @@
             ],
             "type": "string"
           },
+          "tag": {
+            "description": "The Stichwort at this revision; empty for revisions before Stichwörter existed.",
+            "maxLength": 60,
+            "type": "string"
+          },
           "title": {
             "type": "string"
           },
@@ -1546,6 +1551,11 @@
             ],
             "type": "string"
           },
+          "tag": {
+            "description": "Optional Stichwort of a photo batch (photo collections only; empty otherwise or when none was given). Visible only to those who may read the submission.",
+            "maxLength": 60,
+            "type": "string"
+          },
           "title": {
             "type": "string"
           },
@@ -1585,6 +1595,11 @@
           "context": {
             "type": "string"
           },
+          "tag": {
+            "description": "Optional Stichwort; photo collections only (400 elsewhere when not empty). Trimmed, at most 60 characters. Omitted keeps the stored one; empty clears it.",
+            "maxLength": 60,
+            "type": "string"
+          },
           "title": {
             "type": "string"
           },
@@ -1614,6 +1629,11 @@
             "type": "string"
           },
           "idempotency_key": {
+            "type": "string"
+          },
+          "tag": {
+            "description": "Optional Stichwort; photo collections only (400 elsewhere when not empty). Trimmed, at most 60 characters.",
+            "maxLength": 60,
             "type": "string"
           },
           "title": {
@@ -1654,6 +1674,11 @@
           "idempotency_key": {
             "maxLength": 200,
             "minLength": 8,
+            "type": "string"
+          },
+          "tag": {
+            "description": "Optional Stichwort; photo collections only (400 elsewhere when not empty). Trimmed, at most 60 characters.",
+            "maxLength": 60,
             "type": "string"
           },
           "title": {

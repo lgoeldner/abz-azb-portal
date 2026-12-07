@@ -31,6 +31,7 @@ type SubmissionInput struct {
 	Title          string `json:"title"`
 	Body           string `json:"body"`
 	Context        string `json:"context"`
+	Tag            string `json:"tag" required:"false" maxLength:"60" description:"Optional Stichwort; photo collections only (400 elsewhere when not empty). Trimmed, at most 60 characters."`
 }
 
 type SubmissionEdit struct {
@@ -39,6 +40,7 @@ type SubmissionEdit struct {
 	Title      string `json:"title"`
 	Body       string `json:"body"`
 	Context    string `json:"context"`
+	Tag        string `json:"tag" required:"false" maxLength:"60" description:"Optional Stichwort; photo collections only (400 elsewhere when not empty). Trimmed, at most 60 characters. Omitted keeps the stored one; empty clears it."`
 }
 
 type UserEdit struct {
@@ -253,6 +255,7 @@ type SubmissionUpload struct {
 	Context        string `json:"context" required:"false" maxLength:"10000"`
 	File           string `json:"file" format:"binary"`
 	Caption        string `json:"caption" required:"false" maxLength:"2000"`
+	Tag            string `json:"tag" required:"false" maxLength:"60" description:"Optional Stichwort; photo collections only (400 elsewhere when not empty). Trimmed, at most 60 characters."`
 }
 
 // AttachmentUpload documents the multipart form of POST /submissions/{id}/attachments.

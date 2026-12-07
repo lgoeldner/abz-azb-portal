@@ -188,9 +188,11 @@ describe('photo contributions', () => {
     expect(appendBody.get('caption')).toBe('Licht über dem Schulhof');
 
     fireEvent.click(screen.getByRole('button', { name: /Weitere Fotos hochladen/ }));
-    expect(await screen.findByRole('img', { name: 'Ein früherer Moment' })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Im Hof nach der sechsten Stunde' })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Licht über dem Schulhof' })).toBeInTheDocument();
+    // The page stays: the finished batch appears under "Von dir" next to the earlier one and the form starts over.
+    expect(await screen.findByRole('img', { name: 'Im Hof nach der sechsten Stunde' })).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: 'Licht über dem Schulhof' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Ein früherer Moment' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Fotos einreichen/ })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Ein früherer Moment vergrößern' }));
     expect(screen.getByRole('link', { name: 'Original herunterladen' })).toHaveAttribute(
       'href',

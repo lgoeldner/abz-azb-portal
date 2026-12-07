@@ -121,16 +121,12 @@ describe('contribution submission', () => {
       </QueryClientProvider>,
     );
 
-    const title = await screen.findByPlaceholderText('Gib deinem Beitrag einen Namen');
-    fireEvent.change(title, { target: { value: 'Die letzte Freistunde' } });
-    fireEvent.change(screen.getByPlaceholderText('Was soll die Redaktion dazu wissen?'), {
-      target: { value: 'Wir waren alle dabei.' },
-    });
+    const text = await screen.findByLabelText('Dein Beitrag');
+    fireEvent.change(text, { target: { value: 'Die letzte Freistunde\nWir waren alle dabei.' } });
     fireEvent.click(screen.getByRole('button', { name: /Beitrag einreichen/i }));
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Eine neuere Version liegt vor.'));
-    expect(title).toHaveValue('Die letzte Freistunde');
-    expect(screen.getByDisplayValue('Wir waren alle dabei.')).toBeInTheDocument();
+    expect(text).toHaveValue('Die letzte Freistunde\nWir waren alle dabei.');
   });
 
   it('blocks new contributions for a closed collection', async () => {
