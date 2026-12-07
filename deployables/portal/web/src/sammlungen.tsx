@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Minus, Plus } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   api,
@@ -1178,7 +1178,9 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
               ) : (
                 <div className="space-y-4">
                   <h3 className={heading}>Wortwolke</h3>
-                  <WordCloud entries={results.data ?? []} total={total} />
+                  <FoldableResults entries={results.data ?? []}>
+                    {(entries) => <WordCloud entries={entries} />}
+                  </FoldableResults>
                 </div>
               )}
               <section className="space-y-4 border-t border-line pt-6">
@@ -1252,25 +1254,29 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
                   ) : (
                     <>
                       <p className="mt-1 text-sm text-muted">Nur für die Redaktion. {total} abgegebene Stimme(n).</p>
-                      <div className="mt-4 space-y-4">
-                        {results.data?.map((r) => (
-                          <div className="min-w-0" key={r.option_id}>
-                            <div className="flex items-baseline justify-between gap-3">
-                              <strong className="min-w-0 break-words">{r.label}</strong>
-                              <span className="tabular-nums">{r.count}</span>
-                            </div>
-                            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-pill">
-                              <span
-                                className="block h-full rounded-full bg-ink"
-                                data-ballot-result
-                                style={{
-                                  width: `${total ? (r.count / total) * 100 : 0}%`,
-                                }}
-                              />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
+                      <FoldableResults entries={results.data ?? []}>
+                        {(entries) => (
+                          <ol className="space-y-4" aria-label="Ergebnisse nach Stimmen">
+                            {entries.map((r) => (
+                              <li className="min-w-0" key={r.option_id}>
+                                <div className="flex items-baseline justify-between gap-3">
+                                  <strong className="min-w-0 break-words">{r.label}</strong>
+                                  <span className="tabular-nums">{r.count}</span>
+                                </div>
+                                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-pill">
+                                  <span
+                                    className="block h-full rounded-full bg-ink"
+                                    data-ballot-result
+                                    style={{
+                                      width: `${total ? (r.count / total) * 100 : 0}%`,
+                                    }}
+                                  />
+                                </div>
+                              </li>
+                            ))}
+                          </ol>
+                        )}
+                      </FoldableResults>
                     </>
                   )}
                 </section>
@@ -1403,18 +1409,45 @@ function DeadlineForm({ poll, onDone }: { poll: Category; onDone: () => void }) 
   );
 }
 
-function WordCloud({ entries, total }: { entries: PollResult[]; total: number }) {
-  const largest = Math.max(1, ...entries.map((entry) => entry.count));
+function FoldableResults({
+  entries,
+  children,
+}: {
+  entries: PollResult[];
+  children: (visible: PollResult[]) => ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const contentId = useId();
+  const ranked = entries.toSorted((a, b) => b.count - a.count);
+  const previewSize = 5;
+
+  return (
+    <div className="mt-4 space-y-4">
+      {ranked.length > previewSize && (
+        <button
+          type="button"
+          className={btn.secondary}
+          aria-expanded={expanded}
+          aria-controls={contentId}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? 'Weniger Ergebnisse anzeigen' : `Alle ${ranked.length} Ergebnisse anzeigen`}
+        </button>
+      )}
+      <div id={contentId}>{children(expanded ? ranked : ranked.slice(0, previewSize))}</div>
+    </div>
+  );
+}
+
+function WordCloud({ entries }: { entries: PollResult[] }) {
+  const largest = Math.max(1, entries[0]?.count ?? 0);
   return (
     <div className="mt-5 rounded-ui bg-white px-4 py-6 sm:px-6">
       <p className="mb-4 text-xs text-muted">
         Häufigere Wörter erscheinen größer. Die Zahl daneben zeigt die Nennungen.
       </p>
       {entries.length ? (
-        <ul
-          className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 text-center"
-          aria-label={`Wortwolke mit ${entries.length} ${entries.length === 1 ? 'Begriff' : 'Begriffen'} und ${total} ${total === 1 ? 'Nennung' : 'Nennungen'}`}
-        >
+        <ul className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 text-center" aria-label="Wortwolke">
           {entries.map((entry) => (
             <li
               key={entry.option_id}

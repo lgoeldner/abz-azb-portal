@@ -574,6 +574,50 @@ describe('Abstimmungen person polls', () => {
     expect(groups[1]).toEqual(['Abstimmung beenden', 'Abstimmung endgültig löschen']);
   });
 
+  it('shows the five highest proposal results first and lets the editor expand and recollapse the ranking', async () => {
+    const results = [
+      { option_id: 'a', label: 'Option A', count: 2 },
+      { option_id: 'b', label: 'Option B', count: 9 },
+      { option_id: 'c', label: 'Option C', count: 5 },
+      { option_id: 'd', label: 'Option D', count: 1 },
+      { option_id: 'e', label: 'Option E', count: 7 },
+      { option_id: 'f', label: 'Option F', count: 5 },
+      { option_id: 'g', label: 'Option G', count: 3 },
+    ];
+    const poll = personPoll({
+      kind: 'proposal',
+      max_choices: 3,
+      options: results.map(({ option_id: id, label }) => ({ id, label })),
+    });
+    installApi([poll], [], { results });
+    renderPortal(`/redaktion/sammlungen/${poll.id}`, admin);
+
+    const ranked = await screen.findByRole('list', { name: 'Ergebnisse nach Stimmen' });
+    const labels = () =>
+      within(ranked)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent?.trim());
+    expect(labels()).toEqual(['Option B9', 'Option E7', 'Option C5', 'Option F5', 'Option G3']);
+
+    const toggle = screen.getByRole('button', { name: 'Alle 7 Ergebnisse anzeigen' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(labels()).toEqual([
+      'Option B9',
+      'Option E7',
+      'Option C5',
+      'Option F5',
+      'Option G3',
+      'Option A2',
+      'Option D1',
+    ]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Weniger Ergebnisse anzeigen' }));
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(labels()).toEqual(['Option B9', 'Option E7', 'Option C5', 'Option F5', 'Option G3']);
+  });
+
   it('keeps the definition of a published poll locked: editors get no definition form, only deadline and hiding', async () => {
     const poll = personPoll({ ongoing: false, closes_at: '2099-06-01T10:00:00.000Z' });
     installApi([poll]);
