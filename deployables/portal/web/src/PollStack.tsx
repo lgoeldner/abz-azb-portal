@@ -295,7 +295,7 @@ export function PollStack({ items: available, initialId }: { items: Category[]; 
             const jitter = tilt(card.id);
             const style = active
               ? stableHeight
-                ? { minHeight: `max(26rem, ${stableHeight}px)` }
+                ? { minHeight: `max(30rem, ${stableHeight}px)` }
                 : undefined
               : ({ '--depth': depth, '--jx': jitter.x, '--jr': jitter.r } as CSSProperties);
             return (

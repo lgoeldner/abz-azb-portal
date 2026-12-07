@@ -164,6 +164,7 @@ export function BallotForm({
       <form className="ballot-form" onSubmit={submit}>
         <PeoplePicker
           mode="ballot"
+          avatars={poll.kind === 'person'}
           legend={`${poll.kind === 'person' ? 'Personen' : 'Optionen'} auswählen`}
           searchLabel={poll.kind === 'person' ? 'Person suchen' : 'Option suchen'}
           options={poll.options.map((option) => ({

@@ -79,4 +79,25 @@ describe('PeoplePicker', () => {
     expect(onChange).toHaveBeenLastCalledWith([]);
     expect(container.querySelector('.ballot-choice-list')).toBeInTheDocument();
   });
+
+  it('offers ballot search from five options and keeps chip text out of the searchbox name', () => {
+    const picker = (count: number) => (
+      <PeoplePicker
+        mode="ballot"
+        legend="Personen auswählen"
+        options={people.slice(0, count)}
+        selectedIds={['alice']}
+        onChange={() => {}}
+        maxSelected={2}
+      />
+    );
+    const { rerender } = render(picker(4));
+    expect(screen.queryByRole('searchbox')).toBeNull();
+
+    rerender(picker(5));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Person suchen' }), { target: { value: 'mia' } });
+    expect(screen.getByRole('button', { name: 'Mia Beispiel' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Bob Beispiel' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Alice Beispiel entfernen' })).toBeInTheDocument();
+  });
 });

@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { field, label } from './ui';
+import { Avatar, field, label } from './ui';
 
 export type PeoplePickerOption = {
   id: string;
@@ -20,6 +20,7 @@ export function PeoplePicker({
   disabled = false,
   searchLabel = 'Person suchen',
   mode = 'candidate',
+  avatars = false,
 }: {
   legend: string;
   options: PeoplePickerOption[];
@@ -30,11 +31,13 @@ export function PeoplePicker({
   disabled?: boolean;
   searchLabel?: string;
   mode?: PeoplePickerMode;
+  /** Ballot rows show profile pictures instead of crosses. */
+  avatars?: boolean;
 }) {
   const [search, setSearch] = useState('');
   const inputId = useId();
   const selected = new Set(selectedIds);
-  const searchable = options.length >= 10;
+  const searchable = options.length >= 5;
   const ballot = mode === 'ballot';
   const matching = options.filter(
     (option) => !searchable || option.name.toLocaleLowerCase('de').includes(search.trim().toLocaleLowerCase('de')),
@@ -42,6 +45,7 @@ export function PeoplePicker({
   const atLimit = maxSelected !== undefined && selectedIds.length >= maxSelected;
 
   function toggle(option: PeoplePickerOption) {
+    if (!selected.has(option.id)) setSearch('');
     if (selected.has(option.id)) {
       onChange(selectedIds.filter((id) => id !== option.id));
     } else if (maxSelected === 1) {
@@ -50,6 +54,45 @@ export function PeoplePicker({
       onChange([...selectedIds, option.id]);
     }
   }
+
+  const chips = (
+    <ul
+      className={ballot ? `ballot-selected-chips${selectedIds.length ? ' no-drag' : ''}` : 'flex flex-wrap gap-2'}
+      aria-label="Ausgewählt"
+      aria-hidden={selectedIds.length === 0 ? true : undefined}
+    >
+      {selectedIds.map((id) => {
+        const option = options.find((item) => item.id === id);
+        if (!option) return null;
+        return (
+          <li key={id}>
+            <button
+              type="button"
+              className="inline-flex min-h-10 max-w-full items-center gap-2 rounded-full bg-pop px-3 text-sm font-semibold text-ink hover:bg-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              aria-label={`${option.name} entfernen`}
+              onClick={() => toggle(option)}
+            >
+              <span className="min-w-0 break-words">{option.name}</span>{' '}
+              <span className="shrink-0" aria-hidden="true">
+                ×
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+  const searchInput = (
+    <input
+      id={inputId}
+      className={ballot ? undefined : field}
+      type="search"
+      maxLength={200}
+      placeholder={searchLabel === 'Person suchen' ? 'Name suchen' : 'Option suchen'}
+      value={search}
+      onChange={(event) => setSearch(event.target.value)}
+    />
+  );
 
   return (
     <fieldset className={ballot ? 'ballot-picker' : 'min-w-0 space-y-3'} disabled={disabled}>
@@ -61,46 +104,25 @@ export function PeoplePicker({
             : `${selectedIds.length} von ${maxSelected} ausgewählt`}
         </p>
       )}
-      {(selectedIds.length > 0 || ballot) && (
-        <ul
-          className={ballot ? `ballot-selected-chips${selectedIds.length ? ' no-drag' : ''}` : 'flex flex-wrap gap-2'}
-          aria-label="Ausgewählt"
-          aria-hidden={selectedIds.length === 0 ? true : undefined}
-        >
-          {selectedIds.map((id) => {
-            const option = options.find((item) => item.id === id);
-            if (!option) return null;
-            return (
-              <li key={id}>
-                <button
-                  type="button"
-                  className="inline-flex min-h-10 max-w-full items-center gap-2 rounded-full bg-pop px-3 text-sm font-semibold text-ink hover:bg-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                  aria-label={`${option.name} entfernen`}
-                  onClick={() => toggle(option)}
-                >
-                  <span className="min-w-0 break-words">{option.name}</span>{' '}
-                  <span className="shrink-0" aria-hidden="true">
-                    ×
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {searchable && (
-        <label className={label} htmlFor={inputId}>
-          {searchLabel}
-          <input
-            id={inputId}
-            className={field}
-            type="search"
-            maxLength={200}
-            placeholder={searchLabel === 'Person suchen' ? 'Name eingeben' : 'Option eingeben'}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </label>
+      {ballot && searchable ? (
+        // Chips and search share one field. The label stays outside so chip text never names the searchbox.
+        <div className="ballot-search no-drag">
+          <label className="sr-only" htmlFor={inputId}>
+            {searchLabel}
+          </label>
+          {selectedIds.length > 0 && chips}
+          {searchInput}
+        </div>
+      ) : (
+        <>
+          {(selectedIds.length > 0 || ballot) && chips}
+          {searchable && (
+            <label className={label} htmlFor={inputId}>
+              {searchLabel}
+              {searchInput}
+            </label>
+          )}
+        </>
       )}
       <ul
         className={ballot ? 'ballot-choice-list' : 'max-h-64 space-y-1 overflow-y-auto rounded-ui bg-white p-2'}
@@ -124,14 +146,18 @@ export function PeoplePicker({
                 disabled={unavailable}
                 onClick={() => toggle(option)}
               >
-                {ballot && <BallotMark checked={isSelected} />}
+                {ballot &&
+                  (avatars ? (
+                    // Keyed on the user id so the colour matches this person's avatar everywhere else.
+                    <Avatar user={{ id: option.user_id ?? option.id, name: option.name }} className="size-7 text-xs" />
+                  ) : (
+                    <BallotMark checked={isSelected} />
+                  ))}
                 <span className="min-w-0 grow break-words">{option.name}</span>
                 {isSelf ? (
                   <small className="max-w-28 shrink-0 whitespace-normal text-right text-xs leading-tight sm:max-w-none">
                     Eigene Stimme nicht erlaubt
                   </small>
-                ) : isAtLimit ? (
-                  <small className="shrink-0 text-xs">Limit erreicht</small>
                 ) : !ballot && isSelected ? (
                   <span className="shrink-0" aria-hidden="true">
                     Ausgewählt

@@ -627,10 +627,10 @@ describe('Abstimmungen person polls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Alice Beispiel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Bob Beispiel' }));
     const selectedRow = screen.getByRole('button', { name: 'Bob Beispiel', pressed: true });
-    expect(selectedRow.querySelector('.ballot-choice-mark path')).toBeInTheDocument();
+    // People rows show an avatar and no cross.
+    expect(selectedRow.querySelector('.ballot-choice-mark')).not.toBeInTheDocument();
+    expect(selectedRow.querySelector('[aria-hidden="true"]')).toHaveTextContent('BB');
     const unselectedRow = screen.getByRole('button', { name: /Cara Beispiel/, pressed: false });
-    expect(unselectedRow.querySelector('.ballot-choice-mark circle')).toBeInTheDocument();
-    expect(unselectedRow.querySelector('.ballot-choice-mark path')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Stimme speichern/ })).toBeEnabled();
     expect(unselectedRow).toBeDisabled();
 
