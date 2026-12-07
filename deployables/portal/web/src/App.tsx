@@ -1077,7 +1077,7 @@ function StudentHome() {
                   <li key={collection.id} className="min-w-0">
                     <Link
                       to={`/sammlungen/${collection.id}`}
-                      className="flex h-full flex-col gap-3 border-b border-line py-5 transition-colors hover:bg-white/60 sm:px-3"
+                      className="flex h-full flex-col gap-3 rounded-ui border border-line bg-paper p-5 transition-colors [corner-shape:squircle] hover:border-ink"
                     >
                       <h3 className={`${heading} flex min-w-0 items-start gap-2`}>
                         <span className="mt-1 shrink-0 text-muted">
