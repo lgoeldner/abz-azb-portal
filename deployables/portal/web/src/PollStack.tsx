@@ -1,8 +1,17 @@
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { day, type Category } from './api';
-import { Arrow, btn, isSubmissionCollection } from './ui';
+import { api, day, json, type Category } from './api';
+import { Arrow, btn, isSubmissionCollection, useAction } from './ui';
 import { BallotForm } from './BallotForm';
+import { titleFromText } from './Sammeln';
 import { usePollStackGestures } from './usePollStackGestures';
 import './PollStack.css';
 
@@ -49,11 +58,78 @@ function PaperPlaneDoodle() {
   );
 }
 
+/** A one-off memory is written right on its card, with the same payload as the Sammeln page. */
+function MemoryForm({
+  collection,
+  text,
+  onTextChange,
+  onSaved,
+  onBusyChange,
+  disabled,
+}: {
+  collection: Category;
+  text: string;
+  onTextChange: (text: string) => void;
+  onSaved: () => void;
+  onBusyChange: (busy: boolean) => void;
+  disabled: boolean;
+}) {
+  const action = useAction();
+  // A retry after a failed send reuses the key, so the entry cannot be saved twice.
+  const key = useRef(crypto.randomUUID());
+  const body = text.trim();
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!body || action.busy || disabled) return;
+    onBusyChange(true);
+    void action
+      .run(async () => {
+        await api(
+          '/submissions',
+          json('POST', {
+            idempotency_key: key.current,
+            category_id: collection.id,
+            title: titleFromText(body, collection.name),
+            body,
+            context: '',
+          }),
+        );
+        onSaved();
+      }, 'Eingereicht. Danke!')
+      .finally(() => onBusyChange(false));
+  }
+
+  return (
+    <>
+      {action.feedback}
+      <form className="ballot-form" onSubmit={submit}>
+        <label className="block">
+          <span className="sr-only">Dein Beitrag</span>
+          <textarea
+            className="no-drag block h-32 w-full resize-none overflow-y-auto rounded-ui border-2 border-line bg-white px-4 py-3 text-[15px] text-ink placeholder:text-muted focus:border-ink disabled:opacity-60"
+            name="body"
+            placeholder={collection.description || collection.name}
+            maxLength={20000}
+            value={text}
+            disabled={action.busy || disabled}
+            onChange={(event) => onTextChange(event.target.value)}
+          />
+        </label>
+        <button className={`${btn.primary} w-full`} disabled={!body || action.busy || disabled}>
+          {action.busy ? 'Wird gespeichert …' : 'Beitrag einreichen'} <Arrow />
+        </button>
+      </form>
+    </>
+  );
+}
+
 export function PollStack({ items: available, initialId }: { items: Category[]; initialId?: string }) {
   const onDashboard = useLocation().pathname === '/';
   const [saving, setSaving] = useState(false);
   const [completed, setCompleted] = useState<string[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string[]>>({});
+  const [texts, setTexts] = useState<Record<string, string>>({});
   const items = available.filter((item) => !completed.includes(item.id) && !(item.repeatable && hasVoted(item)));
   const [selection, setSelection] = useState<Selection>(() => ({
     id: initialId ?? items[0]?.id ?? '',
@@ -140,6 +216,19 @@ export function PollStack({ items: available, initialId }: { items: Category[]; 
   const depthOf = (cardIndex: number) => (cardIndex - index + items.length) % items.length;
 
   function cardContent(card: Category) {
+    const markCompleted = () =>
+      setCompleted((previous) => (previous.includes(card.id) ? previous : [...previous, card.id]));
+    if (card.kind === 'memory' && !card.repeatable && card.status === 'open')
+      return (
+        <MemoryForm
+          collection={card}
+          text={texts[card.id] ?? ''}
+          onTextChange={(text) => setTexts((previous) => ({ ...previous, [card.id]: text }))}
+          onSaved={markCompleted}
+          onBusyChange={setSaving}
+          disabled={saving}
+        />
+      );
     return isSubmissionCollection(card.kind) ? (
       <div className="poll-stack__bottomline">
         <span className="poll-stack__meta">
@@ -167,9 +256,7 @@ export function PollStack({ items: available, initialId }: { items: Category[]; 
                 : [])
         }
         onChoicesChange={(choices) => setDrafts((previous) => ({ ...previous, [card.id]: choices }))}
-        onSaved={() => {
-          setCompleted((previous) => (previous.includes(card.id) ? previous : [...previous, card.id]));
-        }}
+        onSaved={markCompleted}
       />
     );
   }

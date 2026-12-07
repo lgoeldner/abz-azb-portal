@@ -493,4 +493,120 @@ describe('PollStack', () => {
       });
     });
   });
+
+  describe('one-off memory cards', () => {
+    const memory = (overrides: Partial<Category> = {}) =>
+      category({
+        id: 'mem',
+        kind: 'memory',
+        name: 'Erinnerung des Jahres',
+        description: 'Was bleibt dir?',
+        options: [],
+        ...overrides,
+      });
+    const payloads = (fetchMock: ReturnType<typeof vi.fn>) =>
+      fetchMock.mock.calls
+        .filter(([, init]) => (init as RequestInit | undefined)?.method === 'POST')
+        .map(([url, init]) => ({ url, body: JSON.parse(String((init as RequestInit).body)) }));
+
+    it('is written on the card instead of linking away, with the description as placeholder', () => {
+      renderStack([memory()]);
+      expect(screen.getByLabelText('Dein Beitrag')).toHaveAttribute('placeholder', 'Was bleibt dir?');
+      expect(screen.getByRole('button', { name: /Beitrag einreichen/ })).toBeDisabled();
+      expect(screen.queryByRole('link', { name: /Beitragen/ })).toBeNull();
+    });
+
+    it('falls back to the name as placeholder', () => {
+      renderStack([memory({ description: '' })]);
+      expect(screen.getByLabelText('Dein Beitrag')).toHaveAttribute('placeholder', 'Erinnerung des Jahres');
+    });
+
+    it('posts once with the Sammeln payload and advances only after it succeeded', async () => {
+      let resolve!: (response: Response) => void;
+      const fetchMock = vi.fn(
+        () =>
+          new Promise<Response>((done) => {
+            resolve = done;
+          }),
+      );
+      vi.stubGlobal('fetch', fetchMock);
+      renderStack([memory(), category({ id: 'poll-2', name: 'Nächste Frage' })]);
+      const text = screen.getAllByLabelText('Dein Beitrag')[0]!;
+      fireEvent.change(text, { target: { value: 'Rom war laut.\nUnd schön.' } });
+      fireEvent.click(screen.getByRole('button', { name: /Beitrag einreichen/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Wird gespeichert/ }));
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('heading', { name: 'Erinnerung des Jahres' })).toBeInTheDocument();
+      resolve(Response.json({ id: 'new' }, { status: 201 }));
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Nächste Frage' })).toBeInTheDocument());
+      expect(screen.queryByRole('heading', { name: 'Erinnerung des Jahres' })).toBeNull();
+      const [sent] = payloads(fetchMock);
+      expect(sent!.url).toBe('/api/v1/submissions');
+      expect(sent!.body).toMatchObject({
+        category_id: 'mem',
+        title: 'Rom war laut.',
+        body: 'Rom war laut.\nUnd schön.',
+        context: '',
+      });
+      expect(typeof sent!.body.idempotency_key).toBe('string');
+    });
+
+    it('keeps the text and the idempotency key when saving fails, with the stale-version message on 409', async () => {
+      const fetchMock = vi.fn(async () =>
+        Response.json({ error: { code: 'conflict', message: 'Konflikt.' } }, { status: 409 }),
+      );
+      vi.stubGlobal('fetch', fetchMock);
+      renderStack([memory(), category({ id: 'poll-2', name: 'Nächste Frage' })]);
+      fireEvent.change(screen.getAllByLabelText('Dein Beitrag')[0]!, { target: { value: 'Mein Text' } });
+      fireEvent.click(screen.getByRole('button', { name: /Beitrag einreichen/ }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Eine neuere Version liegt vor.');
+      expect(screen.getAllByLabelText('Dein Beitrag')[0]).toHaveValue('Mein Text');
+      fireEvent.click(screen.getByRole('button', { name: /Beitrag einreichen/ }));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      const [first, second] = payloads(fetchMock);
+      expect(second!.body.idempotency_key).toBe(first!.body.idempotency_key);
+      expect(screen.getByRole('heading', { name: 'Erinnerung des Jahres' })).toBeInTheDocument();
+    });
+
+    it('keeps the draft while the student looks at other cards', () => {
+      renderStack([memory(), category({ id: 'poll-2', name: 'Nächste Frage' })]);
+      fireEvent.change(screen.getAllByLabelText('Dein Beitrag')[0]!, { target: { value: 'Noch nicht fertig' } });
+      fireEvent.keyDown(screen.getByRole('heading', { name: 'Erinnerung des Jahres' }), { key: 'ArrowRight' });
+      expect(screen.getByRole('heading', { name: 'Nächste Frage' })).toBeInTheDocument();
+      fireEvent.keyDown(screen.getByRole('heading', { name: 'Nächste Frage' }), { key: 'ArrowLeft' });
+      expect(screen.getByRole('heading', { name: 'Erinnerung des Jahres' })).toBeInTheDocument();
+      expect(screen.getAllByLabelText('Dein Beitrag')[0]).toHaveValue('Noch nicht fertig');
+    });
+
+    it('does not swipe, pull-submit or move on arrow keys while the student works in the text field', async () => {
+      const fetchMock = vi.fn(async () => Response.json({ id: 'new' }, { status: 201 }));
+      vi.stubGlobal('fetch', fetchMock);
+      renderStack([memory(), category({ id: 'poll-2', name: 'Nächste Frage' })]);
+      const text = screen.getAllByLabelText('Dein Beitrag')[0]!;
+      fireEvent.change(text, { target: { value: 'Text' } });
+      const finger = (x: number, y: number) => ({ touches: [{ identifier: 1, clientX: 200 + x, clientY: 200 + y }] });
+      for (const [dx, dy] of [
+        [-140, 4],
+        [0, 160],
+      ] as const) {
+        fireEvent.touchStart(text, finger(0, 0));
+        fireEvent.touchMove(text, finger(dx / 2, dy / 2));
+        fireEvent.touchMove(text, finger(dx, dy));
+        fireEvent.touchEnd(text, { changedTouches: [{ identifier: 1, clientX: 200 + dx, clientY: 200 + dy }] });
+      }
+      expect(fireEvent.wheel(text, { deltaX: 80 })).toBe(true);
+      fireEvent.keyDown(text, { key: 'ArrowRight' });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(screen.getByRole('heading', { name: 'Erinnerung des Jahres' })).toBeInTheDocument();
+      expect(screen.getByRole('article').style.transform).toBe('');
+    });
+
+    it('keeps the link for collections that are not one-off memories', () => {
+      renderStack([category({ id: 'q', kind: 'quote', name: 'Zitate', options: [] })]);
+      expect(screen.getByRole('link', { name: /Beitragen/ })).toHaveAttribute('href', '/beitraege/neu?kategorie=q');
+      expect(screen.queryByLabelText('Dein Beitrag')).toBeNull();
+    });
+  });
 });

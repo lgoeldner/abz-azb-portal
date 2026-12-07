@@ -127,6 +127,8 @@ export function usePollStackGestures(options: GestureOptions) {
 
   function begin(card: HTMLElement, target: Element, point: Point, time: number, touch: boolean) {
     if (flying.current || drag.current?.mode || drag.current?.touch) return false;
+    // Free text owns every gesture inside its field: selecting, scrolling and caret moves never swipe or pull the card.
+    if (target.closest('textarea')) return false;
     const editable = target.closest('input, textarea, select, [contenteditable="true"]');
     const excluded = target.closest('.no-drag');
     // Chips and editable fields keep their sideways gestures, but can start a downward touch pull.
