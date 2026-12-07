@@ -52,6 +52,7 @@ Buckets, users and keys stay.
 
 If you apply again with a later date, you get an empty Cube.
 Restore from the backup bucket as described in `ops/README.md`.
+The new Cube has a new host key: update `PROD_SSH_KNOWN_HOSTS` (and `PROD_SSH_HOST` if it is an IP) in the GitHub `production` environment before the next push to `main` deploys.
 
 ## Cost
 

@@ -10,6 +10,8 @@ Billing stops by itself. `ops/tofu/expiry.auto.tfvars` sets `server_expires_on =
 
 On the Cube the deployment lives in `/opt/abizeitbetrug`, run by user `deploy`. Set `S3_*` for the prod bucket and `RESTIC_REPOSITORY=s3:https://s3.eu-central-3.ionoscloud.com/abizeitbetrug-backup` with the backup bucket's key in `.env`.
 
+Prod is deployed from `main` only. Every push to `main` runs the `Images` workflow; its `deploy-prod` job (GitHub environment `production`, restricted to `main`) copies `compose.yaml` and the Caddyfile to `/opt/abizeitbetrug`, sets `APP_VERSION` in `.env` to the commit SHA, pulls those images, restarts the stack (the portal entrypoint migrates) and waits for `https://abizeitbetrug.de/readyz`. `.env` and `legal/` stay on the host and are set up once by hand (steps below, with `IMAGE_PREFIX=ghcr.io/lgoeldner/`). The job needs secret `PROD_SSH_KEY` (its public key in the `deploy` user's authorized_keys) and variables `PROD_SSH_HOST` and `PROD_SSH_KNOWN_HOSTS` (`ssh-keyscan <host>`). With `PROD_SSH_HOST` unset the job is skipped: leave it empty until the first manual deploy, and clear it when the Cube expires. Roll back by reverting on `main`.
+
 Production runs PostgreSQL 18, the Go server with embedded React assets, Caddy, and a Restic backup sidecar. Only Caddy publishes ports 80 and 443. PostgreSQL is on a private network; the application and backup worker also have outbound access for OIDC and independent backup storage. Uploads and database data use separate Docker volumes.
 
 1. Point the public DNS name at the VPS, copy `.env.example` to `.env`, and set real secrets, OIDC values, the public host, and independent backup storage credentials. Configure the OIDC provider callback at `https://<PUBLIC_HOST>/auth/callback`.
