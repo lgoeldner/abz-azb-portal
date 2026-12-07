@@ -58,7 +58,7 @@ func (a *App) vote(w http.ResponseWriter, r *http.Request) error {
 		selected := make([]chosenWord, 0, len(words))
 		seen := map[string]bool{}
 		for _, raw := range words {
-			word, normalizeErr := normalizeWord(raw)
+			word, normalizeErr := normalizeEntry(raw, p.AllowPhrases)
 			if normalizeErr != nil {
 				return normalizeErr
 			}

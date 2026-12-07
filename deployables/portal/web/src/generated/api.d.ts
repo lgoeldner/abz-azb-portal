@@ -285,7 +285,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Editorial anonymous original word counts and moderation, word portraits only */
+        /** Editorial anonymous original word or phrase counts and moderation, word portraits only */
         get: operations["getCategoriesIdWords"];
         put?: never;
         post?: never;
@@ -308,7 +308,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Grant-controlled reversible word exclusion/correction/merge; originals and named history stay unchanged */
+        /** Grant-controlled reversible entry exclusion, correction or merge; originals and named history stay unchanged */
         patch: operations["patchCategoriesIdWordsOptionID"];
         trace?: never;
     };
@@ -319,7 +319,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Editorial CSV export of included effective words and distinct voter counts, word portraits only */
+        /** Editorial CSV export of included effective words or phrases and distinct voter counts, word portraits only */
         get: operations["getCategoriesIdWordsExport"];
         put?: never;
         post?: never;
@@ -910,6 +910,8 @@ export interface components {
         Category: {
             /** @description Person polls only: every commissioned, active or disabled user, refreshed when opening and fixed thereafter. Existing polls retain explicit candidates. */
             all_people: boolean;
+            /** @description Word portraits only: accept each ballot entry as a word or a phrase of up to 64 Unicode codepoints. Defaults to false. */
+            allow_phrases: boolean;
             allow_self_vote: boolean;
             /** @description Number of distinct current voters. Editors only; null for students and contribution categories. */
             ballot_count: null | number;
@@ -924,13 +926,13 @@ export interface components {
             id: string;
             /** @enum {string} */
             kind: "idea" | "quote" | "memory" | "photo" | "steckbrief" | "person" | "proposal" | "words";
-            /** @description Maximum selections for person/proposal polls or words per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1. */
+            /** @description Maximum selections for person/proposal polls or entries per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1. */
             max_choices: number;
             /** @description First current selection in canonical ID order (legacy compatibility), or null. */
             my_option_id: null | string;
             /** @description Viewer’s complete current selection; empty for contribution categories or before voting. */
             my_option_ids: string[];
-            /** @description Only the viewer’s current original normalized words, empty for other kinds or before voting. Originals are unchanged by editorial moderation. */
+            /** @description Only the viewer’s current original normalized words or phrases, empty for other kinds or before voting. Originals are unchanged by editorial moderation. */
             my_words?: string[];
             name: string;
             /** @description No scheduled closing when true (default); false requires a future closes_at. Stored independently of content kind and repeatability. */
@@ -940,7 +942,7 @@ export interface components {
              * @description Set once when a single-answer category moves from draft to open; creation time for repeatable ones.
              */
             opened_at: null | string;
-            /** @description Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ words. */
+            /** @description Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ entries. */
             options: components["schemas"]["PollOption"][];
             /** @description Current voting participation among active users, regardless of role. Both counts use the same population and database snapshot. Editors only; null for students and contribution categories. Preserved ballots from people no longer eligible are excluded here but remain in ballot_count. */
             participation: components["schemas"]["VotingParticipation"] | null;
@@ -961,6 +963,8 @@ export interface components {
         CategoryEdit: {
             /** @description Person polls: every commissioned, active or disabled user instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false. */
             all_people?: boolean;
+            /** @description Word portraits only; allow entries with spaces and punctuation up to 64 Unicode codepoints. Omission preserves the mode on edit; switching away from words resets it. */
+            allow_phrases?: boolean;
             allow_self_vote?: boolean;
             /**
              * Format: date-time
@@ -970,12 +974,12 @@ export interface components {
             description?: string;
             /** @enum {string} */
             kind?: "idea" | "quote" | "memory" | "photo" | "steckbrief" | "person" | "proposal" | "words";
-            /** @description Maximum selections for person/proposal polls or words per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1. */
+            /** @description Maximum selections for person/proposal polls or entries per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1. */
             max_choices?: number;
             name?: string;
             /** @description No scheduled closing when true (default); false requires a future closes_at. Stored independently of content kind and repeatability. */
             ongoing?: boolean;
-            /** @description Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ words. */
+            /** @description Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ entries. */
             options?: components["schemas"]["CategoryOption"][];
             /** @description Allow multiple contributions per person independently of kind. Omission defaults from kind on create and preserves the stored flag on edit. */
             repeatable?: boolean;
@@ -989,6 +993,8 @@ export interface components {
         CategoryInput: {
             /** @description Person polls: every commissioned, active or disabled user instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false. */
             all_people?: boolean;
+            /** @description Word portraits only; allow entries with spaces and punctuation up to 64 Unicode codepoints. Defaults false on creation and preserves the mode when omitted on edit. */
+            allow_phrases?: boolean;
             allow_self_vote?: boolean;
             /**
              * Format: date-time
@@ -998,12 +1004,12 @@ export interface components {
             description: string;
             /** @enum {string} */
             kind: "idea" | "quote" | "memory" | "photo" | "steckbrief" | "person" | "proposal" | "words";
-            /** @description Maximum selections for person/proposal polls or words per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1. */
+            /** @description Maximum selections for person/proposal polls or entries per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1. */
             max_choices?: number;
             name: string;
             /** @description No scheduled closing when true (default); false requires a future closes_at. Stored independently of content kind and repeatability. */
             ongoing?: boolean;
-            /** @description Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ words. */
+            /** @description Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ entries. */
             options?: components["schemas"]["CategoryOption"][];
             /** @description Allow multiple contributions per person independently of kind. Omission defaults from kind on create and preserves the stored flag on edit. */
             repeatable?: boolean;
@@ -1405,20 +1411,20 @@ export interface components {
             /** @description Currently eligible people with a current ballot in this collection. */
             voted: number;
         };
-        /** @description Editorial anonymous original-word tally and reversible moderation; contains no voter identity. Equal effective labels merge, counting each current voter once in results. */
+        /** @description Editorial anonymous original-entry tally and reversible moderation; contains no voter identity. Equal effective labels merge, counting each current voter once in results. */
         WordEntry: {
             count: number;
             excluded: boolean;
-            /** @description One Unicode NFC lowercase word without whitespace or control characters; normalized on input. */
+            /** @description Effective normalized word or phrase, depending on the category's allow_phrases setting. NFC lowercase, trimmed, 1–64 Unicode codepoints, and no control characters. */
             label: string;
             option_id: string;
             version: number;
-            /** @description One Unicode NFC lowercase word without whitespace or control characters; normalized on input. */
+            /** @description Original normalized word or phrase, depending on the category's allow_phrases setting. NFC lowercase, trimmed, 1–64 Unicode codepoints, and no control characters. */
             word: string;
         };
         WordModerationInput: {
             excluded: boolean;
-            /** @description One Unicode NFC lowercase word without whitespace or control characters; normalized on input. */
+            /** @description One Unicode NFC lowercase word or phrase, depending on allow_phrases; normalized on input, with no control characters. */
             label: string;
             version: number;
         };

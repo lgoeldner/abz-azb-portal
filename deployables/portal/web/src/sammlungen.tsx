@@ -49,7 +49,7 @@ import {
 import { PeoplePicker } from './PeoplePicker';
 import { EndDatePicker } from './EndDatePicker';
 import { BallotForm, BallotPrivacyNotice } from './BallotForm';
-import { PollStack } from './PollStack';
+import { hasVoted, PollStack } from './PollStack';
 import { PhotoGallery, photosFromSubmissions } from './PhotoGallery';
 import { DevDebug } from './DevDebug';
 import { NotFound } from './pages';
@@ -272,6 +272,7 @@ export function SammlungForm({
   const roster = useData<{ id: string; name: string }[]>('/roster', kind === 'person');
   const [allPeople, setAllPeople] = useState(sammlung?.kind === 'person' ? sammlung.all_people : true);
   const [allowSelfVote, setAllowSelfVote] = useState(sammlung?.allow_self_vote ?? false);
+  const [allowPhrases, setAllowPhrases] = useState(sammlung?.allow_phrases ?? false);
   const [maxChoices, setMaxChoices] = useState(sammlung?.max_choices ?? (initialKind === 'words' ? 3 : 1));
   const [selected, setSelected] = useState<string[]>(
     sammlung?.options.flatMap((o) => (o.user_id ? [o.user_id] : [])) ?? [],
@@ -361,6 +362,7 @@ export function SammlungForm({
               ongoing,
               closes_at: deadline,
               allow_self_vote: kind === 'person' && allowSelfVote,
+              ...(kind === 'words' ? { allow_phrases: allowPhrases } : {}),
               all_people: kind === 'person' && allPeople,
               max_choices: single ? maxChoices : 1,
               options: choices,
@@ -464,9 +466,25 @@ export function SammlungForm({
           )}
           {single &&
             (kind === 'words' ? (
-              <p className="text-sm text-muted">
-                Die Abstimmenden geben eigene Wörter ein. Ähnliche Wörter können später zusammengeführt werden.
-              </p>
+              <div className="space-y-2">
+                <label className="flex cursor-pointer items-center justify-between gap-4 text-[15px]">
+                  <span>Mehrere Wörter pro Eintrag erlauben</span>
+                  <input
+                    className="peer sr-only"
+                    type="checkbox"
+                    role="switch"
+                    checked={allowPhrases}
+                    disabled={action.busy}
+                    onChange={(event) => setAllowPhrases(event.target.checked)}
+                  />
+                  <span className={switchTrack}></span>
+                </label>
+                <p className="text-sm text-muted">
+                  {allowPhrases
+                    ? 'Auch ganze Sätze sind möglich. Jeder Eintrag darf höchstens 64 Zeichen lang sein.'
+                    : 'Pro Eintrag ist ein einzelnes Wort mit höchstens 64 Zeichen erlaubt.'}
+                </p>
+              </div>
             ) : kind === 'proposal' ? (
               <div className="space-y-3">
                 <label className={label}>
@@ -556,14 +574,18 @@ export function SammlungForm({
             <>
               <div className="space-y-2">
                 <label className={label} htmlFor="max_choices">
-                  {kind === 'words' ? 'Maximale Zahl der Wörter pro Person' : 'Maximale Zahl der Stimmen pro Person'}
+                  {kind === 'words' ? 'Maximale Zahl der Einträge pro Person' : 'Maximale Zahl der Stimmen pro Person'}
                 </label>
                 <div className="flex items-center gap-4">
                   <button
                     className="flex size-14 shrink-0 items-center justify-center rounded-full bg-white text-ink transition hover:bg-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40"
                     type="button"
                     aria-label={
-                      kind === 'person' ? 'Weniger Personen' : kind === 'words' ? 'Weniger Wörter' : 'Weniger Optionen'
+                      kind === 'person'
+                        ? 'Weniger Personen'
+                        : kind === 'words'
+                          ? 'Weniger Einträge'
+                          : 'Weniger Optionen'
                     }
                     disabled={maxChoices <= 1 || action.busy}
                     onClick={() => setMaxChoices((value) => Math.min(500, Math.max(1, value - 1)))}
@@ -588,7 +610,7 @@ export function SammlungForm({
                     className="flex size-14 shrink-0 items-center justify-center rounded-full bg-white text-ink transition hover:bg-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40"
                     type="button"
                     aria-label={
-                      kind === 'person' ? 'Mehr Personen' : kind === 'words' ? 'Mehr Wörter' : 'Mehr Optionen'
+                      kind === 'person' ? 'Mehr Personen' : kind === 'words' ? 'Mehr Einträge' : 'Mehr Optionen'
                     }
                     disabled={maxChoices >= 500 || action.busy}
                     onClick={() => setMaxChoices((value) => Math.max(1, Math.min(500, value + 1)))}
@@ -1016,6 +1038,8 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
   const [choices, setChoices] = useState<string[]>(savedChoices);
   const [syncedChoicesKey, setSyncedChoicesKey] = useState(savedChoicesKey);
   const [editing, setEditing] = useState(false);
+  // Keep the remaining deck visible when the first ballot refreshes this poll.
+  const [votingAgain] = useState(() => poll.repeatable && hasVoted(poll));
   const results = useData<PollResult[]>(`/categories/${id}/results`, redaktion && editorial(user));
   const wordEntries = useData<WordEntry[]>(
     `/categories/${id}/words`,
@@ -1036,8 +1060,7 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
           category.id !== poll.id &&
           singleKinds.includes(category.kind) &&
           category.status === 'open' &&
-          (category.repeatable ||
-            !(category.my_words?.length || category.my_option_ids?.length || category.my_option_id)),
+          !hasVoted(category),
       )
       .sort(newestOpened),
   ];
@@ -1131,6 +1154,7 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
                         categoryId={id}
                         entry={entry}
                         editable={writable}
+                        allowPhrases={poll.allow_phrases}
                       />
                     ))}
                   </ul>
@@ -1138,7 +1162,7 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
               </section>
               <BallotPrivacyNotice />
             </section>
-          ) : !redaktion && poll.status === 'open' ? (
+          ) : !redaktion && poll.status === 'open' && !votingAgain ? (
             <PollStack items={stackItems} initialId={poll.id} />
           ) : (
             <section className={`${redaktion ? panel : 'poll-stack__card'} min-w-0 space-y-5`}>
@@ -1148,7 +1172,9 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
                   : poll.status === 'open'
                     ? poll.kind === 'person'
                       ? 'Wen wählst du?'
-                      : 'Welche Option wählst du?'
+                      : poll.kind === 'words'
+                        ? 'Dein Eintrag'
+                        : 'Welche Option wählst du?'
                     : poll.status === 'closed'
                       ? 'Diese Abstimmung ist beendet.'
                       : poll.opened_at
@@ -1343,7 +1369,17 @@ function WordCloud({ entries, total }: { entries: PollResult[]; total: number })
   );
 }
 
-function WordEntryRow({ categoryId, entry, editable }: { categoryId: string; entry: WordEntry; editable: boolean }) {
+function WordEntryRow({
+  categoryId,
+  entry,
+  editable,
+  allowPhrases,
+}: {
+  categoryId: string;
+  entry: WordEntry;
+  editable: boolean;
+  allowPhrases: boolean;
+}) {
   const action = useAction();
   const [labelValue, setLabelValue] = useState(entry.label);
   const [open, setOpen] = useState(false);
@@ -1356,8 +1392,8 @@ function WordEntryRow({ categoryId, entry, editable }: { categoryId: string; ent
   const normalizedLabel = labelValue.trim().toLowerCase().normalize('NFC');
   const validLabel =
     Boolean(normalizedLabel) &&
-    !/\s/u.test(normalizedLabel) &&
-    !/\p{Cc}/u.test(normalizedLabel) &&
+    (allowPhrases || !/\p{White_Space}/u.test(normalizedLabel)) &&
+    !/\p{Cc}/u.test(labelValue) &&
     Array.from(normalizedLabel).length <= 64;
   const canSave = validLabel && normalizedLabel !== entry.label;
 
@@ -1436,7 +1472,6 @@ function WordEntryRow({ categoryId, entry, editable }: { categoryId: string; ent
               <input
                 className="mt-1.5 block min-h-10 w-full rounded-ui border-2 border-line bg-white px-3 py-1.5 text-sm font-normal text-ink focus:border-ink"
                 id={`word-label-${entry.option_id}`}
-                maxLength={64}
                 value={labelValue}
                 disabled={action.busy}
                 onChange={(event) => setLabelValue(event.target.value)}
@@ -1467,7 +1502,9 @@ function WordEntryRow({ categoryId, entry, editable }: { categoryId: string; ent
           </div>
           {labelValue && !validLabel && (
             <p className="mt-2 text-xs text-bad" role="alert">
-              Ein Begriff muss ein einzelnes Wort mit höchstens 64 Zeichen sein.
+              {allowPhrases
+                ? 'Ein Eintrag muss 1 bis 64 Zeichen lang sein und darf keine Steuerzeichen enthalten.'
+                : 'Ein Begriff muss ein einzelnes Wort mit höchstens 64 Zeichen sein.'}
             </p>
           )}
         </div>

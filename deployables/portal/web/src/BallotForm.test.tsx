@@ -35,6 +35,7 @@ function poll(overrides: Partial<Category> = {}): Category {
     my_option_id: null,
     my_option_ids: [],
     all_people: false,
+    allow_phrases: false,
     max_choices: 2,
     version: 1,
     created_at: '2026-10-01T00:00:00Z',
@@ -222,6 +223,25 @@ describe('BallotForm', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Erneut abstimmen' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
     expect(requests[2].ballot_id).not.toBe(requests[1].ballot_id);
+  });
+
+  it('submits a comma containing phrase as one entry when phrase mode is enabled', async () => {
+    const fetchMock = mockFetch();
+    renderForm({ ballot: poll({ kind: 'words', options: [], allow_phrases: true, max_choices: 3 }) });
+
+    fireEvent.change(screen.getByLabelText(/Phrasen eingeben/), {
+      target: { value: '  Zusammenhalt, der verbindet!  ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Phrase hinzufügen' }));
+
+    expect(screen.getByText('zusammenhalt, der verbindet!')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Stimme speichern' }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/categories/poll-1/ballot',
+        expect.objectContaining({ body: JSON.stringify({ words: ['zusammenhalt, der verbindet!'] }) }),
+      ),
+    );
   });
 
   it.each([

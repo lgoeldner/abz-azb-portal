@@ -111,13 +111,13 @@ WHERE poll_id='30000000-0000-4000-8000-000000000001' ORDER BY position LIMIT 2;
 INSERT INTO ballot_audit(id,poll_id,user_id,option_id,ballot_id)
 SELECT gen_random_uuid(),poll_id,user_id,option_id,'50000000-0000-4000-8000-000000000004'
 FROM ballots WHERE poll_id='30000000-0000-4000-8000-000000000001';
--- Word portraits preserve originals, moderation (including merged/excluded
+-- Word portraits preserve phrase mode, originals, moderation (including merged/excluded
 -- labels), current votes and named history as part of the same recovery set.
-INSERT INTO categories(id,name,description,kind,status,max_choices,opened_at)
-VALUES ('60000000-0000-4000-8000-000000000001','Recovery word portrait','','words','open',3,now());
+INSERT INTO categories(id,name,description,kind,status,max_choices,opened_at,allow_phrases)
+VALUES ('60000000-0000-4000-8000-000000000001','Recovery word portrait','','words','open',3,now(),true);
 INSERT INTO poll_options(id,poll_id,label,position,word_label,excluded,moderation_version) VALUES
-('60000000-0000-4000-8000-000000000101','60000000-0000-4000-8000-000000000001','chaotisch',0,'chaos',false,2),
-('60000000-0000-4000-8000-000000000102','60000000-0000-4000-8000-000000000001','chaos',1,NULL,false,1),
+('60000000-0000-4000-8000-000000000101','60000000-0000-4000-8000-000000000001','chaos, aber gemeinsam',0,'gemeinsames chaos',false,2),
+('60000000-0000-4000-8000-000000000102','60000000-0000-4000-8000-000000000001','gemeinsames chaos',1,NULL,false,1),
 ('60000000-0000-4000-8000-000000000103','60000000-0000-4000-8000-000000000001','ausgeblendet',2,NULL,true,2);
 INSERT INTO ballots(poll_id,user_id,option_id)
 SELECT poll_id,'00000000-0000-4000-8000-000000000003',id FROM poll_options

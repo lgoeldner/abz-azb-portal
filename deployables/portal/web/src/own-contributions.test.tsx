@@ -22,6 +22,7 @@ const category = (id: string, name: string, kind: string, status = 'open') => ({
   closes_at: null,
   status,
   allow_self_vote: false,
+  allow_phrases: false,
   options: [
     { id: `${id}-a`, label: 'Auswahl A' },
     { id: `${id}-b`, label: 'Auswahl B' },

@@ -86,22 +86,20 @@ export function BallotForm({
     const submittedChoices = poll.repeatable ? choices.toSorted() : choices;
     const ballotId = poll.repeatable ? pendingBallotId(user.id, poll.id, JSON.stringify(submittedChoices)) : undefined;
     onBusyChange?.(true);
-    let saved = false;
     void action
       .run(async () => {
         await api(
           `/categories/${poll.id}/ballot`,
           json('PUT', { option_ids: submittedChoices, ...(ballotId ? { ballot_id: ballotId } : {}) }),
         );
-        saved = true;
         if (ballotId) {
           clearPendingBallot(user.id, poll.id, ballotId);
           setSubmitted(true);
         }
+        onSaved?.();
       }, 'Deine Stimme wurde gespeichert.')
       .finally(() => {
         onBusyChange?.(false);
-        if (saved) onSaved?.();
       });
   }
 
@@ -177,6 +175,8 @@ function WordsBallotForm({
   const [inputError, setInputError] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const eligible = user.status === 'active';
+  const allowPhrases = poll.allow_phrases === true;
+  const entryLabel = allowPhrases ? 'Einträge' : 'Wörter';
   const readOnly = poll.status !== 'open' || disabled || !eligible;
   const validWords =
     words.length > 0 &&
@@ -184,31 +184,39 @@ function WordsBallotForm({
     new Set(words).size === words.length &&
     words.every(
       (word) =>
-        normalizeWord(word) === word && !/\s/u.test(word) && !/\p{Cc}/u.test(word) && Array.from(word).length <= 64,
+        word.length > 0 &&
+        normalizeWord(word) === word &&
+        (allowPhrases || !/\s/u.test(word)) &&
+        !/\p{Cc}/u.test(word) &&
+        Array.from(word).length <= 64,
     );
   const canSubmit = poll.status === 'open' && eligible && validWords && !action.busy && !disabled;
 
   function addWords(raw = input) {
     if (readOnly || action.busy) return;
-    const candidates = raw.split(',').map(normalizeWord).filter(Boolean);
+    const candidates = (allowPhrases ? [raw] : raw.split(',')).map(normalizeWord).filter(Boolean);
     if (!candidates.length) {
-      setInputError('Gib ein Wort ein.');
+      setInputError(allowPhrases ? 'Gib eine Phrase ein.' : 'Gib ein Wort ein.');
       return;
     }
     const next = [...words];
     let error = '';
     for (const word of candidates) {
-      if (/\s/u.test(word) || /\p{Cc}/u.test(word)) {
-        error ||= 'Jeder Eintrag muss aus genau einem Wort ohne Steuerzeichen bestehen.';
+      if ((!allowPhrases && /\s/u.test(word)) || /\p{Cc}/u.test(word)) {
+        error ||= allowPhrases
+          ? 'Der Eintrag darf keine Steuerzeichen enthalten.'
+          : 'Jeder Eintrag muss aus genau einem Wort ohne Steuerzeichen bestehen.';
         continue;
       }
       if (Array.from(word).length > 64) {
-        error ||= 'Ein Wort darf höchstens 64 Zeichen lang sein.';
+        error ||= allowPhrases
+          ? 'Eine Phrase darf höchstens 64 Zeichen lang sein.'
+          : 'Ein Wort darf höchstens 64 Zeichen lang sein.';
         continue;
       }
       if (next.includes(word)) continue;
       if (next.length >= poll.max_choices) {
-        error ||= `Du kannst höchstens ${poll.max_choices} Wörter auswählen.`;
+        error ||= `Du kannst höchstens ${poll.max_choices} ${entryLabel} auswählen.`;
         continue;
       }
       next.push(word);
@@ -219,7 +227,7 @@ function WordsBallotForm({
   }
 
   function onWordKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if ((event.key === 'Enter' && !event.nativeEvent.isComposing) || event.key === ',') {
+    if ((event.key === 'Enter' && !event.nativeEvent.isComposing) || (!allowPhrases && event.key === ',')) {
       event.preventDefault();
       addWords();
     }
@@ -236,22 +244,20 @@ function WordsBallotForm({
     const submittedWords = poll.repeatable ? words.toSorted() : words;
     const ballotId = poll.repeatable ? pendingBallotId(user.id, poll.id, JSON.stringify(submittedWords)) : undefined;
     onBusyChange?.(true);
-    let saved = false;
     void action
       .run(async () => {
         await api(
           `/categories/${poll.id}/ballot`,
           json('PUT', { words: submittedWords, ...(ballotId ? { ballot_id: ballotId } : {}) }),
         );
-        saved = true;
         if (ballotId) {
           clearPendingBallot(user.id, poll.id, ballotId);
           setSubmitted(true);
         }
-      }, 'Deine Wörter wurden gespeichert.')
+        onSaved?.();
+      }, `Deine ${entryLabel} wurden gespeichert.`)
       .finally(() => {
         onBusyChange?.(false);
-        if (saved) onSaved?.();
       });
   }
 
@@ -262,15 +268,18 @@ function WordsBallotForm({
         {poll.status === 'open' && (
           <>
             <label className="block text-sm font-bold" htmlFor={`word-input-${poll.id}`}>
-              Wörter eingeben (bis zu {poll.max_choices})
-              <span className="sr-only">, jeweils ein Wort mit Enter oder Komma hinzufügen</span>
+              {allowPhrases ? 'Phrasen' : 'Wörter'} eingeben (bis zu {poll.max_choices})
+              <span className="sr-only">
+                ,{' '}
+                {allowPhrases ? 'eine Phrase mit Enter hinzufügen' : 'jeweils ein Wort mit Enter oder Komma hinzufügen'}
+              </span>
               <input
                 id={`word-input-${poll.id}`}
                 className="mt-1.5 block min-h-12 w-full rounded-ui border-2 border-line bg-white px-4 py-2 text-[15px] font-normal text-ink placeholder:text-muted focus:border-ink"
                 value={input}
                 maxLength={256}
                 disabled={readOnly || words.length >= poll.max_choices || action.busy}
-                placeholder="z. B. Zusammenhalt"
+                placeholder={allowPhrases ? 'z. B. Zusammenhalt, der verbindet!' : 'z. B. Zusammenhalt'}
                 onChange={(event) => {
                   setInput(event.target.value);
                   setInputError('');
@@ -281,7 +290,9 @@ function WordsBallotForm({
             </label>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p id={`word-help-${poll.id}`} className="text-sm text-muted">
-                Ein Wort pro Eintrag, höchstens 64 Zeichen.
+                {allowPhrases
+                  ? 'Eine Phrase pro Eintrag, höchstens 64 Zeichen.'
+                  : 'Ein Wort pro Eintrag, höchstens 64 Zeichen.'}
               </p>
               <button
                 className="rounded-full bg-pop px-4 py-2 text-sm font-bold text-ink transition-colors hover:bg-pill disabled:cursor-not-allowed disabled:opacity-50"
@@ -289,7 +300,7 @@ function WordsBallotForm({
                 disabled={readOnly || !input.trim() || action.busy}
                 onClick={() => addWords()}
               >
-                Wort hinzufügen
+                {allowPhrases ? 'Phrase hinzufügen' : 'Wort hinzufügen'}
               </button>
             </div>
             {inputError && (
@@ -305,7 +316,7 @@ function WordsBallotForm({
         {words.length > 0 ? (
           <ul
             className="flex flex-wrap gap-2"
-            aria-label={poll.status === 'open' ? 'Ausgewählte Wörter' : 'Deine gespeicherten Wörter'}
+            aria-label={poll.status === 'open' ? `Ausgewählte ${entryLabel}` : `Deine gespeicherten ${entryLabel}`}
           >
             {words.map((word) => (
               <li
@@ -317,7 +328,7 @@ function WordsBallotForm({
                   <button
                     type="button"
                     className="rounded-full px-1 text-base leading-none text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                    aria-label={`Wort ${word} entfernen`}
+                    aria-label={`${allowPhrases ? 'Eintrag' : 'Wort'} ${word} entfernen`}
                     disabled={action.busy}
                     onClick={() => removeWord(word)}
                   >
@@ -328,7 +339,7 @@ function WordsBallotForm({
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted">Du hast noch keine Wörter gespeichert.</p>
+          <p className="text-sm text-muted">Du hast noch keine {entryLabel} gespeichert.</p>
         )}
         {poll.status === 'open' && !readOnly && (
           <button className={btn.primary} disabled={!canSubmit}>
