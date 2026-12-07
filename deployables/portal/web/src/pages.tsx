@@ -37,7 +37,7 @@ import {
 import { DevDebug } from './DevDebug';
 import { LocalThumb, PhotoGallery, captionHint, captionPlaceholder } from './PhotoGallery';
 import { Steckbrief } from './Steckbrief';
-import { BlockedMessage, Sammeln, addBlock, sammelnHeading } from './Sammeln';
+import { BlockedMessage, Sammeln, addBlock } from './Sammeln';
 
 const submittable = (c: Category) => isSubmissionCollection(c.kind);
 
@@ -205,15 +205,7 @@ export function NewContribution() {
         ← {isPhoto ? 'Zur Fotosammlung' : 'Meine Beiträge'}
       </Link>
       <PageHead
-        title={
-          category
-            ? isPhoto
-              ? `Fotos für „${category.name}“`
-              : isSteckbrief
-                ? category.name
-                : sammelnHeading(category)
-            : 'Was sollen wir festhalten?'
-        }
+        title={category ? (isPhoto ? `Fotos für „${category.name}“` : category.name) : 'Was sollen wir festhalten?'}
       >
         {isPhoto
           ? 'Lade mindestens ein Foto hoch. Zu jedem Bild kannst du einen Bildtext, zur ganzen Auswahl ein Stichwort ergänzen. Beides ist optional.'
@@ -242,7 +234,7 @@ export function NewContribution() {
           <Steckbrief key={category.id} category={category} />
         )
       ) : (
-        <Sammeln key={category.id} category={category} categories={categories.data} own={own} />
+        <Sammeln key={category.id} category={category} own={own} />
       )}
     </>
   );

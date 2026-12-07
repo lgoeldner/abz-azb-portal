@@ -111,7 +111,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('memories and ideas: one text field, pills pick the Sammlung', () => {
+describe('memories and ideas: one text field, one Sammlung per page', () => {
   const memories = [
     category('schoen', 'memory', 'Schönste Erinnerung', { description: 'Was war dein bester Moment?' }),
     category('peinlich', 'memory', 'Peinlichster Moment', { description: 'Was willst du nie vergessen?' }),
@@ -120,44 +120,43 @@ describe('memories and ideas: one text field, pills pick the Sammlung', () => {
     category('ideen', 'idea', 'Abistreich'),
   ];
 
-  it('offers only open Sammlungen the student can still add to, with the prompt as placeholder', async () => {
-    install(memories, [submission('belegt', 'einmalig')]);
+  it('is the page of the one Sammlung: its name as heading, its description as placeholder, no picker', async () => {
+    install(memories, []);
     render_('/beitraege/neu?kategorie=peinlich');
 
-    const group = await screen.findByRole('radiogroup', { name: 'Welche Art?' });
-    const pills = within(group).getAllByRole('radio');
-    expect(pills.map((pill) => pill.textContent)).toEqual(['Schönste Erinnerung', 'Peinlichster Moment']);
-    expect(pills[1]).toHaveAttribute('aria-checked', 'true');
-    expect(pills[0]).toHaveAttribute('aria-checked', 'false');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Peinlichster Moment' })).toBeInTheDocument();
     expect(screen.getByLabelText('Dein Beitrag')).toHaveAttribute('placeholder', 'Was willst du nie vergessen?');
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(screen.queryByText('Welche Art?')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Erinnerungen' })).toBeNull();
   });
 
-  it('keeps what was written when switching and sends it under the chosen Sammlung with a title from its first line', async () => {
-    const posted = install(memories, []);
-    render_('/beitraege/neu?kategorie=schoen');
+  it('falls back to the name as placeholder and sends the text under this Sammlung with a title from its first line', async () => {
+    const posted = install([category('plain', 'memory', 'Ohne Beschreibung'), ...memories], []);
+    render_('/beitraege/neu?kategorie=plain');
+    expect(await screen.findByLabelText('Dein Beitrag')).toHaveAttribute('placeholder', 'Ohne Beschreibung');
+    cleanup();
 
+    render_('/beitraege/neu?kategorie=schoen');
     const text = await screen.findByLabelText('Dein Beitrag');
     const long = `${'Die Abifahrt nach Rom war ein langes Abenteuer voller Missverständnisse'} und Pizza.\nZweite Zeile`;
     fireEvent.change(text, { target: { value: long } });
-    fireEvent.click(screen.getByRole('radio', { name: 'Peinlichster Moment' }));
-    expect(screen.getByLabelText('Dein Beitrag')).toHaveValue(long);
-    expect(screen.getByLabelText('Dein Beitrag')).toHaveAttribute('placeholder', 'Was willst du nie vergessen?');
     fireEvent.click(screen.getByRole('button', { name: /Beitrag einreichen/ }));
 
     await waitFor(() => expect(posted).toHaveLength(1));
     const payload = JSON.parse(String(posted[0]!.body));
-    expect(payload).toMatchObject({ category_id: 'peinlich', body: long, context: '' });
+    expect(payload).toMatchObject({ category_id: 'schoen', body: long, context: '' });
     expect(payload.title.length).toBeLessThanOrEqual(81);
     expect(long.startsWith(payload.title.replace(/…$/, ''))).toBe(true);
     // The form starts over after sending.
     await waitFor(() => expect(screen.getByLabelText('Dein Beitrag')).toHaveValue(''));
   });
 
-  it('labels every entry under "Von dir" with its Sammlung and shows only Eingereicht or Zurückgenommen', async () => {
+  it('lists only the own entries of this Sammlung under "Von dir", without collection labels', async () => {
     install(memories, [
       submission('a', 'schoen', { status: 'accepted', body: 'Text eins' }),
       submission('b', 'peinlich', { status: 'rejected', body: 'Text zwei' }),
-      submission('c', 'peinlich', { status: 'pending', body: 'Noch offen' }),
+      submission('c', 'schoen', { status: 'pending', body: 'Noch offen' }),
       submission('d', 'schoen', { status: 'withdrawn', body: 'Selbst zurückgenommen' }),
       submission('e', 'ideen', { body: 'Eine Idee' }),
       submission('f', 'schoen', { author_id: 'someone-else', body: 'Fremder Text' }),
@@ -165,31 +164,25 @@ describe('memories and ideas: one text field, pills pick the Sammlung', () => {
     render_('/beitraege/neu?kategorie=schoen');
 
     const own = await screen.findByRole('region', { name: 'Von dir' });
-    expect(within(own).getAllByRole('link')).toHaveLength(4);
-    expect(within(own).getAllByText('Schönste Erinnerung')).toHaveLength(2);
-    expect(within(own).getAllByText('Peinlichster Moment')).toHaveLength(2);
-    expect(within(own).getAllByText(/Eingereicht/)).toHaveLength(3);
+    expect(within(own).getAllByRole('link')).toHaveLength(3);
+    expect(within(own).getByText('Text eins')).toBeInTheDocument();
+    expect(within(own).getByText('Noch offen')).toBeInTheDocument();
+    expect(within(own).getAllByText(/Eingereicht/)).toHaveLength(2);
     expect(within(own).getAllByText(/Zurückgenommen/)).toHaveLength(1);
     expect(screen.queryByText(/Angenommen|Abgelehnt/i)).toBeNull();
-    // Entries from the other kind and from other people never show up.
+    // Other collections (also of the same kind) and other people never show up, nor does a collection label.
+    expect(within(own).queryByText('Text zwei')).toBeNull();
     expect(within(own).queryByText('Eine Idee')).toBeNull();
     expect(screen.queryByText('Fremder Text')).toBeNull();
+    expect(within(own).queryByText('Schönste Erinnerung')).toBeNull();
   });
 
-  it('explains a filled one-off Sammlung instead of offering a form', async () => {
+  it('explains a filled one-off Sammlung instead of offering a form, with no alternative collections', async () => {
     install(memories, [submission('belegt', 'einmalig')]);
-    render_('/beitraege/neu?kategorie=einmalig');
-    // The other open Sammlungen of the kind stay available through the pills.
-    expect(await screen.findByRole('radiogroup', { name: 'Welche Art?' })).toBeInTheDocument();
-    cleanup();
-
-    install(
-      [category('einmalig', 'memory', 'Einmal im Leben', { repeatable: false })],
-      [submission('belegt', 'einmalig')],
-    );
     render_('/beitraege/neu?kategorie=einmalig');
     expect(await screen.findByText(/Du hast bereits einen Beitrag/)).toBeInTheDocument();
     expect(screen.queryByLabelText('Dein Beitrag')).toBeNull();
+    expect(screen.queryByRole('radiogroup')).toBeNull();
   });
 });
 

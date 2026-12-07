@@ -146,6 +146,7 @@ describe('submission collections independent of repeatability', () => {
 
     const title = await screen.findByLabelText('Dein Beitrag');
     expect(screen.getByRole('heading', { name: 'Erinnerungen' })).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Abstimmung')).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     fireEvent.change(title, { target: { value: 'Unser Ausflug' } });

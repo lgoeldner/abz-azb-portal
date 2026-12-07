@@ -1,13 +1,13 @@
 // The student's page per kind of contribution (design: Luca Bovelli's Sammeln): the form on a card with
 // its button at the foot, and what the student already handed in under "Von dir" directly below.
-// Memories and ideas share one text field; pills above it pick the open Sammlung (its description is the prompt).
+// One page is one Sammlung (?kategorie=): memories and ideas share one text field whose placeholder is its description.
 // Photos carry an optional Stichwort; "Von dir" groups them by it.
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { api, date, day, json, type Category, type Submission } from './api';
 import { LocalThumb, PhotoGallery, captionHint, captionPlaceholder, photosFromSubmissions } from './PhotoGallery';
-import { Arrow, Empty, btn, heading, kindLabel, notice, studentStatusLabel, useAction } from './ui';
+import { Arrow, Empty, btn, heading, notice, studentStatusLabel, useAction } from './ui';
 
 type SelectedImage = { file: File; caption: string; captionOpen?: boolean };
 
@@ -121,15 +121,7 @@ export function Pills({
   );
 }
 
-export function Sammeln({
-  category,
-  categories,
-  own,
-}: {
-  category: Category;
-  categories: Category[];
-  own: Submission[];
-}) {
+export function Sammeln({ category, own }: { category: Category; own: Submission[] }) {
   const kind = category.kind;
   const isPhoto = kind === 'photo';
   const isQuote = kind === 'quote';
@@ -137,7 +129,6 @@ export function Sammeln({
   const action = useAction();
   const key = useRef(crypto.randomUUID());
   const [saved, setSaved] = useState<Submission | null>(null);
-  const [sel, setSel] = useState(category.id);
   const [body, setBody] = useState('');
   const [source, setSource] = useState('');
   const [context, setContext] = useState('');
@@ -148,13 +139,8 @@ export function Sammeln({
   const [ownTag, setOwnTag] = useState(false);
   const [over, setOver] = useState(false);
 
-  const choices = picksCollection
-    ? categories.filter((c) => c.kind === kind && !addBlock(c, own))
-    : addBlock(category, own)
-      ? []
-      : [category];
-  const current = choices.find((c) => c.id === sel) ?? choices[0] ?? (saved ? category : undefined);
   const blocked = addBlock(category, own);
+  const current = blocked && !saved ? undefined : category;
   const existing =
     isPhoto && current && !current.repeatable ? own.find((s) => s.category_id === current.id) : undefined;
 
@@ -268,23 +254,6 @@ export function Sammeln({
         <BlockedMessage reason={blocked ?? 'closed'} category={category} own={own} />
       ) : (
         <form className={cardClass} onSubmit={submit}>
-          {picksCollection && choices.length > 1 && (
-            <div className="space-y-2">
-              <p className={smallLabel}>Welche Art?</p>
-              <Pills
-                label="Welche Art?"
-                items={choices.map((c) => ({ id: c.id, text: c.name }))}
-                value={current.id}
-                disabled={action.busy}
-                onPick={(id) => {
-                  if (id === current.id) return;
-                  // What was written stays; a failed send under the old Sammlung is not retried under the new one.
-                  key.current = crypto.randomUUID();
-                  setSel(id);
-                }}
-              />
-            </div>
-          )}
           {picksCollection && (
             <label className="block">
               <span className="sr-only">Dein Beitrag</span>
@@ -489,20 +458,17 @@ export function Sammeln({
           </div>
         </form>
       )}
-      <OwnEntries category={current ?? category} categories={categories} own={own} />
+      <OwnEntries category={category} own={own} />
     </div>
   );
 }
 
-function OwnEntries({ category, categories, own }: { category: Category; categories: Category[]; own: Submission[] }) {
+function OwnEntries({ category, own }: { category: Category; own: Submission[] }) {
   const kind = category.kind;
-  const picksCollection = kind === 'memory' || kind === 'idea';
-  const ids = new Set(
-    categories.filter((c) => (picksCollection ? c.kind === kind : c.id === category.id)).map((c) => c.id),
-  );
-  const mine = own.filter((s) => ids.has(s.category_id)).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const mine = own
+    .filter((s) => s.category_id === category.id)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
   if (!mine.length) return null;
-  const nameOf = (id: string) => categories.find((c) => c.id === id)?.name ?? 'Beitrag';
   return (
     <section aria-labelledby="own-entries" className="min-w-0 space-y-4">
       <h2 id="own-entries" className={heading}>
@@ -515,11 +481,6 @@ function OwnEntries({ category, categories, own }: { category: Category; categor
           {mine.map((s) => (
             <li key={s.id} className="min-w-0">
               <Link className="block px-4 py-3.5 transition-colors hover:bg-pop/30" to={`/beitraege/${s.id}`}>
-                {picksCollection && (
-                  <small className="mb-1 block text-xs font-bold uppercase tracking-wide text-muted">
-                    {nameOf(s.category_id)}
-                  </small>
-                )}
                 <EntryText s={s} kind={kind} />
                 <small className="mt-1 block text-[13px] text-muted">
                   {studentStatusLabel(s.status)} · {date(s.created_at)}
@@ -640,6 +601,3 @@ function OwnPhotos({ entries }: { entries: Submission[] }) {
     </div>
   );
 }
-
-export const sammelnHeading = (category: Category) =>
-  category.kind === 'memory' || category.kind === 'idea' ? kindLabel[category.kind] : category.name;
