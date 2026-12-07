@@ -1,9 +1,10 @@
 # Ansible: edge proxy and test server
 
-Two hosts today, prod later:
+Three hosts:
 
-- **edge** (OCI VM): Caddy with Let's Encrypt (HTTP-01, stock image) for every public test name, forwarding into the reverse SSH tunnel. Runs in `/opt/edge`. User `deploy` there is a jump host only (no shell, forwards only to the tunnel's ssh port).
-- **test** (home server, Fedora): `abizeitbetrug-tunnel.service` (user `deploy`) dials `deploy@edge` and opens reverse forwards on the edge's loopback: `2222` → its sshd, `8081` → test Caddy, `9000` → webhook listener. No port forwarding at home, nothing listens on outside addresses. Also: the portal stack from `compose.yaml` + `compose.test.yaml` in `/opt/abizeitbetrug`, images from GHCR (`:dev`), a deploy webhook (GitHub tells the server when the `Images` workflow succeeded on `dev`), a systemd timer that pulls new images hourly as fallback, and PR previews (below).
+- **edge** (OCI VM): test only. Caddy with Let's Encrypt (HTTP-01, stock image) for every public test name, forwarding into the reverse SSH tunnel. After the DNS switch to IONOS Cloud DNS, `edge_static_hosts` in `group_vars/edge/vars.yml` is emptied, so the edge no longer serves the apex or `www`. Runs in `/opt/edge`. User `deploy` there is a jump host only (no shell, forwards only to the tunnel's ssh port).
+- **test** (home server, Fedora): `abizeitbetrug-tunnel.service` (user `deploy`) dials `deploy@edge` and opens reverse forwards on the edge's loopback: `2222` → its sshd, `8081` → test Caddy, `9000` → webhook listener. No port forwarding at home, nothing listens on outside addresses. Also: the portal stack from `compose.yaml` + `compose.test.yaml` in `/opt/abizeitbetrug`, images from GHCR (`:dev`), a deploy webhook (GitHub tells the server when the `Images` workflow succeeded on `dev`), a systemd timer that pulls new images hourly as fallback, and PR previews (below). With `test_s3_bucket` set, the test stack stores uploads in the `abizeitbetrug-test` bucket; previews stay on disk.
+- **prod** (IONOS Cube, created by `ops/tofu/`): role `common` only. Put the IP from `tofu output prod_ip` into `inventory.yml`. The app deploy follows [../README.md](../README.md).
 
 ```
 GitHub ── POST /hooks/deploy ──> edge Caddy ──> 127.0.0.1:9000 ══ tunnel ══> 127.0.0.1:9000 webhook listener

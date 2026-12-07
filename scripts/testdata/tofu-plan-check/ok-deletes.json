@@ -1,0 +1,59 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "ionoscloud_cube_server.main",
+      "type": "ionoscloud_cube_server",
+      "change": {
+        "actions": [
+          "delete"
+        ]
+      }
+    },
+    {
+      "address": "ionoscloud_lan.main[0]",
+      "type": "ionoscloud_lan",
+      "change": {
+        "actions": [
+          "delete"
+        ]
+      }
+    },
+    {
+      "address": "ionoscloud_dns_record.www",
+      "type": "ionoscloud_dns_record",
+      "change": {
+        "actions": [
+          "delete"
+        ]
+      }
+    },
+    {
+      "address": "ionoscloud_dns_zone.main",
+      "type": "ionoscloud_dns_zone",
+      "change": {
+        "actions": [
+          "delete"
+        ]
+      }
+    },
+    {
+      "address": "ionoscloud_datacenter.main",
+      "type": "ionoscloud_datacenter",
+      "change": {
+        "actions": [
+          "delete"
+        ]
+      }
+    },
+    {
+      "address": "ionoscloud_firewall.main",
+      "type": "ionoscloud_firewall",
+      "change": {
+        "actions": [
+          "delete"
+        ]
+      }
+    }
+  ]
+}

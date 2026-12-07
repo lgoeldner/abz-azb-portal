@@ -42,5 +42,9 @@ test_session_secret: "{{ vault_test_session_secret }}"
 test_google_client_id: 795599594629-88a2d85rd6hsthrsfikvln6tjup0h7gt.apps.googleusercontent.com
 test_google_client_secret: "{{ vault_test_google_client_secret }}"
 test_brevo_api_key: "{{ vault_test_brevo_api_key }}"
+# IONOS S3 bucket for test uploads (eu-central-4); empty keeps uploads on the disk volume.
+test_s3_bucket: ""
+test_s3_access_key: "{{ vault_test_s3_access_key | default('') }}"
+test_s3_secret_key: "{{ vault_test_s3_secret_key | default('') }}"
 test_restic_password: "{{ vault_test_restic_password }}"
 test_webhook_secret: "{{ vault_test_webhook_secret }}"

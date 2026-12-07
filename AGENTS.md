@@ -2,7 +2,7 @@
 
 ## Product boundaries
 
-German private portal for LMGU Jahrgang 2027. June 2027 does not automatically close anything. Students read their own submissions. Managers read all categories and edit assigned categories. Only admins inspect named ballot history. Never introduce public uploads, production mock login, or AI processing of real contributions by default.
+German private portal for LMGU Jahrgang 2027. Students read their own submissions. Managers read all categories and edit assigned categories. Only admins inspect named ballot history. Never introduce public uploads, production mock login, or AI processing of real contributions by default.
 
 ## Agent tiers
 

@@ -2,6 +2,14 @@
 
 Edge proxy and test server are provisioned with Ansible: see [ansible/README.md](ansible/README.md).
 
+## Production on IONOS
+
+Prod runs on an IONOS Cube XS in Frankfurt, created by OpenTofu in [tofu/](tofu/README.md). The same module owns the DNS zone `abizeitbetrug.de` (IONOS Cloud DNS) and three private buckets: `abizeitbetrug-prod` (uploads, versioned), `abizeitbetrug-test` (test server uploads) and `abizeitbetrug-backup` (restic DB dumps). Each bucket has its own user and key. Apex and `www` point at the Cube; `test` and `*.test` point at the OCI edge, which serves test only.
+
+Billing stops by itself. `ops/tofu/expiry.auto.tfvars` sets `server_expires_on = "2027-07-26"` and `dns_expires_on = "2027-08-26"`. The daily `infra-expiry` workflow fails every day from 14 days before a date, as a reminder. After the server date it runs a final backup (`BACKUP_ONCE=1`), then deletes the Cube, datacenter, LAN and firewall; after the DNS date it deletes the zone. Buckets, users and keys stay. To extend, change the date and run `tofu apply`. Recreating after expiry gives an empty Cube: deploy with the steps below, then restore from the backup bucket (see Restore drill).
+
+On the Cube the deployment lives in `/opt/abizeitbetrug`, run by user `deploy`. Set `S3_*` for the prod bucket and `RESTIC_REPOSITORY=s3:https://s3.eu-central-3.ionoscloud.com/abizeitbetrug-backup` with the backup bucket's key in `.env`.
+
 Production runs PostgreSQL 18, the Go server with embedded React assets, Caddy, and a Restic backup sidecar. Only Caddy publishes ports 80 and 443. PostgreSQL is on a private network; the application and backup worker also have outbound access for OIDC and independent backup storage. Uploads and database data use separate Docker volumes.
 
 1. Point the public DNS name at the VPS, copy `.env.example` to `.env`, and set real secrets, OIDC values, the public host, and independent backup storage credentials. Configure the OIDC provider callback at `https://<PUBLIC_HOST>/auth/callback`.
