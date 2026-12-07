@@ -376,7 +376,6 @@ function Layout() {
   const { pathname } = useLocation();
   const pagePath = pathname.replace(/\/+$/, '') || '/';
   const homeMode = editorial(user) && (pagePath === '/' || pagePath === '/redaktion');
-  const redaktionMode = pagePath === '/redaktion';
   // Styling belongs to the page: editorial pages get the Redaktion theme, all others the default one.
   const redaktion =
     editorial(user) &&
@@ -412,9 +411,9 @@ function Layout() {
                 aria-label="AbiZeitBetrug Startseite"
                 className="inline-flex min-w-0 flex-none rounded-full"
               >
-                <Brand compact={homeMode} />
+                <Brand compact={editorial(user)} />
               </Link>
-              {homeMode && <HomeModeSwitch active={redaktionMode ? 'redaktion' : 'jahrgang'} />}
+              {editorial(user) && <HomeModeSwitch active={redaktion ? 'redaktion' : 'jahrgang'} />}
             </div>
             <Outlet />
             {import.meta.env.DEV && (
@@ -954,7 +953,7 @@ function RoleGuard({
 
 // ---------- home ----------
 
-/** Editors can move between the student and editorial home without opening the navigation drawer. */
+/** Editors can move between the student and editorial side from every page; the active side follows the page's theme. */
 function HomeModeSwitch({ active }: { active: 'jahrgang' | 'redaktion' }) {
   return (
     <nav aria-label="Bereich wechseln" className="ml-auto flex min-w-0 flex-none justify-end">

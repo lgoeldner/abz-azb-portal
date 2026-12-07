@@ -237,6 +237,13 @@ test('editor home keeps its switch aligned and its ticket carousel usable', asyn
     expect(await surfaceStyles()).toEqual(surfaceBefore);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 
+    // The switch belongs to every page of an editor and keeps the header where it was.
+    await page.goto('/einstellungen');
+    await expect(modeSwitch.getByRole('link', { name: 'Jahrgang' })).toHaveAttribute('aria-current', 'page');
+    expect({ logo: await logo.boundingBox(), switch: await modeSwitch.boundingBox() }).toEqual(headerBefore);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.goto('/redaktion');
+
     const ticketsSection = page.getByRole('region', { name: 'Tickets' });
     const ticketHeading = ticketsSection.getByRole('heading', { name: 'Tickets' });
     const newTicket = ticketsSection.getByRole('link', { name: 'Neues Ticket' });

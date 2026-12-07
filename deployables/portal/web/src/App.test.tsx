@@ -476,7 +476,10 @@ describe('verwaltung', () => {
     await go('Alle Abstimmungen');
     expect(await screen.findByRole('heading', { level: 1, name: 'Abstimmungen' })).toBeInTheDocument();
     expect(document.querySelector('[data-workspace="redaktion"]')).toBeInTheDocument();
-    expect(screen.queryByRole('navigation', { name: 'Bereich wechseln' })).toBeNull();
+    // The mode switch is global: on an editorial page the Redaktion side is the active one.
+    expect(
+      within(screen.getByRole('navigation', { name: 'Bereich wechseln' })).getByRole('link', { name: 'Redaktion' }),
+    ).toHaveAttribute('aria-current', 'page');
     await go('Startseite');
     expect(await screen.findByRole('heading', { level: 1, name: 'Jahrgang' })).toBeInTheDocument();
     expect(document.querySelector('[data-workspace]')).toBeNull();
@@ -810,6 +813,28 @@ describe('student start page', () => {
     expect(within(stack).queryByText('Einmalfoto')).toBeNull();
     expect(main.getByRole('heading', { name: 'Zitate für den Jahrgang' })).toBeInTheDocument();
     expect(main.queryByText('Zitate', { exact: true })).toBeNull();
+  });
+
+  it.each(['/einstellungen', '/beitraege', '/sammlungen', '/tickets'])(
+    'shows the mode switch to editors on %s, following the page theme',
+    async (path) => {
+      mount({ ...user, role: 'manager' }, { polls: [], submissions: [] }, path);
+      const switcher = await screen.findByRole('navigation', { name: 'Bereich wechseln' });
+      const editorialPage = path === '/sammlungen' || path === '/tickets';
+      expect(within(switcher).getByRole('link', { name: editorialPage ? 'Redaktion' : 'Jahrgang' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      expect(
+        within(switcher).getByRole('link', { name: editorialPage ? 'Jahrgang' : 'Redaktion' }),
+      ).not.toHaveAttribute('aria-current');
+    },
+  );
+
+  it('never shows the mode switch to students, on the start page or elsewhere', async () => {
+    mount(user, { polls: [], submissions: [] }, '/beitraege');
+    await screen.findByRole('region', { name: 'Konto' });
+    expect(screen.queryByRole('navigation', { name: 'Bereich wechseln' })).toBeNull();
   });
 
   it('shows the mode switch on the editorial home in the selected state', async () => {
