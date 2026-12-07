@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 
-async function login(page: Page, suffix: string) {
-  await page.goto('/auth/login');
+async function login(page: Page, suffix: string, openPage = true) {
+  if (openPage) await page.goto('/auth/login');
   await page.locator(`[data-user-id="00000000-0000-4000-8000-00000000000${suffix}"]`).click();
   await page.waitForURL((url) => url.pathname === '/');
   await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
@@ -32,8 +32,8 @@ test('admin manages quota and student controls own reminders', async ({ page }, 
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByRole('button', { name: 'Konto öffnen' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Abmelden' }).click();
-  await page.waitForURL((url) => url.pathname === '/auth/login');
-  await login(page, '3');
+  await expect(page.locator('[data-user-id="00000000-0000-4000-8000-000000000003"]')).toBeVisible();
+  await login(page, '3', false);
   expect((await page.request.get('/api/v1/admin/email/status')).status()).toBe(403);
   await page.getByRole('button', { name: 'Konto öffnen' }).click();
   await page.getByRole('dialog').getByRole('link', { name: 'Einstellungen' }).click();
