@@ -22,9 +22,16 @@ test('student signs in, submits a contribution, and returns to the open ballots'
   await signInAs(page, 'Jahrgang');
   await page.getByRole('region', { name: 'Wiederholbar' }).getByRole('link', { name: /Ideen/ }).click();
   await page.getByRole('link', { name: /Beitrag einreichen/ }).click();
-  await page.getByPlaceholder('Gib deinem Beitrag einen Namen').fill(`E2E Erinnerung ${Date.now()}`);
-  await page.getByRole('textbox', { name: 'Dein Beitrag', exact: true }).fill('Eine Geschichte aus dem Testlauf.');
+  // One text field: its first line becomes the title.
+  const title = `E2E Erinnerung ${Date.now()}`;
+  await page
+    .getByRole('textbox', { name: 'Dein Beitrag', exact: true })
+    .fill(`${title}\nEine Geschichte aus dem Testlauf.`);
   await page.getByRole('button', { name: /Beitrag einreichen/ }).click();
+  await page
+    .getByRole('region', { name: 'Von dir' })
+    .getByRole('link', { name: new RegExp(title) })
+    .click();
   await expect(page.getByRole('heading', { name: /E2E Erinnerung/ })).toBeVisible();
   await expect(page.getByText('Eingereicht').first()).toBeVisible();
   await page.getByRole('link', { name: '← Meine Beiträge' }).click();
@@ -76,12 +83,13 @@ test('editor reads and annotates an original, exports without approval, and sees
   const title = `E2E Redaktion ${Date.now()}`;
   await page.getByRole('region', { name: 'Wiederholbar' }).getByRole('link', { name: /Ideen/ }).click();
   await page.getByRole('link', { name: /Beitrag einreichen/ }).click();
-  await page.getByPlaceholder('Gib deinem Beitrag einen Namen').fill(title);
   await page
     .getByRole('textbox', { name: 'Dein Beitrag', exact: true })
-    .fill('Ein Original für die spätere Moderation.');
+    .fill(`${title}\nEin Original für die spätere Moderation.`);
   await page.getByRole('button', { name: /Beitrag einreichen/ }).click();
-  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Von dir' }).getByRole('link', { name: new RegExp(title) }),
+  ).toBeVisible();
 
   await page.context().clearCookies();
   await signInAs(page, 'Redaktion');

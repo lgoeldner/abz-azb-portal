@@ -402,7 +402,6 @@ function Layout() {
           {/* The one page width: 85ch of content, wider for pages with a data-wide grid; the ticket board is widest. */}
           <main
             id="inhalt"
-            data-home-mode={homeMode ? '' : undefined}
             className={`mx-auto w-full flex-1 px-6 py-6 sm:px-8 sm:py-8 ${pathname === '/tickets' ? 'max-w-[96rem]' : homeMode ? 'max-w-[calc(85ch+4rem)]' : 'max-w-[calc(85ch+4rem)] has-[[data-wide]]:max-w-5xl'}`}
           >
             <div className="mb-8 flex min-w-0 items-center justify-between gap-3">

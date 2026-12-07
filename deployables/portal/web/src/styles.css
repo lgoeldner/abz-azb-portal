@@ -44,7 +44,8 @@
     font-family: var(--font-body);
     line-height: 1.5;
   }
-  html:has(main[data-home-mode]) {
+  /* The area switch is on every page and must not jump between short and scrolling ones. */
+  html {
     scrollbar-gutter: stable;
   }
   h1 {
