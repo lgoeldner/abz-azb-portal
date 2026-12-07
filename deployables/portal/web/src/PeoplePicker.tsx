@@ -125,7 +125,11 @@ export function PeoplePicker({
         </>
       )}
       <ul
-        className={ballot ? 'ballot-choice-list' : 'max-h-64 space-y-1 overflow-y-auto rounded-ui bg-white p-2'}
+        className={
+          ballot
+            ? `ballot-choice-list${avatars ? '' : ' is-roomy'}`
+            : 'max-h-64 space-y-1 overflow-y-auto rounded-ui bg-white p-2'
+        }
         aria-label={`${legend}: Suchergebnisse`}
       >
         {matching.map((option) => {

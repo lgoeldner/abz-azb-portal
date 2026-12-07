@@ -123,6 +123,38 @@
   border-top: 1px solid var(--color-line);
 }
 
+/* Choice ballots have few options: tall rows, centred, shrinking before the list scrolls.
+   The floor stays above a people row (2.35rem). */
+.ballot-choice-list.is-roomy {
+  display: flex;
+  max-height: 20rem;
+  flex: 0 1 auto;
+  flex-direction: column;
+  margin-block: auto;
+  padding: 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-ui);
+}
+
+@supports (corner-shape: squircle) {
+  .ballot-choice-list.is-roomy {
+    corner-shape: squircle;
+  }
+}
+
+.ballot-choice-list.is-roomy > li {
+  display: flex;
+  min-height: max-content;
+  flex: 0 1 4rem;
+}
+
+.ballot-choice-list.is-roomy .ballot-choice-row {
+  min-height: 2.5rem;
+  padding-inline: 1rem;
+  /* Square rows: the list's rounded outline clips their hover and selected fill. */
+  border-radius: 0;
+}
+
 .ballot-choice-row[aria-pressed='true'] > [aria-hidden='true']:not(svg) {
   box-shadow:
     0 0 0 2px white,
