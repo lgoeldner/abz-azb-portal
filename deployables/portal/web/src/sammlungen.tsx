@@ -1067,14 +1067,13 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
   return (
     <>
       <BackLink />
-      <PageHead
-        title={!redaktion && poll.status === 'open' ? 'Abstimmen' : poll.name}
-        action={
-          redaktion || poll.status !== 'open' ? <Badge status={poll.status} label={badgeLabel(poll)} /> : undefined
-        }
-      >
-        {!redaktion && poll.status === 'open' ? 'Deine Stimme entscheidet mit.' : <ClassLine sammlung={poll} />}
-      </PageHead>
+      {!redaktion && poll.status === 'open' ? (
+        <h1 className="sr-only">Abstimmen</h1>
+      ) : (
+        <PageHead title={poll.name} action={<Badge status={poll.status} label={badgeLabel(poll)} />}>
+          <ClassLine sammlung={poll} />
+        </PageHead>
+      )}
       <DevDebug label="Abstimmung" data={debugData(poll)} />
       {action.feedback}
       {editing && writable ? (

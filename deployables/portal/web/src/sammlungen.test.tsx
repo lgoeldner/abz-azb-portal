@@ -212,29 +212,27 @@ describe('words polls', () => {
     const poll = wordsPoll({ max_choices: 2 });
     const { writes } = installApi([poll], [], { ballotError: true });
     renderPortal(`/sammlungen/${poll.id}`, student);
-    // The visible card; PollStack also renders hidden copies to measure card heights.
-    const card = within(await screen.findByRole('article'));
-    const input = card.getByLabelText(/Wörter eingeben/);
+    const input = await screen.findByLabelText(/Wörter eingeben/);
 
     fireEvent.change(input, { target: { value: 'Feier' } });
     fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
     fireEvent.change(input, { target: { value: 'FEIER' } });
     fireEvent.keyDown(input, { key: ',', code: 'Comma' });
-    expect(card.getAllByText('feier')).toHaveLength(1);
+    expect(screen.getAllByText('feier')).toHaveLength(1);
     fireEvent.change(input, { target: { value: 'Zusammenhalt' } });
     fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
-    expect(card.getByText('2 von 2 ausgewählt')).toBeInTheDocument();
-    expect(card.getByLabelText(/Wörter eingeben/)).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Stimme speichern/ })).toBeEnabled();
+    expect(screen.getByLabelText(/Wörter eingeben/)).toBeDisabled();
 
-    fireEvent.click(card.getByRole('button', { name: /Stimme speichern/ }));
-    await card.findByText('Speichern fehlgeschlagen.');
+    fireEvent.click(screen.getByRole('button', { name: /Stimme speichern/ }));
+    await screen.findByText('Speichern fehlgeschlagen.');
     expect(writes).toContainEqual({
       path: `/categories/${poll.id}/ballot`,
       method: 'PUT',
       body: { words: ['feier', 'zusammenhalt'] },
     });
-    expect(card.getByText('feier')).toBeInTheDocument();
-    expect(card.getByText('zusammenhalt')).toBeInTheDocument();
+    expect(screen.getByText('feier')).toBeInTheDocument();
+    expect(screen.getByText('zusammenhalt')).toBeInTheDocument();
   });
 
   it('shows a student only their saved words on a closed poll and never requests editorial data', async () => {
@@ -469,7 +467,7 @@ describe('Abstimmungen person polls', () => {
     expect(await screen.findByRole('button', { name: /Mia Beispiel.*Eigene Stimme nicht erlaubt/ })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Alice Beispiel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Bob Beispiel' }));
-    expect(within(screen.getByRole('article')).getByText('2 von 2 ausgewählt')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Stimme speichern/ })).toBeEnabled();
     expect(screen.getByRole('button', { name: /Cara Beispiel/ })).toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Alice Beispiel entfernen' }));
@@ -486,9 +484,10 @@ describe('Abstimmungen person polls', () => {
     await screen.findByText('Alles erledigt. Danke fürs Mitmachen!');
     fireEvent.click(screen.getByRole('link', { name: /Zur Übersicht/ }));
     fireEvent.click(await screen.findByRole('link', { name: /Abimotto-Team/ }));
-    expect(
-      await within(await screen.findByRole('article')).findByText('Gespeicherte Stimmen: Bob Beispiel, Cara Beispiel'),
-    ).toBeInTheDocument();
+    const selected = await screen.findByRole('list', { name: 'Ausgewählt' });
+    expect(within(selected).getByRole('button', { name: 'Bob Beispiel entfernen' })).toBeInTheDocument();
+    expect(within(selected).getByRole('button', { name: 'Cara Beispiel entfernen' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Stimme ändern' })).toBeEnabled();
     expect(screen.queryByRole('heading', { name: 'Gesamtergebnisse' })).not.toBeInTheDocument();
   });
 });

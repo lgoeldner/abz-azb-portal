@@ -1,8 +1,9 @@
-import { useId, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useId, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from 'react';
 import type { Category } from './api';
 import { api, json } from './api';
+import './BallotForm.css';
 import { PeoplePicker } from './PeoplePicker';
-import { Arrow, btn, notice, useAction, useSession } from './ui';
+import { Arrow, notice, useAction, useSession } from './ui';
 
 const pendingBallots = new Map<string, { id: string; selectionKey: string }>();
 
@@ -21,6 +22,46 @@ function pendingBallotId(userId: string, pollId: string, selectionKey: string) {
 function clearPendingBallot(userId: string, pollId: string, id: string) {
   const key = ballotKey(userId, pollId);
   if (pendingBallots.get(key)?.id === id) pendingBallots.delete(key);
+}
+
+function BallotProgressButton({
+  selected,
+  target,
+  label,
+  disabled,
+  actionable,
+}: {
+  selected: number;
+  target: number;
+  label: string;
+  disabled: boolean;
+  actionable: boolean;
+}) {
+  const progress = target > 0 ? Math.min(selected / target, 1) : 0;
+  const complete = target > 0 && selected >= target;
+  const showAction = complete || actionable;
+  return (
+    <button
+      type="submit"
+      className={`ballot-save-button${complete ? ' is-complete' : ''}`}
+      style={{ '--ballot-progress': `${progress * 100}%` } as CSSProperties}
+      disabled={disabled}
+    >
+      <span className="ballot-save-fill" aria-hidden="true" />
+      <span className="ballot-save-content">
+        <span aria-live="polite">{showAction ? label : `${selected} von ${target}`}</span>
+        {showAction && !complete && (
+          <>
+            {' '}
+            <span className="ballot-save-count">
+              {selected} von {target}
+            </span>
+          </>
+        )}
+        <Arrow />
+      </span>
+    </button>
+  );
 }
 
 // Shown on Redaktion pages only; students are not burdened with it.
@@ -53,19 +94,25 @@ export function BallotForm({
   const [submitted, setSubmitted] = useState(false);
   const savedChoices = poll.my_option_ids?.length ? poll.my_option_ids : poll.my_option_id ? [poll.my_option_id] : [];
   const eligible = user.status === 'active';
-  const hasSelfVote =
-    poll.kind === 'person' &&
-    !poll.allow_self_vote &&
-    choices.some((choice) => poll.options.some((option) => option.id === choice && option.user_id === user.id));
+  const disabledUserIds = poll.kind === 'person' && !poll.allow_self_vote ? [user.id] : [];
+  const selectableOptionIds = new Set(
+    poll.options
+      .filter((option) => !option.user_id || !disabledUserIds.includes(option.user_id))
+      .map((option) => option.id),
+  );
+  const progressTarget = Math.min(poll.max_choices, Math.max(selectableOptionIds.size, 1));
+  const selectedCount = new Set(choices.filter((choice) => selectableOptionIds.has(choice))).size;
+  const proposalNeedsFullSelection = poll.kind === 'proposal' && (poll.repeatable || savedChoices.length === 0);
+  const meetsSelectionRequirement =
+    !proposalNeedsFullSelection || (progressTarget > 0 && selectedCount >= progressTarget);
   const validChoices =
     poll.status === 'open' &&
     eligible &&
     choices.length > 0 &&
     choices.length <= poll.max_choices &&
     new Set(choices).size === choices.length &&
-    choices.every((choice) => poll.options.some((option) => option.id === choice)) &&
-    !hasSelfVote;
-  const canSubmit = validChoices && !action.busy && !disabled;
+    choices.every((choice) => selectableOptionIds.has(choice));
+  const canSubmit = validChoices && meetsSelectionRequirement && !action.busy && !disabled;
 
   if (poll.kind === 'words') {
     return (
@@ -105,13 +152,21 @@ export function BallotForm({
       });
   }
 
+  const actionLabel = poll.repeatable
+    ? savedChoices.length || submitted
+      ? 'Erneut abstimmen'
+      : 'Stimme speichern'
+    : savedChoices.length
+      ? 'Stimme ändern'
+      : 'Stimme speichern';
+
   return (
     <>
       {action.feedback}
-      <form className="space-y-4" onSubmit={submit}>
+      <form className="ballot-form" onSubmit={submit}>
         <PeoplePicker
-          chips={poll.kind === 'proposal'}
-          legend={`${poll.kind === 'person' ? 'Personen' : 'Optionen'} auswählen (bis zu ${poll.max_choices})`}
+          mode={poll.kind === 'proposal' ? 'choice-ballot' : 'people-ballot'}
+          legend={`${poll.kind === 'person' ? 'Personen' : 'Optionen'} auswählen`}
           searchLabel={poll.kind === 'person' ? 'Person suchen' : 'Option suchen'}
           options={poll.options.map((option) => ({
             id: option.id,
@@ -121,31 +176,19 @@ export function BallotForm({
           selectedIds={choices}
           onChange={onChoicesChange}
           maxSelected={poll.max_choices}
-          disabledUserIds={poll.allow_self_vote ? [] : [user.id]}
+          disabledUserIds={disabledUserIds}
           disabled={disabled || poll.status !== 'open' || !eligible || action.busy}
         />
         {poll.status === 'open' && (
-          <button className={btn.primary} disabled={!canSubmit}>
-            {poll.repeatable
-              ? savedChoices.length || submitted
-                ? 'Erneut abstimmen'
-                : 'Stimme speichern'
-              : savedChoices.length
-                ? 'Stimme ändern'
-                : 'Stimme speichern'}{' '}
-            <Arrow />
-          </button>
+          <BallotProgressButton
+            selected={selectedCount}
+            target={progressTarget}
+            label={actionLabel}
+            disabled={!canSubmit}
+            actionable={validChoices && meetsSelectionRequirement && !disabled}
+          />
         )}
         {!eligible && <p className={notice}>Nur freigegebene Mitglieder des Jahrgangs dürfen abstimmen.</p>}
-        {savedChoices.length > 0 && (
-          <p className="text-sm font-semibold text-ok">
-            Gespeicherte {savedChoices.length === 1 ? 'Stimme' : 'Stimmen'}:{' '}
-            {savedChoices
-              .map((choice) => poll.options.find((option) => option.id === choice)?.label)
-              .filter(Boolean)
-              .join(', ')}
-          </p>
-        )}
       </form>
     </>
   );
@@ -171,7 +214,7 @@ function WordsBallotForm({
   disabled?: boolean;
 }) {
   const { user } = useSession();
-  const fieldId = useId(); // unique even when the same poll renders twice (PollStack measures hidden copies)
+  const fieldId = useId();
   const action = useAction();
   const savedWords = poll.my_words ?? [];
   const [input, setInput] = useState('');
@@ -256,15 +299,25 @@ function WordsBallotForm({
       });
   }
 
+  const actionLabel = poll.repeatable
+    ? savedWords.length || submitted
+      ? 'Erneut abstimmen'
+      : 'Stimme speichern'
+    : savedWords.length
+      ? 'Stimme ändern'
+      : 'Stimme speichern';
+
   return (
     <>
       {action.feedback}
-      <form className="space-y-4" onSubmit={submit}>
+      <form className="ballot-form ballot-form--words" onSubmit={submit}>
         {poll.status === 'open' && (
           <>
             <label className="block text-sm font-bold" htmlFor={`${fieldId}-word-input`}>
-              Wörter eingeben (bis zu {poll.max_choices})
-              <span className="sr-only">, jeweils ein Wort mit Enter oder Komma hinzufügen</span>
+              Wörter eingeben
+              <span className="sr-only">
+                , bis zu {poll.max_choices} Wörter, jeweils ein Wort mit Enter oder Komma hinzufügen
+              </span>
               <input
                 id={`${fieldId}-word-input`}
                 className="mt-1.5 block min-h-12 w-full rounded-ui border-2 border-line bg-white px-4 py-2 text-[15px] font-normal text-ink placeholder:text-muted focus:border-ink"
@@ -298,21 +351,15 @@ function WordsBallotForm({
                 {inputError}
               </p>
             )}
-            <p className="text-sm tabular-nums text-muted">
-              {words.length} von {poll.max_choices} ausgewählt
-            </p>
           </>
         )}
         {words.length > 0 ? (
           <ul
-            className="flex flex-wrap gap-2"
+            className="ballot-word-chips no-drag"
             aria-label={poll.status === 'open' ? 'Ausgewählte Wörter' : 'Deine gespeicherten Wörter'}
           >
             {words.map((word) => (
-              <li
-                key={word}
-                className="inline-flex items-center gap-1 rounded-full bg-pop px-3 py-1.5 text-sm font-semibold text-ink"
-              >
+              <li key={word} className="ballot-word-chip">
                 <span>{word}</span>
                 {poll.status === 'open' && !readOnly && (
                   <button
@@ -328,20 +375,15 @@ function WordsBallotForm({
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="text-sm text-muted">Du hast noch keine Wörter gespeichert.</p>
-        )}
+        ) : null}
         {poll.status === 'open' && !readOnly && (
-          <button className={btn.primary} disabled={!canSubmit}>
-            {poll.repeatable
-              ? savedWords.length || submitted
-                ? 'Erneut abstimmen'
-                : 'Stimme speichern'
-              : savedWords.length
-                ? 'Stimme ändern'
-                : 'Stimme speichern'}{' '}
-            <Arrow />
-          </button>
+          <BallotProgressButton
+            selected={words.length}
+            target={poll.max_choices}
+            label={actionLabel}
+            disabled={!canSubmit}
+            actionable={poll.status === 'open' && eligible && validWords && !disabled}
+          />
         )}
         {!eligible && <p className={notice}>Nur freigegebene Mitglieder des Jahrgangs dürfen abstimmen.</p>}
       </form>

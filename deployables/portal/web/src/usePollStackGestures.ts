@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 
 /*
- * Gesture mechanics of the poll stack (ported piece by piece from the card-stack drafts; no squircles, no glass).
+ * Gesture mechanics of the poll stack (adapted from the card-stack drafts).
  *   drag left / right  skip to the next / previous card
  *   drag down          submit the card, only while its submit button is enabled
  *   horizontal wheel   one trackpad gesture skips at most one card
@@ -243,6 +243,7 @@ export function usePollStackGestures(options: GestureOptions) {
     };
     const mean = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
     const onWheel = (event: WheelEvent) => {
+      if (event.target instanceof Element && event.target.closest('.no-drag')) return;
       const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY);
       const active = accumulated !== 0 || used;
       if (!horizontal && !active) return; // vertical scrolling stays with the page

@@ -54,4 +54,29 @@ describe('PeoplePicker', () => {
     expect(screen.getByRole('searchbox', { name: 'Person suchen' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Alice Beispiel' })).toBeDisabled();
   });
+
+  it('keeps choice ballot rows accessible and lets people remove selected chips', () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <PeoplePicker
+        mode="choice-ballot"
+        legend="Optionen auswählen"
+        options={people.slice(0, 3)}
+        selectedIds={['alice']}
+        onChange={onChange}
+        maxSelected={2}
+      />,
+    );
+
+    expect(screen.getByRole('group', { name: 'Optionen auswählen' })).toBeInTheDocument();
+    expect(screen.queryByText('1 von 2 ausgewählt')).toBeNull();
+    const row = screen.getByRole('button', { name: 'Alice Beispiel' });
+    expect(row).toHaveAttribute('aria-pressed', 'true');
+    expect(row.querySelector('svg.ballot-choice-mark')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByRole('button', { name: 'Alice Beispiel entfernen' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Alice Beispiel entfernen' }));
+    expect(onChange).toHaveBeenLastCalledWith([]);
+    expect(container.querySelector('.ballot-choice-list')).toBeInTheDocument();
+  });
 });

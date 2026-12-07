@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { Category } from './api';
-import { PollStack, sharedHeight } from './PollStack';
+import { PollStack } from './PollStack';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Session } from './ui';
 import type { ReactNode } from 'react';
@@ -32,7 +32,11 @@ function category(overrides: Partial<Category> = {}): Category {
   };
 }
 
-function renderStack(items: Category[], client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+function renderStack(
+  items: Category[],
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  initialEntry = '/',
+) {
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={client}>
@@ -51,7 +55,7 @@ function renderStack(items: Category[], client = new QueryClient({ defaultOption
             csrf_token: 'csrf',
           }}
         >
-          <MemoryRouter>{children}</MemoryRouter>
+          <MemoryRouter initialEntries={[initialEntry]}>{children}</MemoryRouter>
         </Session.Provider>
       </QueryClientProvider>
     );
@@ -95,11 +99,11 @@ describe('PollStack', () => {
     rerender(<PollStack items={[next]} />);
     expect(screen.getByRole('heading', { name: 'Nächste Frage' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Zusammen' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Stimme speichern' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '0 von 1' })).toBeDisabled();
     finishRefresh();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Zusammen' })).toBeEnabled());
     await screen.findByRole('heading', { name: 'Nächste Frage' });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Stimme speichern' })).toBeDisabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: '0 von 1' })).toBeDisabled());
     fireEvent.click(screen.getByRole('button', { name: 'Zusammen' }));
     fireEvent.click(screen.getByRole('button', { name: /Stimme speichern/ }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
@@ -170,13 +174,33 @@ describe('PollStack', () => {
     expect(screen.getByRole('heading', { name: 'Abimotto' })).toBeInTheDocument();
   });
 
-  it('sizes cards for at least 90% of them and lets only the rest grow', () => {
-    const heights = [300, 320, 310, 305, 330, 315, 325, 300, 310, 900];
-    const shared = sharedHeight(heights);
-    expect(heights.filter((h) => h <= shared).length / heights.length).toBeGreaterThanOrEqual(0.9);
-    expect(shared).toBe(330); // the one outlier does not stretch every card
-    expect(sharedHeight([258, 609, 493])).toBe(609); // with few cards, 90% means all of them
-    expect(sharedHeight([])).toBe(0);
+  it('shows the paper plane when empty and links safely back to the overview', () => {
+    renderStack([], undefined, '/beitraege');
+
+    expect(screen.getByRole('img', { name: 'Papierflieger' })).toBeInTheDocument();
+    expect(screen.getByText('Alles erledigt. Danke fürs Mitmachen!')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Abstimmungen durchblättern' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Zur Übersicht' }));
+    expect(screen.queryByRole('link', { name: 'Zur Übersicht' })).not.toBeInTheDocument();
+  });
+
+  it('keeps only one ballot form mounted while cards wait behind the active card', () => {
+    const polls = ['a', 'b', 'c', 'd', 'e'].map((id) => category({ id, name: `Frage ${id}` }));
+    renderStack(polls);
+
+    expect(document.querySelectorAll('.poll-stack__deck form')).toHaveLength(1);
+    expect(document.querySelectorAll('.poll-stack__card.is-behind')).toHaveLength(3);
+  });
+
+  it('keeps long question text fully available in a keyboard-scrollable prompt area', () => {
+    const name = ('Abimotto ' + 'mit sehr vielen Wörtern '.repeat(5)).trim();
+    const description = 'Bitte lies die ganze Beschreibung. '.repeat(9).trim();
+    renderStack([category({ name, description })]);
+
+    const prompt = screen.getByRole('group', { name: 'Text der Abstimmung' });
+    expect(prompt).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('heading', { name })).toBeInTheDocument();
+    expect(screen.getByText(description)).toBeInTheDocument();
   });
 
   describe('gestures', () => {
