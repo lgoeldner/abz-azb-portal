@@ -9,7 +9,7 @@ set -euo pipefail
 
 repo=${GITHUB_REPOSITORY:?GITHUB_REPOSITORY}
 owner=${GITHUB_REPOSITORY_OWNER:?GITHUB_REPOSITORY_OWNER}
-ttl_days=${PREVIEW_TTL_DAYS:-3}
+ttl_days=${PREVIEW_TTL_DAYS:-10}
 now=${PREVIEW_NOW:-$(date +%s)}
 
 inactivate() { # deployment id

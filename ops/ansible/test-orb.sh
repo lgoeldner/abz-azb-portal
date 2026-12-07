@@ -234,7 +234,7 @@ sync
 [ "$(container_id 1)" != "$before" ] || { echo 'FAIL: verified new head did not replace the preview' >&2; exit 1; }
 
 # More PRs than slots: the oldest deploy is evicted, stays down until it gets a new commit.
-{ pull 1 Feature/One b 2026-11-20T11:00:00Z; pull 2 two c 2026-11-21T10:00:00Z; pull 3 three c 2026-11-21T11:00:00Z; pull 4 four d 2026-11-22T10:00:00Z; } | set_pulls
+{ pull 1 Feature/One c 2026-11-20T12:00:00Z; pull 2 two c 2026-11-21T10:00:00Z; pull 3 three c 2026-11-21T11:00:00Z; pull 4 four d 2026-11-22T10:00:00Z; } | set_pulls
 sync
 expect_live '2 3 4 '
 sync
@@ -251,14 +251,17 @@ expect_live '2 3 4 '
   pull 8 'x/../y' e 2026-11-23T10:00:00Z | jq '.head.ref="test"'; } | set_pulls
 sync
 expect_live '2 3 '
-# Expiry: 3 days after the last deploy it is torn down and stays down for the same commit.
-sync PREVIEW_NOW=$(( $(date +%s) + 4 * 86400 ))
+# Expiry: previews are still live after 9 days, then are torn down past 10 days and stay down for the same commit.
+expiry_test_now=$(date +%s)
+sync PREVIEW_NOW=$((expiry_test_now + 9 * 86400))
+expect_live '2 3 '
+sync PREVIEW_NOW=$((expiry_test_now + 11 * 86400))
 expect_live ''
 sync
 expect_live ''
 # Re-running the Preview workflow brings it back, but not a run that finished before it was parked, one for another
 # commit, or one for another PR.
-past=2020-01-01T00:00:00Z future=$(home date -u -d '+5 days' +%Y-%m-%dT%H:%M:%SZ)
+past=2020-01-01T00:00:00Z future=$(home date -u -d '@'"$((expiry_test_now + 12 * 86400))" +%Y-%m-%dT%H:%M:%SZ)
 { run_of 2 c "$past"; run_of 2 d "$future"; run_of 3 a "$future"; } | set_runs
 sync
 expect_live ''

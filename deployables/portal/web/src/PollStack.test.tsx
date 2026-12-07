@@ -18,6 +18,7 @@ function category(overrides: Partial<Category> = {}): Category {
     closes_at: null,
     status: 'open',
     allow_self_vote: false,
+    allow_phrases: false,
     options: [{ id: 'option-1', label: 'Zusammen' }],
     my_option_id: null,
     my_option_ids: [],
@@ -64,6 +65,20 @@ function renderStack(
 }
 
 describe('PollStack', () => {
+  it('omits repeatable polls that already have a saved ballot when the stack loads', () => {
+    const saved = category({
+      id: 'already-voted',
+      repeatable: true,
+      my_option_id: 'option-1',
+      my_option_ids: ['option-1'],
+    });
+    const waiting = category({ id: 'still-waiting', name: 'Noch offen' });
+    renderStack([saved, waiting]);
+
+    expect(screen.queryByRole('heading', { name: 'Abimotto' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Noch offen' })).toBeInTheDocument();
+  });
+
   it('submits directly on the card and advances only after the vote succeeds', async () => {
     let resolveVote!: (response: Response) => void;
     const fetchMock = vi.fn(
@@ -94,8 +109,7 @@ describe('PollStack', () => {
     );
     resolveVote(Response.json({ option_ids: ['option-1'], option_id: 'option-1' }));
     await waitFor(() => expect(invalidate).toHaveBeenCalled());
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Zusammen' }), { key: 'ArrowRight' });
-    expect(screen.getByRole('heading', { name: 'Abimotto' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Nächste Frage' })).toBeInTheDocument();
     rerender(<PollStack items={[next]} />);
     expect(screen.getByRole('heading', { name: 'Nächste Frage' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Zusammen' })).toBeDisabled();
@@ -139,6 +153,31 @@ describe('PollStack', () => {
 
     expect(requests[0].ballot_id).toEqual(expect.any(String));
     expect(requests[1].ballot_id).toBe(requests[0].ballot_id);
+    expect(screen.getByRole('heading', { name: 'Andere Abstimmung' })).toBeInTheDocument();
+  });
+
+  it('removes a repeatable card as soon as its save succeeds, before refreshed categories arrive', async () => {
+    let finishRefresh!: () => void;
+    const client = new QueryClient();
+    vi.spyOn(client, 'invalidateQueries').mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishRefresh = resolve;
+        }),
+    );
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ option_ids: ['option-1'], ballot_id: 'entry-1' })),
+    );
+    const poll = category({ id: 'repeatable-poll', repeatable: true });
+    renderStack([poll], client);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Zusammen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stimme speichern' }));
+
+    expect(await screen.findByText('Alles erledigt. Danke fürs Mitmachen!')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Abimotto' })).not.toBeInTheDocument();
+    finishRefresh();
   });
 
   it('keeps the next open polls waiting behind the card, and the next one rises in place', () => {

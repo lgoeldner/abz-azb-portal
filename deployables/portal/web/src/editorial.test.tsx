@@ -31,6 +31,7 @@ const category: Category = {
   closes_at: null,
   status: 'open',
   allow_self_vote: false,
+  allow_phrases: false,
   options: [],
   my_option_id: null,
   my_option_ids: [],

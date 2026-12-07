@@ -37,6 +37,7 @@ function personPoll(overrides: Partial<Category> = {}): Category {
     closes_at: null,
     status: 'open',
     allow_self_vote: false,
+    allow_phrases: false,
     options: [
       { id: 'self', label: 'Mia Beispiel', user_id: student.id },
       { id: 'alice', label: 'Alice Beispiel', user_id: 'user-alice' },
@@ -96,6 +97,7 @@ function installApi(
         closes_at: null,
         status: 'draft',
         allow_self_vote: false,
+        allow_phrases: body?.allow_phrases === true,
         options: (body?.options as Category['options'] | undefined) ?? [],
         my_option_id: null,
         my_option_ids: [],
@@ -208,6 +210,64 @@ function addProposalOption(value: string, byEnter = false) {
   else fireEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }));
 }
 describe('words polls', () => {
+  it('lets an assigned editor turn off phrase mode on a draft', async () => {
+    const poll = wordsPoll({ status: 'draft', opened_at: null, allow_phrases: true });
+    const manager = { ...assignedManager, category_ids: [poll.id] };
+    const { writes } = installApi([poll]);
+    renderPortal(`/redaktion/sammlungen/${poll.id}`, manager);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Definition bearbeiten' }));
+    const toggle = screen.getByRole('switch', { name: 'Mehrere Wörter pro Eintrag erlauben' });
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole('button', { name: 'Abstimmung speichern' }));
+    await waitFor(() =>
+      expect(writes).toContainEqual({
+        path: `/categories/${poll.id}`,
+        method: 'PATCH',
+        body: expect.objectContaining({ allow_phrases: false, max_choices: 3 }),
+      }),
+    );
+  });
+
+  it('omits answered repeatable polls from the detail stack and still allows another ballot through the poll page', async () => {
+    const openPoll = personPoll();
+    const answered = wordsPoll({ repeatable: true, my_words: ['abitur'] });
+    const { writes } = installApi([openPoll, answered]);
+    const first = renderPortal(`/sammlungen/${openPoll.id}`, student);
+    expect(await screen.findByRole('heading', { name: openPoll.name })).toBeInTheDocument();
+    expect(screen.queryByText('1 / 2')).not.toBeInTheDocument();
+    first.unmount();
+
+    renderPortal(`/sammlungen/${answered.id}`, student);
+    expect(await screen.findByRole('button', { name: /Erneut abstimmen/ })).toBeEnabled();
+    expect(screen.queryByRole('region', { name: 'Abstimmungen, die auf dich warten' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Erneut abstimmen/ }));
+    await waitFor(() =>
+      expect(writes).toContainEqual({
+        path: `/categories/${answered.id}/ballot`,
+        method: 'PUT',
+        body: { words: ['abitur'], ballot_id: expect.any(String) },
+      }),
+    );
+  });
+
+  it('keeps the remaining stack visible after the repeatable poll on the current route receives its first ballot', async () => {
+    const poll = wordsPoll({ repeatable: true });
+    const next = personPoll();
+    const { fetchMock } = installApi([poll, next]);
+    renderPortal(`/sammlungen/${poll.id}`, student);
+
+    const input = await screen.findByLabelText(/Wörter eingeben/);
+    fireEvent.change(input, { target: { value: 'Abitur' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.click(screen.getByRole('button', { name: 'Stimme speichern 1 von 3' }));
+    await screen.findByRole('heading', { name: next.name });
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url === '/api/v1/categories')).toHaveLength(2));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Alice Beispiel' })).toBeEnabled());
+    expect(screen.queryByRole('button', { name: 'Erneut abstimmen' })).not.toBeInTheDocument();
+  });
+
   it('normalizes words, prevents duplicates, enforces the cap, and keeps choices after a failed save', async () => {
     const poll = wordsPoll({ max_choices: 2 });
     const { writes } = installApi([poll], [], { ballotError: true });

@@ -85,7 +85,7 @@ import { SammlungDetail, Sammlungen } from './sammlungen';
 import { Settings as AccountSettings } from './Settings';
 import { ConsentStep, LegalLinks } from './Consent';
 import { DevDebug } from './DevDebug';
-import { PollStack } from './PollStack';
+import { hasVoted, PollStack } from './PollStack';
 import { TicketCarousel } from './TicketCards';
 
 export function App() {
@@ -930,7 +930,6 @@ function DrawerLink({ to, icon: Icon, children }: { to: string; icon: LucideIcon
   );
 }
 
-const hasVoted = (c: Category) => Boolean(c.my_words?.length || c.my_option_ids?.length || c.my_option_id);
 const participationColor = (percent: number) => {
   const from = [209, 213, 219];
   const to = [22, 101, 52];
@@ -1032,7 +1031,7 @@ function StudentHome() {
   const submissions = useData<Submission[]>('/submissions');
   const myBallots = useData<MyBallot[]>('/me/ballots');
   const ballots = (categories.data ?? []).filter((c) => isBallot(c.kind));
-  const todoBallots = ballots.filter((c) => c.status === 'open' && (!hasVoted(c) || c.repeatable)).sort(newestOpened);
+  const todoBallots = ballots.filter((c) => c.status === 'open' && !hasVoted(c)).sort(newestOpened);
   const own = (submissions.data ?? []).filter((s) => s.author_id === user.id);
   const ownBallots = myBallots.data ?? [];
   const availableContributions = (categories.data ?? []).filter(

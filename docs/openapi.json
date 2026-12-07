@@ -300,7 +300,7 @@
           },
           "words": {
             "items": {
-              "description": "One Unicode NFC lowercase word without whitespace or control characters; normalized on input.",
+              "description": "One Unicode NFC lowercase word or phrase, depending on the category's allow_phrases setting; normalized on input, with no control characters.",
               "maxLength": 64,
               "minLength": 1,
               "type": "string"
@@ -350,6 +350,10 @@
             "description": "Person polls only: every commissioned, active or disabled user, refreshed when opening and fixed thereafter. Existing polls retain explicit candidates.",
             "type": "boolean"
           },
+          "allow_phrases": {
+            "description": "Word portraits only: accept each ballot entry as a word or a phrase of up to 64 Unicode codepoints. Defaults to false.",
+            "type": "boolean"
+          },
           "allow_self_vote": {
             "type": "boolean"
           },
@@ -392,7 +396,7 @@
             "type": "string"
           },
           "max_choices": {
-            "description": "Maximum selections for person/proposal polls or words per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1.",
+            "description": "Maximum selections for person/proposal polls or entries per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1.",
             "maximum": 500,
             "minimum": 1,
             "type": "integer"
@@ -412,7 +416,7 @@
             "type": "array"
           },
           "my_words": {
-            "description": "Only the viewer’s current original normalized words, empty for other kinds or before voting. Originals are unchanged by editorial moderation.",
+            "description": "Only the viewer’s current original normalized words or phrases, empty for other kinds or before voting. Originals are unchanged by editorial moderation.",
             "items": {
               "type": "string"
             },
@@ -434,7 +438,7 @@
             ]
           },
           "options": {
-            "description": "Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ words.",
+            "description": "Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ entries.",
             "items": {
               "$ref": "#/components/schemas/PollOption"
             },
@@ -488,6 +492,7 @@
           "allow_self_vote",
           "all_people",
           "max_choices",
+          "allow_phrases",
           "options",
           "my_option_id",
           "my_option_ids",
@@ -521,6 +526,10 @@
             "description": "Person polls: every commissioned, active or disabled user instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false.",
             "type": "boolean"
           },
+          "allow_phrases": {
+            "description": "Word portraits only; allow entries with spaces and punctuation up to 64 Unicode codepoints. Omission preserves the mode on edit; switching away from words resets it.",
+            "type": "boolean"
+          },
           "allow_self_vote": {
             "type": "boolean"
           },
@@ -550,7 +559,7 @@
             "type": "string"
           },
           "max_choices": {
-            "description": "Maximum selections for person/proposal polls or words per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1.",
+            "description": "Maximum selections for person/proposal polls or entries per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1.",
             "maximum": 500,
             "minimum": 1,
             "type": "integer"
@@ -564,7 +573,7 @@
             "type": "boolean"
           },
           "options": {
-            "description": "Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ words.",
+            "description": "Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ entries.",
             "items": {
               "$ref": "#/components/schemas/CategoryOption"
             },
@@ -598,6 +607,10 @@
             "description": "Person polls: every commissioned, active or disabled user instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false.",
             "type": "boolean"
           },
+          "allow_phrases": {
+            "description": "Word portraits only; allow entries with spaces and punctuation up to 64 Unicode codepoints. Defaults false on creation and preserves the mode when omitted on edit.",
+            "type": "boolean"
+          },
           "allow_self_vote": {
             "type": "boolean"
           },
@@ -627,7 +640,7 @@
             "type": "string"
           },
           "max_choices": {
-            "description": "Maximum selections for person/proposal polls or words per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1.",
+            "description": "Maximum selections for person/proposal polls or entries per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1.",
             "maximum": 500,
             "minimum": 1,
             "type": "integer"
@@ -641,7 +654,7 @@
             "type": "boolean"
           },
           "options": {
-            "description": "Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ words.",
+            "description": "Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ entries.",
             "items": {
               "$ref": "#/components/schemas/CategoryOption"
             },
@@ -2198,7 +2211,7 @@
       },
       "WordEntry": {
         "additionalProperties": false,
-        "description": "Editorial anonymous original-word tally and reversible moderation; contains no voter identity. Equal effective labels merge, counting each current voter once in results.",
+        "description": "Editorial anonymous original-entry tally and reversible moderation; contains no voter identity. Equal effective labels merge, counting each current voter once in results.",
         "properties": {
           "count": {
             "minimum": 0,
@@ -2208,7 +2221,7 @@
             "type": "boolean"
           },
           "label": {
-            "description": "One Unicode NFC lowercase word without whitespace or control characters; normalized on input.",
+            "description": "Effective normalized word or phrase, depending on the category's allow_phrases setting. NFC lowercase, trimmed, 1–64 Unicode codepoints, and no control characters.",
             "maxLength": 64,
             "minLength": 1,
             "type": "string"
@@ -2221,7 +2234,7 @@
             "type": "integer"
           },
           "word": {
-            "description": "One Unicode NFC lowercase word without whitespace or control characters; normalized on input.",
+            "description": "Original normalized word or phrase, depending on the category's allow_phrases setting. NFC lowercase, trimmed, 1–64 Unicode codepoints, and no control characters.",
             "maxLength": 64,
             "minLength": 1,
             "type": "string"
@@ -2244,7 +2257,7 @@
             "type": "boolean"
           },
           "label": {
-            "description": "One Unicode NFC lowercase word without whitespace or control characters; normalized on input.",
+            "description": "One Unicode NFC lowercase word or phrase, depending on allow_phrases; normalized on input, with no control characters.",
             "maxLength": 64,
             "minLength": 1,
             "type": "string"
@@ -3378,7 +3391,7 @@
             "description": "Error"
           }
         },
-        "summary": "Editorial anonymous original word counts and moderation, word portraits only"
+        "summary": "Editorial anonymous original word or phrase counts and moderation, word portraits only"
       }
     },
     "/api/v1/categories/{id}/words/{optionID}": {
@@ -3442,7 +3455,7 @@
             "description": "Error"
           }
         },
-        "summary": "Grant-controlled reversible word exclusion/correction/merge; originals and named history stay unchanged"
+        "summary": "Grant-controlled reversible entry exclusion, correction or merge; originals and named history stay unchanged"
       }
     },
     "/api/v1/categories/{id}/words/export": {
@@ -3480,7 +3493,7 @@
             "description": "Error"
           }
         },
-        "summary": "Editorial CSV export of included effective words and distinct voter counts, word portraits only"
+        "summary": "Editorial CSV export of included effective words or phrases and distinct voter counts, word portraits only"
       }
     },
     "/api/v1/categories/{id}/status": {

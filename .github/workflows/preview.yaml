@@ -140,7 +140,7 @@ jobs:
             body="$marker
           **Preview:** https://$SLUG.$PREVIEW_DOMAIN (commit \`${SHA::7}\`)
 
-          Fresh database with fixture data and mock login on every push. It appears within a few minutes and is removed 3 days after the last push or when the PR closes. Behind the shared preview password; ask a maintainer. Gone after expiry? Re-run the Preview workflow."
+          Fresh database with fixture data and mock login on every push. It appears within a few minutes and expires 10 days after deployment. Closing the PR removes it early. Ask a maintainer for the shared preview password. Gone after expiry? Re-run the Preview workflow."
           else
             body="$marker
           **No preview:** $REASON."

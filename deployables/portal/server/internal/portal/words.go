@@ -12,22 +12,22 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-func normalizeWord(raw string) (string, error) {
+func normalizeEntry(raw string, allowPhrases bool) (string, error) {
 	for _, r := range raw {
 		if unicode.IsControl(r) {
+			return "", bad("Einträge dürfen keine Steuerzeichen enthalten.")
+		}
+	}
+	entry := norm.NFC.String(strings.ToLower(norm.NFC.String(strings.TrimSpace(raw))))
+	if entry == "" || len([]rune(entry)) > 64 {
+		return "", bad("Einträge müssen 1 bis 64 Zeichen lang sein.")
+	}
+	for _, r := range entry {
+		if unicode.IsControl(r) || !allowPhrases && unicode.IsSpace(r) {
 			return "", bad("Wörter dürfen keine Leer- oder Steuerzeichen enthalten.")
 		}
 	}
-	word := norm.NFC.String(strings.ToLower(norm.NFC.String(strings.TrimSpace(raw))))
-	if word == "" || len([]rune(word)) > 64 {
-		return "", bad("Wörter müssen 1 bis 64 Zeichen lang sein.")
-	}
-	for _, r := range word {
-		if unicode.IsSpace(r) || unicode.IsControl(r) {
-			return "", bad("Wörter dürfen keine Leer- oder Steuerzeichen enthalten.")
-		}
-	}
-	return word, nil
+	return entry, nil
 }
 
 func wordResults(ctx context.Context, db DB, categoryID string) ([]PollResult, error) {
@@ -141,7 +141,7 @@ func (a *App) moderateWord(w http.ResponseWriter, r *http.Request) error {
 	if *in.Version != version {
 		return conflict()
 	}
-	label, err := normalizeWord(*in.Label)
+	label, err := normalizeEntry(*in.Label, c.AllowPhrases)
 	if err != nil {
 		return err
 	}

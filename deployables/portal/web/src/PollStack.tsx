@@ -8,6 +8,9 @@ import './PollStack.css';
 
 type Selection = { id: string; index: number; direction: 'next' | 'previous' };
 
+export const hasVoted = (category: Category) =>
+  Boolean(category.my_words?.length || category.my_option_ids?.length || category.my_option_id);
+
 function tilt(id: string) {
   let hash = 0;
   for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) | 0;
@@ -51,7 +54,7 @@ export function PollStack({ items: available, initialId }: { items: Category[]; 
   const [saving, setSaving] = useState(false);
   const [completed, setCompleted] = useState<string[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string[]>>({});
-  const items = available.filter((item) => !completed.includes(item.id));
+  const items = available.filter((item) => !completed.includes(item.id) && !(item.repeatable && hasVoted(item)));
   const [selection, setSelection] = useState<Selection>(() => ({
     id: initialId ?? items[0]?.id ?? '',
     index: Math.max(
@@ -165,7 +168,7 @@ export function PollStack({ items: available, initialId }: { items: Category[]; 
         }
         onChoicesChange={(choices) => setDrafts((previous) => ({ ...previous, [card.id]: choices }))}
         onSaved={() => {
-          if (!card.repeatable) setCompleted((previous) => [...previous, card.id]);
+          setCompleted((previous) => (previous.includes(card.id) ? previous : [...previous, card.id]));
         }}
       />
     );

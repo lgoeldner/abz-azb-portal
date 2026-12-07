@@ -19,9 +19,10 @@ type CategoryInput struct {
 	ClosesAt      *time.Time       `json:"closes_at" required:"false" description:"Automatic closing instant for bounded collections; null when ongoing. Open collections are effectively closed at this instant."`
 	Repeatable    bool             `json:"repeatable" required:"false" description:"Allow multiple contributions per person independently of kind. Omission defaults from kind on create and preserves the stored flag on edit."`
 	AllowSelfVote bool             `json:"allow_self_vote" required:"false"`
-	Options       []CategoryOption `json:"options" required:"false" description:"Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ words."`
+	Options       []CategoryOption `json:"options" required:"false" description:"Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ entries."`
 	AllPeople     bool             `json:"all_people" required:"false" description:"Person polls: every commissioned, active or disabled user instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false."`
-	MaxChoices    int              `json:"max_choices" required:"false" minimum:"1" maximum:"500" description:"Maximum selections for person/proposal polls or words per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1."`
+	MaxChoices    int              `json:"max_choices" required:"false" minimum:"1" maximum:"500" description:"Maximum selections for person/proposal polls or entries per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1."`
+	AllowPhrases  bool             `json:"allow_phrases" required:"false" description:"Word portraits only; allow entries with spaces and punctuation up to 64 Unicode codepoints. Defaults false on creation and preserves the mode when omitted on edit."`
 }
 
 type SubmissionInput struct {
@@ -56,15 +57,16 @@ type CategoryEdit struct {
 	ClosesAt      *time.Time       `json:"closes_at" required:"false" description:"Future closing instant. For existing bounded polls, a sparse request containing only version and closes_at changes the deadline in any lifecycle state without changing definitions, votes, history or stored status. Omitted deadlines are preserved exactly; contribution deadlines remain fixed. Extending an expired stored-open poll makes it open again; manually closed or hidden polls stay closed or hidden."`
 	Repeatable    bool             `json:"repeatable" required:"false" description:"Allow multiple contributions per person independently of kind. Omission defaults from kind on create and preserves the stored flag on edit."`
 	AllowSelfVote bool             `json:"allow_self_vote" required:"false"`
-	Options       []CategoryOption `json:"options" required:"false" description:"Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ words."`
+	Options       []CategoryOption `json:"options" required:"false" description:"Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ entries."`
 	Version       int              `json:"version"`
 	AllPeople     bool             `json:"all_people" required:"false" description:"Person polls: every commissioned, active or disabled user instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false."`
-	MaxChoices    int              `json:"max_choices" required:"false" minimum:"1" maximum:"500" description:"Maximum selections for person/proposal polls or words per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1."`
+	MaxChoices    int              `json:"max_choices" required:"false" minimum:"1" maximum:"500" description:"Maximum selections for person/proposal polls or entries per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1."`
+	AllowPhrases  bool             `json:"allow_phrases" required:"false" description:"Word portraits only; allow entries with spaces and punctuation up to 64 Unicode codepoints. Omission preserves the mode on edit; switching away from words resets it."`
 }
 
 type WordModerationInput struct {
 	Version  int    `json:"version" minimum:"1"`
-	Label    string `json:"label" minLength:"1" maxLength:"64" description:"One Unicode NFC lowercase word without whitespace or control characters; normalized on input."`
+	Label    string `json:"label" minLength:"1" maxLength:"64" description:"One Unicode NFC lowercase word or phrase, depending on allow_phrases; normalized on input, with no control characters."`
 	Excluded bool   `json:"excluded"`
 }
 
@@ -211,7 +213,7 @@ type BallotInput struct {
 	BallotID  string   `json:"ballot_id" required:"false" format:"uuid" description:"Client-generated key required for repeatable ballots; replay with the same selection returns success without an extra entry, changed selection conflicts."`
 	OptionID  string   `json:"option_id" required:"false"`
 	OptionIDs []string `json:"option_ids" required:"false" minItems:"1" maxItems:"500" uniqueItems:"true"`
-	Words     []string `json:"words" required:"false" minItems:"1" maxItems:"500" uniqueItems:"true" items.minLength:"1" items.maxLength:"64" items.description:"One Unicode NFC lowercase word without whitespace or control characters; normalized on input."`
+	Words     []string `json:"words" required:"false" minItems:"1" maxItems:"500" uniqueItems:"true" items.minLength:"1" items.maxLength:"64" items.description:"One Unicode NFC lowercase word or phrase, depending on the category's allow_phrases setting; normalized on input, with no control characters."`
 }
 
 // PrepareJSONSchema requires exactly one of the three selection shapes.
