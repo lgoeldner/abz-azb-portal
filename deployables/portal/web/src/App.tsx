@@ -55,7 +55,6 @@ import {
   Failure,
   KindIcon,
   Loading,
-  PageHead,
   Session,
   SubmissionList,
   card,
@@ -79,7 +78,6 @@ import {
 import { ActivityLog, People } from './admin';
 import { AreasAdmin } from './AreasAdmin';
 import { Board, NewTicket, TicketPage } from './tickets';
-import { MyTasks } from './TicketCards';
 import { DocumentPage, DocumentsPage, DocumentTiles, NewDocument } from './Documents';
 import { EmailAdmin } from './EmailAdmin';
 import { ContributionDetail, Contributions, Editorial, NewContribution, NotFound } from './pages';
@@ -88,6 +86,7 @@ import { Settings as AccountSettings } from './Settings';
 import { ConsentStep, LegalLinks } from './Consent';
 import { DevDebug } from './DevDebug';
 import { PollStack } from './PollStack';
+import { TicketCarousel } from './TicketCards';
 
 export function App() {
   const me = useData<Me>('/me');
@@ -404,9 +403,10 @@ function Layout() {
           {/* The one page width: 85ch of content, wider for pages with a data-wide grid; the ticket board is widest. */}
           <main
             id="inhalt"
-            className={`mx-auto w-full flex-1 px-6 py-6 sm:px-8 sm:py-8 ${pathname === '/tickets' ? 'max-w-[96rem]' : 'max-w-[calc(85ch+4rem)] has-[[data-wide]]:max-w-5xl'}`}
+            data-home-mode={homeMode ? '' : undefined}
+            className={`mx-auto w-full flex-1 px-6 py-6 sm:px-8 sm:py-8 ${pathname === '/tickets' ? 'max-w-[96rem]' : homeMode ? 'max-w-[calc(85ch+4rem)]' : 'max-w-[calc(85ch+4rem)] has-[[data-wide]]:max-w-5xl'}`}
           >
-            <div className="mb-8 flex min-w-0 items-center justify-start gap-2">
+            <div className="mb-8 flex min-w-0 items-center justify-between gap-3">
               <Link
                 to={redaktion ? '/redaktion' : '/'}
                 aria-label="AbiZeitBetrug Startseite"
@@ -958,8 +958,8 @@ function RoleGuard({
 /** Editors can move between the student and editorial home without opening the navigation drawer. */
 function HomeModeSwitch({ active }: { active: 'jahrgang' | 'redaktion' }) {
   return (
-    <nav aria-label="Bereich wechseln" className="flex min-w-0 flex-none justify-center">
-      <div className="flex rounded-full border border-line bg-white p-1">
+    <nav aria-label="Bereich wechseln" className="ml-auto flex min-w-0 flex-none justify-end">
+      <div className="flex rounded-full border border-black/10 bg-white p-1">
         <Link
           to="/"
           aria-current={active === 'jahrgang' ? 'page' : undefined}
@@ -979,12 +979,58 @@ function HomeModeSwitch({ active }: { active: 'jahrgang' | 'redaktion' }) {
   );
 }
 
+/** Original category marks from the student tiles, kept small beside the repeatable collection title. */
+function RepeatableIcon({ kind }: { kind: Category['kind'] }) {
+  if (kind === 'photo')
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M5 4h14a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zm3.5 4.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6zM4.5 17.5h15l-4.4-5.5a1 1 0 0 0-1.56 0l-3.1 3.85-1.58-1.9a1 1 0 0 0-1.54 0L4.5 17.5z" />
+      </svg>
+    );
+  if (kind === 'quote')
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M4.5 5h4.2A2.3 2.3 0 0 1 11 7.3v5.2c0 4.2-2.2 6.8-6.4 7.5a.8.8 0 0 1-.92-.8v-1.7c0-.4.28-.74.67-.84 1.85-.46 2.85-1.56 3.05-3.46H5.2A2.2 2.2 0 0 1 3 11V7.2A2.2 2.2 0 0 1 4.5 5zm10.5 0h4.2A2.3 2.3 0 0 1 21.5 7.3v5.2c0 4.2-2.2 6.8-6.4 7.5a.8.8 0 0 1-.92-.8v-1.7c0-.4.28-.74.67-.84 1.85-.46 2.85-1.56 3.05-3.46h-2.2A2.2 2.2 0 0 1 13.5 11V7.2A2.2 2.2 0 0 1 15 5z" />
+      </svg>
+    );
+  if (kind === 'memory')
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M12 2.4c.42 0 .79.26.93.66l1.95 5.66 5.66 1.95a.98.98 0 0 1 0 1.86l-5.66 1.95-1.95 5.66a.98.98 0 0 1-1.86 0l-1.95-5.66-5.66-1.95a.98.98 0 0 1 0-1.86l5.66-1.95 1.95-5.66c.14-.4.51-.66.93-.66z" />
+      </svg>
+    );
+  if (kind === 'idea')
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M12 2.5a6.8 6.8 0 0 0-4.1 12.22c.68.52 1.1 1.32 1.1 2.18v.35A1.25 1.25 0 0 0 10.25 18.5h3.5A1.25 1.25 0 0 0 15 17.25v-.35c0-.86.42-1.66 1.1-2.18A6.8 6.8 0 0 0 12 2.5zM9.6 20a.9.9 0 0 0 0 1.8h4.8a.9.9 0 1 0 0-1.8H9.6z" />
+      </svg>
+    );
+  if (kind === 'steckbrief')
+    return (
+      <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <rect x="2.75" y="4.75" width="18.5" height="14.5" rx="3.2" />
+        <circle cx="8.6" cy="10.4" r="2.1" />
+        <path d="M5.6 15.9c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M14.25 10h4.25M14.25 13.75h2.75" />
+      </svg>
+    );
+  return null;
+}
+
 function StudentHome() {
   const { user } = useSession();
   const categories = useData<Category[]>('/categories');
   const submissions = useData<Submission[]>('/submissions');
   const myBallots = useData<MyBallot[]>('/me/ballots');
-  const first = user.name.split(' ')[0];
   const ballots = (categories.data ?? []).filter((c) => isBallot(c.kind));
   const todoBallots = ballots.filter((c) => c.status === 'open' && (!hasVoted(c) || c.repeatable)).sort(newestOpened);
   const own = (submissions.data ?? []).filter((s) => s.author_id === user.id);
@@ -997,39 +1043,18 @@ function StudentHome() {
     .filter((c) => !c.repeatable && !own.some((s) => s.category_id === c.id))
     .sort(newestOpened);
   const todo = [...todoBallots, ...oneOffContributions];
-  const waiting = [...todo, ...repeatableContributions];
-  const title =
-    categories.data && submissions.data
-      ? waiting.length === 0
-        ? `Hey ${first}. Gerade ist alles erledigt.`
-        : `Hey ${first}. ${waiting.length === 1 ? '1 Abstimmung wartet' : `${waiting.length} Abstimmungen warten`}.`
-      : `Hey ${first}.`;
   return (
     <>
-      <PageHead title={title}>
-        {waiting.length > 0
-          ? 'Deine Stimme und deine Geschichten machen unsere Abizeitung.'
-          : 'Vielleicht fällt dir noch eine Geschichte ein, die in die Abizeitung gehört.'}
-      </PageHead>
+      <h1 className="sr-only">Jahrgang</h1>
+      {categories.isPending ? (
+        <Loading />
+      ) : categories.error ? (
+        <Failure error={categories.error} retry={() => categories.refetch()} />
+      ) : (
+        <PollStack items={todo} />
+      )}
 
-      <section aria-labelledby="home-dran">
-        <h2 id="home-dran" className={heading}>
-          Jetzt dran
-        </h2>
-        <div className="mt-4">
-          {categories.isPending ? (
-            <Loading />
-          ) : categories.error ? (
-            <Failure error={categories.error} retry={() => categories.refetch()} />
-          ) : todo.length === 0 ? (
-            <Empty>Gerade gibt es keine neuen Aufgaben. Gespeicherte Stimmen änderst du unter „Meine Beiträge“.</Empty>
-          ) : (
-            <PollStack items={todo} />
-          )}
-        </div>
-      </section>
-
-      <section aria-labelledby="home-wiederholbar" className="mt-6">
+      <section aria-labelledby="home-wiederholbar" className="mt-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="home-wiederholbar" className={heading}>
             Wiederholbar
@@ -1055,13 +1080,14 @@ function StudentHome() {
                   <li key={collection.id} className="min-w-0">
                     <Link
                       to={`/sammlungen/${collection.id}`}
-                      className="flex h-full flex-col gap-3 rounded-ui border border-line bg-white p-5 transition-colors hover:bg-soft"
+                      className="flex h-full flex-col gap-3 border-b border-line py-5 transition-colors hover:bg-white/60 sm:px-3"
                     >
-                      <span className="flex items-center gap-2 text-sm text-muted">
-                        <KindIcon icon={kindIcon[collection.kind]} />
-                        {kindLabel[collection.kind]}
-                      </span>
-                      <h3 className={`${heading} line-clamp-2 break-words`}>{collection.name}</h3>
+                      <h3 className={`${heading} flex min-w-0 items-start gap-2`}>
+                        <span className="mt-1 shrink-0 text-muted">
+                          <RepeatableIcon kind={collection.kind} />
+                        </span>
+                        <span className="line-clamp-2 min-w-0 break-words">{collection.name}</span>
+                      </h3>
                       {collection.description && (
                         <p className="line-clamp-3 break-words text-[15px] text-muted">{collection.description}</p>
                       )}
@@ -1076,9 +1102,7 @@ function StudentHome() {
                               ? 'Noch nichts eingereicht'
                               : `${ownCount} eigene ${ownCount === 1 ? 'Einreichung' : 'Einreichungen'}`}
                         </span>
-                        <span className="inline-flex items-center gap-1 font-bold">
-                          Abstimmung öffnen <Arrow />
-                        </span>
+                        <Arrow />
                       </span>
                     </Link>
                   </li>
@@ -1291,33 +1315,8 @@ function EditorialHome() {
   );
   return (
     <>
-      <PageHead
-        title="Redaktion"
-        action={
-          <Link to="/redaktion/beitraege" className={btn.text}>
-            Alle Beiträge <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
-          </Link>
-        }
-      >
-        {isAdmin
-          ? 'Zugänge und Abstimmungen im Überblick.'
-          : projects
-            ? undefined
-            : 'Überblick über Rubriken und Beiträge aus den Abstimmungen, die dir zugewiesen sind.'}
-      </PageHead>
-      {projects && (
-        <section aria-labelledby="home-tickets" className="mb-8">
-          <div className="mb-3 flex items-baseline justify-between gap-4">
-            <h2 id="home-tickets" className={heading}>
-              Tickets
-            </h2>
-            <Link to="/tickets" className={btn.text}>
-              Alle Tickets <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
-            </Link>
-          </div>
-          <MyTasks user={session} />
-        </section>
-      )}
+      <h1 className="sr-only">Redaktion</h1>
+      {projects && <TicketCarousel user={session} />}
       <section aria-labelledby="home-arbeitsbereich" className="mb-10">
         <h2 id="home-arbeitsbereich" className={`${heading} mb-3`}>
           Arbeitsbereich
