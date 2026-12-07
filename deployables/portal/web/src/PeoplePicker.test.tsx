@@ -59,7 +59,7 @@ describe('PeoplePicker', () => {
     const onChange = vi.fn();
     const { container } = render(
       <PeoplePicker
-        mode="choice-ballot"
+        mode="ballot"
         legend="Optionen auswählen"
         options={people.slice(0, 3)}
         selectedIds={['alice']}

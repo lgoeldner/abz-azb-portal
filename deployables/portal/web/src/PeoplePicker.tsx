@@ -7,7 +7,7 @@ export type PeoplePickerOption = {
   user_id?: string | null;
 };
 
-type PeoplePickerMode = 'candidate' | 'people-ballot' | 'choice-ballot';
+type PeoplePickerMode = 'candidate' | 'ballot';
 
 /** Searchable, keyboard-operable people selection shared by candidate setup and voting. */
 export function PeoplePicker({
@@ -35,8 +35,7 @@ export function PeoplePicker({
   const inputId = useId();
   const selected = new Set(selectedIds);
   const searchable = options.length >= 10;
-  const compact = mode !== 'candidate';
-  const ballotRows = mode === 'choice-ballot';
+  const ballot = mode === 'ballot';
   const matching = options.filter(
     (option) => !searchable || option.name.toLocaleLowerCase('de').includes(search.trim().toLocaleLowerCase('de')),
   );
@@ -53,18 +52,18 @@ export function PeoplePicker({
   }
 
   return (
-    <fieldset className={compact ? 'ballot-picker' : 'min-w-0 space-y-3'} disabled={disabled}>
-      <legend className={compact ? `${label} sr-only` : label}>{legend}</legend>
-      {!compact && (
+    <fieldset className={ballot ? 'ballot-picker' : 'min-w-0 space-y-3'} disabled={disabled}>
+      <legend className={ballot ? `${label} sr-only` : label}>{legend}</legend>
+      {!ballot && (
         <p className="text-sm text-muted" aria-live="polite">
           {maxSelected === undefined
             ? `${selectedIds.length} ausgewählt`
             : `${selectedIds.length} von ${maxSelected} ausgewählt`}
         </p>
       )}
-      {(selectedIds.length > 0 || compact) && (
+      {(selectedIds.length > 0 || ballot) && (
         <ul
-          className={compact ? 'ballot-selected-chips no-drag' : 'flex flex-wrap gap-2'}
+          className={ballot ? 'ballot-selected-chips no-drag' : 'flex flex-wrap gap-2'}
           aria-label="Ausgewählt"
           aria-hidden={selectedIds.length === 0 ? true : undefined}
         >
@@ -104,13 +103,7 @@ export function PeoplePicker({
         </label>
       )}
       <ul
-        className={
-          compact
-            ? ballotRows
-              ? 'ballot-choice-list'
-              : 'ballot-picker-list'
-            : 'max-h-64 space-y-1 overflow-y-auto rounded-ui bg-white p-2'
-        }
+        className={ballot ? 'ballot-choice-list' : 'max-h-64 space-y-1 overflow-y-auto rounded-ui bg-white p-2'}
         aria-label={`${legend}: Suchergebnisse`}
       >
         {matching.map((option) => {
@@ -123,23 +116,23 @@ export function PeoplePicker({
               <button
                 type="button"
                 className={
-                  ballotRows
-                    ? `ballot-choice-row${isSelected ? ' is-selected' : ''}${unavailable && !isSelected ? ' is-unavailable' : ''}`
+                  ballot
+                    ? `ballot-choice-row${unavailable && !isSelected ? ' is-unavailable' : ''}`
                     : `flex min-h-11 w-full items-center justify-between gap-3 rounded-ui px-3 text-left text-[15px] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ink ${unavailable ? 'cursor-not-allowed text-muted' : 'hover:bg-soft'}`
                 }
                 aria-pressed={isSelected}
                 disabled={unavailable}
                 onClick={() => toggle(option)}
               >
-                {ballotRows && <BallotMark checked={isSelected} />}
-                <span className="min-w-0 break-words">{option.name}</span>
-                {!ballotRows && isSelf ? (
+                {ballot && <BallotMark checked={isSelected} />}
+                <span className="min-w-0 grow break-words">{option.name}</span>
+                {isSelf ? (
                   <small className="max-w-28 shrink-0 whitespace-normal text-right text-xs leading-tight sm:max-w-none">
                     Eigene Stimme nicht erlaubt
                   </small>
-                ) : !ballotRows && isAtLimit ? (
+                ) : isAtLimit ? (
                   <small className="shrink-0 text-xs">Limit erreicht</small>
-                ) : !ballotRows && isSelected ? (
+                ) : !ballot && isSelected ? (
                   <span className="shrink-0" aria-hidden="true">
                     Ausgewählt
                   </span>
@@ -162,7 +155,7 @@ function BallotMark({ checked }: { checked: boolean }) {
   return (
     <svg className="ballot-choice-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
       <circle cx="16" cy="16" r="12" />
-      {checked && <path d="M7 7.5 25 24.5M24.7 7.2 7.3 24.8" />}
+      {checked && <path d="M5 5.5Q15 16 27 26.5M26.6 5Q15 16 5.6 27" />}
     </svg>
   );
 }

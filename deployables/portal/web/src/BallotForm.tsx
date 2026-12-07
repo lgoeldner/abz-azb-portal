@@ -165,7 +165,7 @@ export function BallotForm({
       {action.feedback}
       <form className="ballot-form" onSubmit={submit}>
         <PeoplePicker
-          mode={poll.kind === 'proposal' ? 'choice-ballot' : 'people-ballot'}
+          mode="ballot"
           legend={`${poll.kind === 'person' ? 'Personen' : 'Optionen'} auswählen`}
           searchLabel={poll.kind === 'person' ? 'Person suchen' : 'Option suchen'}
           options={poll.options.map((option) => ({

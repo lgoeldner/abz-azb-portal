@@ -467,8 +467,13 @@ describe('Abstimmungen person polls', () => {
     expect(await screen.findByRole('button', { name: /Mia Beispiel.*Eigene Stimme nicht erlaubt/ })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Alice Beispiel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Bob Beispiel' }));
+    const selectedRow = screen.getByRole('button', { name: 'Bob Beispiel', pressed: true });
+    expect(selectedRow.querySelector('.ballot-choice-mark path')).toBeInTheDocument();
+    const unselectedRow = screen.getByRole('button', { name: /Cara Beispiel/, pressed: false });
+    expect(unselectedRow.querySelector('.ballot-choice-mark circle')).toBeInTheDocument();
+    expect(unselectedRow.querySelector('.ballot-choice-mark path')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Stimme speichern/ })).toBeEnabled();
-    expect(screen.getByRole('button', { name: /Cara Beispiel/ })).toBeDisabled();
+    expect(unselectedRow).toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Alice Beispiel entfernen' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cara Beispiel' }));
