@@ -46,32 +46,6 @@ function PaperPlaneDoodle() {
   );
 }
 
-function CardPlaceholder({ contribution = false }: { contribution?: boolean }) {
-  return (
-    <div className="poll-stack__placeholder" aria-hidden="true">
-      {!contribution && (
-        <>
-          <span />
-          <span />
-        </>
-      )}
-      <span />
-    </div>
-  );
-}
-
-export function PollStackSkeleton() {
-  return (
-    <div className="poll-stack__deck">
-      <div className="poll-stack__card poll-stack__skeleton" role="status">
-        <span className="sr-only">Abstimmungen werden geladen …</span>
-        <span className="poll-stack__placeholder-title" aria-hidden="true" />
-        <CardPlaceholder />
-      </div>
-    </div>
-  );
-}
-
 export function PollStack({ items: available, initialId }: { items: Category[]; initialId?: string }) {
   const onDashboard = useLocation().pathname === '/';
   const [saving, setSaving] = useState(false);
@@ -96,8 +70,7 @@ export function PollStack({ items: available, initialId }: { items: Category[]; 
   const observedWidth = useRef(0);
   const [stableHeight, setStableHeight] = useState(0);
 
-  // Measure only the live card. The next cards use small visual backs, so BallotForm state and HTML ids
-  // are never mounted a second time just to estimate the deck height.
+  // Only the active card participates in the deck's layout.
   useLayoutEffect(() => {
     const card = activeCard.current;
     if (!card) return;
@@ -244,6 +217,11 @@ export function PollStack({ items: available, initialId }: { items: Category[]; 
                 style={style}
                 aria-hidden={active ? undefined : true}
                 inert={!active}
+                onSubmitCapture={(event) => {
+                  if (active) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                }}
                 {...(active ? cardProps : undefined)}
               >
                 {card.closes_at && <div className="poll-stack__deadline">Bis {day(card.closes_at)}</div>}
@@ -256,7 +234,7 @@ export function PollStack({ items: available, initialId }: { items: Category[]; 
                   <h3 className="poll-stack__title">{card.name}</h3>
                   {card.description && <p className="poll-stack__description">{card.description}</p>}
                 </div>
-                {active ? cardContent(card) : <CardPlaceholder contribution={isSubmissionCollection(card.kind)} />}
+                {cardContent(card)}
               </article>
             );
           })

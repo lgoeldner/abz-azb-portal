@@ -85,7 +85,7 @@ import { SammlungDetail, Sammlungen } from './sammlungen';
 import { Settings as AccountSettings } from './Settings';
 import { ConsentStep, LegalLinks } from './Consent';
 import { DevDebug } from './DevDebug';
-import { PollStack, PollStackSkeleton } from './PollStack';
+import { PollStack } from './PollStack';
 import { TicketCarousel } from './TicketCards';
 
 export function App() {
@@ -1050,10 +1050,8 @@ function StudentHome() {
       <h1 className="sr-only">Jahrgang</h1>
       {categories.error ? (
         <Failure error={categories.error} retry={() => categories.refetch()} />
-      ) : waitingForQueue ? (
-        <PollStackSkeleton />
       ) : (
-        <PollStack items={todo} />
+        !waitingForQueue && <PollStack items={todo} />
       )}
 
       <section aria-labelledby="home-wiederholbar" className="mt-8">

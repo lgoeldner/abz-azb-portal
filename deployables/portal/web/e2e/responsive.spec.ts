@@ -264,7 +264,7 @@ test('editor home keeps its switch aligned and its ticket carousel usable', asyn
   }
 });
 
-test('student home reserves the voting card space while contributions are loading', async ({ page }) => {
+test('student home loads the complete poll queue before rendering cards', async ({ page }) => {
   await useFixtures(page, 'student');
   let releaseCategories!: () => void;
   let releaseSubmissions!: () => void;
@@ -277,31 +277,36 @@ test('student home reserves the voting card space while contributions are loadin
   const oneOff = { ...category, id: 'one-off', name: 'Dein Rückblick', repeatable: false };
   await page.route('**/api/v1/categories', async (route) => {
     await categoriesReady;
-    await route.fulfill({ json: [category, oneOff] });
+    await route.fulfill({ json: [category, poll, oneOff] });
   });
   await page.route('**/api/v1/submissions', async (route) => {
     await submissionsReady;
     await route.fulfill({ json: [submission] });
   });
 
-  const loading = page.getByRole('status').filter({ hasText: 'Abstimmungen werden geladen' });
+  const categoriesRequest = page.waitForRequest((request) => request.url().endsWith('/api/v1/categories'));
+  const submissionsRequest = page.waitForRequest((request) => request.url().endsWith('/api/v1/submissions'));
+  const stack = page.getByRole('region', { name: 'Abstimmungen, die auf dich warten' });
+  const repeatableSection = page.getByRole('region', { name: 'Wiederholbar' });
   const done = page.getByText('Alles erledigt. Danke fürs Mitmachen!');
   try {
     await page.goto('/');
-    await expect(loading).toBeVisible();
-    const loadingBox = (await loading.boundingBox())!;
+    await Promise.all([categoriesRequest, submissionsRequest]);
+    await expect(repeatableSection).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Konto' })).toBeVisible();
+    await expect(stack).toHaveCount(0);
     await expect(done).toHaveCount(0);
 
     releaseCategories();
     await expect(page.getByRole('link', { name: new RegExp(category.name) })).toBeVisible();
-    await expect(loading).toBeVisible();
+    await expect(stack).toHaveCount(0);
     await expect(done).toHaveCount(0);
 
     releaseSubmissions();
-    const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: oneOff.name }) });
-    await expect(card).toBeVisible();
-    expect(await card.boundingBox()).toEqual(loadingBox);
-    await expect(loading).toHaveCount(0);
+    await expect(stack).toBeVisible();
+    await expect(page.getByRole('heading', { name: poll.name })).toBeVisible();
+    await expect(page.locator('.poll-stack__card.is-behind h3')).toContainText(oneOff.name);
+    await expect(page.getByText('Abstimmungen werden geladen')).toHaveCount(0);
     await expect(done).toHaveCount(0);
   } finally {
     releaseCategories();

@@ -184,12 +184,33 @@ describe('PollStack', () => {
     expect(screen.queryByRole('link', { name: 'Zur Übersicht' })).not.toBeInTheDocument();
   });
 
-  it('keeps only one ballot form mounted while cards wait behind the active card', () => {
-    const polls = ['a', 'b', 'c', 'd', 'e'].map((id) => category({ id, name: `Frage ${id}` }));
+  it('preloads nearby ballot forms while keeping them inert until they reach the top', () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const polls = ['a', 'b', 'c', 'd', 'e'].map((id) =>
+      category({ id, name: `Frage ${id}`, my_option_id: 'option-1' }),
+    );
     renderStack(polls);
 
-    expect(document.querySelectorAll('.poll-stack__deck form')).toHaveLength(1);
+    expect(document.querySelectorAll('.poll-stack__deck form')).toHaveLength(4);
     expect(document.querySelectorAll('.poll-stack__card.is-behind')).toHaveLength(3);
+
+    const waitingCard = document.querySelector<HTMLElement>('.poll-stack__card.is-behind')!;
+    const waitingChoice = waitingCard.querySelector<HTMLButtonElement>('[aria-pressed]')!;
+    const waitingForm = waitingCard.querySelector<HTMLFormElement>('form')!;
+    const waitingSave = waitingForm.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(waitingCard).toHaveAttribute('aria-hidden', 'true');
+    expect(waitingCard).toHaveAttribute('inert');
+    expect(waitingChoice).toHaveTextContent('Zusammen');
+    expect(waitingSave).toBeEnabled();
+    fireEvent.submit(waitingForm);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(screen.getByRole('heading', { name: 'Frage a' }), { key: 'ArrowRight' });
+    expect(screen.getByRole('article')).toBe(waitingCard);
+    expect(waitingCard.querySelector('[aria-pressed]')).toBe(waitingChoice);
+    expect(waitingChoice).toBeEnabled();
+    expect(waitingSave).toBeEnabled();
   });
 
   it('keeps long question text fully available in a keyboard-scrollable prompt area', () => {
