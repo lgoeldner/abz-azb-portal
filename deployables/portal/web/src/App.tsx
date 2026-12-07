@@ -321,7 +321,7 @@ function Logout({ compact = false }: { compact?: boolean }) {
         onClick={() =>
           action.run(async () => {
             await api('/auth/logout', json('POST'));
-            window.location.assign('/');
+            window.location.assign('/auth/login');
           })
         }
       >
