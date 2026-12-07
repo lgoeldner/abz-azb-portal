@@ -187,6 +187,8 @@ services:
       BACKUP_HEARTBEAT_URL: ${BACKUP_HEARTBEAT_URL:?Set an external heartbeat URL}
       BACKUP_STATUS_FILE: /status/status.json
       UPLOAD_DIR: /uploads
+      # Set when uploads live in S3: the bucket's versioning is their backup, so backup.sh skips the upload copy.
+      S3_BUCKET: ${S3_BUCKET:-}
       PGSSLMODE: ${BACKUP_PGSSLMODE:-disable}
     volumes:
       - uploads:/uploads:ro

@@ -1,6 +1,6 @@
 # S3 upload storage plan
 
-Status: steps 1-6 and 8 implemented (`blobs.go`, dev S3Mock, CI run against S3Mock, opt-in `TestS3SmokeOptIn` with `S3_SMOKE_*`). Step 7 is open: production refuses S3 config until the backup decision is made and `scripts/test-recovery.sh` proves restore. Dev uses S3Mock; the optional dev backup container still copies only `UPLOAD_DIR`. A failed upload removes its own objects; objects orphaned by a later failure before commit are not collected (same as disk before).
+Status: steps 1-8 implemented (`blobs.go`, dev S3Mock, CI run against S3Mock, opt-in `TestS3SmokeOptIn` with `S3_SMOKE_*`). Step 7 resolved with option A: the prod bucket is versioned (30-day noncurrent expiry), `backup.sh` skips the upload copy when S3 is configured, and `scripts/test-recovery.sh` restores a previous object version. Production accepts a full S3 config. Dev uses S3Mock. A failed upload removes its own objects; objects orphaned by a later failure before commit are not collected (same as disk before).
 
 ## Goal
 
@@ -31,8 +31,8 @@ Store attachment originals and previews in IONOS S3 in production. Keep local di
 - Erasure must still remove all objects and report failures like today (`failed_files`).
 - Migrating existing disk uploads to the bucket is a one-off command, written when production data exists.
 
-## Open decisions
+## Decisions (resolved 2026-12-07)
 
-- Does S3 replace disk in production, or stay optional?
-- Backup strategy for the bucket (step 7).
-- IONOS region and endpoint.
+- Production uses S3: bucket `abizeitbetrug-prod` on IONOS (eu-central-4). Test has its own bucket `abizeitbetrug-test` and key. PR previews stay on disk.
+- Bucket backup: versioning on the prod bucket plus a restore drill (option A). Restic keeps DB dumps in `abizeitbetrug-backup` (eu-central-3).
+- Region and endpoint: `https://s3.eu-central-4.ionoscloud.com`, managed in `ops/tofu/`.

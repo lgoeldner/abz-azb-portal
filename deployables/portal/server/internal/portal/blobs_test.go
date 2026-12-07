@@ -127,8 +127,12 @@ func TestS3ConfigRules(t *testing.T) {
 		t.Fatal("empty S3 config must mean disk")
 	}
 	prod := Config{Env: "production", DatabaseURL: "postgres://x", PublicURL: "https://p.example", AuthMode: "better_auth", AuthInternalURL: "http://auth:3000", AuthServiceSecret: strings.Repeat("s", 32), SessionSecret: strings.Repeat("c", 32), UploadDir: "/u", StaticDir: "/s", S3: full, Mail: MailConfig{Provider: "brevo", APIKey: "k", From: "t@example.test"}}
+	if err := prod.Validate(); err != nil {
+		t.Fatalf("production must accept a full S3 config: %v", err)
+	}
+	prod.S3 = partial
 	if err := prod.Validate(); err == nil || !strings.Contains(err.Error(), "S3") {
-		t.Fatalf("production S3 must be refused until backup exists: %v", err)
+		t.Fatalf("production must reject a partial S3 config: %v", err)
 	}
 }
 

@@ -15,7 +15,7 @@ file `deployables/portal/entrypoint.sh` :: container server migration/dev-only s
 dir `deployables/portal/server/` :: Go module abizeitbetrug/server [backend, api, go]
 dir `deployables/portal/web/` :: React + TypeScript + Vite + Tailwind frontend [ui, frontend]
 dir `deployables/auth-mock/` :: legacy OIDC test fixture, own Go module abizeitbetrug/auth-mock [login, mock, oidc, identities]
-dir `deployables/backup/` :: restic backup image, backup.sh/restore.sh (restore also deletes all passkeys) plus their shell tests [backup, restore, recovery, passkey]
+dir `deployables/backup/` :: restic backup image, backup.sh (skips the upload copy when S3_BUCKET is set: bucket versioning backs up uploads)/restore.sh (restore also deletes all passkeys) plus their shell tests [backup, restore, recovery, passkey]
 dir `deployables/caddy/` :: Caddyfile, mounted into the stock caddy image [tls, https, proxy]
 file `go.work` :: joins portal and auth-mock modules for dev/tests only; Docker builds use GOWORK=off [workspace]
 file `compose.yaml` :: production stack: db, portal, Better Auth (target production), caddy, backup and opt-in reminder worker; IMAGE_PREFIX selects GHCR images [deploy, production, ghcr]
@@ -85,7 +85,7 @@ test `scripts/test-preview-slug.sh` :: invariants of preview-slug.sh: DNS-safe, 
 cmd `scripts/preview-paths.sh` :: shared workflow and sync guard, compares immutable PR base/head SHAs and rejects `ops/ansible/` changes or incomplete comparisons [preview, ansible, pr]
 test `scripts/test-preview-paths.sh` :: allows app-only diffs, denies mixed changes and renames into or out of Ansible, and fails closed on unavailable or incomplete comparisons [preview, ansible]
 cmd `scripts/check-repo-map.sh` :: fails if a path in this map no longer exists [map, stale]
-cmd `scripts/test-recovery.sh` :: backup/restore against throwaway containers, including word-cloud phrase mode, original entries, moderation, ballots, history, documents with view marks and passkey removal [recovery, backup, words, passkey, documents]
+cmd `scripts/test-recovery.sh` :: backup/restore against throwaway containers, including word-cloud phrase mode, original entries, moderation, ballots, history, documents with view marks and passkey removal, S3 object version restore (S3Mock), restore of an S3-mode snapshot without upload copy [recovery, backup, s3, versioning, words, passkey, documents]
 cmd `scripts/test-compose-startup.sh` :: disposable cold/existing runtime starts before PostgreSQL, then Compose restart and API/Vite readiness checks [docker, startup, restart, regression]
 
 ## Backend (deployables/portal/server)
@@ -116,7 +116,7 @@ file `deployables/portal/server/internal/portal/blobs.go` :: BlobStore interface
 test `deployables/portal/server/internal/portal/blobs_test.go` :: store contract on disk and S3Mock (TEST_S3_ENDPOINT), partial/production S3 config rules, opt-in real-S3 smoke test (S3_SMOKE_*), helpers that run upload invariants on both stores [s3, storage, invariant, test]
 file `deployables/portal/server/internal/portal/admin.go` :: user list (without deleted)/status edit (invite only commissioned→active), audit log, system status; database triggers enforce identity revocation/last usable admin [admin, users, audit, backup status]
 file `deployables/portal/server/internal/portal/auth.go` :: legacy OIDC login/callback/sessions plus dependency login/logout forwarding and cutover mode checks; legacy cookies __Host- prefixed in production [auth, oidc, session, cookie]
-file `deployables/portal/server/internal/portal/config.go` :: env config and production validation, ENV_LABEL allowlist, secureCookies/cookieName (__Host- in production) [config, env, cookie]
+file `deployables/portal/server/internal/portal/config.go` :: env config and production validation (S3 all-or-nothing, allowed in production), ENV_LABEL allowlist, secureCookies/cookieName (__Host- in production) [config, env, cookie]
 file `deployables/portal/server/internal/portal/db.go` :: DB interface, Migrate, IDs, audit and revision helpers [db, pgx]
 file `deployables/portal/server/internal/portal/seed.go` :: dev fixtures: users (fixtureSlugs, commissioned Pat, disabled Dana), categories, single-answer Sammlungen [seed, fixtures]
 file `deployables/portal/server/internal/portal/seed_preview.go` :: SEED_PREVIEW=true layer on top of Seed (PR previews only): every submission status, closed proposal and word poll, ballots with audit, corrections, photo and Steckbrief attachments through the blob store; idempotent [seed, preview, fixtures]

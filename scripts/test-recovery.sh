@@ -21,6 +21,7 @@ uploads_volume="$prefix-uploads"
 repo_volume="$prefix-repo"
 status_volume="$prefix-status"
 restored_volume="$prefix-restored-uploads"
+s3mock="$prefix-s3mock"
 portal_image=${PORTAL_IMAGE:-"$prefix-portal:local"}
 backup_image=${BACKUP_IMAGE:-"$prefix-backup:local"}
 remove_portal_image=0
@@ -28,7 +29,7 @@ remove_backup_image=0
 
 cleanup() {
   local code=$?
-  dc rm -f "$pg" >/dev/null 2>&1 || true
+  dc rm -f "$pg" "$s3mock" >/dev/null 2>&1 || true
   dc volume rm "$db_volume" "$uploads_volume" "$repo_volume" "$status_volume" "$restored_volume" >/dev/null 2>&1 || true
   dc network rm "$network" >/dev/null 2>&1 || true
   [[ "$remove_portal_image" == 0 ]] || dc image rm "$portal_image" >/dev/null 2>&1 || true
@@ -272,4 +273,65 @@ check_count 'pending reminder cancellation' "SELECT count(*) FROM mail_reminder_
 check_count 'ticket, assignee, event, review and reviewer grant preservation' "SELECT (SELECT count(*) FROM tickets WHERE id='90000000-0000-4000-8000-000000000070')+(SELECT count(*) FROM ticket_assignees WHERE ticket_id='90000000-0000-4000-8000-000000000070')+(SELECT count(*) FROM ticket_events WHERE id='90000000-0000-4000-8000-000000000071')+(SELECT count(*) FROM ticket_reviews WHERE ticket_id='90000000-0000-4000-8000-000000000070')+(SELECT count(*) FROM area_reviewers WHERE area_id='60000000-0000-4000-8000-000000000001' AND user_id='00000000-0000-4000-8000-000000000003')" 5
 check_count 'document and view preservation' "SELECT (SELECT count(*) FROM documents WHERE id='90000000-0000-4000-8000-000000000072' AND title='restore-document' AND body='restore body')+(SELECT count(*) FROM document_views WHERE document_id='90000000-0000-4000-8000-000000000072' AND user_id='00000000-0000-4000-8000-000000000003')" 2
 
-echo "Recovery drill passed for snapshot $snapshot (migrations, seed data, ballots, attachments, credential revocation, and mail audit/quota recovery verified)."
+# Production uploads live in a versioned S3 bucket that backup.sh does not copy. An overwritten or
+# deleted object must come back byte-identical from its earlier version (S3Mock implements versioning).
+dc run -d --name "$s3mock" --network "$network" -e COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS=drill \
+  adobe/s3mock:4.11.0 >/dev/null
+aws_s3() {
+  dc run --rm -i --network "$network" -e AWS_ACCESS_KEY_ID=drill -e AWS_SECRET_ACCESS_KEY=drill \
+    -e AWS_DEFAULT_REGION=eu-central-3 amazon/aws-cli:2.43.3 --endpoint-url "http://$s3mock:9090" "$@"
+}
+sha_of() { dc run --rm -i alpine:3.22 sha256sum | awk '{print $1}'; }
+for attempt in $(seq 1 60); do
+  if aws_s3 s3api head-bucket --bucket drill </dev/null >/dev/null 2>&1; then break; fi
+  if [[ "$attempt" == 60 ]]; then echo 'S3Mock did not become ready' >&2; exit 1; fi
+  sleep 1
+done
+aws_s3 s3api put-bucket-versioning --bucket drill --versioning-configuration Status=Enabled </dev/null
+s3_hash=$(printf 'upload original\n' | sha_of)
+printf 'upload original\n' | aws_s3 s3 cp - s3://drill/upload.original >/dev/null
+printf 'upload overwritten\n' | aws_s3 s3 cp - s3://drill/upload.original >/dev/null
+aws_s3 s3 rm s3://drill/upload.original </dev/null >/dev/null
+if aws_s3 s3 cp s3://drill/upload.original - </dev/null >/dev/null 2>&1; then
+  echo 'Deleted S3 object is still readable' >&2
+  exit 1
+fi
+# Oldest version = the original upload. Restore it through a scratch key: S3Mock updates a same-key
+# version copy in place instead of creating a new version, and the scratch copy works on real S3 too.
+version=$(aws_s3 s3api list-object-versions --bucket drill --prefix upload.original \
+  --query 'sort_by(Versions,&LastModified)[0].VersionId' --output text </dev/null | tr -d '\r')
+aws_s3 s3api copy-object --bucket drill --key upload.scratch \
+  --copy-source "drill/upload.original?versionId=$version" </dev/null >/dev/null
+aws_s3 s3api copy-object --bucket drill --key upload.original \
+  --copy-source drill/upload.scratch </dev/null >/dev/null
+s3_restored=$(aws_s3 s3 cp s3://drill/upload.original - </dev/null | sha_of)
+if [[ "$s3_restored" != "$s3_hash" ]]; then
+  echo 'Restored S3 object version does not match the original upload' >&2
+  exit 1
+fi
+
+# With S3_BUCKET set backup.sh must skip the upload copy and the snapshot must still restore.
+dc run --rm --network "$network" -v "$uploads_volume:/uploads:ro" \
+  -v "$repo_volume:/repo" -v "$status_volume:/status" \
+  -e PGHOST="$pg" -e PGPORT=5432 -e PGDATABASE=portal -e PGUSER=portal \
+  -e PGPASSWORD=recovery-only -e PGSSLMODE=disable \
+  -e RESTIC_REPOSITORY=/repo -e RESTIC_PASSWORD=recovery-drill-only \
+  -e BACKUP_HEARTBEAT_URL=file:///etc/hostname -e BACKUP_STATUS_FILE=/status/status.json \
+  -e UPLOAD_DIR=/uploads -e BACKUP_ONCE=1 -e APP_VERSION=recovery-drill -e S3_BUCKET=drill \
+  "$backup_image"
+s3_snapshot=$(dc run --rm --network "$network" -v "$repo_volume:/repo" \
+  -e RESTIC_REPOSITORY=/repo -e RESTIC_PASSWORD=recovery-drill-only \
+  --entrypoint restic "$backup_image" snapshots --json --latest 1 \
+  | sed -n 's/.*"id"[[:space:]]*:[[:space:]]*"\([a-f0-9]*\)".*/\1/p' | head -n 1)
+if [[ -z "$s3_snapshot" || "$s3_snapshot" == "$snapshot" ]]; then echo 'S3-mode backup created no new snapshot' >&2; exit 1; fi
+dc exec "$pg" createdb -U portal portal_restore_s3
+s3_restore_env=("${restore_env[@]}" -e RESTORE_SNAPSHOT="$s3_snapshot")
+s3_restore_log="$(dc run --rm "${s3_restore_env[@]}" -e RESTORE_DATABASE_URL="postgres://portal:recovery-only@${pg}:5432/portal_restore_s3?sslmode=disable" \
+  -e RESTORE_UPLOAD_DIR=/restore-target-s3 --entrypoint /usr/local/bin/restore.sh "$backup_image")" \
+  || { echo "$s3_restore_log" >&2; echo 'S3-mode snapshot did not restore' >&2; exit 1; }
+grep -q '^Restore complete' <<<"$s3_restore_log" || { echo "$s3_restore_log" >&2; echo 'S3-mode snapshot did not restore' >&2; exit 1; }
+if [[ "$(dc exec "$pg" psql -X -qAt -U portal -d portal_restore_s3 -c 'SELECT count(*) FROM attachments')" == 0 ]]; then
+  echo 'S3-mode snapshot lost database content' >&2; exit 1
+fi
+
+echo "Recovery drill passed for snapshot $snapshot (migrations, seed data, ballots, attachments, credential revocation, mail audit/quota recovery and S3 version restore verified)."

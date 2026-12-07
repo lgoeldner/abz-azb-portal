@@ -164,10 +164,6 @@ func (c Config) Validate() error {
 		if c.UploadDir == "" || c.StaticDir == "" {
 			return errors.New("production storage paths required")
 		}
-		// ponytail: backup.sh only copies UPLOAD_DIR; allow S3 in production once bucket backup is decided and tested.
-		if c.S3.configured() {
-			return errors.New("S3 uploads are not yet allowed in production: bucket backup and restore are not implemented")
-		}
 	}
 	return nil
 }
