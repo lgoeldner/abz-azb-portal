@@ -61,6 +61,9 @@ function scrolledInside(target: Element, card: HTMLElement) {
 }
 
 type Drag = {
+  card: HTMLElement;
+  target: Element;
+  touch: boolean;
   mode: 'x' | 'y' | null;
   startX: number;
   startY: number;
@@ -68,6 +71,8 @@ type Drag = {
   dy: number;
   samples: { t: number; x: number }[];
 };
+
+type Point = { clientX: number; clientY: number };
 
 export function usePollStackGestures(options: GestureOptions) {
   const optionsRef = useRef(options);
@@ -119,48 +124,50 @@ export function usePollStackGestures(options: GestureOptions) {
     return span >= 20 ? (last.x - first.x) / span : 0;
   }
 
-  function onPointerDown(event: PointerEvent<HTMLElement>) {
-    if (flying.current || event.button > 0) return;
-    // Typing, selecting text and dropdowns stay with the field.
-    if ((event.target as Element).closest('input, textarea, select, [contenteditable="true"], .no-drag')) return;
+  function begin(card: HTMLElement, target: Element, point: Point, time: number, touch: boolean) {
+    if (flying.current || drag.current?.mode || drag.current?.touch) return false;
+    if (target.closest('input, textarea, select, [contenteditable="true"]')) return false;
+    // The question can be swiped sideways on touchscreens and still scroll vertically.
+    const excluded = target.closest('.no-drag');
+    if (excluded && (!touch || !excluded.matches('.poll-stack__prompt'))) return false;
     drag.current = {
+      card,
+      target,
+      touch,
       mode: null,
-      startX: event.clientX,
-      startY: event.clientY,
+      startX: point.clientX,
+      startY: point.clientY,
       dx: 0,
       dy: 0,
-      samples: [{ t: event.timeStamp, x: event.clientX }],
+      samples: [{ t: time, x: point.clientX }],
     };
+    return true;
   }
 
-  function onPointerMove(event: PointerEvent<HTMLElement>) {
+  function update(point: Point, time: number) {
     const state = drag.current;
-    const card = event.currentTarget;
-    if (!state || flying.current) return;
-    state.dx = event.clientX - state.startX;
-    state.dy = event.clientY - state.startY;
+    if (!state || flying.current) return false;
+    const { card, target, touch } = state;
+    state.dx = point.clientX - state.startX;
+    state.dy = point.clientY - state.startY;
     if (!state.mode) {
-      if (Math.hypot(state.dx, state.dy) < LOCK_PX) return;
-      if (Math.abs(state.dx) >= Math.abs(state.dy)) state.mode = 'x';
+      if (Math.hypot(state.dx, state.dy) < LOCK_PX) return false;
+      if (Math.abs(state.dx) >= Math.abs(state.dy) * (touch ? 0.9 : 1)) state.mode = 'x';
       else if (
         state.dy > 0 &&
-        !scrolledInside(event.target as Element, card) &&
+        !target.closest('.poll-stack__prompt') &&
+        !scrolledInside(target, card) &&
         // A finger on a card that cannot be submitted scrolls the page instead of fighting it.
-        (event.pointerType !== 'touch' || canSubmit(card))
+        (!touch || canSubmit(card))
       )
         state.mode = 'y';
       else {
         drag.current = null;
-        return;
+        return false;
       }
       card.classList.add('is-dragging');
-      try {
-        card.setPointerCapture?.(event.pointerId);
-      } catch {
-        // The pointer is already gone; the end handler cleans up.
-      }
     }
-    state.samples.push({ t: event.timeStamp, x: event.clientX });
+    state.samples.push({ t: time, x: point.clientX });
     if (state.samples.length > 8) state.samples.shift();
     if (state.mode === 'x') {
       const allowed = optionsRef.current.canSkip(state.dx < 0 ? 'next' : 'previous');
@@ -180,20 +187,16 @@ export function usePollStackGestures(options: GestureOptions) {
       if (ready && raw >= SUBMIT_PX) card.dataset.armed = '';
       else delete card.dataset.armed;
     }
+    return true;
   }
 
-  function finish(event: PointerEvent<HTMLElement>, cancelled: boolean) {
+  function finish(cancelled: boolean) {
     const state = drag.current;
-    const card = event.currentTarget;
     drag.current = null;
     if (!state?.mode) return;
+    const { card } = state;
     swallowClick.current = true;
     window.setTimeout(() => (swallowClick.current = false), 0);
-    try {
-      card.releasePointerCapture?.(event.pointerId);
-    } catch {
-      // Already released.
-    }
     if (!cancelled && state.mode === 'x') {
       const direction: Direction = state.dx < 0 ? 'next' : 'previous';
       const v = speed(state.samples);
@@ -210,14 +213,51 @@ export function usePollStackGestures(options: GestureOptions) {
     if (armed) submit(card);
   }
 
-  // The browser must not scroll with the same finger once a drag is ours.
+  // Decide and claim a touch in the same event, before native scrolling can cancel pointer events.
   useEffect(() => {
     if (!deck) return;
-    const block = (event: TouchEvent) => {
-      if (drag.current?.mode && event.cancelable) event.preventDefault();
+    let touchId: number | undefined;
+    const end = (cancelled: boolean) => {
+      if (touchId === undefined) return;
+      touchId = undefined;
+      finish(cancelled);
     };
-    deck.addEventListener('touchmove', block, { passive: false });
-    return () => deck.removeEventListener('touchmove', block);
+    const onStart = (event: TouchEvent) => {
+      if (event.touches.length !== 1) {
+        end(true);
+        return;
+      }
+      const target = event.target as Element;
+      const card = target.closest<HTMLElement>('.poll-stack__card:not(.is-behind)');
+      const finger = event.touches[0];
+      if (card && begin(card, target, finger, event.timeStamp, true)) touchId = finger.identifier;
+    };
+    const onMove = (event: TouchEvent) => {
+      if (touchId === undefined) return;
+      if (event.touches.length !== 1 || !event.cancelable) {
+        end(true);
+        return;
+      }
+      if (update(event.touches[0], event.timeStamp)) event.preventDefault();
+    };
+    const onEnd = (event: TouchEvent) => {
+      if (Array.from(event.changedTouches).some((finger) => finger.identifier === touchId)) {
+        end(event.type === 'touchcancel');
+      }
+    };
+    deck.addEventListener('touchstart', onStart, { passive: true });
+    deck.addEventListener('touchmove', onMove, { passive: false });
+    deck.addEventListener('touchend', onEnd, { passive: true });
+    deck.addEventListener('touchcancel', onEnd, { passive: true });
+    return () => {
+      end(true);
+      deck.removeEventListener('touchstart', onStart);
+      deck.removeEventListener('touchmove', onMove);
+      deck.removeEventListener('touchend', onEnd);
+      deck.removeEventListener('touchcancel', onEnd);
+    };
+    // The drag state and latest navigation callbacks live in refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deck]);
 
   // Trackpad: a horizontal gesture skips at most one card, however long its momentum tail runs. macOS keeps
@@ -290,13 +330,36 @@ export function usePollStackGestures(options: GestureOptions) {
 
   useEffect(() => () => window.clearTimeout(flyTimer.current), []);
 
+  function onPointerDown(event: PointerEvent<HTMLElement>) {
+    if (event.pointerType === 'touch' || event.button > 0 || drag.current?.touch) return;
+    if (drag.current) finish(true);
+    begin(event.currentTarget, event.target as Element, event, event.timeStamp, false);
+  }
+
+  function onPointerMove(event: PointerEvent<HTMLElement>) {
+    if (event.pointerType === 'touch' || drag.current?.touch) return;
+    const locked = drag.current?.mode;
+    if (!update(event, event.timeStamp) || locked) return;
+    try {
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    } catch {
+      // The pointer is already gone.
+    }
+  }
+
+  function finishPointer(event: PointerEvent<HTMLElement>, cancelled: boolean) {
+    if (event.pointerType === 'touch' || drag.current?.touch) return;
+    // The browser releases capture on pointerup / pointercancel.
+    finish(cancelled);
+  }
+
   return {
     attachDeck: setDeck,
     cardProps: {
       onPointerDown,
       onPointerMove,
-      onPointerUp: (event: PointerEvent<HTMLElement>) => finish(event, false),
-      onPointerCancel: (event: PointerEvent<HTMLElement>) => finish(event, true),
+      onPointerUp: (event: PointerEvent<HTMLElement>) => finishPointer(event, false),
+      onPointerCancel: (event: PointerEvent<HTMLElement>) => finishPointer(event, true),
       // A drag that began on a chip or button must not also count as a tap.
       onClickCapture: (event: { preventDefault: () => void; stopPropagation: () => void }) => {
         if (!swallowClick.current) return;

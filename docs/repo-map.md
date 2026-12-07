@@ -175,9 +175,9 @@ file `deployables/portal/web/src/generated/api.d.ts` :: generated from openapi.j
 file `deployables/portal/web/src/BallotForm.tsx` :: shared voting form with list rows, removable selected chips, and full-width save progress; new choice ballots reach the effective selection cap before saving; existing partial ballots remain editable; repeatable ballot keys survive failed-save card navigation; eligibility/self-vote guards, save errors and cache refresh [poll, vote, privacy]
 file `deployables/portal/web/src/BallotForm.css` :: bounded option lists and chip rows, outlined selection marks with a pink cross, squircle ballot controls where supported, and the save button’s left-to-right selection progress [poll, vote, layout]
 test `deployables/portal/web/src/BallotForm.test.tsx` :: successful PUT/refresh, repeatable ballot idempotency, failed-save choices and submit-time eligibility/selection/pending guards [poll, vote, invariants]
-file `deployables/portal/web/src/PollStack.tsx` :: inline student voting queue with horizontal swipe and arrow navigation, draft retention and save-then-advance; shared card space, conditional navigation, live position and Luca Bovelli’s paper-plane illustration on completion [poll, stack, navigation, accessibility]
-file `deployables/portal/web/src/usePollStackGestures.ts` :: horizontal pointer and trackpad swipe navigation and the preview’s pull-to-submit gesture for a ready ballot [poll, stack, touch]
-file `deployables/portal/web/src/PollStack.css` :: responsive layered cards, reserved card space, squircle corners where supported, and reduced-motion fallback [poll, stack, animation]
+file `deployables/portal/web/src/PollStack.tsx` :: inline student voting queue with horizontal swipe and keyboard navigation, draft retention and save-then-advance; shared card space, position indicator, and Luca Bovelli’s paper-plane illustration on completion [poll, stack, navigation, accessibility]
+file `deployables/portal/web/src/usePollStackGestures.ts` :: horizontal swipe navigation with early direction lock for touch, including from the scrollable prompt, pointer and trackpad navigation, and pull-to-submit for a ready ballot [poll, stack, touch]
+file `deployables/portal/web/src/PollStack.css` :: responsive layered cards, native vertical touch scrolling on cards and prompts, reserved card space, squircle corners where supported, and reduced-motion fallback [poll, stack, animation]
 test `deployables/portal/web/src/PollStack.test.tsx` :: inline vote advances only after success, failed repeatable vote keeps its ballot id, swipe follow/spring-back/wrap, card height rule [poll, stack, ui]
 file `deployables/portal/web/src/DevDebug.tsx` :: dev-only debug overlay [debug]
 test `deployables/portal/web/src/editorial.test.tsx` :: new submissions locked to the linked collection [redaktion, invariant]
@@ -187,7 +187,7 @@ test `deployables/portal/web/src/PeoplePicker.test.tsx` :: single replacement, s
 test `deployables/portal/web/src/sammlungen.test.tsx` :: word entry/privacy/moderation, poll hide/delete/deadline versioning, unchanged deadlines preserved, multi-vote save [poll, ui]
 test `deployables/portal/web/e2e/portal.spec.ts` :: Playwright journeys against a running seeded app [e2e]
 test `deployables/portal/web/e2e/verwaltung.spec.ts` :: Redaktion creates every collection kind without admin requests [e2e, admin]
-test `deployables/portal/web/e2e/responsive.spec.ts` :: per-role overflow and navigation checks across viewport widths, padded avatar and filled 56px account actions at 651px and 320px, nonmodal dismissal and bottom-sheet navigation, stable home switch and ballot card geometry, ticket carousel and plus-link placement [e2e, responsive, progress]
+test `deployables/portal/web/e2e/responsive.spec.ts` :: per-role overflow and navigation checks across viewport widths, padded avatar and filled 56px account actions at 651px and 320px, nonmodal dismissal and bottom-sheet navigation, stable home switch and ballot card geometry, tablet voting swipes and native vertical scrolling, ticket carousel and plus-link placement [e2e, responsive, progress]
 
 ## Frontend routes
 

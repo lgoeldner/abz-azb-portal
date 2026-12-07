@@ -2,45 +2,13 @@
   width: 100%;
 }
 
-.poll-stack__controls {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 0.75rem;
-}
-
 .poll-stack__count {
+  display: block;
+  margin-bottom: 0.75rem;
   color: var(--color-muted);
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
-}
-
-.poll-stack__arrows {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.poll-stack__arrow {
-  display: grid;
-  width: 2.75rem;
-  height: 2.75rem;
-  place-items: center;
-  border: 1px solid var(--color-line);
-  border-radius: 999px;
-  background: var(--color-paper);
-  color: var(--color-ink);
-  transition: background-color 140ms ease-out;
-}
-
-.poll-stack__arrow:hover:not(:disabled) {
-  background: var(--color-soft);
-}
-
-.poll-stack__arrow svg {
-  width: 1.125rem;
-  height: 1.125rem;
 }
 
 .poll-stack__deck {
@@ -78,6 +46,11 @@
   transition:
     transform 240ms ease-out,
     opacity 240ms ease-out;
+}
+
+.poll-stack__card,
+.poll-stack__prompt {
+  touch-action: pan-y pinch-zoom;
 }
 
 .poll-stack__card.is-behind {
@@ -290,7 +263,6 @@
 @media (prefers-reduced-motion: reduce) {
   .poll-stack__card,
   .poll-stack__dots span,
-  .poll-stack__arrow,
   .poll-stack__plane-ink {
     animation: none;
     transition: none;

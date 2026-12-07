@@ -264,6 +264,85 @@ test('editor home keeps its switch aligned and its ticket carousel usable', asyn
   }
 });
 
+test.describe('student voting on a tablet', () => {
+  test.use({ viewport: { width: 768, height: 768 }, hasTouch: true });
+
+  test('swipes the prompt sideways while preserving vertical scroll and pull-to-submit', async ({ page }) => {
+    await useFixtures(page, 'student');
+    const secondPoll = {
+      ...poll,
+      id: 'second-poll',
+      name: 'Zweite Abstimmung',
+      description: 'Beschreibung '.repeat(60),
+      opened_at: '2026-10-20T12:00:00Z',
+    };
+    await page.route('**/api/v1/categories', (route) => route.fulfill({ json: [category, poll, secondPoll] }));
+    await page.route('**/api/v1/categories/second-poll/ballot', (route) =>
+      route.fulfill({ json: { option_ids: ['choice-2'], option_id: 'choice-2' } }),
+    );
+    await page.goto('/');
+    await page.addStyleTag({ content: 'body { min-height: 200vh; }' });
+    const stack = page.getByRole('region', { name: 'Abstimmungen, die auf dich warten' });
+    const card = stack.getByRole('article');
+    const prompt = card.getByRole('group', { name: 'Text der Abstimmung' });
+    const touch = await page.context().newCDPSession(page);
+
+    async function swipe(target: Locator, xOffset: number, offsets: [number, number][]) {
+      const { x, y, height } = (await target.boundingBox())!;
+      const origin = { x: Math.round(x + xOffset), y: Math.round(y + height / 2) };
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [origin] });
+      for (const [dx, dy] of offsets) {
+        await touch.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x: origin.x + dx, y: origin.y + dy }],
+        });
+      }
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    }
+
+    await expect(card.getByRole('heading', { name: poll.name })).toBeVisible();
+    await expect(stack.getByRole('button', { name: /Vorherige Abstimmung|Nächste Abstimmung/ })).toHaveCount(0);
+
+    await swipe(prompt, 200, [
+      [-18, -19],
+      [-70, -35],
+      [-140, -45],
+    ]);
+    await expect(card.getByRole('heading', { name: secondPoll.name })).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+    await swipe(prompt, 200, [
+      [2, -18],
+      [8, -50],
+      [12, -90],
+    ]);
+    await expect.poll(() => prompt.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(card.getByRole('heading', { name: secondPoll.name })).toBeAttached();
+
+    await swipe(card, 12, [
+      [2, -18],
+      [8, -50],
+      [12, -90],
+    ]);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await expect(card.getByRole('heading', { name: secondPoll.name })).toBeVisible();
+    await card.getByRole('button', { name: 'Zweite Option' }).tap();
+    await expect(card.getByRole('button', { name: 'Stimme speichern' })).toBeEnabled();
+
+    const vote = page.waitForRequest(
+      (request) => request.url().endsWith('/categories/second-poll/ballot') && request.method() === 'PUT',
+    );
+    await swipe(card, 12, [
+      [2, 18],
+      [4, 65],
+      [6, 125],
+    ]);
+    expect((await vote).postDataJSON()).toEqual({ option_ids: ['choice-2'] });
+    await expect(card.getByRole('heading', { name: poll.name })).toBeVisible();
+  });
+});
+
 test('choice progress fills the button without moving the card on a narrow phone', async ({ page }) => {
   await useFixtures(page, 'manager', true);
   await page.setViewportSize({ width: 320, height: 900 });

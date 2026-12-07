@@ -1,4 +1,3 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { day, type Category } from './api';
@@ -186,38 +185,19 @@ export function PollStack({ items: available, initialId }: { items: Category[]; 
     <section
       className="poll-stack"
       aria-label="Abstimmungen, die auf dich warten"
-      aria-describedby={hint}
+      aria-describedby={items.length > 1 ? hint : undefined}
+      tabIndex={items.length > 1 ? 0 : undefined}
       onKeyDown={onKeyDown}
     >
-      <p id={hint} className="sr-only">
-        Mit den Pfeiltasten links und rechts blätterst du durch die Abstimmungen.
-      </p>
       {items.length > 1 && (
-        <div className="poll-stack__controls">
+        <>
+          <p id={hint} className="sr-only">
+            Mit den Pfeiltasten links und rechts blätterst du durch die Abstimmungen.
+          </p>
           <span className="poll-stack__count" aria-hidden="true">
             {index + 1} / {items.length}
           </span>
-          <nav className="poll-stack__arrows" aria-label="Abstimmungen durchblättern">
-            <button
-              type="button"
-              className="poll-stack__arrow"
-              aria-label="Vorherige Abstimmung"
-              disabled={saving}
-              onClick={() => move('previous')}
-            >
-              <ChevronLeft aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="poll-stack__arrow"
-              aria-label="Nächste Abstimmung"
-              disabled={saving}
-              onClick={() => move('next')}
-            >
-              <ChevronRight aria-hidden="true" />
-            </button>
-          </nav>
-        </div>
+        </>
       )}
       <div
         className="poll-stack__deck"
