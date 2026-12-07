@@ -1,8 +1,22 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
-import type { Area, Me, Ticket } from './api';
-import { AreaTag, Failure, Loading, StatusPill, btn, heading, useData } from './ui';
+import { api, ApiError, json } from './api';
+import type { Area, Me, Ticket, TicketEvent } from './api';
+import {
+  ago,
+  AreaTag,
+  Avatar,
+  btn,
+  Failure,
+  heading,
+  Loading,
+  StatusPill,
+  statusTone,
+  useData,
+  type TicketStatus,
+} from './ui';
 import './TicketCards.css';
 
 /** A ticket is finished when it is done and approved by a binding review of the current round. */
@@ -13,6 +27,33 @@ const byUpdatedDesc = (a: Ticket, b: Ticket) => Date.parse(b.updated_at) - Date.
 /** Work first, then what only waits for an approval. */
 const taskRank = (ticket: Ticket) => ['review', 'in_progress', 'todo', 'done'].indexOf(ticket.status);
 
+// ---------------------------------------------------------------- Rules (same as the server)
+
+export const assignedTo = (ticket: Ticket, userId: string) => ticket.assignees.some((a) => a.id === userId);
+export const isAreaReviewer = (area: Area | undefined, userId: string) =>
+  !!area?.reviewers.some((r) => r.id === userId);
+export const hasVoted = (ticket: Ticket, userId: string) => ticket.reviews.some((r) => r.user.id === userId);
+/** Votes count in review and while done waits for an approval. */
+export const isReviewing = (ticket: Ticket) =>
+  ticket.status === 'review' || (ticket.status === 'done' && !ticket.approved);
+const isOpen = (ticket: Ticket) => ticket.status === 'todo' || ticket.status === 'in_progress';
+/** Self approval: the sole assignee is a default reviewer of the Bereich, XS/S aufgabe. */
+export const canSelfApprove = (userId: string, ticket: Ticket, area?: Area) =>
+  ticket.assignees.length === 1 &&
+  assignedTo(ticket, userId) &&
+  isAreaReviewer(area, userId) &&
+  (ticket.size === 'XS' || ticket.size === 'S') &&
+  ticket.type === 'aufgabe';
+/** The viewer may cast a vote now (binding or advisory). Assignees only under the self approval rule. */
+export const canVote = (ticket: Ticket, userId: string, area?: Area) =>
+  isReviewing(ticket) && (!assignedTo(ticket, userId) || canSelfApprove(userId, ticket, area));
+/** It is the viewer's turn: they work on it, or their binding review is missing. */
+export function isViewerTurn(ticket: Ticket, userId: string, area?: Area) {
+  if (isOpen(ticket)) return assignedTo(ticket, userId);
+  if (!isReviewing(ticket) || hasVoted(ticket, userId)) return false;
+  return assignedTo(ticket, userId) ? canSelfApprove(userId, ticket, area) : isAreaReviewer(area, userId);
+}
+
 export type MyTasksData = {
   /** The viewer is a listed reviewer of at least one area. Otherwise the waiting list is hidden. */
   canReview: boolean;
@@ -20,6 +61,8 @@ export type MyTasksData = {
   mine: Ticket[];
   /** Tickets in the viewer's review areas without a vote of the viewer, oldest change first. Never their own tickets. */
   waiting: Ticket[];
+  /** The carousel: tickets where it is the viewer's turn first, then the rest of mine. */
+  slides: Ticket[];
 };
 
 export function summarizeTickets(tickets: Ticket[], areas: Area[], viewerId: string): MyTasksData {
@@ -29,24 +72,239 @@ export function summarizeTickets(tickets: Ticket[], areas: Area[], viewerId: str
   // A vote only binds in an area the viewer is a listed reviewer of, admins included.
   const canReview = reviewAreaIds.size > 0;
   const mine = tickets
-    .filter((ticket) => ticket.assignees.some((a) => a.id === viewerId) && !isFinishedTicket(ticket))
+    .filter((ticket) => assignedTo(ticket, viewerId) && !isFinishedTicket(ticket))
     .sort((a, b) => taskRank(a) - taskRank(b) || byUpdatedDesc(a, b));
   const waiting = canReview
     ? tickets
         .filter(
           (ticket) =>
-            (ticket.status === 'review' || (ticket.status === 'done' && !ticket.approved)) &&
-            !ticket.assignees.some((a) => a.id === viewerId) &&
+            isReviewing(ticket) &&
+            !assignedTo(ticket, viewerId) &&
             reviewAreaIds.has(ticket.area_id) &&
-            !ticket.reviews.some((review) => review.user.id === viewerId),
+            !hasVoted(ticket, viewerId),
         )
         .sort(byUpdatedAsc)
     : [];
-  return { canReview, mine, waiting };
+  const areaById = new Map(areas.map((area) => [area.id, area]));
+  const turn = (ticket: Ticket) => (isViewerTurn(ticket, viewerId, areaById.get(ticket.area_id)) ? 0 : 1);
+  const slides = [...mine, ...waiting].sort((a, b) => turn(a) - turn(b));
+  return { canReview, mine, waiting, slides };
 }
 
-function TicketSlides({ queue, positions }: { queue: MyTasksData; positions: Map<string, number> }) {
-  const slides = [...queue.mine, ...queue.waiting];
+// ---------------------------------------------------------------- Latest event and who acts next
+
+const who = (user: { id: string; name: string }, viewerId: string) => (user.id === viewerId ? 'Du' : user.name);
+
+/** "Mona, Rita und 2 weitere", the viewer as "Du". */
+export function nameList(users: { id: string; name: string }[], viewerId: string) {
+  const names = users.map((u) => who(u, viewerId));
+  if (names.length <= 3)
+    return names.length > 1 ? `${names.slice(0, -1).join(', ')} und ${names.at(-1)}` : names.join('');
+  return `${names.slice(0, 2).join(', ')} und ${names.length - 2} weitere`;
+}
+
+const isStatus = (value: string | undefined): value is TicketStatus => !!value && value in statusTone;
+
+/** What the actor did, from the server-defined event kind and detail. */
+export function eventVerb(event: TicketEvent): string {
+  if (event.kind === 'comment') return 'hat kommentiert';
+  if (event.kind === 'status') {
+    const to = event.detail.split('->')[1];
+    return isStatus(to) ? `hat den Status auf „${statusTone[to].label}“ gesetzt` : 'hat den Status geändert';
+  }
+  if (event.kind === 'assign') return 'hat die Zuständigkeit geändert';
+  if (event.kind === 'review') {
+    const verdict = event.detail.split(':')[0];
+    return verdict === 'approve' ? 'hat freigegeben' : verdict === 'changes' ? 'wünscht Änderungen' : 'hat abgestimmt';
+  }
+  return 'hat das Ticket bearbeitet';
+}
+
+/** Who has to do something next, derived from the ticket rules. */
+export function nextUp(ticket: Ticket, area: Area | undefined, viewerId: string): string {
+  if (ticket.status === 'done' && ticket.approved) return 'Nichts mehr offen';
+  if (isOpen(ticket)) {
+    return ticket.assignees.length
+      ? nameList(ticket.assignees, viewerId)
+      : 'Niemand zuständig, alle aus der Redaktion können übernehmen';
+  }
+  const reviewers = (area?.reviewers ?? []).filter((r) => !assignedTo(ticket, r.id));
+  if (ticket.status === 'done') {
+    return reviewers.length
+      ? `Abnahme durch ${nameList(reviewers, viewerId)}`
+      : 'Abnahme durch eine weitere Person aus der Redaktion';
+  }
+  const pending = reviewers.filter((r) => !hasVoted(ticket, r.id));
+  return pending.length ? `Review durch ${nameList(pending, viewerId)}` : 'Review durch alle anderen aus der Redaktion';
+}
+
+/** "Du hast kommentiert" style line with the time, or the creation when nothing happened yet. */
+export function TicketPulse({
+  ticket,
+  area,
+  viewerId,
+  className = '',
+}: {
+  ticket: Ticket;
+  area?: Area;
+  viewerId: string;
+  className?: string;
+}) {
+  const event = ticket.last_event ?? null;
+  const actor = event ? event.actor : ticket.created_by;
+  const at = event ? event.created_at : ticket.created_at;
+  const quote = event?.kind === 'comment' ? event.body.trim() : '';
+  return (
+    <dl className={`ticket-pulse grid gap-3 text-sm ${className}`}>
+      <div className="min-w-0">
+        <dt className="text-xs font-bold text-muted">Zuletzt</dt>
+        <dd className="mt-1 flex min-w-0 items-start gap-2">
+          <Avatar user={actor} />
+          <span className="min-w-0 break-words">
+            <strong className="font-semibold">{who(actor, viewerId)}</strong>{' '}
+            {event ? eventVerb(event) : 'hat das Ticket angelegt'}
+            <span className="text-muted">
+              {' · '}
+              <time dateTime={at}>{ago(at)}</time>
+            </span>
+            {quote && <span className="mt-0.5 line-clamp-2 block break-words text-muted">{quote}</span>}
+          </span>
+        </dd>
+      </div>
+      <div className="min-w-0">
+        <dt className="text-xs font-bold text-muted">Als Nächstes</dt>
+        <dd className="mt-1 break-words font-semibold">{nextUp(ticket, area, viewerId)}</dd>
+      </div>
+    </dl>
+  );
+}
+
+// ---------------------------------------------------------------- The one primary action
+
+export type CardAction =
+  | { kind: 'claim'; label: string }
+  | { kind: 'status'; label: string; to: TicketStatus }
+  | { kind: 'vote'; label: string }
+  | { kind: 'open'; label: string };
+
+/** The one thing the viewer can do right on the card; permissions as on the ticket page. */
+export function cardAction(ticket: Ticket, viewerId: string, area?: Area): CardAction {
+  const mine = assignedTo(ticket, viewerId);
+  if (isOpen(ticket) && !mine) return { kind: 'claim', label: ticket.assignees.length ? 'Mitmachen' : 'Übernehmen' };
+  if (mine && ticket.status === 'todo') return { kind: 'status', label: 'Starten', to: 'in_progress' };
+  if (mine && ticket.status === 'in_progress') return { kind: 'status', label: 'Zur Review geben', to: 'review' };
+  if (canVote(ticket, viewerId, area) && !hasVoted(ticket, viewerId)) return { kind: 'vote', label: 'Abstimmen' };
+  return { kind: 'open', label: 'Öffnen' };
+}
+
+function actionError(e: unknown) {
+  if (e instanceof ApiError && e.status === 409) return 'Das Ticket wurde inzwischen geändert. Bitte erneut prüfen.';
+  if (e instanceof ApiError && e.status === 403) return 'Dafür fehlt dir die Berechtigung.';
+  return e instanceof Error ? e.message : 'Das hat nicht geklappt.';
+}
+
+export function TicketCard({
+  ticket,
+  area,
+  position,
+  viewerId,
+  place,
+}: {
+  ticket: Ticket;
+  area?: Area;
+  position: number;
+  viewerId: string;
+  /** "2 / 5" in the carousel. */
+  place?: string;
+}) {
+  const client = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const action = cardAction(ticket, viewerId, area);
+  const turn = isViewerTurn(ticket, viewerId, area);
+
+  async function run() {
+    if (action.kind === 'claim' || action.kind === 'status') {
+      setBusy(true);
+      setError('');
+      try {
+        await api(
+          `/tickets/${ticket.id}/${action.kind === 'claim' ? 'claim' : 'status'}`,
+          action.kind === 'claim' ? json('POST') : json('POST', { version: ticket.version, status: action.to }),
+        );
+      } catch (e) {
+        setError(actionError(e));
+      } finally {
+        // Also after a failure: a stale version must not stay on the card.
+        await client.invalidateQueries();
+        setBusy(false);
+      }
+    }
+  }
+
+  const actionClass = `${btn.redaktion} ticket-card__action relative z-10 min-h-12 w-full text-center`;
+  return (
+    <article
+      aria-label={`#${ticket.number} ${ticket.title}`}
+      className="ticket-card relative flex h-full min-w-0 flex-col border border-line bg-white"
+    >
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
+        <AreaTag name={ticket.area_name} position={position} />
+        <StatusPill status={ticket.status} />
+        {turn && (
+          <span className="rounded-full bg-redaktion px-2.5 py-0.5 text-[13px] font-bold text-white">Du bist dran</span>
+        )}
+        {place && (
+          <span className="ml-auto text-xs tabular-nums text-muted" aria-hidden="true">
+            {place}
+          </span>
+        )}
+      </div>
+      <h3 className="mt-3 min-w-0">
+        <Link
+          to={`/tickets/${ticket.id}`}
+          className="font-display line-clamp-3 break-words text-2xl font-bold leading-tight after:absolute after:inset-0 after:content-['']"
+        >
+          {ticket.title}
+        </Link>
+      </h3>
+      {ticket.goal && (
+        <p className="mt-2 line-clamp-3 break-words text-[15px] leading-snug text-muted">{ticket.goal}</p>
+      )}
+      <TicketPulse ticket={ticket} area={area} viewerId={viewerId} className="mt-4" />
+      <div className="mt-auto pt-4">
+        {error && (
+          <p role="alert" className="ticket-card__inset mb-2 !bg-bad-tint text-sm text-bad">
+            {error}
+          </p>
+        )}
+        {action.kind === 'claim' || action.kind === 'status' ? (
+          <button type="button" className={actionClass} disabled={busy} onClick={() => void run()}>
+            {action.label}
+          </button>
+        ) : (
+          <Link
+            to={action.kind === 'vote' ? `/tickets/${ticket.id}#review-heading` : `/tickets/${ticket.id}`}
+            className={
+              action.kind === 'vote'
+                ? actionClass
+                : `${btn.secondary} ticket-card__action relative z-10 min-h-12 w-full`
+            }
+          >
+            {action.label}
+            {action.kind === 'open' && <ArrowRight aria-hidden="true" className="size-4 shrink-0" />}
+          </Link>
+        )}
+      </div>
+    </article>
+  );
+}
+
+// ---------------------------------------------------------------- Carousel
+
+function Slides({ queue, areas, viewerId }: { queue: MyTasksData; areas: Area[]; viewerId: string }) {
+  const slides = queue.slides;
+  const areaById = new Map(areas.map((area) => [area.id, area]));
   const track = useRef<HTMLUListElement>(null);
   const trackId = useId();
   const [current, setCurrent] = useState(0);
@@ -104,28 +362,25 @@ function TicketSlides({ queue, positions }: { queue: MyTasksData; positions: Map
         id={trackId}
         ref={track}
         onScroll={(event) => onScroll(event.currentTarget)}
+        onFocus={(event) => {
+          const index = [...event.currentTarget.children].findIndex((slide) => slide.contains(event.target));
+          if (index >= 0 && index !== active) move(index);
+        }}
       >
-        {slides.map((ticket, index) => (
-          <li key={ticket.id} className="ticket-carousel__slide">
-            <Link
-              to={`/tickets/${ticket.id}`}
-              className="ticket-carousel__link flex h-full min-w-0 flex-col gap-2 rounded-ui border border-line bg-white p-4 transition-colors hover:border-accent"
-              onFocus={() => move(index)}
-            >
-              <span className="line-clamp-2 break-words font-display text-base font-bold leading-snug">
-                {ticket.title}
-              </span>
-              {ticket.goal && <span className="line-clamp-2 break-words text-sm text-muted">{ticket.goal}</span>}
-              <span className="mt-auto flex flex-wrap items-center gap-2 pt-1">
-                <AreaTag name={ticket.area_name} position={positions.get(ticket.area_id) ?? 1} />
-                <StatusPill status={ticket.status} />
-              </span>
-              {index >= queue.mine.length && (
-                <span className="text-xs font-semibold text-muted">Wartet auf deine Freigabe</span>
-              )}
-            </Link>
-          </li>
-        ))}
+        {slides.map((ticket, index) => {
+          const area = areaById.get(ticket.area_id);
+          return (
+            <li key={ticket.id} className="ticket-carousel__slide">
+              <TicketCard
+                ticket={ticket}
+                area={area}
+                position={area?.position ?? 1}
+                viewerId={viewerId}
+                place={slides.length > 1 ? `${index + 1} / ${slides.length}` : undefined}
+              />
+            </li>
+          );
+        })}
       </ul>
       {slides.length > 1 && (
         <div className="flex items-center justify-center gap-2">
@@ -167,9 +422,8 @@ export function TicketCarousel({ user }: { user: Me }) {
   const areas = useData<Area[]>('/areas');
   const error = tickets.error ?? areas.error;
   const queue = tickets.data && areas.data ? summarizeTickets(tickets.data, areas.data, viewer.id) : null;
-  const positions = new Map((areas.data ?? []).map((area) => [area.id, area.position]));
   return (
-    <section aria-labelledby="home-tickets" className="ticket-carousel mb-6 min-w-0">
+    <section aria-labelledby="home-tickets" className="ticket-carousel mb-8 min-w-0">
       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h2 id="home-tickets" className={heading}>
@@ -202,10 +456,10 @@ export function TicketCarousel({ user }: { user: Me }) {
               areas.refetch();
             }}
           />
-        ) : !queue ? (
+        ) : !queue || !areas.data ? (
           <Loading />
         ) : (
-          <TicketSlides queue={queue} positions={positions} />
+          <Slides queue={queue} areas={areas.data} viewerId={viewer.id} />
         )}
       </div>
     </section>

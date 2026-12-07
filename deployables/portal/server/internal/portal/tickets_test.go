@@ -1095,3 +1095,52 @@ func TestTicketPatchRequiresEveryKey(t *testing.T) {
 		t.Fatalf("empty list did not release: %+v", released)
 	}
 }
+
+// last_event is the newest timeline event in list, detail and action responses, nil without any event,
+// and readable only by editors like the rest of the ticket.
+func TestTicketLastEventIsTheNewestEvent(t *testing.T) {
+	f := newTicketFixture(t)
+	empty := f.create(f.m, f.body(f.area, "", nil))
+	if empty.LastEvent != nil || f.get(empty.ID).LastEvent != nil {
+		t.Fatalf("a ticket without events has no last_event: %+v", empty.LastEvent)
+	}
+	tk := f.create(f.m, f.body(f.area, f.m, nil))
+	if tk.LastEvent == nil || tk.LastEvent.Kind != "assign" || tk.LastEvent.Actor.ID != f.m {
+		t.Fatalf("created with an assignee: %+v", tk.LastEvent)
+	}
+	tk = f.setStatus(f.m, tk, "review")
+	voted := f.voted(f.r1, tk.ID, "approve", false)
+	comment := decodeInto[TicketEvent](t, f.do(f.m2, http.MethodPost, "/api/v1/tickets/"+tk.ID+"/comments", map[string]any{"body": "Danke"}), 201)
+
+	detail := f.detail(tk.ID)
+	last := detail.Events[len(detail.Events)-1]
+	if last.ID != comment.ID || detail.Ticket.LastEvent == nil || detail.Ticket.LastEvent.Kind != last.Kind || detail.Ticket.LastEvent.Actor != last.Actor || detail.Ticket.LastEvent.Body != last.Body || !detail.Ticket.LastEvent.CreatedAt.Equal(last.CreatedAt) {
+		t.Fatalf("detail last_event %+v is not the newest event %+v", detail.Ticket.LastEvent, last)
+	}
+	if voted.LastEvent == nil || voted.LastEvent.Kind != "review" || voted.LastEvent.Actor.ID != f.r1 {
+		t.Fatalf("a vote response carries the vote as last event: %+v", voted.LastEvent)
+	}
+
+	list := decodeInto[[]Ticket](t, f.do(f.m, http.MethodGet, "/api/v1/tickets", nil), 200)
+	seen := false
+	for _, listed := range list {
+		switch listed.ID {
+		case tk.ID:
+			seen = true
+			if listed.LastEvent == nil || listed.LastEvent.ID != comment.ID || listed.LastEvent.Actor.ID != f.m2 || listed.LastEvent.Body != "Danke" {
+				t.Fatalf("list last_event: %+v", listed.LastEvent)
+			}
+		case empty.ID:
+			if listed.LastEvent != nil {
+				t.Fatalf("list last_event for a ticket without events: %+v", listed.LastEvent)
+			}
+		}
+	}
+	if !seen {
+		t.Fatal("ticket missing from list")
+	}
+
+	student := f.user("student", true)
+	f.expect(f.do(student, http.MethodGet, "/api/v1/tickets", nil), http.StatusForbidden, "student list")
+	f.expect(f.do(student, http.MethodGet, "/api/v1/tickets/"+tk.ID, nil), http.StatusForbidden, "student detail")
+}

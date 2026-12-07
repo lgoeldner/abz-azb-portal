@@ -30,9 +30,10 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { api, ApiError, date, json } from './api';
+import { assignedTo, canSelfApprove as canSelfApproveBy, TicketPulse } from './TicketCards';
 import type { Area, Ticket, TicketDetail, TicketEvent, UserRef } from './api';
 import {
   ago,
@@ -212,7 +213,7 @@ function Hint({ name, children }: { name: string; children: string }) {
 const isReviewer = (user: { id: string; role: string }, area?: Area) =>
   user.role === 'admin' || !!area?.reviewers.some((r) => r.id === user.id);
 const reviewerOf = (area: Area | undefined, id: string) => !!area?.reviewers.some((r) => r.id === id);
-const assigned = (ticket: Ticket, id: string) => ticket.assignees.some((a) => a.id === id);
+const assigned = assignedTo;
 /** Marks a default reviewer of the ticket's Bereich wherever people are listed. */
 const ReviewerLabel = () => (
   <span className="flex-none rounded-full bg-pill px-2 py-0.5 text-[11px] font-bold text-ink">
@@ -220,12 +221,7 @@ const ReviewerLabel = () => (
   </span>
 );
 // Like the server: self approval only for the sole assignee.
-const canSelfApprove = (user: { id: string }, ticket: Ticket, area?: Area) =>
-  ticket.assignees.length === 1 &&
-  assigned(ticket, user.id) &&
-  !!area?.reviewers.some((r) => r.id === user.id) &&
-  (ticket.size === 'XS' || ticket.size === 'S') &&
-  ticket.type === 'aufgabe';
+const canSelfApprove = (user: { id: string }, ticket: Ticket, area?: Area) => canSelfApproveBy(user.id, ticket, area);
 const awaitingApproval = (t: Ticket) => t.status === 'done' && !t.approved;
 
 function ApprovalBadge({ ticket }: { ticket: Ticket }) {
@@ -1208,6 +1204,11 @@ function TicketView({ detail, areas }: { detail: TicketDetail; areas: Area[] }) 
   const [allEvents, setAllEvents] = useState(false);
   const action = useTicketAction();
   const shown = allEvents ? events : events.slice(-EVENT_LIMIT);
+  // "Abstimmen" on a ticket card links to the review panel.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash === '#review-heading') document.getElementById('review-heading')?.scrollIntoView?.({ block: 'center' });
+  }, [hash]);
 
   const post = (path: string, body?: unknown, message = '') => action.run(() => api(path, json('POST', body)), message);
   const move = (status: Status) =>
@@ -1243,6 +1244,12 @@ function TicketView({ detail, areas }: { detail: TicketDetail; areas: Area[] }) 
             <ApprovalBadge ticket={ticket} />
             {typeLabel[ticket.type]} von {ticket.created_by.name}, angelegt am {date(ticket.created_at)}
           </p>
+          <TicketPulse
+            ticket={{ ...ticket, last_event: ticket.last_event ?? events.at(-1) ?? null }}
+            area={area}
+            viewerId={user.id}
+            className="mt-4 max-w-xl"
+          />
         </div>
         {mayEdit && !editing && (
           <button

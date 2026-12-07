@@ -1740,6 +1740,17 @@
             "format": "uuid",
             "type": "string"
           },
+          "last_event": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TicketEvent"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Newest timeline event of the ticket (who did what, when); null only when the ticket has no event."
+          },
           "number": {
             "type": "integer"
           },
@@ -1813,6 +1824,7 @@
           "approved",
           "reviews",
           "comment_count",
+          "last_event",
           "created_at",
           "updated_at",
           "status_changed_at"

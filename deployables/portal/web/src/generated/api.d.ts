@@ -1293,6 +1293,8 @@ export interface components {
             goal: string;
             /** Format: uuid */
             id: string;
+            /** @description Newest timeline event of the ticket (who did what, when); null only when the ticket has no event. */
+            last_event: components["schemas"]["TicketEvent"] | null;
             number: number;
             /** @description Votes of the current round. */
             reviews: components["schemas"]["TicketReview"][];

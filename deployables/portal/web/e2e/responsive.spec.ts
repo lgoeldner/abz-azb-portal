@@ -84,6 +84,7 @@ async function useFixtures(page: Page, role: 'student' | 'manager' | 'admin', pr
     created_by: ticketUser,
     est_pages: null,
     goal: 'Gemeinsam fertigstellen.',
+    last_event: null,
     number: index + 1,
     reviews: [],
     round: 1,

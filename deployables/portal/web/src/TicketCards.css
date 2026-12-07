@@ -3,12 +3,13 @@
 }
 
 .ticket-carousel__track {
-  --slide-width: min(82cqw, 34rem);
+  --slide-width: min(92cqw, 40rem);
   display: grid;
   grid-auto-columns: var(--slide-width);
   grid-auto-flow: column;
-  gap: 0.75rem;
-  padding: 0.25rem calc((100cqw - var(--slide-width)) / 2);
+  gap: 1rem;
+  /* Room for the floating shadow, which the scroll container would otherwise clip. */
+  padding: 0.5rem calc((100cqw - var(--slide-width)) / 2) 1.25rem;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
@@ -25,10 +26,62 @@
   scroll-snap-align: center;
 }
 
-.ticket-carousel__link {
+/* Concentric corners: a child's radius is its parent's radius minus the padding between them. */
+.ticket-card {
+  --card-radius: 2rem;
+  --card-pad: 1rem;
+  --inset-radius: calc(var(--card-radius) - var(--card-pad));
+  --inset-pad: 0.75rem;
+  padding: var(--card-pad);
+  border-radius: var(--card-radius);
+  box-shadow: 0 10px 28px -14px rgb(23 25 28 / 0.35);
   corner-shape: squircle;
+  transition: border-color 0.15s;
 }
 
-.ticket-carousel__link:focus-visible {
+@media (min-width: 40rem) {
+  .ticket-card {
+    --card-pad: 1.25rem;
+  }
+}
+
+.ticket-card:hover {
+  border-color: var(--color-accent);
+}
+
+.ticket-card:has(a:focus-visible, button:focus-visible) {
+  border-color: var(--color-accent);
+}
+
+/* One level inside the card: opaque grey box (no translucency) and the action along the bottom edge. */
+.ticket-card__inset,
+.ticket-pulse {
+  border-radius: var(--inset-radius, 0.75rem);
+}
+
+.ticket-card__inset {
+  padding: var(--inset-pad);
+  background: var(--color-soft);
+}
+
+.ticket-card__action {
+  /* Same radius as the grey box beside it; the action fills the card's inner width. */
+  border-radius: var(--inset-radius);
+}
+
+.ticket-card a:focus-visible,
+.ticket-card button:focus-visible {
+  outline-offset: 2px;
+}
+
+/* The title link covers the card; keep its own outline on the card edge. */
+.ticket-card h3 a:focus-visible {
   outline-offset: -3px;
+  border-radius: var(--card-radius);
+}
+
+/* The same box on the ticket page header. */
+.ticket-pulse {
+  padding: 0.75rem;
+  background: var(--color-soft);
 }

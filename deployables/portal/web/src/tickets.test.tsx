@@ -48,6 +48,7 @@ function ticket(overrides: Partial<Ticket> = {}): Ticket {
     id: 'ticket-1',
     number: 1,
     comment_count: 0,
+    last_event: null,
     type: 'aufgabe',
     title: 'Angebote besorgen',
     body: 'Ergebnis wird abgelegt in: Drive',
@@ -178,6 +179,17 @@ describe('ticket board', () => {
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Fertig' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('geändert');
     await waitFor(() => expect(before()).toBeGreaterThan(1));
+  });
+});
+
+describe('ticket page header', () => {
+  it('names the latest event and who acts next without shrinking the page', async () => {
+    installApi([ticket({ status: 'review', assignees: [ref(manager)] })]);
+    renderAt('/tickets/ticket-1', manager);
+    expect(await screen.findByText('Als Nächstes')).toBeInTheDocument();
+    expect(screen.getByText('Review durch Rita Review')).toBeInTheDocument();
+    expect(screen.getByText('Zuletzt').closest('div')).toHaveTextContent('Rita Review hat das Ticket angelegt');
+    expect(screen.getByRole('heading', { name: 'Review' })).toBeInTheDocument();
   });
 });
 
