@@ -36,6 +36,10 @@
   flex: none;
 }
 
+.ballot-selected-chips:empty {
+  overflow: visible;
+}
+
 .ballot-selected-chips > li > button {
   min-height: 2.5rem;
   padding: 0.25rem 0.55rem;

@@ -63,7 +63,7 @@ export function PeoplePicker({
       )}
       {(selectedIds.length > 0 || ballot) && (
         <ul
-          className={ballot ? 'ballot-selected-chips no-drag' : 'flex flex-wrap gap-2'}
+          className={ballot ? `ballot-selected-chips${selectedIds.length ? ' no-drag' : ''}` : 'flex flex-wrap gap-2'}
           aria-label="Ausgewählt"
           aria-hidden={selectedIds.length === 0 ? true : undefined}
         >

@@ -68,16 +68,27 @@
   opacity: clamp(0, calc(3 - var(--d)), 1);
 }
 
-.poll-stack__back-title {
-  max-width: 20ch;
-  color: var(--color-muted);
-  font-size: 1.15rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.poll-stack__placeholder-title,
+.poll-stack__placeholder > span {
+  display: block;
+  min-height: 2.75rem;
+  border-radius: var(--radius-ui);
+  background: var(--color-line);
+}
+
+.poll-stack__placeholder-title {
+  width: 55%;
+}
+
+.poll-stack__placeholder {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.poll-stack__placeholder > :last-child {
+  margin-top: auto;
 }
 
 .poll-stack__card.is-dragging {

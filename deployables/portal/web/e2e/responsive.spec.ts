@@ -264,30 +264,70 @@ test('editor home keeps its switch aligned and its ticket carousel usable', asyn
   }
 });
 
+test('student home reserves the voting card space while contributions are loading', async ({ page }) => {
+  await useFixtures(page, 'student');
+  let releaseCategories!: () => void;
+  let releaseSubmissions!: () => void;
+  const categoriesReady = new Promise<void>((resolve) => {
+    releaseCategories = resolve;
+  });
+  const submissionsReady = new Promise<void>((resolve) => {
+    releaseSubmissions = resolve;
+  });
+  const oneOff = { ...category, id: 'one-off', name: 'Dein Rückblick', repeatable: false };
+  await page.route('**/api/v1/categories', async (route) => {
+    await categoriesReady;
+    await route.fulfill({ json: [category, oneOff] });
+  });
+  await page.route('**/api/v1/submissions', async (route) => {
+    await submissionsReady;
+    await route.fulfill({ json: [submission] });
+  });
+
+  const loading = page.getByRole('status').filter({ hasText: 'Abstimmungen werden geladen' });
+  const done = page.getByText('Alles erledigt. Danke fürs Mitmachen!');
+  try {
+    await page.goto('/');
+    await expect(loading).toBeVisible();
+    const loadingBox = (await loading.boundingBox())!;
+    await expect(done).toHaveCount(0);
+
+    releaseCategories();
+    await expect(page.getByRole('link', { name: new RegExp(category.name) })).toBeVisible();
+    await expect(loading).toBeVisible();
+    await expect(done).toHaveCount(0);
+
+    releaseSubmissions();
+    const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: oneOff.name }) });
+    await expect(card).toBeVisible();
+    expect(await card.boundingBox()).toEqual(loadingBox);
+    await expect(loading).toHaveCount(0);
+    await expect(done).toHaveCount(0);
+  } finally {
+    releaseCategories();
+    releaseSubmissions();
+  }
+});
+
 test.describe('student voting on a tablet', () => {
   test.use({ viewport: { width: 768, height: 768 }, hasTouch: true });
 
-  test('swipes the prompt sideways while preserving vertical scroll and pull-to-submit', async ({ page }) => {
-    await useFixtures(page, 'student');
-    const secondPoll = {
-      ...poll,
-      id: 'second-poll',
-      name: 'Zweite Abstimmung',
-      description: 'Beschreibung '.repeat(60),
-      opened_at: '2026-10-20T12:00:00Z',
-    };
-    await page.route('**/api/v1/categories', (route) => route.fulfill({ json: [category, poll, secondPoll] }));
-    await page.route('**/api/v1/categories/second-poll/ballot', (route) =>
-      route.fulfill({ json: { option_ids: ['choice-2'], option_id: 'choice-2' } }),
-    );
-    await page.goto('/');
-    await page.addStyleTag({ content: 'body { min-height: 200vh; }' });
-    const stack = page.getByRole('region', { name: 'Abstimmungen, die auf dich warten' });
-    const card = stack.getByRole('article');
-    const prompt = card.getByRole('group', { name: 'Text der Abstimmung' });
-    const touch = await page.context().newCDPSession(page);
+  const secondPoll = {
+    ...poll,
+    id: 'second-poll',
+    name: 'Zweite Abstimmung',
+    description: 'Beschreibung '.repeat(60),
+    opened_at: '2026-10-20T12:00:00Z',
+  };
 
-    async function swipe(target: Locator, xOffset: number, offsets: [number, number][]) {
+  test.beforeEach(async ({ page }) => {
+    await useFixtures(page, 'student');
+    await page.route('**/api/v1/categories', (route) => route.fulfill({ json: [category, poll, secondPoll] }));
+  });
+
+  async function touchSwipe(page: Page) {
+    const touch = await page.context().newCDPSession(page);
+    return async (target: Locator, xOffset: number, offsets: [number, number][]) => {
       const { x, y, height } = (await target.boundingBox())!;
       const origin = { x: Math.round(x + xOffset), y: Math.round(y + height / 2) };
       await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [origin] });
@@ -298,7 +338,35 @@ test.describe('student voting on a tablet', () => {
         });
       }
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    }
+    };
+  }
+
+  test('swipes from the empty selection space above the ballot choices', async ({ page }) => {
+    await page.goto('/');
+    const card = page.getByRole('region', { name: 'Abstimmungen, die auf dich warten' }).getByRole('article');
+    await expect(card.getByRole('heading', { name: poll.name })).toBeVisible();
+    const emptySelection = card.locator('.ballot-selected-chips:empty');
+    await expect(emptySelection).toBeVisible();
+    const swipe = await touchSwipe(page);
+    await swipe(emptySelection, 200, [
+      [-18, -19],
+      [-70, -35],
+      [-140, -45],
+    ]);
+    await expect(card.getByRole('heading', { name: secondPoll.name })).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+  test('swipes the prompt sideways while preserving vertical scroll and pull-to-submit', async ({ page }) => {
+    await page.route('**/api/v1/categories/second-poll/ballot', (route) =>
+      route.fulfill({ json: { option_ids: ['choice-2'], option_id: 'choice-2' } }),
+    );
+    await page.goto('/');
+    await page.addStyleTag({ content: 'body { min-height: 200vh; }' });
+    const stack = page.getByRole('region', { name: 'Abstimmungen, die auf dich warten' });
+    const card = stack.getByRole('article');
+    const prompt = card.getByRole('group', { name: 'Text der Abstimmung' });
+    const swipe = await touchSwipe(page);
 
     await expect(card.getByRole('heading', { name: poll.name })).toBeVisible();
     await expect(stack.getByRole('button', { name: /Vorherige Abstimmung|Nächste Abstimmung/ })).toHaveCount(0);

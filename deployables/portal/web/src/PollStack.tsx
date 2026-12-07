@@ -46,6 +46,32 @@ function PaperPlaneDoodle() {
   );
 }
 
+function CardPlaceholder({ contribution = false }: { contribution?: boolean }) {
+  return (
+    <div className="poll-stack__placeholder" aria-hidden="true">
+      {!contribution && (
+        <>
+          <span />
+          <span />
+        </>
+      )}
+      <span />
+    </div>
+  );
+}
+
+export function PollStackSkeleton() {
+  return (
+    <div className="poll-stack__deck">
+      <div className="poll-stack__card poll-stack__skeleton" role="status">
+        <span className="sr-only">Abstimmungen werden geladen …</span>
+        <span className="poll-stack__placeholder-title" aria-hidden="true" />
+        <CardPlaceholder />
+      </div>
+    </div>
+  );
+}
+
 export function PollStack({ items: available, initialId }: { items: Category[]; initialId?: string }) {
   const onDashboard = useLocation().pathname === '/';
   const [saving, setSaving] = useState(false);
@@ -138,46 +164,37 @@ export function PollStack({ items: available, initialId }: { items: Category[]; 
   const depthOf = (cardIndex: number) => (cardIndex - index + items.length) % items.length;
 
   function cardContent(card: Category) {
-    return (
-      <>
-        {card.closes_at && <div className="poll-stack__deadline">Bis {day(card.closes_at)}</div>}
-        <div className="poll-stack__prompt no-drag" role="group" aria-label="Text der Abstimmung" tabIndex={0}>
-          <h3 className="poll-stack__title">{card.name}</h3>
-          {card.description && <p className="poll-stack__description">{card.description}</p>}
-        </div>
-        {isSubmissionCollection(card.kind) ? (
-          <div className="poll-stack__bottomline">
-            <span className="poll-stack__meta">
-              {card.status === 'open' ? 'Noch nichts eingereicht' : 'Diese Abstimmung ist beendet'}
-            </span>
-            {card.status === 'open' && (
-              <Link className={btn.primary} to={`/beitraege/neu?kategorie=${card.id}`}>
-                Beitragen <Arrow />
-              </Link>
-            )}
-          </div>
-        ) : (
-          <BallotForm
-            poll={card}
-            onBusyChange={setSaving}
-            disabled={saving}
-            choices={
-              drafts[card.id] ??
-              (card.kind === 'words'
-                ? (card.my_words ?? [])
-                : card.my_option_ids?.length
-                  ? card.my_option_ids
-                  : card.my_option_id
-                    ? [card.my_option_id]
-                    : [])
-            }
-            onChoicesChange={(choices) => setDrafts((previous) => ({ ...previous, [card.id]: choices }))}
-            onSaved={() => {
-              if (!card.repeatable) setCompleted((previous) => [...previous, card.id]);
-            }}
-          />
+    return isSubmissionCollection(card.kind) ? (
+      <div className="poll-stack__bottomline">
+        <span className="poll-stack__meta">
+          {card.status === 'open' ? 'Noch nichts eingereicht' : 'Diese Abstimmung ist beendet'}
+        </span>
+        {card.status === 'open' && (
+          <Link className={btn.primary} to={`/beitraege/neu?kategorie=${card.id}`}>
+            Beitragen <Arrow />
+          </Link>
         )}
-      </>
+      </div>
+    ) : (
+      <BallotForm
+        poll={card}
+        onBusyChange={setSaving}
+        disabled={saving}
+        choices={
+          drafts[card.id] ??
+          (card.kind === 'words'
+            ? (card.my_words ?? [])
+            : card.my_option_ids?.length
+              ? card.my_option_ids
+              : card.my_option_id
+                ? [card.my_option_id]
+                : [])
+        }
+        onChoicesChange={(choices) => setDrafts((previous) => ({ ...previous, [card.id]: choices }))}
+        onSaved={() => {
+          if (!card.repeatable) setCompleted((previous) => [...previous, card.id]);
+        }}
+      />
     );
   }
 
@@ -211,30 +228,35 @@ export function PollStack({ items: available, initialId }: { items: Category[]; 
           items.map((card, cardIndex) => {
             const depth = depthOf(cardIndex);
             if (depth > 3) return null;
-            if (depth === 0) {
-              return (
-                <article
-                  key={card.id}
-                  ref={activeCard}
-                  className="poll-stack__card"
-                  data-direction={selection.direction}
-                  style={stableHeight ? { minHeight: `max(26rem, ${stableHeight}px)` } : undefined}
-                  {...cardProps}
-                >
-                  {cardContent(card)}
-                </article>
-              );
-            }
+            const active = depth === 0;
             const jitter = tilt(card.id);
+            const style = active
+              ? stableHeight
+                ? { minHeight: `max(26rem, ${stableHeight}px)` }
+                : undefined
+              : ({ '--depth': depth, '--jx': jitter.x, '--jr': jitter.r } as CSSProperties);
             return (
               <article
                 key={card.id}
-                className="poll-stack__card is-behind"
-                style={{ '--depth': depth, '--jx': jitter.x, '--jr': jitter.r } as CSSProperties}
-                aria-hidden="true"
-                inert
+                ref={active ? activeCard : undefined}
+                className={active ? 'poll-stack__card' : 'poll-stack__card is-behind'}
+                data-direction={active ? selection.direction : undefined}
+                style={style}
+                aria-hidden={active ? undefined : true}
+                inert={!active}
+                {...(active ? cardProps : undefined)}
               >
-                <h3 className="poll-stack__back-title">{card.name}</h3>
+                {card.closes_at && <div className="poll-stack__deadline">Bis {day(card.closes_at)}</div>}
+                <div
+                  className="poll-stack__prompt no-drag"
+                  role="group"
+                  aria-label="Text der Abstimmung"
+                  tabIndex={active ? 0 : undefined}
+                >
+                  <h3 className="poll-stack__title">{card.name}</h3>
+                  {card.description && <p className="poll-stack__description">{card.description}</p>}
+                </div>
+                {active ? cardContent(card) : <CardPlaceholder contribution={isSubmissionCollection(card.kind)} />}
               </article>
             );
           })

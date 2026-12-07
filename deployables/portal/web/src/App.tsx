@@ -85,7 +85,7 @@ import { SammlungDetail, Sammlungen } from './sammlungen';
 import { Settings as AccountSettings } from './Settings';
 import { ConsentStep, LegalLinks } from './Consent';
 import { DevDebug } from './DevDebug';
-import { PollStack } from './PollStack';
+import { PollStack, PollStackSkeleton } from './PollStack';
 import { TicketCarousel } from './TicketCards';
 
 export function App() {
@@ -1039,6 +1039,8 @@ function StudentHome() {
     (c) => c.status === 'open' && isSubmissionCollection(c.kind),
   );
   const repeatableContributions = availableContributions.filter((c) => c.repeatable);
+  const waitingForQueue =
+    categories.isPending || (submissions.isPending && availableContributions.some((c) => !c.repeatable));
   const oneOffContributions = (submissions.data && !submissions.error ? availableContributions : [])
     .filter((c) => !c.repeatable && !own.some((s) => s.category_id === c.id))
     .sort(newestOpened);
@@ -1046,10 +1048,10 @@ function StudentHome() {
   return (
     <>
       <h1 className="sr-only">Jahrgang</h1>
-      {categories.isPending ? (
-        <Loading />
-      ) : categories.error ? (
+      {categories.error ? (
         <Failure error={categories.error} retry={() => categories.refetch()} />
+      ) : waitingForQueue ? (
+        <PollStackSkeleton />
       ) : (
         <PollStack items={todo} />
       )}
