@@ -409,6 +409,74 @@ test.describe('student voting on a tablet', () => {
     expect((await vote).postDataJSON()).toEqual({ option_ids: ['choice-2'] });
     await expect(card.getByRole('heading', { name: poll.name })).toBeVisible();
   });
+
+  for (const [label, targetSelector, xOffset] of [
+    ['question text', (card: Locator) => card.getByRole('group', { name: 'Text der Abstimmung' }), 200],
+    ['selected chip', (card: Locator) => card.getByRole('button', { name: /entfernen/ }), 12],
+    ['choice row', (card: Locator) => card.getByRole('button', { name: 'Zweite Option', exact: true }), 12],
+  ] as const) {
+    test(`pulls to submit from the ${label}`, async ({ page }) => {
+      let voteCount = 0;
+      await page.route('**/api/v1/categories/long-poll/ballot', (route) => {
+        voteCount += 1;
+        return route.fulfill({ json: { option_ids: ['choice-2'], option_id: 'choice-2' } });
+      });
+      await page.goto('/');
+      const card = page.getByRole('region', { name: 'Abstimmungen, die auf dich warten' }).getByRole('article');
+      await expect(card.getByRole('heading', { name: poll.name })).toBeVisible();
+      await card.getByRole('button', { name: 'Zweite Option' }).tap();
+      await expect(card.getByRole('button', { name: 'Stimme speichern' })).toBeEnabled();
+
+      const target = targetSelector(card);
+      await expect(target).toBeVisible();
+      const vote = page.waitForRequest(
+        (request) => request.url().endsWith('/categories/long-poll/ballot') && request.method() === 'PUT',
+      );
+      const swipe = await touchSwipe(page);
+      await swipe(target, xOffset, [
+        [2, 18],
+        [4, 65],
+        [6, 125],
+      ]);
+
+      expect((await vote).postDataJSON()).toEqual({ option_ids: ['choice-2'] });
+      await expect(card.getByRole('heading', { name: secondPoll.name })).toBeVisible();
+      expect(voteCount).toBe(1);
+      await expect(page.getByRole('button', { name: /Option entfernen/ })).toHaveCount(0);
+    });
+  }
+
+  test('downward swipe from a scrolled ready prompt scrolls without submitting', async ({ page }) => {
+    let voteCount = 0;
+    await page.route('**/api/v1/categories/long-poll/ballot', (route) => {
+      voteCount += 1;
+      return route.fulfill({ json: { option_ids: ['choice-2'], option_id: 'choice-2' } });
+    });
+    await page.goto('/');
+    const card = page.getByRole('region', { name: 'Abstimmungen, die auf dich warten' }).getByRole('article');
+    const prompt = card.getByRole('group', { name: 'Text der Abstimmung' });
+    const swipe = await touchSwipe(page);
+    await swipe(prompt, 200, [
+      [2, -18],
+      [8, -50],
+      [12, -90],
+    ]);
+    const scrolledBefore = await prompt.evaluate((element) => element.scrollTop);
+    expect(scrolledBefore).toBeGreaterThan(0);
+
+    await card.getByRole('button', { name: 'Zweite Option', exact: true }).tap();
+    await expect(card.getByRole('button', { name: 'Stimme speichern' })).toBeEnabled();
+    await swipe(prompt, 200, [
+      [2, 18],
+      [4, 65],
+      [6, 125],
+    ]);
+
+    await expect.poll(() => prompt.evaluate((element) => element.scrollTop)).toBeLessThan(scrolledBefore);
+    expect(voteCount).toBe(0);
+    await expect(card.getByRole('heading', { name: poll.name })).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Stimme speichern' })).toBeEnabled();
+  });
 });
 
 test('choice progress fills the button without moving the card on a narrow phone', async ({ page }) => {

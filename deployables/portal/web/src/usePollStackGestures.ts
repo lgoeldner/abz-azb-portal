@@ -64,6 +64,7 @@ type Drag = {
   card: HTMLElement;
   target: Element;
   touch: boolean;
+  canSwipeSideways: boolean;
   mode: 'x' | 'y' | null;
   startX: number;
   startY: number;
@@ -126,14 +127,16 @@ export function usePollStackGestures(options: GestureOptions) {
 
   function begin(card: HTMLElement, target: Element, point: Point, time: number, touch: boolean) {
     if (flying.current || drag.current?.mode || drag.current?.touch) return false;
-    if (target.closest('input, textarea, select, [contenteditable="true"]')) return false;
-    // The question can be swiped sideways on touchscreens and still scroll vertically.
+    const editable = target.closest('input, textarea, select, [contenteditable="true"]');
     const excluded = target.closest('.no-drag');
-    if (excluded && (!touch || !excluded.matches('.poll-stack__prompt'))) return false;
+    // Chips and editable fields keep their sideways gestures, but can start a downward touch pull.
+    const canSwipeSideways = !editable && (!excluded || (touch && excluded.matches('.poll-stack__prompt')));
+    if (!touch && !canSwipeSideways) return false;
     drag.current = {
       card,
       target,
       touch,
+      canSwipeSideways,
       mode: null,
       startX: point.clientX,
       startY: point.clientY,
@@ -152,16 +155,18 @@ export function usePollStackGestures(options: GestureOptions) {
     state.dy = point.clientY - state.startY;
     if (!state.mode) {
       if (Math.hypot(state.dx, state.dy) < LOCK_PX) return false;
-      if (Math.abs(state.dx) >= Math.abs(state.dy) * (touch ? 0.9 : 1)) state.mode = 'x';
-      else if (
+      const horizontal = Math.abs(state.dx) >= Math.abs(state.dy) * (touch ? 0.9 : 1);
+      if (horizontal && state.canSwipeSideways) {
+        state.mode = 'x';
+      } else if (
+        !horizontal &&
         state.dy > 0 &&
-        !target.closest('.poll-stack__prompt') &&
         !scrolledInside(target, card) &&
         // A finger on a card that cannot be submitted scrolls the page instead of fighting it.
         (!touch || canSubmit(card))
-      )
+      ) {
         state.mode = 'y';
-      else {
+      } else {
         drag.current = null;
         return false;
       }
