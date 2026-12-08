@@ -336,6 +336,7 @@ describe('verwaltung', () => {
     onWrite: (c: Call) => Response | undefined = () => undefined,
     people: () => unknown[] = () => everyone,
     categories: unknown[] = [category],
+    projectManagement = false,
   ) {
     const calls: Call[] = [];
     vi.stubGlobal(
@@ -346,6 +347,7 @@ describe('verwaltung', () => {
         if (url === '/me')
           return Response.json({
             user: me,
+            project_management: projectManagement,
             consent_required: false,
             contact_email: 'test@abizeitbetrug.de',
             csrf_token: 'csrf',
@@ -377,24 +379,54 @@ describe('verwaltung', () => {
     fireEvent.click(await screen.findByRole('button', { name: `Aktionen für ${name}` }));
 
   it.each([
-    ['admin', admin, true],
-    ['manager', editor, false],
-  ])('the Redaktion menu lists static pages; Verwaltung only for admins (%s)', async (_role, me, verwaltung) => {
+    ['admin', true, admin],
+    ['admin', false, admin],
+    ['manager', true, editor],
+    ['manager', false, editor],
+  ])('orders the Redaktion menu by section (%s, projects enabled: %s)', async (_role, projects, me) => {
     localStorage.clear();
-    mount('/redaktion', me);
+    mount('/redaktion', me, undefined, undefined, undefined, projects);
     fireEvent.click(await screen.findByRole('button', { name: 'Redaktionsmenü' }));
-    const menu = await screen.findByRole('navigation', { name: 'Redaktionsmenü' });
-    const hrefs = within(menu)
-      .getAllByRole('link')
-      .map((a) => a.getAttribute('href'));
-    expect(hrefs).toEqual(
-      expect.arrayContaining(['/redaktion', '/sammlungen?neu', '/sammlungen', '/redaktion/beitraege']),
-    );
-    expect(hrefs.some((href) => /^\/(sammlungen|redaktion\/beitraege)\/./.test(href ?? ''))).toBe(false);
-    expect(within(menu).queryByRole('group', { name: 'Verwaltung' }) !== null).toBe(verwaltung);
-    expect(hrefs.includes('/verwaltung/personen')).toBe(verwaltung);
-    fireEvent.click(within(menu).getByRole('link', { name: 'Alle Beiträge' }));
+    const menu = within(await screen.findByRole('navigation', { name: 'Redaktionsmenü' }));
+    const studentHome = menu.getByRole('link', { name: /Startseite$/ });
+    const editorialHome = menu.getByRole('link', { name: /Überblick$/ });
+    expect(studentHome).toHaveAttribute('href', '/');
+    expect(editorialHome).toHaveAttribute('href', '/redaktion');
+    expect(editorialHome).toHaveAttribute('aria-current', 'page');
+
+    const projectGroup = menu.queryByRole('group', { name: 'Projekte' });
+    expect(projectGroup !== null).toBe(projects);
+    const projectLinks = projectGroup ? within(projectGroup).getAllByRole('link') : [];
+    expect(projectLinks.map((link) => link.getAttribute('href'))).toEqual(projects ? ['/tickets', '/dokumente'] : []);
+
+    const content = within(menu.getByRole('group', { name: 'Inhalte' }));
+    const polls = content.getByRole('link', { name: 'Alle Abstimmungen' });
+    const contributions = content.getByRole('link', { name: 'Alle Beiträge' });
+    expect(polls).toHaveAttribute('href', '/sammlungen');
+    expect(contributions).toHaveAttribute('href', '/redaktion/beitraege');
+
+    const adminGroup = menu.queryByRole('group', { name: 'Verwaltung' });
+    expect(adminGroup !== null).toBe(me.role === 'admin');
+    const adminLinks = adminGroup ? within(adminGroup).getAllByRole('link') : [];
+    const adminPaths = [
+      '/verwaltung/personen',
+      '/verwaltung/protokoll',
+      ...(projects ? ['/verwaltung/bereiche'] : []),
+      '/verwaltung/email',
+    ];
+    expect(adminLinks.map((link) => link.getAttribute('href'))).toEqual(me.role === 'admin' ? adminPaths : []);
+    if (adminGroup) expect(within(adminGroup).getByRole('link', { name: 'Aktivitätsprotokoll' })).toBeVisible();
+    expect(menu.getAllByRole('link')).toEqual([
+      studentHome,
+      editorialHome,
+      ...projectLinks,
+      polls,
+      contributions,
+      ...adminLinks,
+    ]);
+    fireEvent.click(polls);
     await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Redaktionsmenü' })).toBeNull());
+    expect(await screen.findByRole('button', { name: 'Neue Abstimmung' })).toBeVisible();
   });
 
   it('points to the settings after an email login until the hint is closed', async () => {
@@ -467,7 +499,7 @@ describe('verwaltung', () => {
     const redaktionMode = screen.getByRole('navigation', { name: 'Bereich wechseln' });
     expect(within(redaktionMode).getByRole('link', { name: 'Redaktion' })).toHaveAttribute('aria-current', 'page');
     fireEvent.click(within(redaktionMode).getByRole('link', { name: 'Jahrgang' }));
-    const go = async (name: string) => {
+    const go = async (name: string | RegExp) => {
       fireEvent.click(await screen.findByRole('button', { name: 'Redaktionsmenü' }));
       const menu = await screen.findByRole('navigation', { name: 'Redaktionsmenü' });
       fireEvent.click(within(menu).getByRole('link', { name }));
@@ -480,7 +512,7 @@ describe('verwaltung', () => {
     expect(
       within(screen.getByRole('navigation', { name: 'Bereich wechseln' })).getByRole('link', { name: 'Redaktion' }),
     ).toHaveAttribute('aria-current', 'page');
-    await go('Startseite');
+    await go(/Startseite$/);
     expect(await screen.findByRole('heading', { level: 1, name: 'Jahrgang' })).toBeInTheDocument();
     expect(document.querySelector('[data-workspace]')).toBeNull();
   });

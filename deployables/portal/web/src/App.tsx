@@ -9,7 +9,7 @@ import {
   Grip,
   Hourglass,
   House,
-  Library,
+  LayoutGrid,
   Lock,
   LogOut,
   Mail,
@@ -710,7 +710,7 @@ function Panel({
   const closeClass = 'grid size-12 flex-none place-items-center rounded-full hover:bg-pill';
   const bodyClass = isAccount
     ? 'flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pb-4'
-    : 'flex flex-col overflow-y-auto overscroll-contain px-1.5 pb-1.5';
+    : 'min-h-0 overflow-y-auto overscroll-contain px-3 pb-3 font-sans sm:px-4 sm:pb-4';
   const closeOnLink = (event: ReactMouseEvent<HTMLElement>) => {
     const link = (event.target as Element).closest('a');
     if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -819,16 +819,13 @@ const dockBottomSheet =
   'fixed inset-x-0 bottom-0 mx-auto max-h-[85dvh] w-full max-w-[42rem] rounded-t-[30px] rounded-b-none pb-[env(safe-area-inset-bottom)] data-[ending-style]:[transform:translateY(100%)] data-[starting-style]:[transform:translateY(100%)] after:absolute after:inset-x-0 after:top-full after:h-[50dvh] after:bg-white';
 // The Redaktionsmenü keeps its mobile sheet and desktop popover geometry.
 const adaptiveSheet =
-  'fixed inset-x-4 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+70px)] max-h-[min(36rem,calc(100dvh-8rem))] rounded-[30px] [transform:translateY(var(--drawer-swipe-movement-y,0px))] transition-[transform,opacity] data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 data-[ending-style]:[transform:scale(.96)] data-[starting-style]:[transform:scale(.96)] min-[651px]:bottom-[94px] min-[651px]:left-6 min-[651px]:right-auto min-[651px]:w-[360px] max-[651px]:inset-x-0 max-[651px]:bottom-0 max-[651px]:max-h-[85dvh] max-[651px]:rounded-b-none max-[651px]:pb-[env(safe-area-inset-bottom)] max-[651px]:after:absolute max-[651px]:after:inset-x-0 max-[651px]:after:top-full max-[651px]:after:h-[50dvh] max-[651px]:after:bg-white max-[651px]:data-[ending-style]:opacity-100 max-[651px]:data-[starting-style]:opacity-100 max-[651px]:data-[ending-style]:[transform:translateY(100%)] max-[651px]:data-[starting-style]:[transform:translateY(100%)]';
+  'fixed inset-x-4 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+70px)] max-h-[min(36rem,calc(100dvh-8rem))] rounded-[30px] [transform:translateY(var(--drawer-swipe-movement-y,0px))] transition-[transform,opacity] data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 data-[ending-style]:[transform:scale(.96)] data-[starting-style]:[transform:scale(.96)] min-[651px]:bottom-[94px] min-[651px]:left-6 min-[651px]:right-auto min-[651px]:w-[444px] max-[651px]:inset-x-0 max-[651px]:bottom-0 max-[651px]:mx-auto max-[651px]:max-h-[85dvh] max-[651px]:max-w-[444px] max-[651px]:rounded-b-none max-[651px]:pb-[env(safe-area-inset-bottom)] max-[651px]:after:absolute max-[651px]:after:inset-x-0 max-[651px]:after:top-full max-[651px]:after:h-[50dvh] max-[651px]:after:bg-white max-[651px]:data-[ending-style]:opacity-100 max-[651px]:data-[starting-style]:opacity-100 max-[651px]:data-[ending-style]:[transform:translateY(100%)] max-[651px]:data-[starting-style]:[transform:translateY(100%)]';
 
 // Redaktionsmenü for editors on every page, in Redaktion blue, next to the account pill.
 // Static links only; individual Abstimmungen and Beiträge stay on their list pages.
 function NavDrawer({ container }: { container: HTMLElement | null }) {
   const session = useSession();
   const projects = projectsEnabled(session);
-  // Subheading with a hairline filling the rest of the row.
-  const label =
-    'flex items-center gap-3 px-4 pb-1 pt-3 text-sm font-bold text-muted after:h-px after:flex-1 after:bg-black/10';
   return (
     <span className="flex-none rounded-[30px] bg-white p-1.5 shadow-lg ring-1 ring-black/5">
       <Panel
@@ -852,64 +849,118 @@ function NavDrawer({ container }: { container: HTMLElement | null }) {
           </>
         }
       >
-        <DrawerLink to="/" icon={UserRound}>
-          Startseite
-        </DrawerLink>
-        <DrawerLink to="/redaktion" icon={House}>
-          Überblick
-        </DrawerLink>
-        {projects && (
-          <>
-            <DrawerLink to="/tickets" icon={SquareKanban}>
-              Tickets
-            </DrawerLink>
-            <DrawerLink to="/dokumente" icon={Files}>
-              Dokumente
-            </DrawerLink>
-          </>
-        )}
-        <div role="group" aria-labelledby="menu-abstimmungen" className="flex flex-col">
-          <p id="menu-abstimmungen" className={label}>
-            Abstimmungen
-          </p>
-          <DrawerLink to="/sammlungen?neu" icon={Plus}>
-            Neue Abstimmung
-          </DrawerLink>
-          <DrawerLink to="/sammlungen" icon={Library}>
-            Alle Abstimmungen
-          </DrawerLink>
+        <div className="grid grid-cols-4 gap-x-2 gap-y-3">
+          <NavigationTile to="/" icon={UserRound} home="jahrgang">
+            Startseite
+          </NavigationTile>
+          <NavigationTile to="/redaktion" icon={House} home="redaktion">
+            Überblick
+          </NavigationTile>
+          {projects && (
+            <NavigationGroup label="Projekte" columns={2}>
+              <NavigationTile to="/tickets" icon={SquareKanban}>
+                Tickets
+              </NavigationTile>
+              <NavigationTile to="/dokumente" icon={Files}>
+                Dokumente
+              </NavigationTile>
+            </NavigationGroup>
+          )}
+          <NavigationGroup label="Inhalte" columns={2}>
+            <NavigationTile to="/sammlungen" icon={Vote} label="Alle Abstimmungen">
+              Abstimmungen
+            </NavigationTile>
+            <NavigationTile to="/redaktion/beitraege" icon={ClipboardList} label="Alle Beiträge">
+              Beiträge
+            </NavigationTile>
+          </NavigationGroup>
+          {session.user.role === 'admin' && (
+            <NavigationGroup label="Verwaltung" columns={4}>
+              <NavigationTile to="/verwaltung/personen" icon={Users}>
+                Personen
+              </NavigationTile>
+              <NavigationTile to="/verwaltung/protokoll" icon={ScrollText} label="Aktivitätsprotokoll">
+                Protokoll
+              </NavigationTile>
+              {projects && (
+                <NavigationTile to="/verwaltung/bereiche" icon={LayoutGrid}>
+                  Bereiche
+                </NavigationTile>
+              )}
+              <NavigationTile to="/verwaltung/email" icon={Mail}>
+                E-Mail
+              </NavigationTile>
+            </NavigationGroup>
+          )}
         </div>
-        <div role="group" aria-labelledby="menu-beitraege" className="flex flex-col">
-          <p id="menu-beitraege" className={label}>
-            Beiträge
-          </p>
-          <DrawerLink to="/redaktion/beitraege" icon={ClipboardList}>
-            Alle Beiträge
-          </DrawerLink>
-        </div>
-        {session.user.role === 'admin' && (
-          <div role="group" aria-labelledby="menu-verwaltung" className="flex flex-col">
-            <p id="menu-verwaltung" className={label}>
-              Verwaltung
-            </p>
-            <DrawerLink to="/verwaltung/personen" icon={Users}>
-              Personen
-            </DrawerLink>
-            <DrawerLink to="/verwaltung/protokoll" icon={ScrollText}>
-              Aktivitätsprotokoll
-            </DrawerLink>
-            {projects && (
-              <DrawerLink to="/verwaltung/bereiche" icon={SquareKanban}>
-                Bereiche
-              </DrawerLink>
-            )}
-            <DrawerLink to="/verwaltung/email" icon={Mail}>
-              E-Mail
-            </DrawerLink>
-          </div>
-        )}
       </Panel>
     </span>
+  );
+}
+
+function NavigationGroup({ label, columns, children }: { label: string; columns: 2 | 4; children: ReactNode }) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className={`grid grid-cols-subgrid gap-y-1.5 ${columns === 2 ? 'col-span-2' : 'col-span-4'}`}
+    >
+      <p className="col-span-full flex items-center gap-2 text-xs font-bold text-[#4c5870] after:h-px after:flex-1 after:bg-[#e1e7f0]">
+        {label}
+      </p>
+      {children}
+    </div>
+  );
+}
+
+function NavigationTile({
+  to,
+  icon: Icon,
+  home,
+  label,
+  children,
+}: {
+  to: string;
+  icon: LucideIcon;
+  home?: 'jahrgang' | 'redaktion';
+  label?: string;
+  children: string;
+}) {
+  const { pathname, search } = useLocation();
+  const active = pathname + search === to;
+  const shape = home
+    ? 'relative col-span-2 aspect-square justify-between rounded-[22px] p-3.5 supports-[corner-shape:squircle]:rounded-[46px] sm:p-5'
+    : 'min-h-16 aspect-square rounded-[14px] justify-center gap-1 px-0.5 py-1 text-center max-[359px]:px-0 supports-[corner-shape:squircle]:rounded-[29px]';
+  const surface = {
+    jahrgang: 'bg-[#f8e6e8] text-[#711f2c] hover:bg-[#f4d8dc]',
+    redaktion: 'bg-redaktion text-white hover:bg-redaktion-dark',
+    default: 'bg-[#edf2f9] text-[#203758] hover:bg-[#dbe7f8]',
+  }[home ?? 'default'];
+  return (
+    <Link
+      to={to}
+      aria-label={label}
+      aria-current={active ? 'page' : undefined}
+      className={`flex min-w-0 flex-col transition-[background-color,scale] active:scale-[.98] focus-visible:outline-offset-[-3px] supports-[corner-shape:squircle]:[corner-shape:squircle] ${shape} ${surface} ${active ? 'ring-2 ring-current ring-inset' : ''}`}
+    >
+      <Icon
+        aria-hidden="true"
+        className={home ? 'size-9 sm:size-11' : 'size-5 self-center sm:size-6'}
+        strokeWidth={1.75}
+      />
+      {home ? (
+        <span className="flex flex-col gap-1">
+          <span className="text-xl leading-none font-extrabold tracking-tight sm:text-2xl">
+            {home === 'jahrgang' ? 'Jahrgang' : 'Redaktion'}
+          </span>
+          <span className="text-sm leading-tight font-semibold">{children}</span>
+        </span>
+      ) : (
+        <span className="text-[11px] leading-tight font-bold [overflow-wrap:anywhere] max-[359px]:text-[10px] max-[359px]:tracking-[-0.035em] sm:text-xs">
+          {children}
+        </span>
+      )}
+    </Link>
   );
 }
 

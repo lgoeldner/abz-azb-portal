@@ -594,6 +594,50 @@ for (const role of ['student', 'manager', 'admin'] as const) {
   });
 }
 
+test('the Redaktion menu aligns its home tiles and section links across four columns', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await useFixtures(page, 'admin', true);
+
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Redaktionsmenü' }).click();
+    const menu = page.getByRole('navigation', { name: 'Redaktionsmenü' });
+    const links = menu.getByRole('link');
+    await expect(links).toHaveCount(10);
+    const boxes = await Promise.all(
+      (await links.all()).map(async (link) => {
+        await expect(link).toBeInViewport({ ratio: 1 });
+        return (await link.boundingBox())!;
+      }),
+    );
+    const [studentHome, editorialHome, ...smallTiles] = boxes;
+    const firstRow = smallTiles.slice(0, 4);
+    const adminRow = smallTiles.slice(4);
+    const rightEdge = (box: (typeof boxes)[number]) => box.x + box.width;
+
+    expect(studentHome.y).toBeCloseTo(editorialHome.y, 0);
+    expect(studentHome.height).toBeCloseTo(editorialHome.height, 0);
+    expect(studentHome.height).toBeCloseTo(studentHome.width, 0);
+    expect(editorialHome.height).toBeCloseTo(editorialHome.width, 0);
+    expect(studentHome.x).toBeCloseTo(firstRow[0].x, 0);
+    expect(rightEdge(studentHome)).toBeCloseTo(rightEdge(firstRow[1]), 0);
+    expect(editorialHome.x).toBeCloseTo(firstRow[2].x, 0);
+    expect(rightEdge(editorialHome)).toBeCloseTo(rightEdge(firstRow[3]), 0);
+    expect(studentHome.y + studentHome.height).toBeLessThan(firstRow[0].y);
+    expect(firstRow[0].y + firstRow[0].height).toBeLessThan(adminRow[0].y);
+    for (const [column, tile] of firstRow.entries()) {
+      const adminTile = adminRow[column];
+      expect(tile.y).toBeCloseTo(firstRow[0].y, 0);
+      expect(adminTile.y).toBeCloseTo(adminRow[0].y, 0);
+      expect(adminTile.x).toBeCloseTo(tile.x, 0);
+      expect(adminTile.width).toBeCloseTo(tile.width, 0);
+      expect(adminTile.height).toBeCloseTo(tile.height, 0);
+      expect(tile.height).toBeCloseTo(tile.width, 0);
+    }
+  }
+});
+
 test('the account pill opens a nonmodal popover above the dock from 651px', async ({ page }) => {
   await page.setViewportSize({ width: 651, height: 360 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
