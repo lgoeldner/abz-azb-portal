@@ -169,6 +169,11 @@ async function expectAccountMenuHeader(menu: Locator) {
   const menuBox = (await menu.boundingBox())!;
   const avatarBox = (await avatar.boundingBox())!;
   const contributionsBox = (await contributions.boundingBox())!;
+  const menuRadius = await menu.evaluate((panel) => parseFloat(getComputedStyle(panel).borderTopLeftRadius));
+  const avatarRadius = avatarBox.width / 2;
+  expect(avatarBox.height).toBeCloseTo(avatarBox.width, 0);
+  expect(avatarBox.x + avatarRadius).toBeCloseTo(menuBox.x + menuRadius, 0);
+  expect(avatarBox.y + avatarRadius).toBeCloseTo(menuBox.y + menuRadius, 0);
   expect(avatarBox.x - menuBox.x).toBeGreaterThanOrEqual(16);
   expect(avatarBox.y - menuBox.y).toBeGreaterThanOrEqual(16);
   expect(avatarBox.y + avatarBox.height).toBeLessThan(contributionsBox.y);
@@ -182,6 +187,8 @@ async function expectAccountMenuHeader(menu: Locator) {
     const box = (await action.boundingBox())!;
     expect(box.width).toBeGreaterThanOrEqual(56);
     expect(box.height).toBeGreaterThanOrEqual(56);
+    expect(box.width).toBeCloseTo(avatarBox.width, 0);
+    expect(box.height).toBeCloseTo(avatarBox.height, 0);
     expect(box.y + box.height).toBeLessThanOrEqual(contributionsBox.y);
   }
 }

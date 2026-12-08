@@ -498,7 +498,7 @@ function Dock() {
         }
         title={
           <>
-            <Avatar user={user} className="size-12 text-lg" />
+            <Avatar user={user} className="size-14 text-lg" />
             <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]" title={user.name}>
               {user.name}
             </span>
@@ -677,6 +677,9 @@ function Ring({ done, total, loading }: { done: number; total: number; loading: 
   );
 }
 
+// The panel radius combines the 28px avatar radius and the 16px header padding.
+const accountPanelRadius = '[--account-panel-radius:2.75rem]';
+
 // The account opens as a bottom sheet on phones and an anchored popover on desktop.
 // The editorial drawer opens above the dock on desktop. Its bottom offset follows the dock in Layout.
 function Panel({
@@ -739,7 +742,9 @@ function Panel({
             positionMethod="fixed"
             className="z-50"
           >
-            <Popover.Popup className="relative flex max-h-[min(36rem,calc(100dvh-8rem),var(--available-height,100dvh))] w-[360px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[30px] bg-white text-ink shadow-lg outline-none ring-1 ring-black/5 [--color-pill:#e4e6e9] transition-[transform,opacity] duration-150 ease-out data-[starting-style]:translate-y-1 data-[ending-style]:translate-y-1 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 motion-reduce:transition-none">
+            <Popover.Popup
+              className={`${accountPanelRadius} relative flex max-h-[min(36rem,calc(100dvh-8rem),var(--available-height,100dvh))] w-[360px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-(--account-panel-radius) bg-white text-ink shadow-lg outline-none ring-1 ring-black/5 [--color-pill:#e4e6e9] transition-[transform,opacity] duration-150 ease-out data-[starting-style]:translate-y-1 data-[ending-style]:translate-y-1 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 motion-reduce:transition-none`}
+            >
               <div className={headerClass} onClick={closeOnLink}>
                 <Popover.Title className={titleClass}>{title}</Popover.Title>
                 {actions}
@@ -815,8 +820,7 @@ function useDesktopViewport() {
 }
 
 // The account sheet is bottom-anchored below the desktop breakpoint.
-const dockBottomSheet =
-  'fixed inset-x-0 bottom-0 mx-auto max-h-[85dvh] w-full max-w-[42rem] rounded-t-[30px] rounded-b-none pb-[env(safe-area-inset-bottom)] data-[ending-style]:[transform:translateY(100%)] data-[starting-style]:[transform:translateY(100%)] after:absolute after:inset-x-0 after:top-full after:h-[50dvh] after:bg-white';
+const dockBottomSheet = `${accountPanelRadius} fixed inset-x-0 bottom-0 mx-auto max-h-[85dvh] w-full max-w-[42rem] rounded-t-(--account-panel-radius) rounded-b-none pb-[env(safe-area-inset-bottom)] data-[ending-style]:[transform:translateY(100%)] data-[starting-style]:[transform:translateY(100%)] after:absolute after:inset-x-0 after:top-full after:h-[50dvh] after:bg-white`;
 // The Redaktionsmenü keeps its mobile sheet and desktop popover geometry.
 const adaptiveSheet =
   'fixed inset-x-4 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+70px)] max-h-[min(36rem,calc(100dvh-8rem))] rounded-[30px] [transform:translateY(var(--drawer-swipe-movement-y,0px))] transition-[transform,opacity] data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 data-[ending-style]:[transform:scale(.96)] data-[starting-style]:[transform:scale(.96)] min-[651px]:bottom-[94px] min-[651px]:left-6 min-[651px]:right-auto min-[651px]:w-[444px] max-[651px]:inset-x-0 max-[651px]:bottom-0 max-[651px]:mx-auto max-[651px]:max-h-[85dvh] max-[651px]:max-w-[444px] max-[651px]:rounded-b-none max-[651px]:pb-[env(safe-area-inset-bottom)] max-[651px]:after:absolute max-[651px]:after:inset-x-0 max-[651px]:after:top-full max-[651px]:after:h-[50dvh] max-[651px]:after:bg-white max-[651px]:data-[ending-style]:opacity-100 max-[651px]:data-[starting-style]:opacity-100 max-[651px]:data-[ending-style]:[transform:translateY(100%)] max-[651px]:data-[starting-style]:[transform:translateY(100%)]';
