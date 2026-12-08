@@ -193,42 +193,35 @@ async function expectAccountMenuHeader(menu: Locator) {
   }
 }
 
-async function expectAccountActionFocus(action: Locator) {
-  await expect(action).toBeFocused();
-  const focus = await action.evaluate((pill) => {
-    const surface = getComputedStyle(pill);
-    const ring = getComputedStyle(pill, '::after');
-    const { width, height } = pill.getBoundingClientRect();
+async function expectMenuOutline(action: Locator, thickness: number, focused = false) {
+  if (focused) await expect(action).toBeFocused();
+  const outline = await action.evaluate((item) => {
+    const surface = getComputedStyle(item);
+    const ring = getComputedStyle(item, '::after');
     return {
-      focusVisible: pill.matches(':focus-visible'),
-      outlineStyle: surface.outlineStyle,
+      focusVisible: item.matches(':focus-visible'),
+      nativeOutline: surface.outlineStyle,
       content: ring.content,
-      visibility: ring.visibility,
-      opacity: Number(ring.opacity),
       borderWidth: ring.borderWidth,
       borderStyle: ring.borderStyle,
-      borderColor: ring.borderColor,
-      textColor: surface.color,
-      pillRadius: Math.min(parseFloat(surface.borderTopLeftRadius), width / 2, height / 2),
-      ringRadius: ring.borderRadius,
-      insets: [
+      radius: parseFloat(surface.borderTopLeftRadius),
+      ringRadius: parseFloat(ring.borderTopLeftRadius),
+      edges: [
         [ring.top, surface.borderTopWidth],
         [ring.right, surface.borderRightWidth],
         [ring.bottom, surface.borderBottomWidth],
         [ring.left, surface.borderLeftWidth],
-      ].map(([inset, border]) => parseFloat(inset) + parseFloat(border)),
+      ].map(([offset, border]) => parseFloat(offset) + parseFloat(border)),
     };
   });
-  expect(focus.focusVisible).toBe(true);
-  expect(focus.outlineStyle).toBe('none');
-  expect(focus.content).toBe('""');
-  expect(focus.visibility).toBe('visible');
-  expect(focus.opacity).toBeGreaterThan(0);
-  expect(focus.borderWidth).toBe('2px');
-  expect(focus.borderStyle).toBe('solid');
-  expect(focus.borderColor).toBe(focus.textColor);
-  expect(focus.insets).toEqual([4, 4, 4, 4]);
-  expect(focus.ringRadius).toBe(`${focus.pillRadius - focus.insets[0]}px`);
+  if (focused) expect(outline.focusVisible).toBe(true);
+  expect(outline.nativeOutline).toBe('none');
+  expect(outline.content).toBe('""');
+  expect(outline.borderWidth).toBe(`${thickness}px`);
+  expect(outline.borderStyle).toBe('solid');
+  expect(outline.edges).toEqual(Array(4).fill(-thickness));
+  expect(outline.ringRadius).toBe(outline.radius + thickness);
+  return outline.radius;
 }
 
 test('editor home keeps its switch aligned and its ticket carousel usable', async ({ page }) => {
@@ -653,35 +646,19 @@ test('the Redaktion menu aligns its home tiles and section links across four col
     await expect(links.and(menu.locator('[aria-current="page"]'))).toHaveCount(1);
     const currentTile = menu.getByRole('link', { name: 'Redaktion Überblick', exact: true });
     await expect(currentTile).toHaveAttribute('aria-current', 'page');
-    const outline = await currentTile.evaluate((tile) => {
-      const surface = getComputedStyle(tile);
-      const border = getComputedStyle(tile, '::after');
-      return {
-        content: border.content,
-        visibility: border.visibility,
-        borderWidth: border.borderWidth,
-        borderStyle: border.borderStyle,
-        borderColor: border.borderColor,
-        textColor: surface.color,
-        outerRadius: surface.borderRadius,
-        radius: border.borderRadius,
-        inset: [border.top, border.right, border.bottom, border.left].map((edge) => parseFloat(edge)),
-      };
-    });
-    expect(outline.content).toBe('""');
-    expect(outline.visibility).toBe('visible');
-    expect(outline.borderWidth).toBe('2px');
-    expect(outline.borderStyle).toBe('solid');
-    expect(outline.borderColor).toBe(outline.textColor);
-    for (const edge of outline.inset) {
-      expect(edge).toBeGreaterThan(0);
-      expect(outline.radius).toBe(`${parseFloat(outline.outerRadius) - edge}px`);
-    }
+    const currentRadius = await expectMenuOutline(currentTile, 2);
+    const menuBox = (await menu.boundingBox())!;
+    const currentBox = (await currentTile.boundingBox())!;
+    expect(currentBox.y - 2).toBeGreaterThanOrEqual(menuBox.y);
+    const home = menu.getByRole('link', { name: 'Jahrgang Startseite', exact: true });
+    await page.keyboard.press('Tab');
+    await home.focus();
+    await expectMenuOutline(home, 3, true);
     const regularRadius = await menu
       .getByRole('link', { name: 'Tickets', exact: true })
       .evaluate((tile) => parseFloat(getComputedStyle(tile).borderRadius));
     const homeRadius = `${regularRadius * 2}px`;
-    expect(outline.outerRadius).toBe(homeRadius);
+    expect(`${currentRadius}px`).toBe(homeRadius);
     await expect(menu.getByRole('link', { name: 'Jahrgang Startseite', exact: true })).toHaveCSS(
       'border-radius',
       homeRadius,
@@ -765,13 +742,13 @@ test('the account pill opens a nonmodal popover above the dock from 651px', asyn
 
   await trigger.press('Enter');
   await expect(menu).toBeVisible();
-  await expectAccountActionFocus(menu.getByRole('link', { name: 'Einstellungen' }));
+  await expectMenuOutline(menu.getByRole('link', { name: 'Einstellungen' }), 2, true);
   await page.keyboard.press('Tab');
-  await expectAccountActionFocus(menu.getByRole('button', { name: 'Abmelden' }));
+  await expectMenuOutline(menu.getByRole('button', { name: 'Abmelden' }), 2, true);
   await page.keyboard.press('Tab');
   await expect(menu.getByRole('link', { name: new RegExp(category.name) })).toBeFocused();
   await page.keyboard.press('Tab');
-  await expectAccountActionFocus(contributions);
+  await expectMenuOutline(contributions, 2, true);
   await page.getByRole('link', { name: 'AbiZeitBetrug Startseite' }).click({ position: { x: 8, y: 8 } });
   await expect(page).toHaveURL(/\/$/);
   await expect(menu).toBeHidden();

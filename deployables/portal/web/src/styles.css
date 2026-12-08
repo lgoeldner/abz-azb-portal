@@ -334,20 +334,30 @@ body:has([data-workspace='redaktion']) {
   outline-color: var(--color-accent);
 }
 
-.account-pill {
-  --account-pill-radius: calc(var(--account-panel-radius) - 1rem);
+.menu-outlined {
+  --menu-outline-width: 2px;
   position: relative;
-  border-radius: var(--account-pill-radius);
 }
-.account-pill:focus-visible {
+.account-pill {
+  --menu-corner-radius: calc(var(--account-panel-radius) - 1rem);
+  border-radius: var(--menu-corner-radius);
+}
+.navigation-tile {
+  --menu-corner-radius: var(--tile-radius);
+}
+.menu-outlined:focus-visible {
   outline: none;
 }
-.account-pill:focus-visible::after {
-  --focus-inset: 4px;
+.navigation-tile:focus-visible {
+  --menu-outline-width: 3px;
+}
+.menu-outlined:focus-visible::after,
+.navigation-tile[aria-current='page']::after {
   position: absolute;
-  inset: var(--focus-inset);
-  border: 2px solid currentColor;
-  border-radius: calc(var(--account-pill-radius) - var(--focus-inset));
+  inset: calc(-1 * var(--menu-outline-width));
+  border: var(--menu-outline-width) solid var(--color-ink);
+  border-radius: calc(var(--menu-corner-radius) + var(--menu-outline-width));
+  corner-shape: inherit;
   pointer-events: none;
   content: '';
 }

@@ -368,7 +368,7 @@ function Login() {
 const roundButton =
   'grid size-12 flex-none place-items-center rounded-full border border-black/10 transition-[translate,border-color,box-shadow] duration-100 hover:-translate-y-1 active:translate-y-0.5 active:shadow-none';
 const accountAction =
-  'account-pill grid size-14 place-items-center transition-colors active:scale-95 motion-reduce:transition-none';
+  'menu-outlined account-pill grid size-14 place-items-center transition-colors active:scale-95 motion-reduce:transition-none';
 const floatBottom = 'bottom-[max(1rem,env(safe-area-inset-bottom))]';
 
 function Layout() {
@@ -523,7 +523,7 @@ function Dock() {
           <Link
             to="/beitraege"
             aria-current={location.pathname === '/beitraege' ? 'page' : undefined}
-            className="account-pill flex h-14 shrink-0 items-center justify-center gap-2.5 bg-pill px-4 font-sans text-sm font-bold text-ink transition-[background-color,color,scale] hover:bg-ink hover:text-white active:scale-[.98] aria-[current=page]:bg-ink aria-[current=page]:text-white"
+            className="menu-outlined account-pill flex h-14 shrink-0 items-center justify-center gap-2.5 bg-pill px-4 font-sans text-sm font-bold text-ink transition-[background-color,color,scale] hover:bg-ink hover:text-white active:scale-[.98] aria-[current=page]:bg-ink aria-[current=page]:text-white"
           >
             <ArrowRight aria-hidden="true" className="size-5 shrink-0" />
             Meine Beiträge
@@ -722,7 +722,7 @@ function Panel({
   const closeClass = 'grid size-12 flex-none place-items-center rounded-full hover:bg-pill';
   const bodyClass = isAccount
     ? 'flex min-h-0 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pb-4'
-    : 'min-h-0 overflow-y-auto overscroll-contain px-3 pb-3 font-sans sm:px-4 sm:pb-4';
+    : 'min-h-0 overflow-y-auto overscroll-contain px-3 pt-1 pb-3 font-sans sm:px-4 sm:pb-4';
   const closeOnLink = (event: ReactMouseEvent<HTMLElement>) => {
     const link = (event.target as Element).closest('a');
     if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -956,14 +956,12 @@ function NavigationTile({
     redaktion: 'bg-redaktion text-white hover:bg-redaktion-dark',
     default: 'bg-[#edf2f9] text-[#203758] hover:bg-[#dbe7f8]',
   }[home ?? 'default'];
-  const currentOutline =
-    'after:pointer-events-none after:absolute [--outline-inset:6px] after:inset-(--outline-inset) after:rounded-[calc(var(--tile-radius)-var(--outline-inset))] after:border-2 after:border-current after:[corner-shape:inherit]';
   return (
     <Link
       to={to}
       aria-label={label}
       aria-current={active ? 'page' : undefined}
-      className={`relative flex min-w-0 flex-col rounded-(--tile-radius) transition-[background-color,scale] active:scale-[.98] focus-visible:outline-offset-[-3px] supports-[corner-shape:squircle]:[corner-shape:squircle] ${shape} ${surface} ${active ? currentOutline : ''}`}
+      className={`menu-outlined navigation-tile flex min-w-0 flex-col rounded-(--tile-radius) transition-[background-color,scale] active:scale-[.98] supports-[corner-shape:squircle]:[corner-shape:squircle] ${shape} ${surface}`}
     >
       <Icon
         aria-hidden="true"
