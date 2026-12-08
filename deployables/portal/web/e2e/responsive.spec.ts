@@ -600,11 +600,32 @@ test('the Redaktion menu aligns its home tiles and section links across four col
 
   for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/');
+    await page.goto('/redaktion');
     await page.getByRole('button', { name: 'Redaktionsmenü' }).click();
     const menu = page.getByRole('navigation', { name: 'Redaktionsmenü' });
     const links = menu.getByRole('link');
     await expect(links).toHaveCount(10);
+    await expect(links.and(menu.locator('[aria-current="page"]'))).toHaveCount(1);
+    const currentTile = menu.getByRole('link', { name: 'Redaktion Überblick', exact: true });
+    await expect(currentTile).toHaveAttribute('aria-current', 'page');
+    const outline = await currentTile.evaluate((tile) => {
+      const border = getComputedStyle(tile, '::after');
+      return {
+        content: border.content,
+        visibility: border.visibility,
+        borderWidth: border.borderWidth,
+        borderStyle: border.borderStyle,
+        borderColor: border.borderColor,
+        textColor: getComputedStyle(tile).color,
+        inset: [border.top, border.right, border.bottom, border.left].map((edge) => parseFloat(edge)),
+      };
+    });
+    expect(outline.content).toBe('""');
+    expect(outline.visibility).toBe('visible');
+    expect(outline.borderWidth).toBe('2px');
+    expect(outline.borderStyle).toBe('solid');
+    expect(outline.borderColor).toBe(outline.textColor);
+    for (const edge of outline.inset) expect(edge).toBeGreaterThan(0);
     const boxes = await Promise.all(
       (await links.all()).map(async (link) => {
         await expect(link).toBeInViewport({ ratio: 1 });

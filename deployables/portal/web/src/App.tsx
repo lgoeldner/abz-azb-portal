@@ -926,22 +926,24 @@ function NavigationTile({
   label?: string;
   children: string;
 }) {
-  const { pathname, search } = useLocation();
-  const active = pathname + search === to;
+  const { pathname } = useLocation();
+  const active = (pathname.replace(/\/+$/, '') || '/') === to;
   const shape = home
-    ? 'relative col-span-2 aspect-square justify-between rounded-[22px] p-3.5 supports-[corner-shape:squircle]:rounded-[46px] sm:p-5'
+    ? 'col-span-2 aspect-square justify-between rounded-[22px] p-3.5 supports-[corner-shape:squircle]:rounded-[46px] sm:p-5'
     : 'min-h-16 aspect-square rounded-[14px] justify-center gap-1 px-0.5 py-1 text-center max-[359px]:px-0 supports-[corner-shape:squircle]:rounded-[29px]';
   const surface = {
     jahrgang: 'bg-[#f8e6e8] text-[#711f2c] hover:bg-[#f4d8dc]',
     redaktion: 'bg-redaktion text-white hover:bg-redaktion-dark',
     default: 'bg-[#edf2f9] text-[#203758] hover:bg-[#dbe7f8]',
   }[home ?? 'default'];
+  const currentOutline =
+    'after:pointer-events-none after:absolute after:inset-1.5 after:rounded-[inherit] after:border-2 after:border-current after:[corner-shape:inherit]';
   return (
     <Link
       to={to}
       aria-label={label}
       aria-current={active ? 'page' : undefined}
-      className={`flex min-w-0 flex-col transition-[background-color,scale] active:scale-[.98] focus-visible:outline-offset-[-3px] supports-[corner-shape:squircle]:[corner-shape:squircle] ${shape} ${surface} ${active ? 'ring-2 ring-current ring-inset' : ''}`}
+      className={`relative flex min-w-0 flex-col transition-[background-color,scale] active:scale-[.98] focus-visible:outline-offset-[-3px] supports-[corner-shape:squircle]:[corner-shape:squircle] ${shape} ${surface} ${active ? currentOutline : ''}`}
     >
       <Icon
         aria-hidden="true"
