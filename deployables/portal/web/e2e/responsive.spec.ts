@@ -737,6 +737,28 @@ test('the Redaktion menu aligns its home tiles and section links across four col
   }
 });
 
+test('desktop dock triggers switch directly between account and navigation', async ({ page }) => {
+  await page.setViewportSize({ width: 651, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await useFixtures(page, 'admin', true);
+  await page.goto('/redaktion');
+
+  const account = page.getByRole('button', { name: /^Konto öffnen/ });
+  const navigation = page.getByRole('button', { name: 'Redaktionsmenü' });
+
+  await account.click();
+  await expect(account).toHaveAttribute('aria-expanded', 'true');
+  await navigation.click();
+  await expect(navigation).toHaveAttribute('aria-expanded', 'true');
+  await expect(account).toHaveAttribute('aria-expanded', 'false');
+  await account.click();
+  await expect(account).toHaveAttribute('aria-expanded', 'true');
+  await expect(navigation).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('Escape');
+  await expect(account).toHaveAttribute('aria-expanded', 'false');
+  await expect(account).toBeFocused();
+});
+
 test('the account pill opens a nonmodal popover above the dock from 651px', async ({ page }) => {
   await page.setViewportSize({ width: 651, height: 360 });
   await page.emulateMedia({ reducedMotion: 'reduce' });

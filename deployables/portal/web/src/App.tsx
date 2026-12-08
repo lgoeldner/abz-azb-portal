@@ -26,7 +26,6 @@ import {
 } from 'lucide-react';
 import {
   useEffect,
-  useRef,
   useState,
   useSyncExternalStore,
   type MouseEvent as ReactMouseEvent,
@@ -687,8 +686,7 @@ function Ring({ done, total, loading }: { done: number; total: number; loading: 
 // The panel radius combines the 28px avatar radius and the 16px header padding.
 const accountPanelRadius = '[--account-panel-radius:2.75rem]';
 
-// The account opens as a bottom sheet on phones and an anchored popover on desktop.
-// The editorial drawer opens above the dock on desktop. Its bottom offset follows the dock in Layout.
+// Both panels use bottom sheets on phones and anchored, nonmodal popovers on desktop.
 function Panel({
   variant,
   label,
@@ -711,7 +709,6 @@ function Panel({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
   const isDesktop = useDesktopViewport();
   const isAccount = variant === 'account';
   const triggerClass = isAccount ? 'flex items-center gap-1.5 rounded-full' : 'flex-none rounded-full';
@@ -733,14 +730,7 @@ function Panel({
       {footer}
     </div>
   );
-  // Scale out of the trigger's centre; offsetLeft/Top ignore the running transform.
-  const growFromTrigger = (el: HTMLElement | null) => {
-    const t = triggerRef.current?.getBoundingClientRect();
-    if (el && t)
-      el.style.transformOrigin = `${t.left + t.width / 2 - el.offsetLeft}px ${t.top + t.height / 2 - el.offsetTop}px`;
-  };
-
-  if (isAccount && isDesktop) {
+  if (isDesktop) {
     return (
       <Popover.Root open={open} onOpenChange={setOpen} modal={false}>
         <Popover.Trigger aria-label={label} className={triggerClass}>
@@ -750,22 +740,34 @@ function Panel({
           <Popover.Positioner
             side="top"
             align="start"
-            alignOffset={-6}
+            alignOffset={isAccount ? -6 : -72}
             sideOffset={10}
             collisionPadding={16}
             positionMethod="fixed"
             className="z-50"
           >
             <Popover.Popup
-              className={`${accountPanelRadius} relative flex max-h-[min(36rem,calc(100dvh-8rem),var(--available-height,100dvh))] w-[360px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-(--account-panel-radius) bg-white text-ink shadow-lg outline-none ring-1 ring-black/5 [--color-pill:#e4e6e9] transition-[transform,opacity] duration-150 ease-out data-[starting-style]:translate-y-1 data-[ending-style]:translate-y-1 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 motion-reduce:transition-none`}
+              className={`${accountPanelRadius} relative flex max-h-[min(36rem,calc(100dvh-8rem),var(--available-height,100dvh))] ${isAccount ? 'w-[360px] rounded-(--account-panel-radius)' : 'w-[444px] rounded-[30px]'} max-w-[calc(100vw-2rem)] flex-col overflow-hidden bg-white text-ink shadow-lg outline-none ring-1 ring-black/5 [--color-pill:#e4e6e9] transition-[transform,opacity] duration-150 ease-out data-[starting-style]:translate-y-1 data-[ending-style]:translate-y-1 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 motion-reduce:transition-none`}
             >
               <div className={headerClass} onClick={closeOnLink}>
                 <Popover.Title className={titleClass}>{title}</Popover.Title>
-                {actions}
+                {isAccount ? (
+                  actions
+                ) : (
+                  <Popover.Close aria-label="Schließen" className={closeClass}>
+                    <X aria-hidden="true" className="size-5" />
+                  </Popover.Close>
+                )}
               </div>
-              <div className={bodyClass} onClick={closeOnLink}>
-                {children}
-              </div>
+              {nav ? (
+                <nav aria-label={nav} className={bodyClass} onClick={closeOnLink}>
+                  {children}
+                </nav>
+              ) : (
+                <div className={bodyClass} onClick={closeOnLink}>
+                  {children}
+                </div>
+              )}
               {panelFooter}
             </Popover.Popup>
           </Popover.Positioner>
@@ -776,17 +778,16 @@ function Panel({
 
   return (
     <Drawer.Root open={open} onOpenChange={setOpen} swipeDirection="down">
-      <Drawer.Trigger ref={triggerRef} aria-label={label} className={triggerClass}>
+      <Drawer.Trigger aria-label={label} className={triggerClass}>
         {trigger}
       </Drawer.Trigger>
       <Drawer.Portal container={container}>
         <Drawer.Backdrop
-          className={`fixed inset-0 z-50 bg-black/20 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none ${isAccount ? '' : 'min-[651px]:bg-transparent'}`}
+          className="fixed inset-0 z-50 bg-black/20 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none"
         />
         <Drawer.Viewport className="fixed inset-0 z-50">
           <Drawer.Popup
-            ref={growFromTrigger}
-            className={`flex flex-col bg-white text-ink shadow-lg outline-none ring-1 ring-black/5 [--color-pill:#e4e6e9] transition-[transform,opacity] duration-200 ease-out [transform:translateY(var(--drawer-swipe-movement-y,0px))] data-[swiping]:transition-none motion-reduce:transition-none ${isAccount ? dockBottomSheet : adaptiveSheet}`}
+            className={`flex flex-col bg-white text-ink shadow-lg outline-none ring-1 ring-black/5 [--color-pill:#e4e6e9] transition-[transform,opacity] duration-200 ease-out [transform:translateY(var(--drawer-swipe-movement-y,0px))] data-[swiping]:transition-none motion-reduce:transition-none ${isAccount ? dockBottomSheet : navigationBottomSheet}`}
           >
             <span
               aria-hidden="true"
@@ -837,9 +838,8 @@ function useDesktopViewport() {
 
 // The account sheet is bottom-anchored below the desktop breakpoint.
 const dockBottomSheet = `${accountPanelRadius} fixed inset-x-0 bottom-0 mx-auto max-h-[85dvh] w-full max-w-[42rem] rounded-t-(--account-panel-radius) rounded-b-none pb-[env(safe-area-inset-bottom)] data-[ending-style]:[transform:translateY(100%)] data-[starting-style]:[transform:translateY(100%)] after:absolute after:inset-x-0 after:top-full after:h-[50dvh] after:bg-white`;
-// The Redaktionsmenü keeps its mobile sheet and desktop popover geometry.
-const adaptiveSheet =
-  'fixed inset-x-4 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+70px)] max-h-[min(36rem,calc(100dvh-8rem))] rounded-[30px] [transform:translateY(var(--drawer-swipe-movement-y,0px))] transition-[transform,opacity] data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 data-[ending-style]:[transform:scale(.96)] data-[starting-style]:[transform:scale(.96)] min-[651px]:bottom-[94px] min-[651px]:left-6 min-[651px]:right-auto min-[651px]:w-[444px] max-[651px]:inset-x-0 max-[651px]:bottom-0 max-[651px]:mx-auto max-[651px]:max-h-[85dvh] max-[651px]:max-w-[444px] max-[651px]:rounded-b-none max-[651px]:pb-[env(safe-area-inset-bottom)] max-[651px]:after:absolute max-[651px]:after:inset-x-0 max-[651px]:after:top-full max-[651px]:after:h-[50dvh] max-[651px]:after:bg-white max-[651px]:data-[ending-style]:opacity-100 max-[651px]:data-[starting-style]:opacity-100 max-[651px]:data-[ending-style]:[transform:translateY(100%)] max-[651px]:data-[starting-style]:[transform:translateY(100%)]';
+const navigationBottomSheet =
+  'fixed inset-x-0 bottom-0 mx-auto max-h-[85dvh] max-w-[444px] rounded-t-[30px] pb-[env(safe-area-inset-bottom)] data-[ending-style]:[transform:translateY(100%)] data-[starting-style]:[transform:translateY(100%)] after:absolute after:inset-x-0 after:top-full after:h-[50dvh] after:bg-white';
 
 // Redaktionsmenü for editors on every page, in Redaktion blue, next to the account pill.
 // Static links only; individual Abstimmungen and Beiträge stay on their list pages.
