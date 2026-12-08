@@ -1055,6 +1055,7 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
     redaktion && editorial(user) && poll.kind === 'words',
   );
   const [auditOpen, setAuditOpen] = useState(false);
+  const auditId = useId();
   const [deadlineOpen, setDeadlineOpen] = useState(false);
   const [confirming, setConfirming] = useState<'close' | 'delete' | null>(null);
   const audit = useData<BallotAudit[]>(`/categories/${id}/audit`, redaktion && auditOpen && user.role === 'admin');
@@ -1150,19 +1151,28 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
           <ClassLine sammlung={poll} />
         </PageHead>
       )}
+      {redaktion && ((!editing && (common.length > 0 || final.length > 0)) || user.role === 'admin') && (
+        <div className="mb-6 space-y-4">
+          {!editing && <ActionRows groups={[common, final]} />}
+          {user.role === 'admin' && (
+            <button
+              type="button"
+              className={btn.secondary}
+              aria-expanded={auditOpen}
+              aria-controls={auditId}
+              onClick={() => setAuditOpen(!auditOpen)}
+            >
+              {auditOpen ? 'Stimmprotokoll schließen' : 'Namentliches Stimmprotokoll öffnen'}
+            </button>
+          )}
+        </div>
+      )}
       <DevDebug label="Abstimmung" data={debugData(poll)} />
       {!confirming && action.feedback}
       {showForm ? (
         <SammlungForm key={poll.id} sammlung={poll} inline={!locked} onSaved={() => setEditing(false)} />
       ) : (
-        <div
-          data-wide={redaktion || undefined}
-          className={
-            redaktion && poll.kind !== 'words'
-              ? 'grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(240px,1fr)] lg:items-start'
-              : undefined
-          }
-        >
+        <div data-wide={redaktion || undefined}>
           {redaktion && poll.kind === 'words' ? (
             <section className={`${panel} min-w-0 space-y-6`}>
               <div>
@@ -1209,89 +1219,67 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
               </section>
               <BallotPrivacyNotice />
             </section>
-          ) : !redaktion && poll.status === 'open' && !votingAgain ? (
+          ) : redaktion ? (
+            <section className={panel}>
+              <h2 className={heading}>Gesamtergebnisse</h2>
+              {results.isPending ? (
+                <Loading />
+              ) : results.error ? (
+                <Failure error={results.error} retry={() => results.refetch()} />
+              ) : (
+                <>
+                  <p className="mt-1 text-sm text-muted">Nur für die Redaktion. {total} abgegebene Stimme(n).</p>
+                  <FoldableResults entries={results.data ?? []}>
+                    {(entries) => (
+                      <ol className="space-y-4" aria-label="Ergebnisse nach Stimmen">
+                        {entries.map((r) => (
+                          <li className="min-w-0" key={r.option_id}>
+                            <div className="flex items-baseline justify-between gap-3">
+                              <strong className="min-w-0 break-words">{r.label}</strong>
+                              <span className="tabular-nums">{r.count}</span>
+                            </div>
+                            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-pill">
+                              <span
+                                className="block h-full rounded-full bg-ink"
+                                data-ballot-result
+                                style={{ width: `${total ? (r.count / total) * 100 : 0}%` }}
+                              />
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </FoldableResults>
+                </>
+              )}
+              <BallotPrivacyNotice />
+            </section>
+          ) : poll.status === 'open' && !votingAgain ? (
             <PollStack items={stackItems} initialId={poll.id} />
           ) : (
-            <section className={`${redaktion ? panel : 'poll-stack__card'} min-w-0 space-y-5`}>
+            <section className="poll-stack__card min-w-0 space-y-5">
               <h2 className={heading}>
-                {redaktion
-                  ? 'Auswahlmöglichkeiten'
-                  : poll.status === 'open'
-                    ? poll.kind === 'person'
-                      ? 'Wen wählst du?'
-                      : poll.kind === 'words'
-                        ? 'Dein Eintrag'
-                        : 'Welche Option wählst du?'
-                    : poll.status === 'closed'
-                      ? 'Diese Abstimmung ist beendet.'
-                      : poll.opened_at
-                        ? 'Diese Abstimmung ist verborgen.'
-                        : 'Diese Abstimmung ist ein Entwurf.'}
+                {poll.status === 'open'
+                  ? poll.kind === 'person'
+                    ? 'Wen wählst du?'
+                    : poll.kind === 'words'
+                      ? 'Dein Eintrag'
+                      : 'Welche Option wählst du?'
+                  : poll.status === 'closed'
+                    ? 'Diese Abstimmung ist beendet.'
+                    : poll.opened_at
+                      ? 'Diese Abstimmung ist verborgen.'
+                      : 'Diese Abstimmung ist ein Entwurf.'}
               </h2>
-              {redaktion ? (
-                <ul className="divide-y divide-line" aria-label="Auswahlmöglichkeiten">
-                  {poll.options.map((o) => (
-                    <li key={o.id} className="min-w-0 break-words py-3 text-[15px]">
-                      {o.label}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <BallotForm poll={poll} choices={choices} onChoicesChange={setChoices} />
-              )}
-              {redaktion && <BallotPrivacyNotice />}
+              <BallotForm poll={poll} choices={choices} onChoicesChange={setChoices} />
             </section>
-          )}
-          {redaktion && poll.kind !== 'words' && (
-            <aside className="min-w-0 space-y-6">
-              {editorial(user) && (
-                <section className={panel}>
-                  <h3 className={heading}>Gesamtergebnisse</h3>
-                  {results.isPending ? (
-                    <Loading />
-                  ) : results.error ? (
-                    <Failure error={results.error} retry={() => results.refetch()} />
-                  ) : (
-                    <>
-                      <p className="mt-1 text-sm text-muted">Nur für die Redaktion. {total} abgegebene Stimme(n).</p>
-                      <FoldableResults entries={results.data ?? []}>
-                        {(entries) => (
-                          <ol className="space-y-4" aria-label="Ergebnisse nach Stimmen">
-                            {entries.map((r) => (
-                              <li className="min-w-0" key={r.option_id}>
-                                <div className="flex items-baseline justify-between gap-3">
-                                  <strong className="min-w-0 break-words">{r.label}</strong>
-                                  <span className="tabular-nums">{r.count}</span>
-                                </div>
-                                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-pill">
-                                  <span
-                                    className="block h-full rounded-full bg-ink"
-                                    data-ballot-result
-                                    style={{
-                                      width: `${total ? (r.count / total) * 100 : 0}%`,
-                                    }}
-                                  />
-                                </div>
-                              </li>
-                            ))}
-                          </ol>
-                        )}
-                      </FoldableResults>
-                    </>
-                  )}
-                </section>
-              )}
-            </aside>
           )}
         </div>
       )}
       {redaktion && user.role === 'admin' && (
-        <section className={`${panel} mt-6 space-y-4`}>
-          <button className={btn.secondary} aria-expanded={auditOpen} onClick={() => setAuditOpen(!auditOpen)}>
-            {auditOpen ? 'Stimmprotokoll schließen' : 'Namentliches Stimmprotokoll öffnen'}
-          </button>
+        <div id={auditId}>
           {auditOpen && (
-            <>
+            <section className={`${panel} mt-6 space-y-4`} aria-label="Namentliches Stimmprotokoll">
               <p className="text-sm text-muted">Vertraulich. Enthält die Zuordnung von Stimmen und deren Änderungen.</p>
               {audit.isPending ? (
                 <Loading />
@@ -1328,11 +1316,10 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
                   {!audit.data?.length && <p className="mt-3 text-sm text-muted">Noch keine Stimmen.</p>}
                 </div>
               )}
-            </>
+            </section>
           )}
-        </section>
+        </div>
       )}
-      {!editing && <ActionRows groups={[common, final]} />}
       {redaktion && !locked && writable && (
         <p className="mt-3 text-sm text-muted">Die Definition kann nach dem Öffnen nicht mehr geändert werden.</p>
       )}

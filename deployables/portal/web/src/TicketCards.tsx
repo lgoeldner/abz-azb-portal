@@ -427,7 +427,7 @@ export function TicketCarousel({ user }: { user: Me }) {
       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h2 id="home-tickets" className={heading}>
-            Aufgaben
+            Meine Aufgaben
           </h2>
           <Link
             to="/tickets/neu"

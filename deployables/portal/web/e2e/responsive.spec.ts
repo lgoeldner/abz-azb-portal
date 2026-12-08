@@ -282,8 +282,8 @@ test('editor home keeps its switch aligned and its ticket carousel usable', asyn
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.goto('/redaktion');
 
-    const ticketsSection = page.getByRole('region', { name: 'Aufgaben' });
-    const ticketHeading = ticketsSection.getByRole('heading', { name: 'Aufgaben' });
+    const ticketsSection = page.getByRole('region', { name: 'Meine Aufgaben' });
+    const ticketHeading = ticketsSection.getByRole('heading', { name: 'Meine Aufgaben' });
     const newTicket = ticketsSection.getByRole('link', { name: 'Neue Aufgabe' });
     await expect(ticketHeading).toBeVisible();
     await expect(newTicket).toBeVisible();

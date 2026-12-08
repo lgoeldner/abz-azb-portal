@@ -320,10 +320,8 @@ describe('words polls', () => {
       'href',
       `/api/v1/categories/${poll.id}/words/export`,
     );
-    expect(
-      screen.getByRole('heading', { name: 'Gesamtergebnisse' }).compareDocumentPosition(actions) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    const results = screen.getByRole('heading', { name: 'Gesamtergebnisse' });
+    expect(actions.compareDocumentPosition(results) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await screen.findByRole('button', { name: 'Aktionen für Begriff freiheit' });
     const firstTrigger = screen.getByRole('button', { name: 'Aktionen für Begriff freiheit' });
     const secondTrigger = screen.getByRole('button', { name: 'Aktionen für Begriff liebe' });
@@ -552,14 +550,16 @@ describe('Abstimmungen person polls', () => {
     expect(screen.getByRole('dialog', { name: 'Enddatum ändern' })).toBeInTheDocument();
   });
 
-  it('offers the end date and the common actions in a list after the page content, destructive ones in a separate group', async () => {
+  it('offers the end date and the common actions above the ranking, with destructive ones in a separate group', async () => {
     const poll = personPoll({ ongoing: false, closes_at: '2099-06-01T10:00:00.000Z' });
     installApi([poll]);
     renderPortal(`/redaktion/sammlungen/${poll.id}`, admin);
 
     const results = await screen.findByRole('heading', { name: 'Gesamtergebnisse' });
     const actions = await screen.findByRole('region', { name: 'Aktionen' });
-    expect(results.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(actions.compareDocumentPosition(results) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const auditToggle = screen.getByRole('button', { name: 'Namentliches Stimmprotokoll öffnen' });
+    expect(auditToggle.compareDocumentPosition(results) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const groups = [...actions.children].map((group) =>
       within(group as HTMLElement)
         .getAllByRole('button')
@@ -579,7 +579,7 @@ describe('Abstimmungen person polls', () => {
       { option_id: 'a', label: 'Option A', count: 2 },
       { option_id: 'b', label: 'Option B', count: 9 },
       { option_id: 'c', label: 'Option C', count: 5 },
-      { option_id: 'd', label: 'Option D', count: 1 },
+      { option_id: 'd', label: 'Option D', count: 0 },
       { option_id: 'e', label: 'Option E', count: 7 },
       { option_id: 'f', label: 'Option F', count: 5 },
       { option_id: 'g', label: 'Option G', count: 3 },
@@ -598,6 +598,7 @@ describe('Abstimmungen person polls', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent?.trim());
     expect(labels()).toEqual(['Option B9', 'Option E7', 'Option C5', 'Option F5', 'Option G3']);
+    expect(screen.queryByText('Option D')).not.toBeInTheDocument();
 
     const toggle = screen.getByRole('button', { name: 'Alle 7 Ergebnisse anzeigen' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -610,12 +611,14 @@ describe('Abstimmungen person polls', () => {
       'Option F5',
       'Option G3',
       'Option A2',
-      'Option D1',
+      'Option D0',
     ]);
 
+    expect(screen.getAllByText('Option D')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Weniger Ergebnisse anzeigen' }));
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(labels()).toEqual(['Option B9', 'Option E7', 'Option C5', 'Option F5', 'Option G3']);
+    expect(screen.queryByText('Option D')).not.toBeInTheDocument();
   });
 
   it('keeps the definition of a published poll locked: editors get no definition form, only deadline and hiding', async () => {

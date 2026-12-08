@@ -213,7 +213,7 @@ describe('ticket carousel cards', () => {
   it('shows an empty note when nothing is open', async () => {
     installApi([]);
     renderCarousel();
-    const section = within(screen.getByRole('region', { name: 'Aufgaben' }));
+    const section = within(screen.getByRole('region', { name: 'Meine Aufgaben' }));
     expect(await section.findByText('Für dich sind gerade keine Aufgaben offen.')).toBeInTheDocument();
     expect(section.getByRole('link', { name: 'Neue Aufgabe' })).toHaveAttribute('href', '/tickets/neu');
     expect(section.getByRole('link', { name: 'Alle Aufgaben' })).toHaveAttribute('href', '/tickets');
