@@ -24,8 +24,9 @@ Give each worker file ownership, an API contract, and acceptance tests. Do not l
 
 - Before every commit, check whether docs/repo-map.md is stale for the change (added, moved, renamed or repurposed files, routes, pages, rules) and update it in the same commit. `make check` fails on map paths that no longer exist.
 - Split larger changes into sensible commits.
-- Commit everything that belongs in the repository and push at the end of the task. Do not ask whether to commit or push.
+- Commit everything that belongs in the repository. Push at the end of the task subject to the worktree approval rule below.
 - Branches: `dev` is the working branch and deploys to the test server. `main` only receives merges from `dev` (release); never commit or push work to `main` directly.
-- Work done in a worktree is merged into dev once it is finished and checks pass; then push dev and remove the worktree. Do not leave finished worktree branches unmerged. Do not push the worktree.
+- When the user requests a worktree, finish and commit the work in that worktree, run checks, and leave the worktree and branch available for review. Wait for the user's explicit approval before merging into dev or pushing the merged work. Once approved, merge into dev, push dev, and remove the worktree. Do not push the worktree branch.
+- For worktrees created on the agent's own initiative, merge into dev once the work is finished and checks pass, then push dev and remove the worktree.
 - Proceed autonomously within the authorized task. Avoid unnecessary questions and permission prompts; use required approvals only when needed.
 - Do not be afraid to work on the running development system.
