@@ -188,7 +188,7 @@ describe('ticket page header', () => {
     renderAt('/tickets/ticket-1', manager);
     expect(await screen.findByText('Als Nächstes')).toBeInTheDocument();
     expect(screen.getByText('Review durch Rita Review')).toBeInTheDocument();
-    expect(screen.getByText('Zuletzt').closest('div')).toHaveTextContent('Rita Review hat das Ticket angelegt');
+    expect(screen.getByText('Zuletzt').closest('div')).toHaveTextContent('Rita Review hat die Aufgabe angelegt');
     expect(screen.getByRole('heading', { name: 'Review' })).toBeInTheDocument();
   });
 });
@@ -218,7 +218,7 @@ describe('ticket page review panel', () => {
     const loads = () => api.gets.filter((g) => g === '/tickets/ticket-1').length;
     await userEvent.click(await screen.findByRole('button', { name: 'Freigeben' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Das Ticket wurde inzwischen geändert. Bitte erneut prüfen.',
+      'Die Aufgabe wurde inzwischen geändert. Bitte erneut prüfen.',
     );
     expect(api.writes[0].body).toMatchObject({ verdict: 'approve', round: 2 });
     await waitFor(() => expect(loads()).toBeGreaterThan(1));
@@ -292,7 +292,7 @@ describe('new ticket', () => {
     expect(screen.getByRole('button', { name: 'Bereich' })).toHaveTextContent('Layout');
     await user.selectOptions(screen.getByLabelText('Größe'), 'S');
     await user.type(screen.getByLabelText('Zieldefinition'), '10 Seiten');
-    await user.click(screen.getByRole('button', { name: 'Ticket anlegen' }));
+    await user.click(screen.getByRole('button', { name: 'Aufgabe anlegen' }));
     await waitFor(() => expect(api.writes).toHaveLength(2));
     expect(api.writes[0]).toMatchObject({ path: '/tickets', body: { area_id: 'area-layout' } });
     expect(api.writes[1]).toMatchObject({
@@ -314,7 +314,7 @@ describe('new ticket', () => {
     const user = userEvent.setup();
     renderAt('/tickets/neu', manager);
     await fill(user);
-    await user.click(screen.getByRole('button', { name: 'Ticket anlegen' }));
+    await user.click(screen.getByRole('button', { name: 'Aufgabe anlegen' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Bitte eine Größe wählen.');
     expect(alert).toHaveTextContent('Bitte eine Zieldefinition eintragen.');

@@ -282,11 +282,13 @@ test('editor home keeps its switch aligned and its ticket carousel usable', asyn
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.goto('/redaktion');
 
-    const ticketsSection = page.getByRole('region', { name: 'Tickets' });
-    const ticketHeading = ticketsSection.getByRole('heading', { name: 'Tickets' });
-    const newTicket = ticketsSection.getByRole('link', { name: 'Neues Ticket' });
+    const ticketsSection = page.getByRole('region', { name: 'Aufgaben' });
+    const ticketHeading = ticketsSection.getByRole('heading', { name: 'Aufgaben' });
+    const newTicket = ticketsSection.getByRole('link', { name: 'Neue Aufgabe' });
     await expect(ticketHeading).toBeVisible();
     await expect(newTicket).toBeVisible();
+    await expect(newTicket).toHaveCSS('border-top-style', 'solid');
+    await expect(newTicket).toHaveCSS('border-top-width', '1px');
     expect((await newTicket.innerText()).trim()).toBe('');
     const headingBox = (await ticketHeading.boundingBox())!;
     const newTicketBox = (await newTicket.boundingBox())!;
@@ -298,16 +300,55 @@ test('editor home keeps its switch aligned and its ticket carousel usable', asyn
     });
     await expect(ticketLinks).toHaveCount(3);
     const slidePosition = ticketsSection.getByRole('status');
-    await expect(slidePosition.getByText('Ticket 1 von 3')).toBeAttached();
+    await expect(slidePosition.getByText('Aufgabe 1 von 3')).toBeAttached();
     await expect(slidePosition.getByText('1 / 3')).toBeVisible();
-    await ticketsSection.getByRole('button', { name: 'Nächstes Ticket' }).click();
-    await expect(slidePosition.getByText('Ticket 2 von 3')).toBeAttached();
+    await ticketsSection.getByRole('button', { name: 'Nächste Aufgabe' }).click();
+    await expect(slidePosition.getByText('Aufgabe 2 von 3')).toBeAttached();
     await expect(slidePosition.getByText('2 / 3')).toBeVisible();
-    await ticketsSection.getByRole('button', { name: 'Nächstes Ticket' }).click();
+    await ticketsSection.getByRole('button', { name: 'Nächste Aufgabe' }).click();
     await expect(slidePosition.getByText('3 / 3')).toBeVisible();
-    await expect(ticketsSection.getByRole('button', { name: 'Nächstes Ticket' })).toBeDisabled();
+    await expect(ticketsSection.getByRole('button', { name: 'Nächste Aufgabe' })).toBeDisabled();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
+});
+
+test('desktop people ballot uses the space above save and skips a short prompt in the tab order', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await useFixtures(page, 'student');
+  await page.route('**/api/v1/categories', (route) =>
+    route.fulfill({
+      json: [
+        {
+          ...poll,
+          name: 'Wer hat uns zum Lachen gebracht?',
+          description: '',
+          kind: 'person',
+          options: Array.from({ length: 20 }, (_, index) => ({
+            id: `person-option-${index}`,
+            label: `Person ${index + 1}`,
+          })),
+        },
+      ],
+    }),
+  );
+
+  await page.goto('/');
+  const card = page.getByRole('region', { name: 'Abstimmungen, die auf dich warten' }).getByRole('article');
+  const prompt = card.getByRole('group', { name: 'Text der Abstimmung' });
+  await expect(prompt).toBeVisible();
+  expect(await prompt.getAttribute('tabindex')).toBeNull();
+
+  const choices = card.locator('.ballot-choice-list');
+  const save = card.getByRole('button', { name: '0 von 1' });
+  await expect(save).toBeVisible();
+  await expect
+    .poll(async () => {
+      const listBox = (await choices.boundingBox())!;
+      const saveBox = (await save.boundingBox())!;
+      return saveBox.y - listBox.y - listBox.height;
+    })
+    .toBeLessThan(12);
+  await expect.poll(() => choices.evaluate((list) => list.scrollHeight - list.clientHeight)).toBeGreaterThan(0);
 });
 
 test('student home loads the complete poll queue before rendering cards', async ({ page }) => {
@@ -655,7 +696,7 @@ test('the Redaktion menu aligns its home tiles and section links across four col
     await home.focus();
     await expectMenuOutline(home, 3, true);
     const regularRadius = await menu
-      .getByRole('link', { name: 'Tickets', exact: true })
+      .getByRole('link', { name: 'Aufgaben', exact: true })
       .evaluate((tile) => parseFloat(getComputedStyle(tile).borderRadius));
     const homeRadius = `${regularRadius * 2}px`;
     expect(`${currentRadius}px`).toBe(homeRadius);

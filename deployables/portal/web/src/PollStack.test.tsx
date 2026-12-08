@@ -252,15 +252,27 @@ describe('PollStack', () => {
     expect(waitingSave).toBeEnabled();
   });
 
-  it('keeps long question text fully available in a keyboard-scrollable prompt area', () => {
+  it('keeps a prompt that fits out of the tab order', () => {
+    renderStack([category()]);
+    expect(screen.getByRole('group', { name: 'Text der Abstimmung' })).not.toHaveAttribute('tabindex');
+  });
+
+  it('keeps overflowing question text available in a keyboard-scrollable prompt area', () => {
     const name = ('Abimotto ' + 'mit sehr vielen Wörtern '.repeat(5)).trim();
     const description = 'Bitte lies die ganze Beschreibung. '.repeat(9).trim();
-    renderStack([category({ name, description })]);
-
-    const prompt = screen.getByRole('group', { name: 'Text der Abstimmung' });
-    expect(prompt).toHaveAttribute('tabindex', '0');
-    expect(screen.getByRole('heading', { name })).toBeInTheDocument();
-    expect(screen.getByText(description)).toBeInTheDocument();
+    // jsdom reports zero for both dimensions, regardless of the text length.
+    const scrollHeight = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(250);
+    const clientHeight = vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(190);
+    try {
+      renderStack([category({ name, description })]);
+      const prompt = screen.getByRole('group', { name: 'Text der Abstimmung' });
+      expect(prompt).toHaveAttribute('tabindex', '0');
+      expect(screen.getByRole('heading', { name })).toBeInTheDocument();
+      expect(screen.getByText(description)).toBeInTheDocument();
+    } finally {
+      scrollHeight.mockRestore();
+      clientHeight.mockRestore();
+    }
   });
 
   describe('gestures', () => {

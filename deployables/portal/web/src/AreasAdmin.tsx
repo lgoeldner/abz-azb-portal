@@ -44,7 +44,7 @@ export function AreasAdmin() {
   return (
     <>
       <PageHead title="Bereiche">
-        Tickets gehören zu einem Bereich. Die Standard-Reviewer eines Bereichs nehmen dessen Tickets ab.
+        Aufgaben gehören zu einem Bereich. Die Standard-Reviewer eines Bereichs nehmen dessen Aufgaben ab.
       </PageHead>
       {areas.isPending || users.isPending ? (
         <Loading />
@@ -140,7 +140,7 @@ function AreaRow({ area, options }: { area: Area; options: PeoplePickerOption[] 
         <h3 className="min-w-0 break-words text-lg font-bold">{area.name}</h3>
         {area.reviewers.length === 0 && (
           <span className="inline-flex items-center rounded-full bg-bad-tint px-3 py-1 text-xs font-bold text-bad">
-            Keine Reviewer: Tickets dieses Bereichs können nicht abgenommen werden
+            Keine Reviewer: Aufgaben dieses Bereichs können nicht abgenommen werden
           </span>
         )}
       </div>

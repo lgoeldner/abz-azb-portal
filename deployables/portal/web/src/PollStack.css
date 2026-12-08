@@ -108,9 +108,12 @@
   max-height: min(12rem, 30vh);
   min-height: 0;
   gap: 0.4rem;
+  padding-block: 0.125rem;
+}
+
+.poll-stack__prompt[data-scrollable] {
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-right: 0.25rem;
   scrollbar-gutter: stable;
 }
 
@@ -235,6 +238,13 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@media (min-width: 64rem) {
+  .poll-stack--dashboard .ballot-choice-list:not(.is-roomy) {
+    max-height: none;
+    flex-basis: 0;
   }
 }
 

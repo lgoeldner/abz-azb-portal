@@ -819,10 +819,10 @@ func (a *App) editTicket(w http.ResponseWriter, r *http.Request) error {
 	if !manage {
 		unchanged := f.Title == t.Title && f.Body == t.Body && f.AreaID == t.AreaID && f.Size == t.Size && f.Goal == t.Goal && samePtr(f.EstPages, t.EstPages)
 		if !unchanged {
-			return fail(403, "forbidden", "Als zuständige Person kannst du nur ändern, wer am Ticket arbeitet.")
+			return fail(403, "forbidden", "Als zuständige Person kannst du nur ändern, wer an der Aufgabe arbeitet.")
 		}
 		if assigneesChanged && t.Status != "todo" && t.Status != "in_progress" {
-			return fail(403, "forbidden", "In Review oder Fertig ändern nur Bereichsverantwortliche, wer am Ticket arbeitet.")
+			return fail(403, "forbidden", "In Review oder Fertig ändern nur Bereichsverantwortliche, wer an der Aufgabe arbeitet.")
 		}
 	}
 	if f.AreaID != t.AreaID {
@@ -1078,7 +1078,7 @@ func (a *App) reviewTicket(w http.ResponseWriter, r *http.Request) error {
 		return bad("Ungültiges Votum.")
 	}
 	if in.Round == nil || *in.Round < 1 {
-		return bad("Die Runde des Tickets ist erforderlich.")
+		return bad("Die Runde der Aufgabe ist erforderlich.")
 	}
 	tx, e := a.DB.Begin(r.Context())
 	if e != nil {

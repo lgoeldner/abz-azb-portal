@@ -124,6 +124,37 @@ function MemoryForm({
   );
 }
 
+function PollPrompt({ card, active }: { card: Category; active: boolean }) {
+  const prompt = useRef<HTMLDivElement | null>(null);
+  const [scrollable, setScrollable] = useState(false);
+
+  useLayoutEffect(() => {
+    const element = prompt.current;
+    if (!active || !element) return;
+    const update = () => setScrollable(element.scrollHeight > element.clientHeight);
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    for (const child of element.children) observer.observe(child);
+    return () => observer.disconnect();
+  }, [active, card.name, card.description]);
+
+  return (
+    <div
+      ref={prompt}
+      className="poll-stack__prompt no-drag"
+      role="group"
+      aria-label="Text der Abstimmung"
+      data-scrollable={active && scrollable ? '' : undefined}
+      tabIndex={active && scrollable ? 0 : undefined}
+    >
+      <h3 className="poll-stack__title">{card.name}</h3>
+      {card.description && <p className="poll-stack__description">{card.description}</p>}
+    </div>
+  );
+}
+
 export function PollStack({ items: available, initialId }: { items: Category[]; initialId?: string }) {
   const onDashboard = useLocation().pathname === '/';
   const [saving, setSaving] = useState(false);
@@ -263,7 +294,7 @@ export function PollStack({ items: available, initialId }: { items: Category[]; 
 
   return (
     <section
-      className="poll-stack"
+      className={onDashboard ? 'poll-stack poll-stack--dashboard' : 'poll-stack'}
       aria-label="Abstimmungen, die auf dich warten"
       aria-describedby={items.length > 1 ? hint : undefined}
       tabIndex={items.length > 1 ? 0 : undefined}
@@ -315,15 +346,7 @@ export function PollStack({ items: available, initialId }: { items: Category[]; 
                 {...(active ? cardProps : undefined)}
               >
                 {card.closes_at && <div className="poll-stack__deadline">Bis {day(card.closes_at)}</div>}
-                <div
-                  className="poll-stack__prompt no-drag"
-                  role="group"
-                  aria-label="Text der Abstimmung"
-                  tabIndex={active ? 0 : undefined}
-                >
-                  <h3 className="poll-stack__title">{card.name}</h3>
-                  {card.description && <p className="poll-stack__description">{card.description}</p>}
-                </div>
+                <PollPrompt card={card} active={active} />
                 {cardContent(card)}
               </article>
             );

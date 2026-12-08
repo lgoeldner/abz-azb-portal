@@ -89,14 +89,14 @@ function Tiles({ docs, limit }: { docs: Document[]; limit?: number }) {
   );
 }
 
-/** Home page tiles, folded unless something changed. With limit only that many show, plus a link to all of them. */
+/** Home page tiles, with an optional limit and a link to all documents. */
 export function DocumentTiles({ limit }: { limit?: number }) {
   const docs = useData<Document[]>('/documents');
   return (
-    <details open={Boolean(docs.error) || Boolean(docs.data?.some((doc) => doc.unread))}>
-      <summary className="min-h-11 cursor-pointer py-2">
-        <h2 className="inline text-xl font-extrabold tracking-tight">Dokumente</h2>
-      </summary>
+    <section aria-labelledby="home-documents">
+      <h2 id="home-documents" className="mb-3 text-xl font-extrabold tracking-tight">
+        Dokumente
+      </h2>
       {docs.error ? (
         <Failure error={docs.error} retry={() => docs.refetch()} />
       ) : !docs.data ? (
@@ -104,7 +104,7 @@ export function DocumentTiles({ limit }: { limit?: number }) {
       ) : (
         <Tiles docs={docs.data} limit={limit} />
       )}
-    </details>
+    </section>
   );
 }
 

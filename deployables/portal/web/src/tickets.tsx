@@ -98,7 +98,7 @@ const fertigHelp = (reviewers: UserRef[]) =>
 
 const blank = (markdown: string) => markdown.replace(/<br\s*\/?>|&nbsp;|\s/gi, '') === '';
 const errorText = (e: Error) => {
-  if (e instanceof ApiError && e.status === 409) return 'Das Ticket wurde inzwischen geändert. Bitte erneut prüfen.';
+  if (e instanceof ApiError && e.status === 409) return 'Die Aufgabe wurde inzwischen geändert. Bitte erneut prüfen.';
   if (e instanceof ApiError && e.status === 403) return 'Dafür fehlt dir die Berechtigung.';
   return e.message;
 };
@@ -469,10 +469,10 @@ export function Board() {
   return (
     <div>
       <PageHead
-        title="Tickets"
+        title="Aufgaben"
         action={
           <Link className={btn.primary} to="/tickets/neu">
-            <Plus aria-hidden="true" className="size-4" /> Neues Ticket
+            <Plus aria-hidden="true" className="size-4" /> Neue Aufgabe
           </Link>
         }
       >
@@ -603,7 +603,7 @@ export function Board() {
           })}
         </div>
       ) : (
-        <Empty>Keine Tickets</Empty>
+        <Empty>Keine Aufgaben</Empty>
       )}
     </div>
   );
@@ -917,7 +917,7 @@ function TicketForm({
       noValidate
       onSubmit={submit}
       className="grid gap-5"
-      aria-label={mode === 'new' ? 'Neues Ticket' : 'Ticket bearbeiten'}
+      aria-label={mode === 'new' ? 'Neue Aufgabe' : 'Aufgabe bearbeiten'}
     >
       {mode === 'new' ? (
         <fieldset className="flex gap-2">
@@ -1014,7 +1014,7 @@ function TicketForm({
       <ErrorNotice error={error} />
       <div className="flex flex-wrap gap-3">
         <button type="submit" className={btn.primary} disabled={busy}>
-          {mode === 'new' ? 'Ticket anlegen' : 'Speichern'}
+          {mode === 'new' ? 'Aufgabe anlegen' : 'Speichern'}
         </button>
         {onCancel && (
           <button type="button" className={btn.secondary} onClick={onCancel}>
@@ -1036,7 +1036,7 @@ export function NewTicket() {
   const presetArea = areas.data?.find((a) => a.id === params.get('bereich'))?.id ?? '';
   return (
     <div>
-      <PageHead title="Neues Ticket">
+      <PageHead title="Neue Aufgabe">
         Aufgabe oder Artikel anlegen. Alle Felder außer der Beschreibung sind Pflicht.
       </PageHead>
       {areas.isPending ? (
@@ -1070,7 +1070,7 @@ export function NewTicket() {
                 let created: Ticket | undefined;
                 const ok = await action.run(async () => {
                   created = await api<Ticket>('/tickets', json('POST', payload));
-                }, 'Ticket angelegt.');
+                }, 'Aufgabe angelegt.');
                 if (!ok || !created) return;
                 // TicketInput has no status: tickets start in todo, other columns need one status change.
                 // The server starts assigned tickets in progress, and a no-op move is answered with 409.
@@ -1081,7 +1081,7 @@ export function NewTicket() {
                       json('POST', { version: created.version, status: start }),
                     );
                   } catch {
-                    toast.error('Das Ticket wurde angelegt, der Status konnte aber nicht gesetzt werden.');
+                    toast.error('Die Aufgabe wurde angelegt, der Status konnte aber nicht gesetzt werden.');
                   }
                 }
                 navigate('/tickets/' + created.id);
@@ -1111,7 +1111,7 @@ const eventText: Record<TicketEvent['kind'], { text: string }> = {
   status: { text: 'hat den Status geändert' },
   assign: { text: 'hat die Zuständigkeit geändert' },
   review: { text: 'hat ein Review abgegeben' },
-  edit: { text: 'hat das Ticket bearbeitet' },
+  edit: { text: 'hat die Aufgabe bearbeitet' },
 };
 // Only the latest entries show; older moves and comments collapse into one summary row.
 const EVENT_LIMIT = 3;
@@ -1297,7 +1297,7 @@ function TicketView({ detail, areas }: { detail: TicketDetail; areas: Area[] }) 
       <div data-wide className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="grid min-w-0 gap-8">
           {editing ? (
-            <section className={panel} aria-label="Ticket bearbeiten">
+            <section className={panel} aria-label="Aufgabe bearbeiten">
               <TicketForm
                 mode="edit"
                 areas={areas}
@@ -1323,7 +1323,7 @@ function TicketView({ detail, areas }: { detail: TicketDetail; areas: Area[] }) 
                     const fields = { ...payload, type: undefined };
                     const ok = await action.run(
                       () => api('/tickets/' + ticket.id, json('PATCH', { ...fields, version: baseVersion })),
-                      'Ticket gespeichert.',
+                      'Aufgabe gespeichert.',
                     );
                     if (ok) setEditing(false);
                   })();
@@ -1647,7 +1647,7 @@ function ReviewPanel({
               </label>
               <div id="self-approval-help" className="grid gap-1 pl-7 text-[13px] leading-snug">
                 <p>
-                  Du bist für den Bereich {area?.name ?? 'dieses Tickets'} verantwortlich. Deshalb darfst du kleine
+                  Du bist für den Bereich {area?.name ?? 'dieser Aufgabe'} verantwortlich. Deshalb darfst du kleine
                   Aufgaben (XS/S) ohne zweite Person abnehmen.
                 </p>
                 <p>

@@ -117,7 +117,7 @@ export function eventVerb(event: TicketEvent): string {
     const verdict = event.detail.split(':')[0];
     return verdict === 'approve' ? 'hat freigegeben' : verdict === 'changes' ? 'wünscht Änderungen' : 'hat abgestimmt';
   }
-  return 'hat das Ticket bearbeitet';
+  return 'hat die Aufgabe bearbeitet';
 }
 
 /** Who has to do something next, derived from the ticket rules. */
@@ -162,7 +162,7 @@ export function TicketPulse({
           <Avatar user={actor} />
           <span className="min-w-0 break-words">
             <strong className="font-semibold">{who(actor, viewerId)}</strong>{' '}
-            {event ? eventVerb(event) : 'hat das Ticket angelegt'}
+            {event ? eventVerb(event) : 'hat die Aufgabe angelegt'}
             <span className="text-muted">
               {' · '}
               <time dateTime={at}>{ago(at)}</time>
@@ -198,7 +198,7 @@ export function cardAction(ticket: Ticket, viewerId: string, area?: Area): CardA
 }
 
 function actionError(e: unknown) {
-  if (e instanceof ApiError && e.status === 409) return 'Das Ticket wurde inzwischen geändert. Bitte erneut prüfen.';
+  if (e instanceof ApiError && e.status === 409) return 'Die Aufgabe wurde inzwischen geändert. Bitte erneut prüfen.';
   if (e instanceof ApiError && e.status === 403) return 'Dafür fehlt dir die Berechtigung.';
   return e instanceof Error ? e.message : 'Das hat nicht geklappt.';
 }
@@ -349,7 +349,7 @@ function Slides({ queue, areas, viewerId }: { queue: MyTasksData; areas: Area[];
           <path d="M56 58H104L102 88C101 99 92 104 80 104C68 104 59 99 58 88ZM103 66C114 63 119 70 117 77C115 84 108 86 102 83M42 110C62 115 100 115 122 109M70 76q3.5 3.5 7 0m8 0q3.5 3.5 7 0M76.5 86q4.5 4.5 9 0M72 50c-5-6 4-10-1-17M86 48c-5-6 3-8 0-13" />
           <path stroke="var(--color-accent)" d="M112 34h9l-9 10h9M128 18h7l-7 8h7" />
         </svg>
-        <p>Für dich sind gerade keine Tickets offen.</p>
+        <p>Für dich sind gerade keine Aufgaben offen.</p>
       </div>
     );
   }
@@ -357,7 +357,7 @@ function Slides({ queue, areas, viewerId }: { queue: MyTasksData; areas: Area[];
   return (
     <>
       <ul
-        aria-label="Offene Tickets für dich"
+        aria-label="Offene Aufgaben für dich"
         className="ticket-carousel__track"
         id={trackId}
         ref={track}
@@ -387,7 +387,7 @@ function Slides({ queue, areas, viewerId }: { queue: MyTasksData; areas: Area[];
           <button
             type="button"
             className={btn.icon}
-            aria-label="Vorheriges Ticket"
+            aria-label="Vorherige Aufgabe"
             aria-controls={trackId}
             disabled={active <= 0}
             onClick={() => move(active - 1)}
@@ -395,7 +395,7 @@ function Slides({ queue, areas, viewerId }: { queue: MyTasksData; areas: Area[];
             <ChevronLeft aria-hidden="true" className="size-5" />
           </button>
           <span className="text-xs tabular-nums text-muted" role="status">
-            <span className="sr-only">{`Ticket ${active + 1} von ${slides.length}`}</span>
+            <span className="sr-only">{`Aufgabe ${active + 1} von ${slides.length}`}</span>
             <span aria-hidden="true">
               {active + 1} / {slides.length}
             </span>
@@ -403,7 +403,7 @@ function Slides({ queue, areas, viewerId }: { queue: MyTasksData; areas: Area[];
           <button
             type="button"
             className={btn.icon}
-            aria-label="Nächstes Ticket"
+            aria-label="Nächste Aufgabe"
             aria-controls={trackId}
             disabled={active >= slides.length - 1}
             onClick={() => move(active + 1)}
@@ -427,9 +427,14 @@ export function TicketCarousel({ user }: { user: Me }) {
       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h2 id="home-tickets" className={heading}>
-            Tickets
+            Aufgaben
           </h2>
-          <Link to="/tickets/neu" className={btn.icon} aria-label="Neues Ticket" title="Neues Ticket">
+          <Link
+            to="/tickets/neu"
+            className={`${btn.icon} border border-muted/50 hover:border-muted`}
+            aria-label="Neue Aufgabe"
+            title="Neue Aufgabe"
+          >
             <svg
               className="size-5"
               viewBox="0 0 24 24"
@@ -444,7 +449,7 @@ export function TicketCarousel({ user }: { user: Me }) {
           </Link>
         </div>
         <Link to="/tickets" className={`${btn.text} min-h-11`}>
-          Alle Tickets <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+          Alle Aufgaben <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
         </Link>
       </div>
       <div>

@@ -879,7 +879,7 @@ function NavDrawer({ container }: { container: HTMLElement | null }) {
           {projects && (
             <NavigationGroup label="Projekte" columns={2}>
               <NavigationTile to="/tickets" icon={SquareKanban}>
-                Tickets
+                Aufgaben
               </NavigationTile>
               <NavigationTile to="/dokumente" icon={Files}>
                 Dokumente

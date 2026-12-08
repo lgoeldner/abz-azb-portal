@@ -5,7 +5,7 @@ import { useEffect, type ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { Document, Me } from './api';
-import { DocumentPage, NewDocument } from './Documents';
+import { DocumentPage, DocumentTiles, NewDocument } from './Documents';
 import { Session } from './ui';
 
 // The real editor (Milkdown) needs a browser; a textarea keeps the contract: markdown in, markdown out.
@@ -89,6 +89,18 @@ function setup(handler: (call: Call) => Response | undefined, ui: ReactNode, vie
   );
   return calls;
 }
+
+describe('DocumentTiles', () => {
+  it('keeps already-read documents visible on the dashboard', async () => {
+    setup(() => Response.json([doc({ id: 'notes', title: 'Sitzungsnotizen' })]), <DocumentTiles limit={6} />);
+    const section = screen.getByRole('region', { name: 'Dokumente' });
+    expect(await within(section).findByRole('link', { name: /Sitzungsnotizen/ })).toHaveAttribute(
+      'href',
+      '/dokumente/notes',
+    );
+    expect(within(section).getByRole('link', { name: 'Alle Dokumente' })).toBeVisible();
+  });
+});
 
 describe('DocumentPage', () => {
   const page = (viewer: Me['user'], handler: (c: Call) => Response | undefined) =>

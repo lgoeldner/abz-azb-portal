@@ -180,7 +180,7 @@ describe('ticket carousel cards', () => {
     installApi([ticket({ last_event: null })]);
     renderCarousel();
     const card = await screen.findByRole('article');
-    expect(within(card).getByText('Zuletzt').closest('div')).toHaveTextContent('Rita Review hat das Ticket angelegt');
+    expect(within(card).getByText('Zuletzt').closest('div')).toHaveTextContent('Rita Review hat die Aufgabe angelegt');
   });
 
   it('moves the status with the current version and refreshes the list', async () => {
@@ -213,6 +213,9 @@ describe('ticket carousel cards', () => {
   it('shows an empty note when nothing is open', async () => {
     installApi([]);
     renderCarousel();
-    expect(await screen.findByText('Für dich sind gerade keine Tickets offen.')).toBeInTheDocument();
+    const section = within(screen.getByRole('region', { name: 'Aufgaben' }));
+    expect(await section.findByText('Für dich sind gerade keine Aufgaben offen.')).toBeInTheDocument();
+    expect(section.getByRole('link', { name: 'Neue Aufgabe' })).toHaveAttribute('href', '/tickets/neu');
+    expect(section.getByRole('link', { name: 'Alle Aufgaben' })).toHaveAttribute('href', '/tickets');
   });
 });

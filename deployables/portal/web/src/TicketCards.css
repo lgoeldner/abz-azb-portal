@@ -15,6 +15,17 @@
   scrollbar-width: none;
 }
 
+.ticket-carousel__track:has(> :nth-child(2)) {
+  --edge-fade: min(1.5rem, (100cqw - var(--slide-width)) / 2);
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--edge-fade),
+    black calc(100% - var(--edge-fade)),
+    transparent
+  );
+}
+
 .ticket-carousel__track:has(> :only-child) {
   --slide-width: 100cqw;
   padding-inline: 0;
