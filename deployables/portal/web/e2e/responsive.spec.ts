@@ -609,6 +609,7 @@ test('the Redaktion menu aligns its home tiles and section links across four col
     const currentTile = menu.getByRole('link', { name: 'Redaktion Überblick', exact: true });
     await expect(currentTile).toHaveAttribute('aria-current', 'page');
     const outline = await currentTile.evaluate((tile) => {
+      const surface = getComputedStyle(tile);
       const border = getComputedStyle(tile, '::after');
       return {
         content: border.content,
@@ -616,7 +617,9 @@ test('the Redaktion menu aligns its home tiles and section links across four col
         borderWidth: border.borderWidth,
         borderStyle: border.borderStyle,
         borderColor: border.borderColor,
-        textColor: getComputedStyle(tile).color,
+        textColor: surface.color,
+        outerRadius: surface.borderRadius,
+        radius: border.borderRadius,
         inset: [border.top, border.right, border.bottom, border.left].map((edge) => parseFloat(edge)),
       };
     });
@@ -625,7 +628,19 @@ test('the Redaktion menu aligns its home tiles and section links across four col
     expect(outline.borderWidth).toBe('2px');
     expect(outline.borderStyle).toBe('solid');
     expect(outline.borderColor).toBe(outline.textColor);
-    for (const edge of outline.inset) expect(edge).toBeGreaterThan(0);
+    for (const edge of outline.inset) {
+      expect(edge).toBeGreaterThan(0);
+      expect(outline.radius).toBe(`${parseFloat(outline.outerRadius) - edge}px`);
+    }
+    const regularRadius = await menu
+      .getByRole('link', { name: 'Tickets', exact: true })
+      .evaluate((tile) => parseFloat(getComputedStyle(tile).borderRadius));
+    const homeRadius = `${regularRadius * 2}px`;
+    expect(outline.outerRadius).toBe(homeRadius);
+    await expect(menu.getByRole('link', { name: 'Jahrgang Startseite', exact: true })).toHaveCSS(
+      'border-radius',
+      homeRadius,
+    );
     const boxes = await Promise.all(
       (await links.all()).map(async (link) => {
         await expect(link).toBeInViewport({ ratio: 1 });

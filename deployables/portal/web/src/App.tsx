@@ -929,21 +929,21 @@ function NavigationTile({
   const { pathname } = useLocation();
   const active = (pathname.replace(/\/+$/, '') || '/') === to;
   const shape = home
-    ? 'col-span-2 aspect-square justify-between rounded-[22px] p-3.5 supports-[corner-shape:squircle]:rounded-[46px] sm:p-5'
-    : 'min-h-16 aspect-square rounded-[14px] justify-center gap-1 px-0.5 py-1 text-center max-[359px]:px-0 supports-[corner-shape:squircle]:rounded-[29px]';
+    ? 'col-span-2 aspect-square justify-between p-3.5 [--tile-radius:28px] supports-[corner-shape:squircle]:[--tile-radius:58px] sm:p-5'
+    : 'min-h-16 aspect-square justify-center gap-1 px-0.5 py-1 text-center [--tile-radius:14px] max-[359px]:px-0 supports-[corner-shape:squircle]:[--tile-radius:29px]';
   const surface = {
     jahrgang: 'bg-[#f8e6e8] text-[#711f2c] hover:bg-[#f4d8dc]',
     redaktion: 'bg-redaktion text-white hover:bg-redaktion-dark',
     default: 'bg-[#edf2f9] text-[#203758] hover:bg-[#dbe7f8]',
   }[home ?? 'default'];
   const currentOutline =
-    'after:pointer-events-none after:absolute after:inset-1.5 after:rounded-[inherit] after:border-2 after:border-current after:[corner-shape:inherit]';
+    'after:pointer-events-none after:absolute [--outline-inset:6px] after:inset-(--outline-inset) after:rounded-[calc(var(--tile-radius)-var(--outline-inset))] after:border-2 after:border-current after:[corner-shape:inherit]';
   return (
     <Link
       to={to}
       aria-label={label}
       aria-current={active ? 'page' : undefined}
-      className={`relative flex min-w-0 flex-col transition-[background-color,scale] active:scale-[.98] focus-visible:outline-offset-[-3px] supports-[corner-shape:squircle]:[corner-shape:squircle] ${shape} ${surface} ${active ? currentOutline : ''}`}
+      className={`relative flex min-w-0 flex-col rounded-(--tile-radius) transition-[background-color,scale] active:scale-[.98] focus-visible:outline-offset-[-3px] supports-[corner-shape:squircle]:[corner-shape:squircle] ${shape} ${surface} ${active ? currentOutline : ''}`}
     >
       <Icon
         aria-hidden="true"
