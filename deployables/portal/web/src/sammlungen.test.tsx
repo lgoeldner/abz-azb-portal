@@ -36,6 +36,7 @@ function personPoll(overrides: Partial<Category> = {}): Category {
     ongoing: true,
     closes_at: null,
     status: 'open',
+    hidden: false,
     allow_self_vote: false,
     allow_phrases: false,
     options: [
@@ -95,7 +96,8 @@ function installApi(
         repeatable: false,
         ongoing: true,
         closes_at: null,
-        status: 'draft',
+        status: body?.publish ? 'open' : 'draft',
+        hidden: false,
         allow_self_vote: false,
         allow_phrases: body?.allow_phrases === true,
         options: (body?.options as Category['options'] | undefined) ?? [],
@@ -106,7 +108,7 @@ function installApi(
         max_choices: Number(body?.max_choices ?? 1),
         version: 1,
         created_at: '2026-10-25T00:00:00Z',
-        opened_at: null,
+        opened_at: body?.publish ? '2026-10-25T00:00:00Z' : null,
         ballot_count: null,
         participation: null,
       } as Category;
@@ -115,15 +117,18 @@ function installApi(
     }
     if (path.startsWith('/categories/') && method === 'PATCH') {
       writes.push({ path, method, body: body ?? {} });
-      const updated = categories.find((category) => category.id === path.split('/')[2]);
-      return Response.json({ ...updated, ...body, version: Number(body?.version ?? 1) + 1 });
+      const categoryId = path.split('/')[2];
+      const updated = categories.find((category) => category.id === categoryId);
+      const next = { ...updated, ...body, version: Number(body?.version ?? 1) + 1 } as Category;
+      categories = categories.map((category) => (category.id === categoryId ? next : category));
+      return Response.json(next);
     }
     if (path.endsWith('/status') && method === 'POST') {
       writes.push({ path, method, body: body ?? {} });
       const categoryId = path.split('/')[2];
       const updated = categories.find((category) => category.id === categoryId);
       if (!updated) return Response.json({ error: { message: 'Not found' } }, { status: 404 });
-      const next = { ...updated, status: body?.status as Category['status'], version: updated.version + 1 };
+      const next = { ...updated, ...body, version: updated.version + 1 } as Category;
       categories = categories.map((category) => (category.id === categoryId ? next : category));
       return Response.json(next);
     }
@@ -216,7 +221,7 @@ describe('words polls', () => {
     const { writes } = installApi([poll]);
     renderPortal(`/redaktion/sammlungen/${poll.id}`, manager);
 
-    // A draft that was never opened is edited in place: no separate edit step.
+    fireEvent.click(await screen.findByRole('button', { name: 'Abstimmung bearbeiten' }));
     const toggle = await screen.findByRole('switch', { name: 'Mehrere Wörter pro Eintrag erlauben' });
     expect(toggle).toBeChecked();
     fireEvent.click(toggle);
@@ -371,27 +376,30 @@ describe('Abstimmungen person polls', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Abstimmung verbergen' }));
 
-    await screen.findByText('Verborgen');
+    await screen.findByText('Verborgen · Offen');
     expect(writes).toContainEqual({
       path: `/categories/${poll.id}/status`,
       method: 'POST',
-      body: { version: poll.version, status: 'draft' },
+      body: { version: poll.version, hidden: true },
     });
     expect(fetchMock.mock.calls.filter(([input]) => String(input).endsWith('/api/v1/categories'))).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Abstimmung anzeigen' }));
+    await screen.findByText('Offen');
+    expect(writes[1].body).toEqual({ version: poll.version + 1, hidden: false });
   });
 
-  it('keeps a previously opened hidden poll definition locked while allowing reopening', async () => {
-    const poll = personPoll({ status: 'draft' });
+  it('keeps a hidden and manually ended poll locked while allowing reopening', async () => {
+    const poll = personPoll({ status: 'closed', hidden: true });
     const manager = { ...student, id: 'manager-1', role: 'manager' as const, category_ids: [poll.id] };
     installApi([poll]);
     renderPortal(`/redaktion/sammlungen/${poll.id}`, manager);
 
-    expect(await screen.findByText('Verborgen')).toBeInTheDocument();
+    expect(await screen.findByText('Verborgen · Beendet')).toBeInTheDocument();
     expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Abstimmung wieder öffnen' })).toBeInTheDocument();
   });
 
-  it.each(['open', 'closed', 'draft'] as const)(
+  it.each(['open', 'closed', 'expired'] as const)(
     'lets assigned managers update a published %s poll deadline without sending definitions',
     async (status) => {
       const poll = personPoll({ status, ongoing: false, closes_at: '2099-06-01T10:00:42.123Z' });
@@ -420,6 +428,51 @@ describe('Abstimmungen person polls', () => {
       );
     },
   );
+
+  it('removes an expired deadline without a separate reopen command', async () => {
+    const poll = personPoll({ status: 'expired', ongoing: false, closes_at: '2026-01-01T10:00:00Z' });
+    const { writes } = installApi([poll]);
+    renderPortal(`/redaktion/sammlungen/${poll.id}`, assignedManager);
+
+    expect(await screen.findByText('Abgelaufen')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Abstimmung wieder öffnen' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Enddatum ändern/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Enddatum ändern' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Enddatum entfernen' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Speichern' }));
+
+    await waitFor(() =>
+      expect(writes).toEqual([
+        {
+          path: `/categories/${poll.id}`,
+          method: 'PATCH',
+          body: { version: poll.version, closes_at: null },
+        },
+      ]),
+    );
+  });
+
+  it('reopens a manually ended poll and removes its elapsed deadline in the same request', async () => {
+    const poll = personPoll({ status: 'closed', ongoing: false, closes_at: '2026-01-01T10:00:00Z' });
+    const { writes } = installApi([poll]);
+    renderPortal(`/redaktion/sammlungen/${poll.id}`, assignedManager);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Abstimmung wieder öffnen' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Abstimmung wieder öffnen' });
+    expect(writes).toEqual([]);
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Enddatum entfernen' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Wieder öffnen' }));
+
+    await waitFor(() =>
+      expect(writes).toEqual([
+        {
+          path: `/categories/${poll.id}/status`,
+          method: 'POST',
+          body: { version: poll.version, status: 'open', closes_at: null },
+        },
+      ]),
+    );
+  });
 
   it('does not round or rewrite an unchanged published deadline', async () => {
     const poll = personPoll({ ongoing: false, closes_at: '2099-06-01T10:00:42.123Z' });
@@ -567,6 +620,7 @@ describe('Abstimmungen person polls', () => {
     );
     expect(groups).toHaveLength(2);
     expect(groups[0]).toEqual([
+      'Titel und Beschreibung bearbeiten',
       expect.stringMatching(/^Enddatum ändern/),
       'Berechtigungen bearbeiten',
       'Abstimmung verbergen',
@@ -621,23 +675,53 @@ describe('Abstimmungen person polls', () => {
     expect(screen.queryByText('Option D')).not.toBeInTheDocument();
   });
 
-  it('keeps the definition of a published poll locked: editors get no definition form, only deadline and hiding', async () => {
+  it('lets assigned managers edit published title and description independently of voting', async () => {
     const poll = personPoll({ ongoing: false, closes_at: '2099-06-01T10:00:00.000Z' });
-    installApi([poll]);
+    const { writes } = installApi([poll]);
     renderPortal(`/redaktion/sammlungen/${poll.id}`, assignedManager);
 
     await screen.findByRole('region', { name: 'Aktionen' });
     expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Berechtigungen bearbeiten' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Titel und Beschreibung bearbeiten' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Titel und Beschreibung bearbeiten' });
+    fireEvent.change(within(sheet).getByLabelText('Name'), { target: { value: 'Neuer Titel' } });
+    fireEvent.change(within(sheet).getByLabelText('Beschreibung'), { target: { value: 'Neue Beschreibung' } });
+    expect(within(sheet).queryByRole('radio')).not.toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByRole('heading', { name: 'Neuer Titel' })).toBeInTheDocument();
+    expect(writes).toEqual([
+      {
+        path: `/categories/${poll.id}`,
+        method: 'PATCH',
+        body: { version: poll.version, name: 'Neuer Titel', description: 'Neue Beschreibung' },
+      },
+    ]);
   });
 
-  it('offers no actions to a reader without the grant', async () => {
-    const poll = personPoll();
+  it('lets an unassigned Redaktion member review a draft without edit or publish controls', async () => {
+    const poll = personPoll({ status: 'draft', opened_at: null });
     installApi([poll]);
     renderPortal(`/redaktion/sammlungen/${poll.id}`, { ...student, role: 'manager', category_ids: [] });
 
     await screen.findByRole('heading', { name: poll.name });
+    expect(screen.getByRole('list', { name: 'Auswahlmöglichkeiten' })).toHaveTextContent('Alice Beispiel');
+    expect(screen.queryByRole('button', { name: 'Abstimmung veröffentlichen' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Aktionen' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { status: 'draft', opened_at: null },
+    { status: 'open', hidden: true },
+  ] as const)('blocks direct participation links before rendering a ballot (%j)', async (overrides) => {
+    const poll = personPoll(overrides);
+    const { writes } = installApi([poll]);
+    renderPortal(`/sammlungen/${poll.id}`, student);
+
+    await screen.findByRole('heading', { name: 'Diese Seite ist nicht verfügbar.' });
+    expect(screen.queryByText(poll.name)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Bob Beispiel' })).not.toBeInTheDocument();
+    expect(writes).toEqual([]);
   });
 
   it('preserves the exact stored deadline when editing an unrelated photo definition', async () => {
@@ -651,7 +735,7 @@ describe('Abstimmungen person polls', () => {
     expect(writes[0].body).toMatchObject({ name: 'Unser Foto', ongoing: false, closes_at: photo.closes_at });
   });
 
-  it('includes a valid pending proposal option when saving without adding it first', async () => {
+  it('shares a draft in Redaktion with the pending proposal option and no publication', async () => {
     const { writes } = installApi();
     renderPortal('/sammlungen', admin);
     await openPersonForm('proposal');
@@ -659,10 +743,12 @@ describe('Abstimmungen person polls', () => {
     addProposalOption('A');
     fireEvent.change(screen.getByLabelText('Antwortoption hinzufügen'), { target: { value: ' B ' } });
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Abimotto' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Abstimmung speichern' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Als Entwurf teilen' }));
 
-    await waitFor(() => expect(writes).toHaveLength(1));
-    expect(writes[0].body.options).toEqual([{ label: 'A' }, { label: 'B' }]);
+    const drafts = await screen.findByRole('region', { name: 'Entwürfe' });
+    expect(within(drafts).getByRole('link', { name: /Abimotto/ })).toBeInTheDocument();
+    expect(writes).toHaveLength(1);
+    expect(writes[0].body).toMatchObject({ publish: false, options: [{ label: 'A' }, { label: 'B' }] });
   });
 
   it('advances after saving a multi-person ballot and restores saved choices when revisited', async () => {

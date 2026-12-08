@@ -4,6 +4,7 @@ package portal
 // route table in apiRoutes (see openapi.go); change them here and run `node scripts/check-contract.mjs --write`.
 
 import (
+	"bytes"
 	"encoding/json"
 	"time"
 
@@ -11,12 +12,13 @@ import (
 )
 
 type CategoryInput struct {
+	Publish       bool             `json:"publish" required:"false" description:"Publish a ballot poll immediately in the same transaction. Omitted or false shares it as a Redaktion draft."`
 	Name          string           `json:"name" maxLength:"100"`
 	Description   string           `json:"description" maxLength:"500"`
 	Kind          string           `json:"kind" enum:"idea,quote,memory,photo,steckbrief,person,proposal,words"`
 	Template      string           `json:"template" required:"false" enum:",standard" description:"Steckbrief collections only; defaults to standard on creation and is fixed afterwards. Other kinds require it empty or omitted."`
-	Ongoing       bool             `json:"ongoing" required:"false" description:"No scheduled closing when true (default); false requires a future closes_at. Stored independently of content kind and repeatability."`
-	ClosesAt      *time.Time       `json:"closes_at" required:"false" description:"Automatic closing instant for bounded collections; null when ongoing. Open collections are effectively closed at this instant."`
+	Ongoing       bool             `json:"ongoing" required:"false" description:"True when there is no deadline. Omission defaults to true for contribution collections and follows closes_at for polls."`
+	ClosesAt      *time.Time       `json:"closes_at" required:"false" description:"Future deadline, or null for a poll with no scheduled closing."`
 	Repeatable    bool             `json:"repeatable" required:"false" description:"Allow multiple contributions per person independently of kind. Omission defaults from kind on create and preserves the stored flag on edit."`
 	AllowSelfVote bool             `json:"allow_self_vote" required:"false"`
 	Options       []CategoryOption `json:"options" required:"false" description:"Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ entries."`
@@ -55,8 +57,8 @@ type CategoryEdit struct {
 	Description   string           `json:"description" required:"false" maxLength:"500"`
 	Kind          string           `json:"kind" required:"false" enum:"idea,quote,memory,photo,steckbrief,person,proposal,words"`
 	Template      string           `json:"template" required:"false" enum:",standard" description:"Fixed after creation: omitted preserves the stored value, a different value is rejected."`
-	Ongoing       bool             `json:"ongoing" required:"false" description:"No scheduled closing when true (default); false requires a future closes_at. Stored independently of content kind and repeatability."`
-	ClosesAt      *time.Time       `json:"closes_at" required:"false" description:"Future closing instant. For existing bounded polls, a sparse request containing only version and closes_at changes the deadline in any lifecycle state without changing definitions, votes, history or stored status. Omitted deadlines are preserved exactly; contribution deadlines remain fixed. Extending an expired stored-open poll makes it open again; manually closed or hidden polls stay closed or hidden."`
+	Ongoing       bool             `json:"ongoing" required:"false" description:"True when there is no deadline. Contribution collection deadlines are fixed after creation."`
+	ClosesAt      *time.Time       `json:"closes_at" required:"false" description:"Future deadline or null to remove. A sparse poll edit can contain any of name, description and closes_at with version. Omission preserves the stored value. Extending or removing an expired deadline resumes voting while visible; closed polls require explicit reopening."`
 	Repeatable    bool             `json:"repeatable" required:"false" description:"Allow multiple contributions per person independently of kind. Omission defaults from kind on create and preserves the stored flag on edit."`
 	AllowSelfVote bool             `json:"allow_self_vote" required:"false"`
 	Options       []CategoryOption `json:"options" required:"false" description:"Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ entries."`
@@ -206,8 +208,33 @@ type AttachmentEdit struct {
 }
 
 type CategoryStatusInput struct {
-	Version int    `json:"version"`
-	Status  string `json:"status" enum:"draft,open,closed"`
+	Version     int        `json:"version"`
+	Status      string     `json:"status" required:"false" enum:"draft,open,closed" description:"Open or close a poll. Contribution collections also support the legacy draft transition."`
+	Hidden      *bool      `json:"hidden" required:"false" nullable:"false" description:"Hide or show a published poll independently of its lifecycle, without changing its deadline."`
+	ClosesAt    *time.Time `json:"closes_at" required:"false" description:"Optional replacement deadline when opening. Null removes it; omission preserves it."`
+	hasClosesAt bool
+}
+
+func (in *CategoryStatusInput) UnmarshalJSON(data []byte) error {
+	type input CategoryStatusInput
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode((*input)(in)); err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	if string(fields["hidden"]) == "null" {
+		return bad("Ungültige Sichtbarkeit.")
+	}
+	in.hasClosesAt = fields["closes_at"] != nil
+	return nil
+}
+
+func (CategoryStatusInput) PrepareJSONSchema(s *jsonschema.Schema) error {
+	return oneOf(s, `[{"required":["hidden"],"maxProperties":2},{"required":["status"],"not":{"required":["hidden"]}}]`)
 }
 
 // BallotInput documents the vote body; the handler decodes the same keys into raw messages to reject mixed shapes.
@@ -223,9 +250,9 @@ func (BallotInput) PrepareJSONSchema(s *jsonschema.Schema) error {
 	return oneOf(s, `[{"required":["option_id"],"not":{"anyOf":[{"required":["option_ids"]},{"required":["words"]}]}},{"required":["option_ids"],"not":{"anyOf":[{"required":["option_id"]},{"required":["words"]}]}},{"required":["words"],"not":{"anyOf":[{"required":["option_id"]},{"required":["option_ids"]}]}}]`)
 }
 
-// PrepareJSONSchema accepts either a full edit or a sparse deadline change.
+// PrepareJSONSchema accepts a full definition edit or a sparse poll metadata edit.
 func (CategoryEdit) PrepareJSONSchema(s *jsonschema.Schema) error {
-	return oneOf(s, `[{"required":["name","description","kind"]},{"required":["closes_at"],"maxProperties":2}]`)
+	return oneOf(s, `[{"required":["name","description","kind"]},{"anyOf":[{"required":["name"]},{"required":["description"]},{"required":["closes_at"]}],"propertyNames":{"enum":["version","name","description","closes_at"]}}]`)
 }
 
 func oneOf(s *jsonschema.Schema, raw string) error {

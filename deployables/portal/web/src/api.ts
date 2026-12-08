@@ -60,6 +60,7 @@ export const statusLabels = {
   draft: 'Entwurf',
   open: 'Offen',
   closed: 'Beendet',
+  expired: 'Abgelaufen',
 };
 export const day = (value: string) => new Intl.DateTimeFormat('de-DE').format(new Date(value));
 export const date = (value: string) =>

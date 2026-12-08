@@ -365,7 +365,7 @@
             ]
           },
           "closes_at": {
-            "description": "Automatic closing instant for bounded collections; null when ongoing. Open collections are effectively closed at this instant.",
+            "description": "Automatic deadline, or null. Open polls become expired at this instant.",
             "format": "date-time",
             "type": [
               "null",
@@ -378,6 +378,10 @@
           },
           "description": {
             "type": "string"
+          },
+          "hidden": {
+            "description": "Published poll is hidden from the Jahrgang and voting is suspended independently of status.",
+            "type": "boolean"
           },
           "id": {
             "type": "string"
@@ -426,11 +430,11 @@
             "type": "string"
           },
           "ongoing": {
-            "description": "No scheduled closing when true (default); false requires a future closes_at. Stored independently of content kind and repeatability.",
+            "description": "True when there is no scheduled deadline.",
             "type": "boolean"
           },
           "opened_at": {
-            "description": "Set once when a single-answer category moves from draft to open; creation time for repeatable ones.",
+            "description": "First publication, null before publication.",
             "format": "date-time",
             "type": [
               "null",
@@ -460,10 +464,11 @@
             "type": "boolean"
           },
           "status": {
-            "description": "All kinds support draft, open and closed; the closing deadline also makes open collections effectively closed. Draft means hidden from students, including previously opened polls; opened_at distinguishes editable new drafts from locked hidden polls.",
+            "description": "Effective status. Draft polls are only visible in Redaktion. The deadline makes open polls expired and open contribution collections effectively closed.",
             "enum": [
               "draft",
               "open",
+              "expired",
               "closed"
             ],
             "type": "string"
@@ -489,6 +494,7 @@
           "ongoing",
           "closes_at",
           "status",
+          "hidden",
           "allow_self_vote",
           "all_people",
           "max_choices",
@@ -515,10 +521,31 @@
             ]
           },
           {
-            "maxProperties": 2,
-            "required": [
-              "closes_at"
-            ]
+            "anyOf": [
+              {
+                "required": [
+                  "name"
+                ]
+              },
+              {
+                "required": [
+                  "description"
+                ]
+              },
+              {
+                "required": [
+                  "closes_at"
+                ]
+              }
+            ],
+            "propertyNames": {
+              "enum": [
+                "version",
+                "name",
+                "description",
+                "closes_at"
+              ]
+            }
           }
         ],
         "properties": {
@@ -534,7 +561,7 @@
             "type": "boolean"
           },
           "closes_at": {
-            "description": "Future closing instant. For existing bounded polls, a sparse request containing only version and closes_at changes the deadline in any lifecycle state without changing definitions, votes, history or stored status. Omitted deadlines are preserved exactly; contribution deadlines remain fixed. Extending an expired stored-open poll makes it open again; manually closed or hidden polls stay closed or hidden.",
+            "description": "Future deadline or null to remove. A sparse poll edit can contain any of name, description and closes_at with version. Omission preserves the stored value. Extending or removing an expired deadline resumes voting while visible; closed polls require explicit reopening.",
             "format": "date-time",
             "type": [
               "null",
@@ -569,7 +596,7 @@
             "type": "string"
           },
           "ongoing": {
-            "description": "No scheduled closing when true (default); false requires a future closes_at. Stored independently of content kind and repeatability.",
+            "description": "True when there is no deadline. Contribution collection deadlines are fixed after creation.",
             "type": "boolean"
           },
           "options": {
@@ -615,7 +642,7 @@
             "type": "boolean"
           },
           "closes_at": {
-            "description": "Automatic closing instant for bounded collections; null when ongoing. Open collections are effectively closed at this instant.",
+            "description": "Future deadline, or null for a poll with no scheduled closing.",
             "format": "date-time",
             "type": [
               "null",
@@ -650,7 +677,7 @@
             "type": "string"
           },
           "ongoing": {
-            "description": "No scheduled closing when true (default); false requires a future closes_at. Stored independently of content kind and repeatability.",
+            "description": "True when there is no deadline. Omission defaults to true for contribution collections and follows closes_at for polls.",
             "type": "boolean"
           },
           "options": {
@@ -659,6 +686,10 @@
               "$ref": "#/components/schemas/CategoryOption"
             },
             "type": "array"
+          },
+          "publish": {
+            "description": "Publish a ballot poll immediately in the same transaction. Omitted or false shares it as a Redaktion draft.",
+            "type": "boolean"
           },
           "repeatable": {
             "description": "Allow multiple contributions per person independently of kind. Omission defaults from kind on create and preserves the stored flag on edit.",
@@ -697,8 +728,39 @@
       },
       "CategoryStatusInput": {
         "additionalProperties": false,
+        "oneOf": [
+          {
+            "maxProperties": 2,
+            "required": [
+              "hidden"
+            ]
+          },
+          {
+            "not": {
+              "required": [
+                "hidden"
+              ]
+            },
+            "required": [
+              "status"
+            ]
+          }
+        ],
         "properties": {
+          "closes_at": {
+            "description": "Optional replacement deadline when opening. Null removes it; omission preserves it.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hidden": {
+            "description": "Hide or show a published poll independently of its lifecycle, without changing its deadline.",
+            "type": "boolean"
+          },
           "status": {
+            "description": "Open or close a poll. Contribution collections also support the legacy draft transition.",
             "enum": [
               "draft",
               "open",
@@ -711,8 +773,7 @@
           }
         },
         "required": [
-          "version",
-          "status"
+          "version"
         ],
         "type": "object"
       },
@@ -1283,6 +1344,10 @@
       "MyBallot": {
         "additionalProperties": false,
         "properties": {
+          "category_hidden": {
+            "description": "Hidden poll entries are displayed without a collection link.",
+            "type": "boolean"
+          },
           "category_id": {
             "type": "string"
           },
@@ -1298,10 +1363,11 @@
             "type": "string"
           },
           "category_status": {
-            "description": "Effective collection status; draft entries are displayed without a collection link.",
+            "description": "Effective poll status.",
             "enum": [
               "draft",
               "open",
+              "expired",
               "closed"
             ],
             "type": "string"
@@ -1322,6 +1388,7 @@
           "category_name",
           "category_kind",
           "category_status",
+          "category_hidden",
           "created_at"
         ],
         "type": "object"
@@ -2488,7 +2555,7 @@
             "description": "Error"
           }
         },
-        "summary": "List collections (students: no drafts; ballot_count and participation editors only)"
+        "summary": "List collections (students: no drafts or hidden polls; ballot_count and participation editors only)"
       },
       "post": {
         "operationId": "postCategories",
@@ -2534,7 +2601,7 @@
             "description": "Error"
           }
         },
-        "summary": "Create collection of any kind (admins and managers; manager creator receives a category grant atomically)"
+        "summary": "Create a collection or immediately publish a poll (admins and managers; manager creator grant and publication are atomic)"
       }
     },
     "/api/v1/categories/{id}": {
@@ -2590,7 +2657,7 @@
             "description": "Error"
           }
         },
-        "summary": "Update collection (admin or granted manager); ballot definitions lock after first opening, bounded poll deadlines remain editable with version and closes_at only; repeatable and ongoing fixed after creation; photo collections with active images cannot change to a non-photo kind"
+        "summary": "Update collection (admin or granted manager); poll definitions lock after first publication. A versioned sparse poll edit can change the name, description or deadline in any state."
       },
       "delete": {
         "operationId": "deleteCategoriesId",
@@ -3586,7 +3653,7 @@
             "description": "Error"
           }
         },
-        "summary": "Open, close or hide a collection (admin or manager with grant; draft->open, open->closed, open/closed->draft). Expired collections cannot reopen. Hiding preserves votes/history and first opened_at; reopening keeps candidates fixed."
+        "summary": "Publish, end, reopen, hide or show a poll (admin or manager with grant). Visibility is independent of poll state and reopening preserves the first candidate snapshot. Contribution collections retain their original status transitions."
       }
     },
     "/api/v1/categories/{id}/ballot": {

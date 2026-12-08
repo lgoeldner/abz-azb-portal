@@ -126,7 +126,13 @@ WHERE poll_id='60000000-0000-4000-8000-000000000001';
 INSERT INTO ballot_audit(id,poll_id,user_id,option_id,ballot_id)
 SELECT gen_random_uuid(),poll_id,user_id,option_id,'60000000-0000-4000-8000-000000000201'
 FROM ballots WHERE poll_id='60000000-0000-4000-8000-000000000001';
+-- Reconstruct the legacy representation on this disposable database and
+-- apply the lifecycle migration before taking the recovery snapshot.
+UPDATE categories SET status='draft' WHERE id='60000000-0000-4000-8000-000000000001';
+ALTER TABLE categories DROP COLUMN hidden;
+DELETE FROM schema_migrations WHERE version='027_poll_lifecycle.sql';
 SQL
+dc run --rm "${app_env[@]}" "$portal_image" migrate
 
 # Recovery must revoke every credential that could outlive the point-in-time
 # restore and cancel queued work without refunding ambiguous quota.
@@ -253,6 +259,7 @@ check_count() {
     exit 1
   fi
 }
+check_count 'migrated hidden poll lifecycle' "SELECT count(*) FROM categories WHERE id='60000000-0000-4000-8000-000000000001' AND status='closed' AND hidden AND opened_at IS NOT NULL" 1
 check_count 'legacy Go sessions' 'SELECT count(*) FROM sessions' 0
 check_count 'consent proof' "SELECT count(*) FROM consents WHERE user_id='00000000-0000-4000-8000-000000000003' AND version='recovery-fixture' AND accepted_at='2026-11-01T10:00:00Z'" 1
 check_count 'Better Auth sessions' 'SELECT count(*) FROM auth_sessions' 0

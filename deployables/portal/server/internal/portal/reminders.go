@@ -24,7 +24,7 @@ SELECT u.id::text,c.id::text,c.closes_at,
 FROM categories c
 JOIN users u ON u.admitted=true AND u.login_enabled=true
  AND u.email_reminders_enabled=true AND u.login_email IS NOT NULL AND btrim(u.login_email)<>''
-WHERE c.email_reminders_enabled=true AND c.status='open' AND c.ongoing=false
+WHERE c.email_reminders_enabled=true AND c.status='open' AND NOT c.hidden AND c.ongoing=false
   AND c.closes_at>now() AND c.closes_at<=now()+interval '72 hours'
   AND ((c.kind IN ('person','proposal','words') AND NOT EXISTS (
          SELECT 1 FROM ballots b WHERE b.poll_id=c.id AND b.user_id=u.id))
@@ -245,7 +245,7 @@ JOIN categories c ON c.id=j.category_id
 WHERE j.id=$1 AND j.status='leased' AND j.lease_until>now()
  AND u.admitted=true AND u.login_enabled=true
  AND u.email_reminders_enabled=true AND u.login_email IS NOT NULL AND btrim(u.login_email)<>''
- AND c.email_reminders_enabled=true AND c.status='open' AND c.ongoing=false
+ AND c.email_reminders_enabled=true AND c.status='open' AND NOT c.hidden AND c.ongoing=false
  AND c.closes_at=j.closes_at AND c.closes_at>now() AND c.closes_at<=now()+interval '72 hours'
  AND (CASE WHEN c.closes_at<=now()+interval '24 hours' THEN 24 ELSE 72 END)=j.milestone
  AND ((c.kind IN ('person','proposal','words') AND NOT EXISTS (
@@ -356,18 +356,18 @@ func (m *MailService) pruneHistory(ctx context.Context) error {
 
 var reminderReadySQL = `SELECT EXISTS (
  SELECT 1 FROM mail_reminder_jobs j JOIN users u ON u.id=j.user_id JOIN categories c ON c.id=j.category_id
- WHERE j.id=$1 AND j.status='leased' AND j.lease_until>now()
+ WHERE j.id=$1 AND j.status='leased' AND j.lease_until>statement_timestamp()
   AND u.id=$2 AND c.id=$3 AND lower(u.login_email)=lower($4)
   AND u.admitted=true AND u.login_enabled=true AND u.email_reminders_enabled=true
-  AND c.email_reminders_enabled=true AND c.status='open' AND c.ongoing=false AND c.closes_at=j.closes_at
-  AND c.closes_at>now() AND c.closes_at<=now()+interval '72 hours'
-  AND (CASE WHEN c.closes_at<=now()+interval '24 hours' THEN 24 ELSE 72 END)=j.milestone
+  AND c.email_reminders_enabled=true AND c.status='open' AND NOT c.hidden AND c.ongoing=false AND c.closes_at=j.closes_at
+  AND c.closes_at>statement_timestamp() AND c.closes_at<=statement_timestamp()+interval '72 hours'
+  AND (CASE WHEN c.closes_at<=statement_timestamp()+interval '24 hours' THEN 24 ELSE 72 END)=j.milestone
   AND ((c.kind IN ('person','proposal','words') AND NOT EXISTS (SELECT 1 FROM ballots b WHERE b.poll_id=c.id AND b.user_id=u.id))
     OR (c.kind IN ('idea','quote','memory','photo','steckbrief') AND c.repeatable=false AND NOT EXISTS
         (SELECT 1 FROM submissions s WHERE s.category_id=c.id AND s.author_id=u.id AND s.status<>'withdrawn')))
   AND NOT EXISTS (SELECT 1 FROM mail_messages m JOIN mail_destinations d ON d.message_id=m.id
     WHERE m.kind='reminder' AND m.user_id=u.id AND m.category_id=c.id AND lower(d.recipient_snapshot)=lower(u.login_email)
-      AND m.status IN ('accepted','delivered','deferred','unknown') AND m.created_at>now()-interval '24 hours')
+      AND m.status IN ('accepted','delivered','deferred','unknown') AND m.created_at>statement_timestamp()-interval '24 hours')
   AND NOT EXISTS (SELECT 1 FROM mail_messages m JOIN mail_destinations d ON d.message_id=m.id
     WHERE m.user_id=u.id AND lower(d.recipient_snapshot)=lower(u.login_email)
       AND (m.status IN ('bounced','suppressed') OR EXISTS

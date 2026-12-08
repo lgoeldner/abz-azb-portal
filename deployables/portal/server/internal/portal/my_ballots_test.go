@@ -104,7 +104,7 @@ func TestMyBallotsReturnsOnlyGroupedCurrentEntriesForEveryRole(t *testing.T) {
 	castMyBallot(t, app, pool, MiaID, hidden, fmt.Sprintf(`{"option_id":%q,"ballot_id":%q}`, hiddenOption[0], miaHidden))
 	castMyBallot(t, app, pool, MiaID, closed, fmt.Sprintf(`{"option_id":%q,"ballot_id":%q}`, closedOption[0], miaClosed))
 	castMyBallot(t, app, pool, MiaID, expired, fmt.Sprintf(`{"option_id":%q,"ballot_id":%q}`, expiredOption[0], miaExpired))
-	if _, err := pool.Exec(ctx, "UPDATE categories SET status='draft' WHERE id=$1", hidden); err != nil {
+	if _, err := pool.Exec(ctx, "UPDATE categories SET hidden=true WHERE id=$1", hidden); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, "UPDATE categories SET status='closed' WHERE id=$1", closed); err != nil {
@@ -212,10 +212,14 @@ func TestMyBallotsReturnsOnlyGroupedCurrentEntriesForEveryRole(t *testing.T) {
 	for _, entry := range mia {
 		switch entry.CategoryID {
 		case hidden:
-			if entry.CategoryStatus != "draft" {
-				t.Errorf("hidden category status=%q, want draft", entry.CategoryStatus)
+			if entry.CategoryStatus != "open" || !entry.CategoryHidden {
+				t.Errorf("hidden category lost its open lifecycle or hidden flag: %+v", entry)
 			}
-		case closed, expired:
+		case expired:
+			if entry.CategoryStatus != "expired" {
+				t.Errorf("expired category status=%q", entry.CategoryStatus)
+			}
+		case closed:
 			if entry.CategoryStatus != "closed" {
 				t.Errorf("closed category %s status=%q, want closed", entry.CategoryID, entry.CategoryStatus)
 			}
@@ -244,10 +248,10 @@ func TestMyBallotsReturnsOnlyGroupedCurrentEntriesForEveryRole(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, item := range shape {
-		if len(item) != 6 {
-			t.Errorf("summary exposed fields beyond the six-field contract: %v", item)
+		if len(item) != 7 {
+			t.Errorf("summary exposed fields beyond the seven-field contract: %v", item)
 		}
-		for _, key := range []string{"id", "category_id", "category_name", "category_kind", "category_status", "created_at"} {
+		for _, key := range []string{"id", "category_id", "category_name", "category_kind", "category_status", "category_hidden", "created_at"} {
 			if item[key] == nil {
 				t.Errorf("summary lacks %q: %v", key, item)
 			}

@@ -93,7 +93,7 @@ export function BallotForm({
   const action = useAction();
   const [submitted, setSubmitted] = useState(false);
   const savedChoices = poll.my_option_ids?.length ? poll.my_option_ids : poll.my_option_id ? [poll.my_option_id] : [];
-  const eligible = user.status === 'active';
+  const eligible = user.status === 'active' && !poll.hidden;
   const disabledUserIds = poll.kind === 'person' && !poll.allow_self_vote ? [user.id] : [];
   const selectableOptionIds = new Set(
     poll.options
@@ -219,7 +219,7 @@ function WordsBallotForm({
   const [input, setInput] = useState('');
   const [inputError, setInputError] = useState('');
   const [submitted, setSubmitted] = useState(false);
-  const eligible = user.status === 'active';
+  const eligible = user.status === 'active' && !poll.hidden;
   const allowPhrases = poll.allow_phrases === true;
   const entryLabel = allowPhrases ? 'Einträge' : 'Wörter';
   const readOnly = poll.status !== 'open' || disabled || !eligible;

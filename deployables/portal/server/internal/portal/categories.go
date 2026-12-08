@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const categoryCols = "id::text,name,description,kind,template,repeatable,ongoing,closes_at,status,allow_self_vote,all_people,max_choices,allow_phrases,version,created_at,opened_at"
+const categoryCols = "id::text,name,description,kind,template,repeatable,ongoing,closes_at,status,allow_self_vote,all_people,max_choices,allow_phrases,version,created_at,opened_at,hidden"
 
 func validKind(k string) bool {
 	return k == "idea" || k == "quote" || k == "memory" || k == "photo" || k == "steckbrief" || k == "person" || k == "proposal" || k == "words"
@@ -28,11 +28,27 @@ var steckbriefSlots = map[string][]string{"standard": {"foto", "kinderfoto"}}
 
 func ballotKind(k string) bool { return k == "person" || k == "proposal" || k == "words" }
 
+func deadlineReached(closesAt *time.Time, now time.Time) bool {
+	return closesAt != nil && !now.Before(*closesAt)
+}
+
+func pollStatusAt(status string, closesAt *time.Time, now time.Time) string {
+	if status == "open" && deadlineReached(closesAt, now) {
+		return "expired"
+	}
+	return status
+}
+
 func scanCategory(row pgx.Row) (Category, error) {
 	c := Category{Options: []PollOption{}, MyWords: []string{}, MyOptionIDs: []string{}}
-	e := row.Scan(&c.ID, &c.Name, &c.Description, &c.Kind, &c.Template, &c.Repeatable, &c.Ongoing, &c.ClosesAt, &c.Status, &c.AllowSelfVote, &c.AllPeople, &c.MaxChoices, &c.AllowPhrases, &c.Version, &c.CreatedAt, &c.OpenedAt)
-	if e == nil && c.Status == "open" && c.ClosesAt != nil && !c.ClosesAt.After(time.Now()) {
-		c.Status = "closed"
+	e := row.Scan(&c.ID, &c.Name, &c.Description, &c.Kind, &c.Template, &c.Repeatable, &c.Ongoing, &c.ClosesAt, &c.Status, &c.AllowSelfVote, &c.AllPeople, &c.MaxChoices, &c.AllowPhrases, &c.Version, &c.CreatedAt, &c.OpenedAt, &c.Hidden)
+	if e == nil {
+		now := time.Now()
+		if ballotKind(c.Kind) {
+			c.Status = pollStatusAt(c.Status, c.ClosesAt, now)
+		} else if c.Status == "open" && deadlineReached(c.ClosesAt, now) {
+			c.Status = "closed"
+		}
 	}
 	return c, e
 }
@@ -191,7 +207,7 @@ func checkContributionCategory(ctx context.Context, db DB, id, authorID, exclude
 
 func (a *App) listCategories(w http.ResponseWriter, r *http.Request) error {
 	u := current(r)
-	rows, e := a.DB.Query(r.Context(), "SELECT "+categoryCols+" FROM categories WHERE $1 OR status<>'draft' ORDER BY name,id", editor(u))
+	rows, e := a.DB.Query(r.Context(), "SELECT "+categoryCols+" FROM categories WHERE $1 OR (status<>'draft' AND NOT hidden) ORDER BY name,id", editor(u))
 	if e != nil {
 		return e
 	}
@@ -232,9 +248,12 @@ type categoryInput struct {
 		Label  string  `json:"label"`
 		UserID *string `json:"user_id,omitempty"`
 	} `json:"options"`
-	Version      int `json:"version"`
-	deadlineOnly bool
-	hasClosesAt  bool
+	Version        int  `json:"version"`
+	Publish        bool `json:"publish"`
+	metadataOnly   bool
+	hasClosesAt    bool
+	hasName        bool
+	hasDescription bool
 }
 
 func (in *categoryInput) UnmarshalJSON(data []byte) error {
@@ -248,14 +267,33 @@ func (in *categoryInput) UnmarshalJSON(data []byte) error {
 	if e := json.Unmarshal(data, &fields); e != nil {
 		return e
 	}
-	in.deadlineOnly = len(fields) == 2 && fields["version"] != nil && fields["closes_at"] != nil
 	in.hasClosesAt = fields["closes_at"] != nil
+	in.hasName = fields["name"] != nil
+	in.hasDescription = fields["description"] != nil
+	in.metadataOnly = in.hasName || in.hasDescription || in.hasClosesAt
+	for name := range fields {
+		switch name {
+		case "version", "name", "description", "closes_at":
+		default:
+			in.metadataOnly = false
+		}
+	}
+	if string(fields["name"]) == "null" || string(fields["description"]) == "null" {
+		return bad("Name und Beschreibung müssen Text sein.")
+	}
+	return nil
+}
+
+func validateCategoryMetadata(name, description string) error {
+	if strings.TrimSpace(name) == "" || utf8.RuneCountInString(name) > 100 || utf8.RuneCountInString(description) > 500 {
+		return bad("Name erforderlich (max. 100 Zeichen); Beschreibung höchstens 500 Zeichen.")
+	}
 	return nil
 }
 
 func validateCategory(in categoryInput) error {
-	if strings.TrimSpace(in.Name) == "" || utf8.RuneCountInString(in.Name) > 100 || utf8.RuneCountInString(in.Description) > 500 {
-		return bad("Name erforderlich (max. 100 Zeichen); Beschreibung höchstens 500 Zeichen.")
+	if err := validateCategoryMetadata(in.Name, in.Description); err != nil {
+		return err
 	}
 	if !validKind(in.Kind) {
 		return bad("Ungültiger Abstimmungstyp.")
@@ -343,36 +381,25 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 		if e != nil {
 			return e
 		}
-		if !canEdit(u, id) {
-			return forbidden()
-		}
-		if in.deadlineOnly {
-			if in.Version != old.Version {
-				return conflict()
-			}
-			if !ballotKind(old.Kind) || old.Ongoing {
-				return bad("Nur befristete Abstimmungen haben einen bearbeitbaren Endzeitpunkt.")
-			}
-			if in.ClosesAt == nil || !in.ClosesAt.After(time.Now()) {
-				return bad("Ein zukünftiger Endzeitpunkt ist erforderlich.")
-			}
-			// Updating only the deadline preserves definitions, candidate snapshots,
-			// ballots and stored status, including an automatically expired open poll.
-			if _, e = tx.Exec(r.Context(), "UPDATE categories SET closes_at=$2,version=version+1 WHERE id=$1", id, in.ClosesAt); e != nil {
-				return e
-			}
-			if e = audit(r.Context(), tx, u, "poll.saved", id); e != nil {
-				return e
-			}
-			c, e := loadCategory(r.Context(), tx, id, u, false)
+		if ballotKind(old.Kind) {
+			u, e = lockPollEditor(r.Context(), tx, u.ID, id)
 			if e != nil {
 				return e
 			}
-			if e = tx.Commit(r.Context()); e != nil {
+		} else if !canEdit(u, id) {
+			return forbidden()
+		}
+		if in.Version != old.Version {
+			return conflict()
+		}
+		if in.Publish {
+			return bad("Veröffentlichen ist hier nur beim Anlegen möglich.")
+		}
+		if in.metadataOnly {
+			if e = updatePollMetadata(r.Context(), tx, u, old, in); e != nil {
 				return e
 			}
-			jsonOut(w, http.StatusOK, c)
-			return nil
+			return finishCategory(w, r, tx, u, id, http.StatusOK)
 		}
 		if in.AllPeople == nil {
 			all := in.Kind == "person" && old.AllPeople
@@ -389,6 +416,7 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 		if in.Template == "" {
 			in.Template = old.Template
 		}
+		hasOngoing := in.Ongoing != nil
 		if in.Ongoing == nil {
 			ongoing := old.Ongoing
 			in.Ongoing = &ongoing
@@ -409,7 +437,7 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 		if in.Template != old.Template {
 			return bad("Die Steckbrief-Vorlage kann nach dem Anlegen nicht geändert werden.")
 		}
-		if in.Version != old.Version || ballotKind(old.Kind) && (old.Status != "draft" || old.OpenedAt != nil) {
+		if ballotKind(old.Kind) && (old.Status != "draft" || old.OpenedAt != nil) {
 			return conflict()
 		}
 		if in.Kind == "photo" && old.Kind != "photo" {
@@ -433,25 +461,23 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 		if *in.Repeatable != old.Repeatable {
 			return bad("Die Häufigkeit der Beiträge kann nach dem Anlegen nicht geändert werden.")
 		}
-		if *in.Ongoing != old.Ongoing {
-			return bad("Der Fortlaufend-Status kann nach dem Anlegen nicht geändert werden.")
-		}
-		if old.Ongoing {
-			closesAt = nil
-		} else {
-			if old.ClosesAt == nil {
-				return bad("Für eine nicht fortlaufende Abstimmung ist ein Endzeitpunkt erforderlich.")
-			}
-			closesAt = old.ClosesAt
-			if ballotKind(old.Kind) && in.hasClosesAt && (in.ClosesAt == nil || !in.ClosesAt.Equal(*old.ClosesAt) && !in.ClosesAt.After(time.Now())) {
-				return bad("Ein zukünftiger Endzeitpunkt ist erforderlich.")
-			}
-			if in.ClosesAt != nil && !in.ClosesAt.Equal(*old.ClosesAt) {
-				if !ballotKind(old.Kind) {
-					return bad("Der Endzeitpunkt kann nach dem Anlegen nicht geändert werden.")
-				}
+		closesAt = old.ClosesAt
+		if ballotKind(old.Kind) {
+			if in.hasClosesAt {
 				closesAt = in.ClosesAt
+				if e = validatePollDeadline(closesAt, old.ClosesAt); e != nil {
+					return e
+				}
+			} else if hasOngoing && *in.Ongoing {
+				closesAt = nil
 			}
+			ongoing := closesAt == nil
+			if hasOngoing && *in.Ongoing != ongoing {
+				return bad("Endzeitpunkt und Laufzeit widersprechen sich.")
+			}
+			in.Ongoing = &ongoing
+		} else if *in.Ongoing != old.Ongoing || in.ClosesAt != nil && (closesAt == nil || !in.ClosesAt.Equal(*closesAt)) {
+			return bad("Der Endzeitpunkt kann nach dem Anlegen nicht geändert werden.")
 		}
 	} else {
 		if in.Repeatable == nil {
@@ -461,8 +487,11 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 		if in.Kind == "steckbrief" && in.Template == "" {
 			in.Template = "standard"
 		}
+		if in.Publish && !ballotKind(in.Kind) {
+			return bad("Direktes Veröffentlichen ist nur für Abstimmungen möglich.")
+		}
 		if in.Ongoing == nil {
-			ongoing := true
+			ongoing := !ballotKind(in.Kind) || in.ClosesAt == nil
 			in.Ongoing = &ongoing
 		}
 		if !*in.Ongoing {
@@ -512,10 +541,12 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 	if e != nil {
 		return e
 	}
-	if allPeople {
+	if allPeople && !in.Publish {
 		if e = refreshPeopleOptions(r.Context(), tx, id); e != nil {
 			return e
 		}
+	}
+	if allPeople {
 		in.Options = nil
 	}
 	for i, o := range in.Options {
@@ -540,79 +571,217 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 	if e = audit(r.Context(), tx, u, action, id); e != nil {
 		return e
 	}
-	c, e := loadCategory(r.Context(), tx, id, u, false)
-	if e != nil {
-		return e
+	if in.Publish {
+		actor, e := lockPollEditor(r.Context(), tx, u.ID, id)
+		if e != nil {
+			return e
+		}
+		c, e := loadCategory(r.Context(), tx, id, actor, false)
+		if e != nil {
+			return e
+		}
+		if e = publishPoll(r.Context(), tx, actor, c, c.ClosesAt); e != nil {
+			return e
+		}
 	}
-	if e = tx.Commit(r.Context()); e != nil {
-		return e
-	}
-	code := 200
+	code := http.StatusOK
 	if create {
-		code = 201
+		code = http.StatusCreated
+	}
+	return finishCategory(w, r, tx, u, id, code)
+}
+
+// The category lock precedes the user lock, as in ballot writes. Hold the
+// current grant until commit so revocation and poll changes serialize.
+func lockPollEditor(ctx context.Context, tx pgx.Tx, userID, pollID string) (User, error) {
+	actor, err := scanUser(tx.QueryRow(ctx, "SELECT "+userCols+" FROM users WHERE id=$1 FOR SHARE", userID))
+	if err != nil {
+		return User{}, err
+	}
+	if !actor.Active() || !canEdit(actor, pollID) {
+		return User{}, forbidden()
+	}
+	return actor, nil
+}
+
+func finishCategory(w http.ResponseWriter, r *http.Request, tx pgx.Tx, u User, id string, code int) error {
+	c, err := loadCategory(r.Context(), tx, id, u, false)
+	if err != nil {
+		return err
+	}
+	if err = tx.Commit(r.Context()); err != nil {
+		return err
 	}
 	jsonOut(w, code, c)
 	return nil
 }
 
+func validatePollDeadline(closesAt, previous *time.Time) error {
+	if deadlineReached(closesAt, time.Now()) && (previous == nil || !closesAt.Equal(*previous)) {
+		return bad("Ein zukünftiger Endzeitpunkt ist erforderlich.")
+	}
+	return nil
+}
+
+func updatePollMetadata(ctx context.Context, tx pgx.Tx, actor User, poll Category, in categoryInput) error {
+	if !ballotKind(poll.Kind) {
+		return bad("Diese Bearbeitung ist nur für Abstimmungen möglich.")
+	}
+	if in.hasName {
+		poll.Name = strings.TrimSpace(in.Name)
+	}
+	if in.hasDescription {
+		poll.Description = in.Description
+	}
+	if err := validateCategoryMetadata(poll.Name, poll.Description); err != nil {
+		return err
+	}
+	if in.hasClosesAt {
+		if err := validatePollDeadline(in.ClosesAt, poll.ClosesAt); err != nil {
+			return err
+		}
+		poll.ClosesAt = in.ClosesAt
+	}
+	if _, err := tx.Exec(ctx, "UPDATE categories SET name=$2,description=$3,closes_at=$4,ongoing=($4::timestamptz IS NULL),version=version+1 WHERE id=$1", poll.ID, poll.Name, poll.Description, poll.ClosesAt); err != nil {
+		return err
+	}
+	return audit(ctx, tx, actor, "poll.saved", poll.ID)
+}
+
 func (a *App) statusCategory(w http.ResponseWriter, r *http.Request) error {
-	u := current(r)
-	if !editor(u) {
+	ctx, actor := r.Context(), current(r)
+	if !editor(actor) {
 		return forbidden()
 	}
 	var in CategoryStatusInput
-	if e := decode(w, r, &in); e != nil {
-		return e
+	if err := decode(w, r, &in); err != nil {
+		return err
 	}
-	if in.Status != "draft" && in.Status != "open" && in.Status != "closed" {
-		return bad("Ungültiger Status.")
+	tx, err := a.DB.Begin(ctx)
+	if err != nil {
+		return err
 	}
-	tx, e := a.DB.Begin(r.Context())
-	if e != nil {
-		return e
+	defer tx.Rollback(ctx)
+	c, err := loadCategory(ctx, tx, r.PathValue("id"), actor, true)
+	if err != nil {
+		return err
 	}
-	defer tx.Rollback(r.Context())
-	c, e := loadCategory(r.Context(), tx, r.PathValue("id"), u, true)
-	if e != nil {
-		return e
-	}
-	if !canEdit(u, c.ID) {
+	if ballotKind(c.Kind) {
+		actor, err = lockPollEditor(ctx, tx, actor.ID, c.ID)
+		if err != nil {
+			return err
+		}
+	} else if !canEdit(actor, c.ID) {
 		return forbidden()
 	}
-	if in.Status == "open" && c.ClosesAt != nil && !c.ClosesAt.After(time.Now()) {
+	if in.Version != c.Version {
+		return conflict()
+	}
+	if ballotKind(c.Kind) {
+		err = transitionPoll(ctx, tx, actor, c, in)
+	} else {
+		err = transitionContributionCategory(ctx, tx, actor, c, in)
+	}
+	if err != nil {
+		return err
+	}
+	return finishCategory(w, r, tx, actor, c.ID, http.StatusOK)
+}
+
+func transitionPoll(ctx context.Context, tx pgx.Tx, actor User, poll Category, in CategoryStatusInput) error {
+	if in.Hidden != nil {
+		if in.Status != "" || in.hasClosesAt {
+			return bad("Sichtbarkeit kann nur einzeln geändert werden.")
+		}
+		if poll.Status == "draft" || poll.Hidden == *in.Hidden {
+			return conflict()
+		}
+		if _, err := tx.Exec(ctx, "UPDATE categories SET hidden=$2,version=version+1 WHERE id=$1", poll.ID, *in.Hidden); err != nil {
+			return err
+		}
+		action := "poll.shown"
+		if *in.Hidden {
+			action = "poll.hidden"
+		}
+		return audit(ctx, tx, actor, action, poll.ID)
+	}
+	if in.hasClosesAt && in.Status != "open" {
+		return bad("Ein neuer Endzeitpunkt kann hier nur beim Öffnen gesetzt werden.")
+	}
+	closesAt := poll.ClosesAt
+	if in.hasClosesAt {
+		closesAt = in.ClosesAt
+		if err := validatePollDeadline(closesAt, poll.ClosesAt); err != nil {
+			return err
+		}
+	}
+	switch in.Status {
+	case "open":
+		switch poll.Status {
+		case "draft":
+			return publishPoll(ctx, tx, actor, poll, closesAt)
+		case "closed":
+			if deadlineReached(closesAt, time.Now()) {
+				return conflict()
+			}
+			return setCategoryStatus(ctx, tx, actor, poll.ID, "open", closesAt)
+		default:
+			return conflict()
+		}
+	case "closed":
+		if poll.Status != "open" && poll.Status != "expired" {
+			return conflict()
+		}
+	case "draft":
+		return conflict()
+	default:
+		return bad("Ungültiger Status.")
+	}
+	return setCategoryStatus(ctx, tx, actor, poll.ID, "closed", closesAt)
+}
+
+func publishPoll(ctx context.Context, tx pgx.Tx, actor User, poll Category, closesAt *time.Time) error {
+	optionCount := len(poll.Options)
+	if poll.AllPeople {
+		if err := refreshPeopleOptions(ctx, tx, poll.ID); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(ctx, "SELECT count(*) FROM poll_options WHERE poll_id=$1", poll.ID).Scan(&optionCount); err != nil {
+			return err
+		}
+	}
+	if poll.Kind != "words" && optionCount < 2 {
+		return bad("Mindestens zwei Optionen erforderlich.")
+	}
+	if deadlineReached(closesAt, time.Now()) {
+		return conflict()
+	}
+	return setCategoryStatus(ctx, tx, actor, poll.ID, "open", closesAt)
+}
+
+func transitionContributionCategory(ctx context.Context, tx pgx.Tx, actor User, c Category, in CategoryStatusInput) error {
+	if in.Hidden != nil || in.hasClosesAt || in.Status != "draft" && in.Status != "open" && in.Status != "closed" {
+		return bad("Ungültiger Status.")
+	}
+	if in.Status == "open" && deadlineReached(c.ClosesAt, time.Now()) {
 		return conflict()
 	}
 	validTransition := c.Status == "draft" && in.Status == "open" ||
 		c.Status == "open" && (in.Status == "closed" || in.Status == "draft") ||
 		c.Status == "closed" && in.Status == "draft"
-	if in.Version != c.Version || !validTransition {
+	if !validTransition {
 		return conflict()
 	}
-	if c.AllPeople && c.OpenedAt == nil && in.Status == "open" {
-		if e = refreshPeopleOptions(r.Context(), tx, c.ID); e != nil {
-			return e
-		}
-		c, e = loadCategory(r.Context(), tx, c.ID, u, false)
-		if e != nil {
-			return e
-		}
+	return setCategoryStatus(ctx, tx, actor, c.ID, in.Status, c.ClosesAt)
+}
+
+func setCategoryStatus(ctx context.Context, tx pgx.Tx, actor User, id, status string, closesAt *time.Time) error {
+	if _, err := tx.Exec(ctx, `UPDATE categories SET status=$2,version=version+1,
+		opened_at=CASE WHEN $2='open' AND opened_at IS NULL THEN clock_timestamp() ELSE opened_at END,
+		closes_at=$3,ongoing=($3::timestamptz IS NULL) WHERE id=$1`, id, status, closesAt); err != nil {
+		return err
 	}
-	if ballotKind(c.Kind) && c.Kind != "words" && len(c.Options) < 2 {
-		return bad("Mindestens zwei Optionen erforderlich.")
-	}
-	if e = tx.QueryRow(r.Context(), "UPDATE categories SET status=$2,version=version+1,opened_at=CASE WHEN $2='open' AND opened_at IS NULL THEN now() ELSE opened_at END WHERE id=$1 RETURNING opened_at", c.ID, in.Status).Scan(&c.OpenedAt); e != nil {
-		return e
-	}
-	if e = audit(r.Context(), tx, u, "poll.status."+in.Status, c.ID); e != nil {
-		return e
-	}
-	c.Status = in.Status
-	c.Version++
-	if e = tx.Commit(r.Context()); e != nil {
-		return e
-	}
-	jsonOut(w, 200, c)
-	return nil
+	return audit(ctx, tx, actor, "poll.status."+status, id)
 }
 
 func (a *App) deleteCategory(w http.ResponseWriter, r *http.Request) error {

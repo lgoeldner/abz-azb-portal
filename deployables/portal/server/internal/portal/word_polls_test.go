@@ -213,11 +213,12 @@ func TestWordPollsNormalizeVoteModerateAggregateAndExport(t *testing.T) {
 
 	closed := decodeCategory(t, authenticatedRequest(t, app, pool, AdminID, http.MethodPost, path+"/status", fmt.Sprintf(`{"version":%d,"status":"closed"}`, opened.Version)), http.StatusOK)
 	vote(MiaID, `{"words":["closed"]}`, http.StatusConflict)
-	hidden := decodeCategory(t, authenticatedRequest(t, app, pool, AdminID, http.MethodPost, path+"/status", fmt.Sprintf(`{"version":%d,"status":"draft"}`, closed.Version)), http.StatusOK)
+	hidden := decodeCategory(t, authenticatedRequest(t, app, pool, AdminID, http.MethodPost, path+"/status", fmt.Sprintf(`{"version":%d,"hidden":true}`, closed.Version)), http.StatusOK)
 	if _, visible := categoriesFor(t, app, MiaID)[draft.ID]; visible {
 		t.Fatal("student saw hidden word poll")
 	}
-	reopened := decodeCategory(t, authenticatedRequest(t, app, pool, AdminID, http.MethodPost, path+"/status", fmt.Sprintf(`{"version":%d,"status":"open"}`, hidden.Version)), http.StatusOK)
+	shown := decodeCategory(t, authenticatedRequest(t, app, pool, AdminID, http.MethodPost, path+"/status", fmt.Sprintf(`{"version":%d,"hidden":false}`, hidden.Version)), http.StatusOK)
+	reopened := decodeCategory(t, authenticatedRequest(t, app, pool, AdminID, http.MethodPost, path+"/status", fmt.Sprintf(`{"version":%d,"status":"open"}`, shown.Version)), http.StatusOK)
 	if !slices.Contains(categoriesFor(t, app, MiaID)[draft.ID].MyWords, "äpfel") {
 		t.Fatal("hiding and reopening discarded the student's current words")
 	}

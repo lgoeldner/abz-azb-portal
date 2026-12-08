@@ -30,6 +30,7 @@ const category: Category = {
   ongoing: true,
   closes_at: null,
   status: 'open',
+  hidden: false,
   allow_self_vote: false,
   allow_phrases: false,
   options: [],

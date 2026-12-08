@@ -21,9 +21,10 @@ type Category struct {
 	Kind          string               `json:"kind" enum:"idea,quote,memory,photo,steckbrief,person,proposal,words"`
 	Template      string               `json:"template" required:"false" enum:",standard" description:"Steckbrief collections only: which hardcoded Steckbrief form this collection uses, fixed after creation. Empty for every other kind."`
 	Repeatable    bool                 `json:"repeatable" description:"Allow multiple contributions or independent ballot entries per person, independently of kind. False ballots retain one changeable current selection."`
-	Ongoing       bool                 `json:"ongoing" description:"No scheduled closing when true (default); false requires a future closes_at. Stored independently of content kind and repeatability."`
-	ClosesAt      *time.Time           `json:"closes_at" description:"Automatic closing instant for bounded collections; null when ongoing. Open collections are effectively closed at this instant."`
-	Status        string               `json:"status" enum:"draft,open,closed" description:"All kinds support draft, open and closed; the closing deadline also makes open collections effectively closed. Draft means hidden from students, including previously opened polls; opened_at distinguishes editable new drafts from locked hidden polls."`
+	Ongoing       bool                 `json:"ongoing" description:"True when there is no scheduled deadline."`
+	ClosesAt      *time.Time           `json:"closes_at" description:"Automatic deadline, or null. Open polls become expired at this instant."`
+	Status        string               `json:"status" enum:"draft,open,expired,closed" description:"Effective status. Draft polls are only visible in Redaktion. The deadline makes open polls expired and open contribution collections effectively closed."`
+	Hidden        bool                 `json:"hidden" description:"Published poll is hidden from the Jahrgang and voting is suspended independently of status."`
 	AllowSelfVote bool                 `json:"allow_self_vote"`
 	AllPeople     bool                 `json:"all_people" description:"Person polls only: every commissioned, active or disabled user, refreshed when opening and fixed thereafter. Existing polls retain explicit candidates."`
 	MaxChoices    int                  `json:"max_choices" minimum:"1" maximum:"500" description:"Maximum selections for person/proposal polls or entries per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1."`
@@ -34,7 +35,7 @@ type Category struct {
 	MyOptionIDs   []string             `json:"my_option_ids" description:"Viewer’s complete current selection; empty for contribution categories or before voting."`
 	Version       int                  `json:"version"`
 	CreatedAt     time.Time            `json:"created_at"`
-	OpenedAt      *time.Time           `json:"opened_at" description:"Set once when a single-answer category moves from draft to open; creation time for repeatable ones."`
+	OpenedAt      *time.Time           `json:"opened_at" description:"First publication, null before publication."`
 	BallotCount   *int                 `json:"ballot_count" description:"Number of distinct current voters. Editors only; null for students and contribution categories."`
 	Participation *VotingParticipation `json:"participation" description:"Current voting participation among active users, regardless of role. Both counts use the same population and database snapshot. Editors only; null for students and contribution categories. Preserved ballots from people no longer eligible are excluded here but remain in ballot_count."`
 }
@@ -118,7 +119,8 @@ type MyBallot struct {
 	CategoryID     string    `json:"category_id"`
 	CategoryName   string    `json:"category_name"`
 	CategoryKind   string    `json:"category_kind" enum:"person,proposal,words"`
-	CategoryStatus string    `json:"category_status" enum:"draft,open,closed" description:"Effective collection status; draft entries are displayed without a collection link."`
+	CategoryStatus string    `json:"category_status" enum:"draft,open,expired,closed" description:"Effective poll status."`
+	CategoryHidden bool      `json:"category_hidden" description:"Hidden poll entries are displayed without a collection link."`
 	CreatedAt      time.Time `json:"created_at" description:"Latest timestamp of this current ballot entry."`
 }
 type AuditEvent struct {

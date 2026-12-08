@@ -57,6 +57,7 @@ it('keeps contribution debug metadata outside its navigation link and omits priv
               closes_at: null,
               repeatable: true,
               status: 'open',
+              hidden: false,
               allow_self_vote: false,
               allow_phrases: false,
               options: [],

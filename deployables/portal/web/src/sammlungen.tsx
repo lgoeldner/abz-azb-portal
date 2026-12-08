@@ -72,7 +72,12 @@ const debugData = (c: Category) => ({
   maxChoices: c.max_choices,
   hasVoted: Boolean(c.my_option_ids?.length || c.my_option_id),
 });
-const badgeLabel = (c: Category) => (c.status === 'draft' && c.opened_at ? 'Verborgen' : undefined);
+const badgeLabel = (c: Category) =>
+  c.hidden ? `Verborgen · ${statusLabels[c.status]}` : c.status === 'draft' && c.opened_at ? 'Verborgen' : undefined;
+const canVote = (poll: Category) => poll.status === 'open' && !poll.hidden;
+const publishTitle = 'Abstimmung veröffentlichen?';
+const publishLabel = 'Abstimmung veröffentlichen';
+const publishDescription = 'Die Abstimmung erscheint im Jahrgang. Alle können sofort abstimmen.';
 const chip = (active: boolean) =>
   `inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors ${
     active ? 'bg-ink text-white hover:bg-accent' : 'bg-pill hover:bg-pop'
@@ -94,12 +99,14 @@ export function Sammlungen() {
     setParams(next, { replace: !open });
   };
   const shown = (categories.data ?? []).filter((c) => !klasse || c.kind === klasse);
-  const endedPoll = (c: Category) => singleKinds.includes(c.kind) && c.status === 'closed';
+  const draftPoll = (c: Category) => singleKinds.includes(c.kind) && c.status === 'draft';
+  const endedPoll = (c: Category) => singleKinds.includes(c.kind) && (c.status === 'closed' || c.status === 'expired');
   const byDeadline = (a: Category, b: Category) =>
     (a.closes_at ? new Date(a.closes_at).getTime() : Infinity) -
       (b.closes_at ? new Date(b.closes_at).getTime() : Infinity) || a.name.localeCompare(b.name, 'de');
-  const once = shown.filter((c) => !c.repeatable && !endedPoll(c)).sort(byDeadline);
-  const repeatable = shown.filter((c) => c.repeatable && !endedPoll(c));
+  const drafts = shown.filter(draftPoll).sort(byDeadline);
+  const once = shown.filter((c) => !c.repeatable && !draftPoll(c) && !endedPoll(c)).sort(byDeadline);
+  const repeatable = shown.filter((c) => c.repeatable && !draftPoll(c) && !endedPoll(c));
   const ended = shown.filter(endedPoll).sort(byDeadline);
   if (creating)
     return (
@@ -158,6 +165,14 @@ export function Sammlungen() {
         </Empty>
       ) : (
         <div className="space-y-10">
+          {drafts.length > 0 && (
+            <section aria-labelledby="sammlungen-entwuerfe">
+              <h2 id="sammlungen-entwuerfe" className={`${heading} mb-4`}>
+                Entwürfe
+              </h2>
+              <Cards items={drafts} />
+            </section>
+          )}
           {once.length > 0 && (
             <section aria-labelledby="sammlungen-einmalig">
               <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
@@ -204,7 +219,7 @@ function CollectionBadge({ collection: c }: { collection: Category }) {
         status={c.status}
         label={
           c.closes_at
-            ? `${c.status !== 'open' ? `${badgeLabel(c) ?? statusLabels[c.status]} · ` : ''}Bis ${day(c.closes_at)}`
+            ? `${c.hidden || c.status !== 'open' ? `${badgeLabel(c) ?? statusLabels[c.status]} · ` : ''}Bis ${day(c.closes_at)}`
             : badgeLabel(c)
         }
       />
@@ -252,18 +267,16 @@ function localDeadline(value?: string | null) {
 export function SammlungForm({
   sammlung,
   initialKind,
-  inline = false,
   onSaved,
 }: {
   sammlung?: Category | null;
   initialKind?: Kind | null;
-  /** Edited in place on the detail page: no heading and no Abbrechen (nothing to go back to). */
-  inline?: boolean;
   onSaved: () => void;
 }) {
   const { user } = useSession();
   const action = useAction();
   const current = useRef<Category | null>(sammlung ?? null);
+  const [publication, setPublication] = useState<FormData | null>(null);
   const [kind, setKind] = useState<Kind>(sammlung?.kind ?? initialKind ?? 'memory');
   const [repeatable, setRepeatable] = useState(sammlung?.repeatable ?? false);
   const [ongoing, setOngoing] = useState(sammlung?.ongoing ?? true);
@@ -271,6 +284,7 @@ export function SammlungForm({
   const single = singleKinds.includes(kind);
   const definitionLocked =
     !!sammlung && singleKinds.includes(sammlung.kind) && (sammlung.status !== 'draft' || Boolean(sammlung.opened_at));
+  const creatingVote = !sammlung && single;
   const users = useData<User[]>('/admin/users', user.role === 'admin');
   const [grants, setGrants] = useState<Record<string, boolean>>({});
   const managers = (users.data ?? []).filter((u) => u.role === 'manager');
@@ -304,96 +318,118 @@ export function SammlungForm({
     setOptions([...options, next]);
     setOptionDraft('');
   }
-  function save(e: FormEvent<HTMLFormElement>) {
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    action.run(async () => {
-      const proposalOptions = options.map((option) => option.trim()).filter(Boolean);
-      const pendingOption = optionDraft.trim();
-      if (!definitionLocked && single && kind === 'proposal' && pendingOption) {
-        if (pendingOption.length > 300) throw new Error('Antwortoptionen dürfen höchstens 300 Zeichen lang sein.');
-        if (proposalOptions.some((option) => option.toLowerCase() === pendingOption.toLowerCase()))
-          throw new Error('Diese Antwortoption ist bereits vorhanden.');
-        proposalOptions.push(pendingOption);
-      }
-      if (!definitionLocked && single && kind === 'proposal' && proposalOptions.length > 500)
-        throw new Error('Es sind höchstens 500 Antwortoptionen erlaubt.');
-      const choices = !single
-        ? []
-        : kind === 'person'
-          ? allPeople
-            ? []
-            : selected.map((id) => ({
-                label:
-                  roster.data?.find((u) => u.id === id)?.name ??
-                  sammlung?.options.find((o) => o.user_id === id)?.label ??
-                  '',
-                user_id: id,
-              }))
-          : kind === 'words'
-            ? []
-            : proposalOptions.map((text) => ({ label: text }));
-      if (!definitionLocked && single && kind === 'proposal' && choices.length < 2)
-        throw new Error('Bitte mindestens zwei Optionen auswählen.');
-      if (!definitionLocked && single && kind === 'person' && !allPeople && choices.length < 2)
-        throw new Error('Bitte mindestens zwei Kandidat:innen auswählen.');
-      if (!definitionLocked && single && (!Number.isInteger(maxChoices) || maxChoices < 1 || maxChoices > 500))
-        throw new Error('Die Zahl der auswählbaren Optionen muss zwischen 1 und 500 liegen.');
-      // A retry after a failed follow-up step must update the Abstimmung saved by the first attempt, not create another.
-      const target = current.current;
-      const deadlineChanged = !ongoing && closesAt !== localDeadline(target?.closes_at);
-      if (!ongoing && (!target || deadlineChanged) && (!closesAt || new Date(closesAt).getTime() <= Date.now()))
-        throw new Error('Bitte ein Enddatum in der Zukunft auswählen.');
-      const deadline = ongoing
-        ? null
-        : deadlineChanged || !target
-          ? new Date(closesAt).toISOString()
-          : target.closes_at;
-      const saved = definitionLocked
-        ? deadlineChanged && target
-          ? await api<Category>(
-              `/categories/${target.id}`,
-              json('PATCH', { version: target.version, closes_at: deadline }),
-            )
-          : target!
-        : await api<Category>(
-            target ? `/categories/${target.id}` : '/categories',
-            json(target ? 'PATCH' : 'POST', {
-              ...(target ? { version: target.version } : {}),
-              name: data.get('name'),
-              description: data.get('description'),
-              kind,
-              repeatable: repeatable && kind !== 'steckbrief',
-              ongoing,
-              closes_at: deadline,
-              allow_self_vote: kind === 'person' && allowSelfVote,
-              ...(kind === 'words' ? { allow_phrases: allowPhrases } : {}),
-              all_people: kind === 'person' && allPeople,
-              max_choices: single ? maxChoices : 1,
-              options: choices,
-            }),
-          );
-      current.current = saved;
-      if (user.role === 'admin' && Object.keys(grants).length) {
-        // Apply only changed checkboxes to fresh records so unrelated grants survive.
-        const currentUsers = await api<User[]>('/admin/users');
-        for (const manager of currentUsers.filter((u) => u.role === 'manager')) {
-          const now = manager.category_ids.includes(saved.id);
-          const want = grants[manager.id] ?? now;
-          if (want !== now)
-            await patchUser(manager, {
-              category_ids: want
-                ? [...manager.category_ids, saved.id]
-                : manager.category_ids.filter((id) => id !== saved.id),
-            });
+    const submitter = (e.nativeEvent as SubmitEvent).submitter;
+    if (creatingVote && !(submitter instanceof HTMLButtonElement && submitter.value === 'draft')) {
+      setPublication(data);
+    } else {
+      void save(data, false);
+    }
+  }
+  async function save(data: FormData, publish: boolean) {
+    await action.run(
+      async () => {
+        const proposalOptions = options.map((option) => option.trim()).filter(Boolean);
+        const pendingOption = optionDraft.trim();
+        if (!definitionLocked && single && kind === 'proposal' && pendingOption) {
+          if (pendingOption.length > 300) throw new Error('Antwortoptionen dürfen höchstens 300 Zeichen lang sein.');
+          if (proposalOptions.some((option) => option.toLowerCase() === pendingOption.toLowerCase()))
+            throw new Error('Diese Antwortoption ist bereits vorhanden.');
+          proposalOptions.push(pendingOption);
         }
-      }
-      onSaved();
-    }, 'Abstimmung gespeichert.');
+        if (!definitionLocked && single && kind === 'proposal' && proposalOptions.length > 500)
+          throw new Error('Es sind höchstens 500 Antwortoptionen erlaubt.');
+        const choices = !single
+          ? []
+          : kind === 'person'
+            ? allPeople
+              ? []
+              : selected.map((id) => ({
+                  label:
+                    roster.data?.find((u) => u.id === id)?.name ??
+                    sammlung?.options.find((o) => o.user_id === id)?.label ??
+                    '',
+                  user_id: id,
+                }))
+            : kind === 'words'
+              ? []
+              : proposalOptions.map((text) => ({ label: text }));
+        if (!definitionLocked && single && kind === 'proposal' && choices.length < 2)
+          throw new Error('Bitte mindestens zwei Optionen auswählen.');
+        if (!definitionLocked && single && kind === 'person' && !allPeople && choices.length < 2)
+          throw new Error('Bitte mindestens zwei Kandidat:innen auswählen.');
+        if (!definitionLocked && single && (!Number.isInteger(maxChoices) || maxChoices < 1 || maxChoices > 500))
+          throw new Error('Die Zahl der auswählbaren Optionen muss zwischen 1 und 500 liegen.');
+        // A retry after a failed follow-up step must update the Abstimmung saved by the first attempt, not create another.
+        const target = current.current;
+        const deadlineChanged =
+          ongoing !== (target?.ongoing ?? true) || (!ongoing && closesAt !== localDeadline(target?.closes_at));
+        if (!ongoing && (!target || deadlineChanged) && (!closesAt || new Date(closesAt).getTime() <= Date.now()))
+          throw new Error('Bitte ein Enddatum in der Zukunft auswählen.');
+        const deadline = ongoing
+          ? null
+          : deadlineChanged || !target
+            ? new Date(closesAt).toISOString()
+            : target.closes_at;
+        const lockSavedVote = !!target && singleKinds.includes(target.kind) && !!target.opened_at;
+        let saved =
+          definitionLocked || lockSavedVote
+            ? deadlineChanged && target
+              ? await api<Category>(
+                  `/categories/${target.id}`,
+                  json('PATCH', { version: target.version, closes_at: deadline }),
+                )
+              : target!
+            : await api<Category>(
+                target ? `/categories/${target.id}` : '/categories',
+                json(target ? 'PATCH' : 'POST', {
+                  ...(target ? { version: target.version } : { ...(single ? { publish } : {}) }),
+                  name: data.get('name'),
+                  description: data.get('description'),
+                  kind,
+                  repeatable: repeatable && kind !== 'steckbrief',
+                  ongoing,
+                  closes_at: deadline,
+                  allow_self_vote: kind === 'person' && allowSelfVote,
+                  ...(kind === 'words' ? { allow_phrases: allowPhrases } : {}),
+                  all_people: kind === 'person' && allPeople,
+                  max_choices: single ? maxChoices : 1,
+                  options: choices,
+                }),
+              );
+        current.current = saved;
+        if (publish && target && saved.status === 'draft') {
+          saved = await api<Category>(
+            `/categories/${saved.id}/status`,
+            json('POST', { version: saved.version, status: 'open' }),
+          );
+          current.current = saved;
+        }
+        if (user.role === 'admin' && Object.keys(grants).length) {
+          // Apply only changed checkboxes to fresh records so unrelated grants survive.
+          const currentUsers = await api<User[]>('/admin/users');
+          for (const manager of currentUsers.filter((u) => u.role === 'manager')) {
+            const now = manager.category_ids.includes(saved.id);
+            const want = grants[manager.id] ?? now;
+            if (want !== now)
+              await patchUser(manager, {
+                category_ids: want
+                  ? [...manager.category_ids, saved.id]
+                  : manager.category_ids.filter((id) => id !== saved.id),
+              });
+          }
+        }
+        setPublication(null);
+        onSaved();
+      },
+      publish ? 'Abstimmung veröffentlicht.' : creatingVote ? 'Entwurf geteilt.' : 'Abstimmung gespeichert.',
+    );
   }
   return (
-    <form className={`${panel} mb-10 space-y-5`} onSubmit={save}>
-      {sammlung && !inline && (
+    <form className={`${panel} mb-10 space-y-5`} onSubmit={submit}>
+      {sammlung && (
         <h2 className={heading}>
           {definitionLocked && ongoing ? 'Berechtigungen bearbeiten' : 'Abstimmung bearbeiten'}
         </h2>
@@ -431,20 +467,7 @@ export function SammlungForm({
               ))}
             </div>
           </fieldset>
-          <label className={label}>
-            Name
-            <input className={field} name="name" defaultValue={sammlung?.name} maxLength={100} required />
-          </label>
-          <label className={label}>
-            Beschreibung
-            <textarea
-              className={field}
-              name="description"
-              defaultValue={sammlung?.description}
-              maxLength={500}
-              rows={3}
-            />
-          </label>
+          <PollTextFields poll={sammlung} />
           <div className="space-y-2">
             <label className="flex cursor-pointer items-center justify-between gap-4 text-[15px]">
               <span>Wiederholbar</span>
@@ -467,7 +490,11 @@ export function SammlungForm({
             </p>
           </div>
           {sammlung && (
-            <p className="text-sm text-muted">Wiederholbarkeit und Ablaufdatum stehen nach dem Anlegen fest.</p>
+            <p className="text-sm text-muted">
+              {single
+                ? 'Die Wiederholbarkeit steht nach dem Anlegen fest.'
+                : 'Wiederholbarkeit und Ablaufdatum stehen nach dem Anlegen fest.'}
+            </p>
           )}
           {single &&
             (kind === 'words' ? (
@@ -648,7 +675,7 @@ export function SammlungForm({
       {!ongoing && (
         <EndDatePicker value={closesAt} onChange={setClosesAt} disabled={action.busy || (!!sammlung && !single)} />
       )}
-      {!sammlung && (
+      {(!sammlung || (single && !definitionLocked)) && (
         <button type="button" className={btn.secondary} disabled={action.busy} onClick={() => setOngoing(!ongoing)}>
           {ongoing ? (
             <>
@@ -681,19 +708,41 @@ export function SammlungForm({
           )}
         </fieldset>
       )}
-      {action.feedback}
+      {!publication && action.feedback}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {inline ? (
-          <span />
-        ) : (
-          <button type="button" className={btn.secondary} onClick={onSaved}>
-            Abbrechen
-          </button>
-        )}
-        <button className={btn.primary} disabled={action.busy}>
-          {definitionLocked && ongoing ? 'Berechtigungen speichern' : 'Abstimmung speichern'}
+        <button type="button" className={btn.secondary} onClick={onSaved}>
+          Abbrechen
         </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <button className={btn.primary} disabled={action.busy}>
+            {creatingVote
+              ? publishLabel
+              : definitionLocked && ongoing
+                ? 'Berechtigungen speichern'
+                : 'Abstimmung speichern'}
+          </button>
+          {creatingVote && (
+            <button type="submit" className={btn.secondary} value="draft" disabled={action.busy}>
+              Als Entwurf teilen
+            </button>
+          )}
+        </div>
       </div>
+      <ConfirmDialog
+        open={!!publication}
+        onOpenChange={(open) => {
+          if (!open && !action.busy) setPublication(null);
+        }}
+        title={publishTitle}
+        confirmLabel="Veröffentlichen"
+        busy={action.busy}
+        error={publication ? action.feedback : undefined}
+        onConfirm={() => {
+          if (publication) void save(publication, true);
+        }}
+      >
+        {publishDescription}
+      </ConfirmDialog>
     </form>
   );
 }
@@ -701,11 +750,16 @@ export function SammlungForm({
 // ---------- detail ----------
 export function SammlungDetail() {
   const { id } = useParams();
+  const redaktion = useRedaktion();
   const categories = useData<Category[]>('/categories');
   const sammlung = categories.data?.find((c) => c.id === id);
   if (categories.isPending) return <Loading />;
   if (categories.error) return <Failure error={categories.error} retry={() => categories.refetch()} />;
-  if (!sammlung) return <NotFound />;
+  if (
+    !sammlung ||
+    (!redaktion && singleKinds.includes(sammlung.kind) && (sammlung.hidden || sammlung.status === 'draft'))
+  )
+    return <NotFound />;
   return repeatableKinds.includes(sammlung.kind) ? (
     <Fortlaufend key={sammlung.id} sammlung={sammlung} />
   ) : (
@@ -1049,16 +1103,20 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
   const [editing, setEditing] = useState(false);
   // Keep the remaining deck visible when the first ballot refreshes this poll.
   const [votingAgain] = useState(() => poll.repeatable && hasVoted(poll));
-  const results = useData<PollResult[]>(`/categories/${id}/results`, redaktion && editorial(user));
+  const draft = poll.status === 'draft';
+  const results = useData<PollResult[]>(`/categories/${id}/results`, redaktion && editorial(user) && !draft);
   const wordEntries = useData<WordEntry[]>(
     `/categories/${id}/words`,
-    redaktion && editorial(user) && poll.kind === 'words',
+    redaktion && editorial(user) && !draft && poll.kind === 'words',
   );
   const [auditOpen, setAuditOpen] = useState(false);
   const auditId = useId();
-  const [deadlineOpen, setDeadlineOpen] = useState(false);
-  const [confirming, setConfirming] = useState<'close' | 'delete' | null>(null);
-  const audit = useData<BallotAudit[]>(`/categories/${id}/audit`, redaktion && auditOpen && user.role === 'admin');
+  const [sheet, setSheet] = useState<'deadline' | 'reopen' | 'text' | null>(null);
+  const [confirming, setConfirming] = useState<'publish' | 'close' | 'delete' | null>(null);
+  const audit = useData<BallotAudit[]>(
+    `/categories/${id}/audit`,
+    redaktion && !draft && auditOpen && user.role === 'admin',
+  );
   if (syncedChoicesKey !== savedChoicesKey) {
     setSyncedChoicesKey(savedChoicesKey);
     setChoices(savedChoices);
@@ -1069,10 +1127,7 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
     ...categories
       .filter(
         (category) =>
-          category.id !== poll.id &&
-          singleKinds.includes(category.kind) &&
-          category.status === 'open' &&
-          !hasVoted(category),
+          category.id !== poll.id && singleKinds.includes(category.kind) && canVote(category) && !hasVoted(category),
       )
       .sort(newestOpened),
   ];
@@ -1094,44 +1149,56 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
     }, message);
     return ok;
   };
-  const setStatus = (status: Category['status'], message: string) =>
-    attempt(() => api(`/categories/${id}/status`, json('POST', { version: poll.version, status })), message);
+  const setStatus = (update: { status: 'open' | 'closed' } | { hidden: boolean }, message: string) =>
+    attempt(() => api(`/categories/${id}/status`, json('POST', { version: poll.version, ...update })), message);
   const deletePoll = async () => {
     await attempt(async () => {
       await api<void>(`/categories/${id}`, json('DELETE', { version: poll.version }));
       navigate('/sammlungen');
     }, 'Abstimmung gelöscht.');
   };
-  // The definition is locked from the first opening; until then an editor changes it in place on this page.
-  const locked = poll.status !== 'draft' || Boolean(poll.opened_at);
-  const showForm = redaktion && writable && (!locked || editing);
+  const showForm = redaktion && writable && editing;
   const common: Action[] = [];
   const final: Action[] = [];
   if (redaktion && writable) {
-    if (poll.status === 'draft')
+    if (draft) {
+      common.push({ label: 'Abstimmung bearbeiten', nav: true, onClick: () => setEditing(true) });
+    } else {
       common.push({
-        label: poll.opened_at ? 'Abstimmung wieder öffnen' : 'Abstimmung öffnen',
-        onClick: () => void setStatus('open', 'Abstimmung geöffnet.'),
-        disabled: action.busy,
+        label: 'Titel und Beschreibung bearbeiten',
+        nav: true,
+        onClick: () => setSheet('text'),
       });
-    if (locked && !poll.ongoing)
       common.push({
-        label: 'Enddatum ändern',
+        label: poll.closes_at ? 'Enddatum ändern' : 'Enddatum hinzufügen',
         detail: poll.closes_at ? date(poll.closes_at) : undefined,
         nav: true,
-        onClick: () => setDeadlineOpen(true),
+        onClick: () => setSheet('deadline'),
       });
-    if (locked && user.role === 'admin')
-      common.push({ label: 'Berechtigungen bearbeiten', nav: true, onClick: () => setEditing(true) });
-    if (poll.kind === 'words')
-      common.push({ label: 'Wortliste als CSV herunterladen', href: `/api/v1/categories/${id}/words/export` });
-    if (poll.status !== 'draft')
+      if (poll.status === 'closed')
+        common.push({
+          label: 'Abstimmung wieder öffnen',
+          onClick: () => {
+            if (poll.closes_at && new Date(poll.closes_at).getTime() <= Date.now()) setSheet('reopen');
+            else void setStatus({ status: 'open' }, 'Abstimmung wieder geöffnet.');
+          },
+          disabled: action.busy,
+        });
+      if (user.role === 'admin')
+        common.push({ label: 'Berechtigungen bearbeiten', nav: true, onClick: () => setEditing(true) });
+      if (poll.kind === 'words')
+        common.push({ label: 'Wortliste als CSV herunterladen', href: `/api/v1/categories/${id}/words/export` });
       common.push({
-        label: 'Abstimmung verbergen',
-        onClick: () => void setStatus('draft', 'Abstimmung verborgen.'),
+        label: poll.hidden ? 'Abstimmung anzeigen' : 'Abstimmung verbergen',
+        onClick: () =>
+          void setStatus(
+            { hidden: !poll.hidden },
+            poll.hidden ? 'Abstimmung wird angezeigt.' : 'Abstimmung verborgen.',
+          ),
         disabled: action.busy,
       });
-    if (poll.status === 'open')
+    }
+    if (poll.status === 'open' || poll.status === 'expired')
       final.push({ label: 'Abstimmung beenden', onClick: () => setConfirming('close'), disabled: action.busy });
     if (user.role === 'admin')
       final.push({
@@ -1144,17 +1211,29 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
   return (
     <>
       <BackLink />
-      {!redaktion && poll.status === 'open' ? (
+      {!redaktion && canVote(poll) ? (
         <h1 className="sr-only">Abstimmen</h1>
       ) : (
-        <PageHead title={poll.name} action={<Badge status={poll.status} label={badgeLabel(poll)} />}>
+        <PageHead
+          title={poll.name}
+          action={
+            <div className="flex flex-wrap items-center gap-3">
+              <Badge status={poll.status} label={badgeLabel(poll)} />
+              {redaktion && writable && draft && !editing && (
+                <button className={btn.primary} onClick={() => setConfirming('publish')} disabled={action.busy}>
+                  {publishLabel}
+                </button>
+              )}
+            </div>
+          }
+        >
           <ClassLine sammlung={poll} />
         </PageHead>
       )}
-      {redaktion && ((!editing && (common.length > 0 || final.length > 0)) || user.role === 'admin') && (
+      {redaktion && ((!editing && (common.length > 0 || final.length > 0)) || (!draft && user.role === 'admin')) && (
         <div className="mb-6 space-y-4">
           {!editing && <ActionRows groups={[common, final]} />}
-          {user.role === 'admin' && (
+          {!draft && user.role === 'admin' && (
             <button
               type="button"
               className={btn.secondary}
@@ -1170,10 +1249,14 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
       <DevDebug label="Abstimmung" data={debugData(poll)} />
       {!confirming && action.feedback}
       {showForm ? (
-        <SammlungForm key={poll.id} sammlung={poll} inline={!locked} onSaved={() => setEditing(false)} />
+        <SammlungForm key={poll.id} sammlung={poll} onSaved={() => setEditing(false)} />
       ) : (
         <div data-wide={redaktion || undefined}>
-          {redaktion && poll.kind === 'words' ? (
+          {redaktion && draft && poll.kind === 'words' ? (
+            <p className={panel}>
+              Pro Person bis zu {poll.max_choices} {poll.allow_phrases ? 'Nennungen' : 'Wörter'}.
+            </p>
+          ) : redaktion && poll.kind === 'words' ? (
             <section className={`${panel} min-w-0 space-y-6`}>
               <div>
                 <h2 className={heading}>Gesamtergebnisse</h2>
@@ -1219,6 +1302,20 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
               </section>
               <BallotPrivacyNotice />
             </section>
+          ) : redaktion && draft ? (
+            <section className={panel}>
+              <h2 className={heading}>Auswahlmöglichkeiten</h2>
+              {poll.kind === 'person' && poll.all_people && (
+                <p className="mt-1 text-sm text-muted">Beim Veröffentlichen wird die Jahrgangsliste übernommen.</p>
+              )}
+              <ul className="divide-y divide-line" aria-label="Auswahlmöglichkeiten">
+                {poll.options.map((option) => (
+                  <li key={option.id} className="min-w-0 break-words py-3 text-[15px]">
+                    {option.label}
+                  </li>
+                ))}
+              </ul>
+            </section>
           ) : redaktion ? (
             <section className={panel}>
               <h2 className={heading}>Gesamtergebnisse</h2>
@@ -1254,29 +1351,27 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
               )}
               <BallotPrivacyNotice />
             </section>
-          ) : poll.status === 'open' && !votingAgain ? (
+          ) : canVote(poll) && !votingAgain ? (
             <PollStack items={stackItems} initialId={poll.id} />
           ) : (
             <section className="poll-stack__card min-w-0 space-y-5">
               <h2 className={heading}>
-                {poll.status === 'open'
-                  ? poll.kind === 'person'
-                    ? 'Wen wählst du?'
-                    : poll.kind === 'words'
-                      ? 'Dein Eintrag'
-                      : 'Welche Option wählst du?'
-                  : poll.status === 'closed'
-                    ? 'Diese Abstimmung ist beendet.'
-                    : poll.opened_at
-                      ? 'Diese Abstimmung ist verborgen.'
-                      : 'Diese Abstimmung ist ein Entwurf.'}
+                {canVote(poll)
+                    ? poll.kind === 'person'
+                      ? 'Wen wählst du?'
+                      : poll.kind === 'words'
+                        ? 'Dein Eintrag'
+                        : 'Welche Option wählst du?'
+                    : poll.status === 'expired'
+                      ? 'Die Frist für diese Abstimmung ist abgelaufen.'
+                      : 'Diese Abstimmung ist beendet.'}
               </h2>
               <BallotForm poll={poll} choices={choices} onChoicesChange={setChoices} />
             </section>
           )}
         </div>
       )}
-      {redaktion && user.role === 'admin' && (
+      {redaktion && !draft && user.role === 'admin' && (
         <div id={auditId}>
           {auditOpen && (
             <section className={`${panel} mt-6 space-y-4`} aria-label="Namentliches Stimmprotokoll">
@@ -1320,14 +1415,43 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
           )}
         </div>
       )}
-      {redaktion && !locked && writable && (
-        <p className="mt-3 text-sm text-muted">Die Definition kann nach dem Öffnen nicht mehr geändert werden.</p>
-      )}
       {redaktion && writable && (
         <>
-          <Sheet open={deadlineOpen} onOpenChange={setDeadlineOpen} title="Enddatum ändern">
-            <DeadlineForm poll={poll} onDone={() => setDeadlineOpen(false)} />
+          <Sheet
+            open={sheet === 'deadline' || sheet === 'reopen'}
+            onOpenChange={(open) => !open && setSheet(null)}
+            title={
+              sheet === 'reopen'
+                ? 'Abstimmung wieder öffnen'
+                : poll.closes_at
+                  ? 'Enddatum ändern'
+                  : 'Enddatum hinzufügen'
+            }
+          >
+            {sheet && sheet !== 'text' && (
+              <DeadlineForm poll={poll} reopen={sheet === 'reopen'} onDone={() => setSheet(null)} />
+            )}
           </Sheet>
+          <Sheet
+            open={sheet === 'text'}
+            onOpenChange={(open) => !open && setSheet(null)}
+            title="Titel und Beschreibung bearbeiten"
+          >
+            {sheet === 'text' && <PollTextForm poll={poll} onDone={() => setSheet(null)} />}
+          </Sheet>
+          <ConfirmDialog
+            open={confirming === 'publish'}
+            onOpenChange={(open) => !open && !action.busy && setConfirming(null)}
+            title={publishTitle}
+            confirmLabel="Veröffentlichen"
+            busy={action.busy}
+            error={confirming === 'publish' ? action.feedback : undefined}
+            onConfirm={async () => {
+              if (await setStatus({ status: 'open' }, 'Abstimmung veröffentlicht.')) setConfirming(null);
+            }}
+          >
+            {publishDescription}
+          </ConfirmDialog>
           <ConfirmDialog
             open={confirming === 'close'}
             onOpenChange={(open) => !open && setConfirming(null)}
@@ -1336,7 +1460,7 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
             busy={action.busy}
             error={confirming === 'close' ? action.feedback : undefined}
             onConfirm={async () => {
-              if (await setStatus('closed', 'Abstimmung beendet.')) setConfirming(null);
+              if (await setStatus({ status: 'closed' }, 'Abstimmung beendet.')) setConfirming(null);
             }}
           >
             Danach kann niemand mehr abstimmen. Die abgegebenen Stimmen bleiben erhalten.
@@ -1360,29 +1484,38 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
   );
 }
 
-// The end date is the one thing a published poll still lets its editors change: a short task, so it is a sheet.
-function DeadlineForm({ poll, onDone }: { poll: Category; onDone: () => void }) {
+function PollTextFields({ poll }: { poll?: Category | null }) {
+  return (
+    <>
+      <label className={label}>
+        Name
+        <input className={field} name="name" defaultValue={poll?.name} maxLength={100} required />
+      </label>
+      <label className={label}>
+        Beschreibung
+        <textarea className={field} name="description" defaultValue={poll?.description} maxLength={500} rows={3} />
+      </label>
+    </>
+  );
+}
+
+function PollTextForm({ poll, onDone }: { poll: Category; onDone: () => void }) {
   const action = useAction();
-  const stored = localDeadline(poll.closes_at);
-  const [value, setValue] = useState(stored);
-  async function save(event: FormEvent) {
+  const [version] = useState(poll.version);
+  function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (value === stored) return onDone(); // nothing changed: keep the stored deadline exactly as it is
-    let ok = false;
-    await action.run(async () => {
-      if (!value || new Date(value).getTime() <= Date.now())
-        throw new Error('Bitte ein Enddatum in der Zukunft auswählen.');
+    const data = new FormData(event.currentTarget);
+    void action.run(async () => {
       await api(
         `/categories/${poll.id}`,
-        json('PATCH', { version: poll.version, closes_at: new Date(value).toISOString() }),
+        json('PATCH', { version, name: data.get('name'), description: data.get('description') }),
       );
-      ok = true;
-    }, 'Enddatum gespeichert.');
-    if (ok) onDone();
+      onDone();
+    }, 'Abstimmung gespeichert.');
   }
   return (
-    <form className="space-y-5" onSubmit={(event) => void save(event)}>
-      <EndDatePicker value={value} onChange={setValue} disabled={action.busy} />
+    <form className="space-y-5" onSubmit={save}>
+      <PollTextFields poll={poll} />
       {action.feedback}
       <div className="flex flex-wrap gap-3">
         <button type="button" className={sheetButton.secondary} disabled={action.busy} onClick={onDone}>
@@ -1390,6 +1523,61 @@ function DeadlineForm({ poll, onDone }: { poll: Category; onDone: () => void }) 
         </button>
         <button className={sheetButton.primary} disabled={action.busy}>
           Speichern
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function DeadlineForm({ poll, reopen, onDone }: { poll: Category; reopen: boolean; onDone: () => void }) {
+  const action = useAction();
+  const [version] = useState(poll.version);
+  const [stored] = useState(() => localDeadline(poll.closes_at));
+  const [value, setValue] = useState(stored);
+  const [bounded, setBounded] = useState(true);
+  function save(event: FormEvent) {
+    event.preventDefault();
+    if (!reopen && bounded && value === stored && stored) return onDone();
+    void action.run(
+      async () => {
+        if (bounded && (!value || new Date(value).getTime() <= Date.now()))
+          throw new Error('Bitte ein Enddatum in der Zukunft auswählen.');
+        const body = { version, closes_at: bounded ? new Date(value).toISOString() : null };
+        if (reopen) {
+          await api(`/categories/${poll.id}/status`, json('POST', { ...body, status: 'open' }));
+        } else {
+          await api(`/categories/${poll.id}`, json('PATCH', body));
+        }
+        onDone();
+      },
+      reopen ? 'Abstimmung wieder geöffnet.' : 'Enddatum gespeichert.',
+    );
+  }
+  return (
+    <form className="space-y-5" onSubmit={save}>
+      {reopen && (
+        <p className="text-sm text-muted">
+          Die bisherige Frist ist abgelaufen. Wähle ein neues Enddatum oder entferne es.
+        </p>
+      )}
+      {bounded && <EndDatePicker value={value} onChange={setValue} disabled={action.busy} />}
+      {(stored || !bounded) && (
+        <button
+          type="button"
+          className={sheetButton.secondary}
+          disabled={action.busy}
+          onClick={() => setBounded(!bounded)}
+        >
+          {bounded ? 'Enddatum entfernen' : 'Enddatum hinzufügen'}
+        </button>
+      )}
+      {action.feedback}
+      <div className="flex flex-wrap gap-3">
+        <button type="button" className={sheetButton.secondary} disabled={action.busy} onClick={onDone}>
+          Abbrechen
+        </button>
+        <button className={sheetButton.primary} disabled={action.busy}>
+          {reopen ? 'Wieder öffnen' : 'Speichern'}
         </button>
       </div>
     </form>

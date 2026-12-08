@@ -37,6 +37,11 @@ func TestHiddenPollCanReopenWithoutChangingCandidatesBallotsOrTimeline(t *testin
 		res := authenticatedRequest(t, app, pool, actor, http.MethodPost, "/api/v1/categories/"+poll.ID+"/status", fmt.Sprintf(`{"version":%d,"status":%q}`, version, target))
 		return decodeCategory(t, res, want)
 	}
+	visibility := func(version int, hidden bool) Category {
+		t.Helper()
+		res := authenticatedRequest(t, app, pool, ManagerID, http.MethodPost, "/api/v1/categories/"+poll.ID+"/status", fmt.Sprintf(`{"version":%d,"hidden":%t}`, version, hidden))
+		return decodeCategory(t, res, http.StatusOK)
+	}
 	opened := status(poll.Version, "open", ManagerID, http.StatusOK)
 	if opened.OpenedAt == nil {
 		t.Fatal("first opening did not set opened_at")
@@ -113,8 +118,8 @@ func TestHiddenPollCanReopenWithoutChangingCandidatesBallotsOrTimeline(t *testin
 	}
 
 	closed := status(opened.Version, "closed", ManagerID, http.StatusOK)
-	hiddenFromClosed := status(closed.Version, "draft", ManagerID, http.StatusOK)
-	if hiddenFromClosed.Status != "draft" || hiddenFromClosed.OpenedAt == nil || !hiddenFromClosed.OpenedAt.Equal(*opened.OpenedAt) {
+	hiddenFromClosed := visibility(closed.Version, true)
+	if hiddenFromClosed.Status != "closed" || !hiddenFromClosed.Hidden || hiddenFromClosed.OpenedAt == nil || !hiddenFromClosed.OpenedAt.Equal(*opened.OpenedAt) {
 		t.Fatal("hiding a closed poll changed its first-open timeline")
 	}
 	if _, ok := categoriesFor(t, app, MiaID)[poll.ID]; ok {
@@ -137,7 +142,11 @@ func TestHiddenPollCanReopenWithoutChangingCandidatesBallotsOrTimeline(t *testin
 		t.Fatalf("manager edited a previously opened hidden definition: %d", res.Code)
 	}
 
-	reopened := status(hiddenFromClosed.Version, "open", ManagerID, http.StatusOK)
+	shown := visibility(hiddenFromClosed.Version, false)
+	if shown.Status != "closed" || shown.Hidden {
+		t.Fatal("showing a hidden closed poll changed its lifecycle")
+	}
+	reopened := status(shown.Version, "open", ManagerID, http.StatusOK)
 	if reopened.OpenedAt == nil || !reopened.OpenedAt.Equal(*opened.OpenedAt) {
 		t.Fatal("reopening changed opened_at")
 	}
@@ -152,8 +161,8 @@ func TestHiddenPollCanReopenWithoutChangingCandidatesBallotsOrTimeline(t *testin
 		t.Fatal("student's current vote was not preserved while hidden")
 	}
 
-	hiddenFromOpen := status(reopened.Version, "draft", ManagerID, http.StatusOK)
-	reopenedAgain := status(hiddenFromOpen.Version, "open", ManagerID, http.StatusOK)
+	hiddenFromOpen := visibility(reopened.Version, true)
+	reopenedAgain := visibility(hiddenFromOpen.Version, false)
 	if reopenedAgain.OpenedAt == nil || !reopenedAgain.OpenedAt.Equal(*opened.OpenedAt) || !reflect.DeepEqual(reopenedAgain.Options, firstOptions) {
 		t.Fatal("open-hide-reopen changed the first-open timeline or candidate snapshot")
 	}

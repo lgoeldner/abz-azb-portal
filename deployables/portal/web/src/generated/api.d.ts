@@ -58,10 +58,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List collections (students: no drafts; ballot_count and participation editors only) */
+        /** List collections (students: no drafts or hidden polls; ballot_count and participation editors only) */
         get: operations["getCategories"];
         put?: never;
-        /** Create collection of any kind (admins and managers; manager creator receives a category grant atomically) */
+        /** Create a collection or immediately publish a poll (admins and managers; manager creator grant and publication are atomic) */
         post: operations["postCategories"];
         delete?: never;
         options?: never;
@@ -83,7 +83,7 @@ export interface paths {
         delete: operations["deleteCategoriesId"];
         options?: never;
         head?: never;
-        /** Update collection (admin or granted manager); ballot definitions lock after first opening, bounded poll deadlines remain editable with version and closes_at only; repeatable and ongoing fixed after creation; photo collections with active images cannot change to a non-photo kind */
+        /** Update collection (admin or granted manager); poll definitions lock after first publication. A versioned sparse poll edit can change the name, description or deadline in any state. */
         patch: operations["patchCategoriesId"];
         trace?: never;
     };
@@ -338,7 +338,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Open, close or hide a collection (admin or manager with grant; draft->open, open->closed, open/closed->draft). Expired collections cannot reopen. Hiding preserves votes/history and first opened_at; reopening keeps candidates fixed. */
+        /** Publish, end, reopen, hide or show a poll (admin or manager with grant). Visibility is independent of poll state and reopening preserves the first candidate snapshot. Contribution collections retain their original status transitions. */
         post: operations["postCategoriesIdStatus"];
         delete?: never;
         options?: never;
@@ -917,12 +917,14 @@ export interface components {
             ballot_count: null | number;
             /**
              * Format: date-time
-             * @description Automatic closing instant for bounded collections; null when ongoing. Open collections are effectively closed at this instant.
+             * @description Automatic deadline, or null. Open polls become expired at this instant.
              */
             closes_at: null | string;
             /** Format: date-time */
             created_at: string;
             description: string;
+            /** @description Published poll is hidden from the Jahrgang and voting is suspended independently of status. */
+            hidden: boolean;
             id: string;
             /** @enum {string} */
             kind: "idea" | "quote" | "memory" | "photo" | "steckbrief" | "person" | "proposal" | "words";
@@ -935,11 +937,11 @@ export interface components {
             /** @description Only the viewer’s current original normalized words or phrases, empty for other kinds or before voting. Originals are unchanged by editorial moderation. */
             my_words?: string[];
             name: string;
-            /** @description No scheduled closing when true (default); false requires a future closes_at. Stored independently of content kind and repeatability. */
+            /** @description True when there is no scheduled deadline. */
             ongoing: boolean;
             /**
              * Format: date-time
-             * @description Set once when a single-answer category moves from draft to open; creation time for repeatable ones.
+             * @description First publication, null before publication.
              */
             opened_at: null | string;
             /** @description Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ entries. */
@@ -949,10 +951,10 @@ export interface components {
             /** @description Allow multiple contributions or independent ballot entries per person, independently of kind. False ballots retain one changeable current selection. */
             repeatable: boolean;
             /**
-             * @description All kinds support draft, open and closed; the closing deadline also makes open collections effectively closed. Draft means hidden from students, including previously opened polls; opened_at distinguishes editable new drafts from locked hidden polls.
+             * @description Effective status. Draft polls are only visible in Redaktion. The deadline makes open polls expired and open contribution collections effectively closed.
              * @enum {string}
              */
-            status: "draft" | "open" | "closed";
+            status: "draft" | "open" | "expired" | "closed";
             /**
              * @description Steckbrief collections only: which hardcoded Steckbrief form this collection uses, fixed after creation. Empty for every other kind.
              * @enum {string}
@@ -968,7 +970,7 @@ export interface components {
             allow_self_vote?: boolean;
             /**
              * Format: date-time
-             * @description Future closing instant. For existing bounded polls, a sparse request containing only version and closes_at changes the deadline in any lifecycle state without changing definitions, votes, history or stored status. Omitted deadlines are preserved exactly; contribution deadlines remain fixed. Extending an expired stored-open poll makes it open again; manually closed or hidden polls stay closed or hidden.
+             * @description Future deadline or null to remove. A sparse poll edit can contain any of name, description and closes_at with version. Omission preserves the stored value. Extending or removing an expired deadline resumes voting while visible; closed polls require explicit reopening.
              */
             closes_at?: null | string;
             description?: string;
@@ -977,7 +979,7 @@ export interface components {
             /** @description Maximum selections for person/proposal polls or entries per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1. */
             max_choices?: number;
             name?: string;
-            /** @description No scheduled closing when true (default); false requires a future closes_at. Stored independently of content kind and repeatability. */
+            /** @description True when there is no deadline. Contribution collection deadlines are fixed after creation. */
             ongoing?: boolean;
             /** @description Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ entries. */
             options?: components["schemas"]["CategoryOption"][];
@@ -989,7 +991,7 @@ export interface components {
              */
             template?: "" | "standard";
             version: number;
-        } & (unknown | unknown);
+        } & (unknown | (unknown | unknown | unknown));
         CategoryInput: {
             /** @description Person polls: every commissioned, active or disabled user instead of explicit options. Defaults true on creation; omission preserves mode on edit. Other kinds require false. */
             all_people?: boolean;
@@ -998,7 +1000,7 @@ export interface components {
             allow_self_vote?: boolean;
             /**
              * Format: date-time
-             * @description Automatic closing instant for bounded collections; null when ongoing. Open collections are effectively closed at this instant.
+             * @description Future deadline, or null for a poll with no scheduled closing.
              */
             closes_at?: null | string;
             description: string;
@@ -1007,10 +1009,12 @@ export interface components {
             /** @description Maximum selections for person/proposal polls or entries per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1. */
             max_choices?: number;
             name: string;
-            /** @description No scheduled closing when true (default); false requires a future closes_at. Stored independently of content kind and repeatability. */
+            /** @description True when there is no deadline. Omission defaults to true for contribution collections and follows closes_at for polls. */
             ongoing?: boolean;
             /** @description Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ entries. */
             options?: components["schemas"]["CategoryOption"][];
+            /** @description Publish a ballot poll immediately in the same transaction. Omitted or false shares it as a Redaktion draft. */
+            publish?: boolean;
             /** @description Allow multiple contributions per person independently of kind. Omission defaults from kind on create and preserves the stored flag on edit. */
             repeatable?: boolean;
             /**
@@ -1024,10 +1028,20 @@ export interface components {
             user_id?: string;
         };
         CategoryStatusInput: {
-            /** @enum {string} */
-            status: "draft" | "open" | "closed";
+            /**
+             * Format: date-time
+             * @description Optional replacement deadline when opening. Null removes it; omission preserves it.
+             */
+            closes_at?: null | string;
+            /** @description Hide or show a published poll independently of its lifecycle, without changing its deadline. */
+            hidden?: boolean;
+            /**
+             * @description Open or close a poll. Contribution collections also support the legacy draft transition.
+             * @enum {string}
+             */
+            status?: "draft" | "open" | "closed";
             version: number;
-        };
+        } & (unknown | unknown);
         CommentInput: {
             body: string;
         };
@@ -1166,15 +1180,17 @@ export interface components {
             user: components["schemas"]["User"];
         };
         MyBallot: {
+            /** @description Hidden poll entries are displayed without a collection link. */
+            category_hidden: boolean;
             category_id: string;
             /** @enum {string} */
             category_kind: "person" | "proposal" | "words";
             category_name: string;
             /**
-             * @description Effective collection status; draft entries are displayed without a collection link.
+             * @description Effective poll status.
              * @enum {string}
              */
-            category_status: "draft" | "open" | "closed";
+            category_status: "draft" | "open" | "expired" | "closed";
             /**
              * Format: date-time
              * @description Latest timestamp of this current ballot entry.

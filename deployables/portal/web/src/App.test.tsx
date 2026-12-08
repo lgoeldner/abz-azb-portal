@@ -27,6 +27,7 @@ const sammlung = (id: string, name: string, kind: string, extra: Record<string, 
   ongoing: true,
   closes_at: null,
   status: 'open',
+  hidden: false,
   allow_self_vote: false,
   allow_phrases: false,
   options: [],
@@ -902,6 +903,7 @@ describe('sammlungen', () => {
   };
   const motto = sammlung('motto', 'Abimotto', 'proposal', {
     status: 'open',
+    hidden: false,
     ongoing: false,
     options: [
       { id: 'o1', label: 'Eins' },
@@ -1001,7 +1003,10 @@ describe('sammlungen', () => {
 
   it('opens a draft with the current version', async () => {
     const calls = mount('/redaktion/sammlungen/entwurf', { ...manager, category_ids: ['entwurf'] });
-    fireEvent.click(await screen.findByRole('button', { name: 'Abstimmung öffnen' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Abstimmung veröffentlichen' }));
+    const confirmation = await screen.findByRole('alertdialog', { name: 'Abstimmung veröffentlichen?' });
+    expect(calls).toEqual([]);
+    fireEvent.click(within(confirmation).getByRole('button', { name: 'Veröffentlichen' }));
     await waitFor(() =>
       expect(calls).toEqual([
         { url: '/categories/entwurf/status', method: 'POST', body: { version: 1, status: 'open' } },
@@ -1029,7 +1034,16 @@ describe('sammlungen', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }));
     }
     expect(screen.queryByLabelText(/eigene Person/)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Abstimmung speichern' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Abstimmung veröffentlichen' }));
+    let confirmation = await screen.findByRole('alertdialog', { name: 'Abstimmung veröffentlichen?' });
+    expect(within(confirmation).getByText(/erscheint im Jahrgang/)).toBeInTheDocument();
+    fireEvent.click(within(confirmation).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(calls).toEqual([]);
+    expect(screen.getByLabelText('Name')).toHaveValue('Neues Motto');
+    fireEvent.click(screen.getByRole('button', { name: 'Abstimmung veröffentlichen' }));
+    confirmation = await screen.findByRole('alertdialog', { name: 'Abstimmung veröffentlichen?' });
+    fireEvent.click(within(confirmation).getByRole('button', { name: 'Veröffentlichen' }));
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]).toEqual({
       url: '/categories',
@@ -1044,6 +1058,7 @@ describe('sammlungen', () => {
         all_people: false,
         max_choices: 1,
         allow_self_vote: false,
+        publish: true,
         options: [{ label: 'A' }, { label: 'B' }],
       },
     });

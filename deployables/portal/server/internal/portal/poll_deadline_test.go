@@ -63,14 +63,14 @@ func TestPollDeadlineChangesPreserveLifecycleDefinitionsAndBallots(t *testing.T)
 						status("closed")
 					}
 					if state == "hidden" {
-						status("draft")
+						poll = decodeCategory(t, authenticatedRequest(t, app, pool, ManagerID, http.MethodPost, path+"/status", fmt.Sprintf(`{"version":%d,"hidden":true}`, poll.Version)), http.StatusOK)
 					}
 					if state == "expired" {
 						if _, err := pool.Exec(context.Background(), "UPDATE categories SET closes_at=now()-interval '1 hour' WHERE id=$1", poll.ID); err != nil {
 							t.Fatal(err)
 						}
-						if categoriesFor(t, app, ManagerID)[poll.ID].Status != "closed" {
-							t.Fatal("expired open poll was not effectively closed")
+						if categoriesFor(t, app, ManagerID)[poll.ID].Status != "expired" {
+							t.Fatal("expired open poll was not effectively expired")
 						}
 					}
 				}
@@ -135,7 +135,6 @@ func TestPollDeadlineChangeRejectsUnauthorizedInvalidAndDefinitionEdits(t *testi
 	}{
 		{"stale", fmt.Sprintf(`{"version":%d,"closes_at":%q}`, poll.Version-1, future.Format(time.RFC3339)), http.StatusConflict},
 		{"past", fmt.Sprintf(`{"version":%d,"closes_at":%q}`, poll.Version, time.Now().Add(-time.Hour).Format(time.RFC3339)), http.StatusBadRequest},
-		{"null", fmt.Sprintf(`{"version":%d,"closes_at":null}`, poll.Version), http.StatusBadRequest},
 		{"invalid date", fmt.Sprintf(`{"version":%d,"closes_at":"tomorrow"}`, poll.Version), http.StatusBadRequest},
 		{"unknown field", fmt.Sprintf(`{"version":%d,"closes_at":%q,"bogus":true}`, poll.Version, future.Format(time.RFC3339)), http.StatusBadRequest},
 		{"missing deadline", fmt.Sprintf(`{"version":%d}`, poll.Version), http.StatusBadRequest},
@@ -152,15 +151,9 @@ func TestPollDeadlineChangeRejectsUnauthorizedInvalidAndDefinitionEdits(t *testi
 			}
 		})
 	}
-	for _, kind := range []string{"proposal", "idea"} {
-		body := fmt.Sprintf(`{"name":"Fixed schedule","description":"","kind":%q,"options":[]}`, kind)
-		if kind == "proposal" {
-			body = `{"name":"Ongoing ballot","description":"","kind":"proposal","options":[{"label":"A"},{"label":"B"}]}`
-		}
-		other := decodeCategory(t, authenticatedRequest(t, app, pool, AdminID, http.MethodPost, "/api/v1/categories", body), http.StatusCreated)
-		if res := authenticatedRequest(t, app, pool, AdminID, http.MethodPatch, "/api/v1/categories/"+other.ID, fmt.Sprintf(`{"version":%d,"closes_at":%q}`, other.Version, future.Format(time.RFC3339))); res.Code != http.StatusBadRequest {
-			t.Fatalf("deadline edit on ongoing %s returned %d", kind, res.Code)
-		}
+	other := decodeCategory(t, authenticatedRequest(t, app, pool, AdminID, http.MethodPost, "/api/v1/categories", `{"name":"Fixed schedule","kind":"idea","options":[]}`), http.StatusCreated)
+	if res := authenticatedRequest(t, app, pool, AdminID, http.MethodPatch, "/api/v1/categories/"+other.ID, fmt.Sprintf(`{"version":%d,"closes_at":%q}`, other.Version, future.Format(time.RFC3339))); res.Code != http.StatusBadRequest {
+		t.Fatalf("contribution deadline edit returned %d", res.Code)
 	}
 }
 
@@ -183,7 +176,7 @@ func TestDraftPollDefinitionEditPreservesUnchangedExpiredDeadline(t *testing.T) 
 	if poll.ClosesAt == nil || !poll.ClosesAt.Equal(past) {
 		t.Fatal("unchanged explicit expired deadline was not preserved")
 	}
-	for _, deadline := range []string{fmt.Sprintf(`%q`, past.Add(-time.Hour).Format(time.RFC3339)), `null`} {
+	for _, deadline := range []string{fmt.Sprintf(`%q`, past.Add(-time.Hour).Format(time.RFC3339))} {
 		body = fmt.Sprintf(`{"version":%d,"name":"Renamed","description":"","kind":"proposal","closes_at":%s,"options":[{"label":"A"},{"label":"B"}]}`, poll.Version, deadline)
 		if res := authenticatedRequest(t, app, pool, AdminID, http.MethodPatch, path, body); res.Code != http.StatusBadRequest {
 			t.Fatalf("explicit invalid deadline on definition edit returned %d", res.Code)
@@ -193,5 +186,58 @@ func TestDraftPollDefinitionEditPreservesUnchangedExpiredDeadline(t *testing.T) 
 	poll = decodeCategory(t, authenticatedRequest(t, app, pool, AdminID, http.MethodPatch, path, body), http.StatusOK)
 	if poll.ClosesAt == nil || !poll.ClosesAt.Equal(future) || poll.Name != "Renamed again" {
 		t.Fatal("draft definition edit failed to update a future deadline")
+	}
+}
+
+func TestRemovingExpiredDeadlineAndReopeningClosedPoll(t *testing.T) {
+	app, pool := timelineApp(t)
+	future := time.Now().UTC().Add(time.Hour).Truncate(time.Second)
+	poll := decodeCategory(t, authenticatedRequest(t, app, pool, ManagerID, http.MethodPost, "/api/v1/categories", fmt.Sprintf(`{"name":"Lifecycle deadline","kind":"proposal","publish":true,"ongoing":false,"closes_at":%q,"options":[{"label":"A"},{"label":"B"}]}`, future.Format(time.RFC3339))), http.StatusCreated)
+	path := "/api/v1/categories/" + poll.ID
+	expire := func() {
+		t.Helper()
+		if _, err := pool.Exec(context.Background(), "UPDATE categories SET closes_at=statement_timestamp() WHERE id=$1", poll.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	update := func(method, route, fields string) Category {
+		t.Helper()
+		return decodeCategory(t, authenticatedRequest(t, app, pool, ManagerID, method, path+route, fmt.Sprintf(`{"version":%d,%s}`, poll.Version, fields)), http.StatusOK)
+	}
+	vote := func(want int) {
+		t.Helper()
+		got := authenticatedRequest(t, app, pool, MiaID, http.MethodPut, path+"/ballot", fmt.Sprintf(`{"option_id":%q}`, poll.Options[0].ID))
+		if got.Code != want {
+			t.Fatalf("voting returned %d, want %d", got.Code, want)
+		}
+	}
+	expire()
+	vote(http.StatusConflict)
+	poll = update(http.MethodPatch, "", `"closes_at":null`)
+	if poll.Status != "open" || poll.ClosesAt != nil || !poll.Ongoing {
+		t.Fatal("removing the expired deadline did not resume voting")
+	}
+	vote(http.StatusOK)
+	poll = update(http.MethodPatch, "", fmt.Sprintf(`"closes_at":%q`, future.Format(time.RFC3339)))
+	expire()
+	poll = update(http.MethodPost, "/status", `"status":"closed"`)
+	vote(http.StatusConflict)
+	poll = update(http.MethodPost, "/status", `"status":"open","closes_at":null`)
+	vote(http.StatusOK)
+}
+
+func TestPollExpiresAtDeadline(t *testing.T) {
+	deadline := time.Date(2026, 12, 8, 18, 30, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		now  time.Time
+		want string
+	}{
+		{deadline.Add(-time.Nanosecond), "open"},
+		{deadline, "expired"},
+		{deadline.Add(time.Nanosecond), "expired"},
+	} {
+		if got := pollStatusAt("open", &deadline, tc.now); got != tc.want {
+			t.Errorf("poll state at %s: got %s, want %s", tc.now, got, tc.want)
+		}
 	}
 }

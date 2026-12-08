@@ -26,6 +26,7 @@ function category(id: string, kind: Category['kind'], name: string, overrides: P
     ongoing: true,
     closes_at: null,
     status: 'open',
+    hidden: false,
     allow_self_vote: false,
     allow_phrases: false,
     options: [],

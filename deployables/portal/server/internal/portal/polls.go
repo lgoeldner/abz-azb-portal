@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -33,8 +34,11 @@ func (a *App) vote(w http.ResponseWriter, r *http.Request) error {
 	if !ballotKind(p.Kind) {
 		return bad("Für diese Abstimmung kann nicht abgestimmt werden.")
 	}
-	if p.Status == "draft" && !editor(u) {
+	if (p.Status == "draft" || p.Hidden) && !editor(u) {
 		return missing()
+	}
+	if p.Hidden {
+		return conflict()
 	}
 	var eligible bool
 	if e = tx.QueryRow(r.Context(), "SELECT admitted FROM users WHERE id=$1 FOR SHARE", u.ID).Scan(&eligible); e != nil {
@@ -120,7 +124,7 @@ func (a *App) vote(w http.ResponseWriter, r *http.Request) error {
 				return nil
 			}
 		}
-		if p.Status != "open" {
+		if pollStatusAt(p.Status, p.ClosesAt, time.Now()) != "open" {
 			return conflict()
 		}
 		position := 0
@@ -254,7 +258,7 @@ func (a *App) vote(w http.ResponseWriter, r *http.Request) error {
 			return nil
 		}
 	}
-	if p.Status != "open" {
+	if pollStatusAt(p.Status, p.ClosesAt, time.Now()) != "open" {
 		return conflict()
 	}
 	if !p.Repeatable && !slices.Equal(p.MyOptionIDs, ids) {

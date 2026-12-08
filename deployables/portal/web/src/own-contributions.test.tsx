@@ -72,13 +72,15 @@ const ballot = (
   category_name: string,
   category_kind: 'person' | 'proposal' | 'words',
   created_day: number,
-  category_status: 'draft' | 'open' | 'closed' = 'closed',
+  category_status: 'open' | 'closed' | 'expired' = 'closed',
+  category_hidden = false,
 ) => ({
   id,
   category_id,
   category_name,
   category_kind,
   category_status,
+  category_hidden,
   created_at: day(created_day),
 });
 
@@ -110,7 +112,7 @@ const myBallots = [
   ballot('shared-key', 'words', 'Unser Jahrgang in drei Worten', 'words', 14),
   ballot('repeat-entry', 'words', 'Unser Jahrgang in drei Worten', 'words', 7),
   ballot('shared-key', 'people', 'Wahl zum Jahrgangsrat', 'person', 3),
-  ballot('proposal-entry', 'proposal', 'Vorschläge fürs Motto', 'proposal', 2, 'draft'),
+  ballot('proposal-entry', 'proposal', 'Vorschläge fürs Motto', 'proposal', 2, 'closed', true),
 ];
 
 function mount(

@@ -187,6 +187,40 @@ VALUES($1,$2,$3,'already complete','email-reminder-test-1','test')`, ID(), categ
 	}
 }
 
+func TestHiddenPollSuppressesNewAndQueuedReminders(t *testing.T) {
+	pool, service := mailTestService(t, true)
+	ctx := context.Background()
+	pollID := ID()
+	deadline := time.Now().UTC().Add(48 * time.Hour).Truncate(time.Second)
+	if _, err := pool.Exec(ctx, "UPDATE users SET status='active',email_reminders_enabled=(id=$1)", MiaID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO categories(id,name,kind,status,ongoing,closes_at,opened_at,email_reminders_enabled)
+VALUES($1,'Abstimmung','words','open',false,$2,now(),true)`, pollID, deadline); err != nil {
+		t.Fatal(err)
+	}
+	if count, err := service.previewReminders(ctx); err != nil || count != 1 {
+		t.Fatalf("visible open poll eligible reminders = %d, want 1 (error: %v)", count, err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO mail_reminder_jobs(id,user_id,category_id,closes_at,milestone,dedup_key)
+VALUES($1,$2,$3,$4,72,'hidden-poll-reminder-test')`, ID(), MiaID, pollID, deadline); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, "UPDATE categories SET hidden=true WHERE id=$1", pollID); err != nil {
+		t.Fatal(err)
+	}
+	if count, err := service.previewReminders(ctx); err != nil || count != 0 {
+		t.Fatalf("hidden open poll eligible reminders = %d, want 0 (error: %v)", count, err)
+	}
+	if err := service.RunReminders(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	var messages int
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM mail_messages WHERE category_id=$1", pollID).Scan(&messages); err != nil || messages != 0 {
+		t.Fatalf("queued hidden poll reminder created %d messages, want 0 (error: %v)", messages, err)
+	}
+}
+
 func TestEmailAdminSettingsVersionAndInternalLoginRedaction(t *testing.T) {
 	pool, service := mailTestService(t, false)
 	ctx := context.Background()

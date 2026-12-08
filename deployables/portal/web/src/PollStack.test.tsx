@@ -17,6 +17,7 @@ function category(overrides: Partial<Category> = {}): Category {
     ongoing: true,
     closes_at: null,
     status: 'open',
+    hidden: false,
     allow_self_vote: false,
     allow_phrases: false,
     options: [{ id: 'option-1', label: 'Zusammen' }],

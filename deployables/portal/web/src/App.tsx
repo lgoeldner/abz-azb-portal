@@ -287,7 +287,7 @@ function RedirectToSammlung() {
   return <Navigate to={`/sammlungen/${id}`} replace />;
 }
 const time = (value: string | null | undefined) => (value ? new Date(value).getTime() : 0);
-const statusOrder = { open: 0, draft: 1, closed: 2 } as const;
+const statusOrder = { open: 0, draft: 1, expired: 2, closed: 3 } as const;
 
 // Colours follow the surrounding page; `workspace` pins the Redaktion palette (corner, 27, ink, paper) on any page.
 function Mark({ className = 'size-8', workspace }: { className?: string; workspace?: 'redaktion' }) {
@@ -573,7 +573,7 @@ function Dock() {
 // they are never finished.
 export function progress(categories: Category[], own: Submission[]) {
   const tasks = categories.filter(
-    (c) => c.status === 'open' && !c.repeatable && (isBallot(c.kind) || isSubmissionCollection(c.kind)),
+    (c) => c.status === 'open' && !c.hidden && !c.repeatable && (isBallot(c.kind) || isSubmissionCollection(c.kind)),
   );
   const finished = (c: Category) => (isBallot(c.kind) ? hasVoted(c) : own.some((s) => s.category_id === c.id));
   return { open: tasks.filter((c) => !finished(c)), done: tasks.filter(finished) };
@@ -1085,7 +1085,7 @@ function StudentHome() {
   const submissions = useData<Submission[]>('/submissions');
   const myBallots = useData<MyBallot[]>('/me/ballots');
   const ballots = (categories.data ?? []).filter((c) => isBallot(c.kind));
-  const todoBallots = ballots.filter((c) => c.status === 'open' && !hasVoted(c)).sort(newestOpened);
+  const todoBallots = ballots.filter((c) => c.status === 'open' && !c.hidden && !hasVoted(c)).sort(newestOpened);
   const own = (submissions.data ?? []).filter((s) => s.author_id === user.id);
   const ownBallots = myBallots.data ?? [];
   const availableContributions = (categories.data ?? []).filter(
@@ -1423,13 +1423,13 @@ function EditorialHome() {
                         <span className="mt-4 grid grid-cols-2 gap-2 text-[13px] text-muted">
                           <span>
                             <strong className="block text-lg font-extrabold tabular-nums leading-tight text-ink">
-                              {mine.filter((c) => c.status === 'open').length}
+                              {mine.filter((c) => c.status === 'open' && !c.hidden).length}
                             </strong>{' '}
                             offen
                           </span>{' '}
                           <span>
                             <strong className="block text-lg font-extrabold tabular-nums leading-tight text-ink">
-                              {mine.filter((c) => c.status === 'closed').length}
+                              {mine.filter((c) => c.status === 'closed' || c.status === 'expired').length}
                             </strong>{' '}
                             beendet
                           </span>

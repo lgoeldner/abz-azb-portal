@@ -137,6 +137,7 @@ const badgeTone: Record<keyof typeof statusLabels, string> = {
   rejected: 'bg-bad-tint text-bad',
   withdrawn: 'bg-pill text-muted',
   closed: 'bg-pill text-muted',
+  expired: 'bg-pill text-muted',
   draft: 'bg-pill text-muted',
 };
 export function Badge({ status, label }: { status: keyof typeof statusLabels; label?: string }) {
@@ -297,7 +298,7 @@ export function SubmissionList({
           );
           return (
             <li className="min-w-0" key={`ballot:${row.item.category_id}:${row.item.id}`}>
-              {row.item.category_status === 'draft' ? (
+              {row.item.category_hidden || row.item.category_status === 'draft' ? (
                 content
               ) : (
                 <Link
