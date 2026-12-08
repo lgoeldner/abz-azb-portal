@@ -333,6 +333,25 @@ body:has([data-workspace='redaktion']) {
 [data-workspace='redaktion'] :where(a, button, input, textarea, select, summary):focus-visible {
   outline-color: var(--color-accent);
 }
+
+.account-pill {
+  --account-pill-radius: calc(var(--account-panel-radius) - 1rem);
+  position: relative;
+  border-radius: var(--account-pill-radius);
+}
+.account-pill:focus-visible {
+  outline: none;
+}
+.account-pill:focus-visible::after {
+  --focus-inset: 4px;
+  position: absolute;
+  inset: var(--focus-inset);
+  border: 2px solid currentColor;
+  border-radius: calc(var(--account-pill-radius) - var(--focus-inset));
+  pointer-events: none;
+  content: '';
+}
+
 [data-workspace='redaktion'] :is(input, textarea, select):focus {
   border-color: var(--color-accent);
 }

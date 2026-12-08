@@ -368,7 +368,7 @@ function Login() {
 const roundButton =
   'grid size-12 flex-none place-items-center rounded-full border border-black/10 transition-[translate,border-color,box-shadow] duration-100 hover:-translate-y-1 active:translate-y-0.5 active:shadow-none';
 const accountAction =
-  'grid size-14 place-items-center rounded-full border border-black/10 transition-colors active:scale-95 motion-reduce:transition-none';
+  'account-pill grid size-14 place-items-center transition-colors active:scale-95 motion-reduce:transition-none';
 const floatBottom = 'bottom-[max(1rem,env(safe-area-inset-bottom))]';
 
 function Layout() {
@@ -523,7 +523,7 @@ function Dock() {
           <Link
             to="/beitraege"
             aria-current={location.pathname === '/beitraege' ? 'page' : undefined}
-            className="flex h-14 shrink-0 items-center justify-center gap-2.5 rounded-[calc(var(--account-panel-radius)-1rem)] bg-pill px-4 font-sans text-sm font-bold text-ink transition-[background-color,color,scale] hover:bg-ink hover:text-white focus-visible:outline-offset-[-3px] active:scale-[.98] aria-[current=page]:bg-ink aria-[current=page]:text-white"
+            className="account-pill flex h-14 shrink-0 items-center justify-center gap-2.5 bg-pill px-4 font-sans text-sm font-bold text-ink transition-[background-color,color,scale] hover:bg-ink hover:text-white active:scale-[.98] aria-[current=page]:bg-ink aria-[current=page]:text-white"
           >
             <ArrowRight aria-hidden="true" className="size-5 shrink-0" />
             Meine Beiträge

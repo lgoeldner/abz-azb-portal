@@ -193,6 +193,44 @@ async function expectAccountMenuHeader(menu: Locator) {
   }
 }
 
+async function expectAccountActionFocus(action: Locator) {
+  await expect(action).toBeFocused();
+  const focus = await action.evaluate((pill) => {
+    const surface = getComputedStyle(pill);
+    const ring = getComputedStyle(pill, '::after');
+    const { width, height } = pill.getBoundingClientRect();
+    return {
+      focusVisible: pill.matches(':focus-visible'),
+      outlineStyle: surface.outlineStyle,
+      content: ring.content,
+      visibility: ring.visibility,
+      opacity: Number(ring.opacity),
+      borderWidth: ring.borderWidth,
+      borderStyle: ring.borderStyle,
+      borderColor: ring.borderColor,
+      textColor: surface.color,
+      pillRadius: Math.min(parseFloat(surface.borderTopLeftRadius), width / 2, height / 2),
+      ringRadius: ring.borderRadius,
+      insets: [
+        [ring.top, surface.borderTopWidth],
+        [ring.right, surface.borderRightWidth],
+        [ring.bottom, surface.borderBottomWidth],
+        [ring.left, surface.borderLeftWidth],
+      ].map(([inset, border]) => parseFloat(inset) + parseFloat(border)),
+    };
+  });
+  expect(focus.focusVisible).toBe(true);
+  expect(focus.outlineStyle).toBe('none');
+  expect(focus.content).toBe('""');
+  expect(focus.visibility).toBe('visible');
+  expect(focus.opacity).toBeGreaterThan(0);
+  expect(focus.borderWidth).toBe('2px');
+  expect(focus.borderStyle).toBe('solid');
+  expect(focus.borderColor).toBe(focus.textColor);
+  expect(focus.insets).toEqual([4, 4, 4, 4]);
+  expect(focus.ringRadius).toBe(`${focus.pillRadius - focus.insets[0]}px`);
+}
+
 test('editor home keeps its switch aligned and its ticket carousel usable', async ({ page }) => {
   await useFixtures(page, 'manager', true);
 
@@ -727,6 +765,13 @@ test('the account pill opens a nonmodal popover above the dock from 651px', asyn
 
   await trigger.press('Enter');
   await expect(menu).toBeVisible();
+  await expectAccountActionFocus(menu.getByRole('link', { name: 'Einstellungen' }));
+  await page.keyboard.press('Tab');
+  await expectAccountActionFocus(menu.getByRole('button', { name: 'Abmelden' }));
+  await page.keyboard.press('Tab');
+  await expect(menu.getByRole('link', { name: new RegExp(category.name) })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expectAccountActionFocus(contributions);
   await page.getByRole('link', { name: 'AbiZeitBetrug Startseite' }).click({ position: { x: 8, y: 8 } });
   await expect(page).toHaveURL(/\/$/);
   await expect(menu).toBeHidden();
