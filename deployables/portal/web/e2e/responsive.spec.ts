@@ -704,6 +704,23 @@ test('the account pill opens a nonmodal popover above the dock from 651px', asyn
 
   await expectAccountMenuHeader(menu);
 
+  const contributions = menu.getByRole('link', { name: 'Meine Beiträge', exact: true });
+  await expect(contributions).toBeInViewport({ ratio: 1 });
+  await expect(contributions).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  const menuBox = (await menu.boundingBox())!;
+  const linkBox = (await contributions.boundingBox())!;
+  const menuRadius = await menu.evaluate((panel) => parseFloat(getComputedStyle(panel).borderBottomLeftRadius));
+  const linkRadius = await contributions.evaluate((link) => parseFloat(getComputedStyle(link).borderBottomLeftRadius));
+  const menuBottom = menuBox.y + menuBox.height;
+  const linkBottom = linkBox.y + linkBox.height;
+  expect(linkBox.height).toBeCloseTo(56, 0);
+  expect(linkRadius).toBe(28);
+  expect(linkBox.x - menuBox.x).toBeCloseTo(16, 0);
+  expect(menuBox.x + menuBox.width - (linkBox.x + linkBox.width)).toBeCloseTo(16, 0);
+  expect(menuBottom - linkBottom).toBeCloseTo(16, 0);
+  expect(linkBox.x + linkRadius).toBeCloseTo(menuBox.x + menuRadius, 0);
+  expect(linkBottom - linkRadius).toBeCloseTo(menuBottom - menuRadius, 0);
+
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(trigger).toBeFocused();

@@ -519,6 +519,16 @@ function Dock() {
             <Logout iconOnly />
           </>
         }
+        footer={
+          <Link
+            to="/beitraege"
+            aria-current={location.pathname === '/beitraege' ? 'page' : undefined}
+            className="flex h-14 shrink-0 items-center justify-center gap-2.5 rounded-[calc(var(--account-panel-radius)-1rem)] bg-pill px-4 font-sans text-sm font-bold text-ink transition-[background-color,color,scale] hover:bg-ink hover:text-white focus-visible:outline-offset-[-3px] active:scale-[.98] aria-[current=page]:bg-ink aria-[current=page]:text-white"
+          >
+            <ArrowRight aria-hidden="true" className="size-5 shrink-0" />
+            Meine Beiträge
+          </Link>
+        }
       >
         <div className="grid gap-1">
           <h3 className="font-display text-lg font-bold">Deine Beiträge</h3>
@@ -555,9 +565,6 @@ function Dock() {
             {!own.length && !myBallots.data.length && <Empty>Noch nichts abgegeben.</Empty>}
           </>
         )}
-        <DrawerLink to="/beitraege" icon={ArrowRight}>
-          Meine Beiträge
-        </DrawerLink>
       </Panel>
     </section>
   );
@@ -688,6 +695,7 @@ function Panel({
   trigger,
   title,
   actions,
+  footer,
   container,
   nav,
   children,
@@ -697,6 +705,7 @@ function Panel({
   trigger: ReactNode;
   title: ReactNode;
   actions?: ReactNode;
+  footer?: ReactNode;
   container?: HTMLElement | null;
   nav?: string;
   children: ReactNode;
@@ -719,6 +728,11 @@ function Panel({
     if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     setOpen(false);
   };
+  const panelFooter = footer && (
+    <div className="shrink-0 px-4 pb-4" onClick={closeOnLink}>
+      {footer}
+    </div>
+  );
   // Scale out of the trigger's centre; offsetLeft/Top ignore the running transform.
   const growFromTrigger = (el: HTMLElement | null) => {
     const t = triggerRef.current?.getBoundingClientRect();
@@ -752,6 +766,7 @@ function Panel({
               <div className={bodyClass} onClick={closeOnLink}>
                 {children}
               </div>
+              {panelFooter}
             </Popover.Popup>
           </Popover.Positioner>
         </Popover.Portal>
@@ -794,6 +809,7 @@ function Panel({
             >
               {children}
             </Drawer.Content>
+            {panelFooter}
             {isAccount && (
               <Drawer.Close className="min-h-11 flex-none border-t border-line text-sm font-bold text-muted hover:bg-soft">
                 Schließen
@@ -966,21 +982,6 @@ function NavigationTile({
           {children}
         </span>
       )}
-    </Link>
-  );
-}
-
-function DrawerLink({ to, icon: Icon, children }: { to: string; icon: LucideIcon; children: ReactNode }) {
-  const location = useLocation();
-  const active = location.pathname + location.search === to;
-  return (
-    <Link
-      to={to}
-      aria-current={active ? 'page' : undefined}
-      className={`flex min-h-11 items-center gap-3 rounded-full px-4 text-[15px] font-semibold transition-transform active:scale-[.98] ${active ? 'bg-ink text-pop' : 'hover:bg-pill'}`}
-    >
-      <Icon aria-hidden="true" className="size-5 shrink-0" />
-      {children}
     </Link>
   );
 }
