@@ -1,0 +1,135 @@
+- name: Vault values are set
+  ansible.builtin.assert:
+    that: lookup('ansible.builtin.vars', item, default='') | length > 0
+    fail_msg: "{{ item }} is missing in group_vars/prod/vault.yml (see vault.example.yml)"
+    quiet: true
+  loop: >-
+    {{ ['vault_prod_mail_from', 'vault_prod_postgres_password', 'vault_prod_auth_service_secret',
+        'vault_prod_better_auth_secret', 'vault_prod_session_secret', 'vault_prod_brevo_api_key',
+        'vault_prod_restic_password', 'vault_prod_backup_heartbeat_url']
+       + (['vault_prod_google_client_secret'] if prod_google_client_id else []) }}
+
+# Owned by deploy: the CI deploy-prod job overwrites these files and edits .env without sudo.
+- name: App directories
+  ansible.builtin.file:
+    path: "{{ prod_dir }}/{{ item }}"
+    state: directory
+    owner: deploy
+    group: deploy
+    mode: "0755"
+  loop: ["", deployables, deployables/caddy, legal]
+
+# legal/ is gitignored. Copy from the checkout when present; pages placed on the host by hand also count.
+- name: Legal pages
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../legal/{{ item }}"
+    dest: "{{ prod_dir }}/legal/{{ item }}"
+    owner: deploy
+    group: deploy
+    mode: "0644"
+  loop: [impressum.html, datenschutz.html]
+  when: (playbook_dir ~ '/../../legal/' ~ item) is exists
+
+- name: Legal pages on the host
+  ansible.builtin.stat:
+    path: "{{ prod_dir }}/legal/{{ item }}"
+  loop: [impressum.html, datenschutz.html]
+  register: prod_legal
+
+- name: Legal pages exist
+  ansible.builtin.assert:
+    that: prod_legal.results | map(attribute='stat.exists') is all
+    fail_msg: Put the real impressum.html and datenschutz.html into legal/ in the repository root.
+
+- name: Current environment file
+  ansible.builtin.stat:
+    path: "{{ prod_dir }}/.env"
+  register: prod_env
+
+- name: Current environment
+  ansible.builtin.slurp:
+    src: "{{ prod_dir }}/.env"
+  register: prod_env_content
+  when: prod_env.stat.exists
+  no_log: true
+
+# Never roll back by accident: CI moves APP_VERSION, so the host's value wins over the checkout.
+- name: Version to run
+  ansible.builtin.set_fact:
+    prod_version: >-
+      {{ prod_app_version
+         or (prod_env_content.content | default('') | b64decode
+             | regex_findall('(?m)^APP_VERSION=([0-9a-f]{40})$') | first | default(''))
+         or lookup('ansible.builtin.pipe', 'git -C ' ~ playbook_dir ~ ' rev-parse origin/main') }}
+
+- name: Version is a commit SHA
+  ansible.builtin.assert:
+    that: prod_version is match('^[0-9a-f]{40}$')
+    fail_msg: "prod_app_version must be a full commit SHA, got {{ prod_version }}"
+
+# Same files as the images, taken from git (run `git fetch` if the commit is unknown).
+- name: Compose file
+  ansible.builtin.copy:
+    content: "{{ lookup('ansible.builtin.pipe', 'git -C ' ~ playbook_dir ~ ' show ' ~ prod_version ~ ':compose.yaml') }}\n"
+    dest: "{{ prod_dir }}/compose.yaml"
+    owner: deploy
+    group: deploy
+    mode: "0644"
+
+- name: Caddyfile
+  ansible.builtin.copy:
+    content: "{{ lookup('ansible.builtin.pipe', 'git -C ' ~ playbook_dir ~ ' show ' ~ prod_version ~ ':deployables/caddy/Caddyfile') }}\n"
+    dest: "{{ prod_dir }}/deployables/caddy/Caddyfile"
+    owner: deploy
+    group: deploy
+    mode: "0644"
+  register: prod_caddyfile
+
+- name: Environment
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ prod_dir }}/.env"
+    owner: deploy
+    group: deploy
+    mode: "0600"
+  diff: false
+
+- name: Pull images
+  ansible.builtin.command: docker compose pull --quiet
+  args:
+    chdir: "{{ prod_dir }}"
+  when: prod_pull_images
+  changed_when: false
+
+- name: Backup repository exists
+  ansible.builtin.command: docker compose run --rm --no-deps --entrypoint restic backup cat config
+  args:
+    chdir: "{{ prod_dir }}"
+  register: prod_restic
+  failed_when: false
+  changed_when: false
+  no_log: true
+
+# init never overwrites an existing repository, so a wrong password or key fails here.
+- name: Initialize backup repository
+  ansible.builtin.command: docker compose run --rm --no-deps --entrypoint restic backup init
+  args:
+    chdir: "{{ prod_dir }}"
+  when: prod_restic.rc != 0
+  changed_when: true
+
+# The portal entrypoint migrates the database; --wait returns once /readyz passes.
+- name: Stack running
+  ansible.builtin.command: docker compose up -d --remove-orphans --wait
+  args:
+    chdir: "{{ prod_dir }}"
+  register: prod_up
+  changed_when: "'Started' in prod_up.stderr or 'Recreated' in prod_up.stderr"
+
+# A replaced single-file bind mount is only picked up by a new container.
+- name: Reload Caddy
+  ansible.builtin.command: docker compose up -d --force-recreate --no-deps caddy
+  args:
+    chdir: "{{ prod_dir }}"
+  when: prod_caddyfile is changed
+  changed_when: true

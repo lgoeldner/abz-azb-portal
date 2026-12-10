@@ -1,3 +1,37 @@
+# ops/tofu owns the Cube and the buckets; read both from its state instead of copying them around.
+- name: Prod address and bucket keys from tofu
+  hosts: prod
+  gather_facts: false
+  tasks:
+    - name: State passphrase is set
+      ansible.builtin.assert:
+        that: vault_state_passphrase is defined
+        fail_msg: Create group_vars/prod/vault.yml with the keys from vault.example.yml.
+        quiet: true
+
+    - name: Tofu outputs
+      ansible.builtin.command: tofu -chdir={{ playbook_dir }}/../tofu output -json
+      environment:
+        TF_VAR_state_passphrase: "{{ vault_state_passphrase }}"
+      delegate_to: localhost
+      register: tofu_out
+      changed_when: false
+      check_mode: false
+      failed_when: false # reported below: no_log would hide the reason
+      no_log: true
+
+    - name: Tofu succeeded
+      ansible.builtin.assert:
+        that: tofu_out.rc == 0
+        fail_msg: "tofu output failed: {{ tofu_out.stderr }}"
+        quiet: true
+
+    - name: Use them
+      ansible.builtin.set_fact:
+        ansible_host: "{{ (tofu_out.stdout | from_json).prod_ip.value }}"
+        tofu_s3: "{{ (tofu_out.stdout | from_json).s3_buckets.value }}"
+      no_log: true
+
 - name: Base setup
   hosts: all
   become: true
@@ -8,10 +42,10 @@
   become: true
   roles: [edge]
 
-- name: Production (IONOS Cube), base setup only
+- name: Production (IONOS Cube)
   hosts: prod
   become: true
-  roles: [common]
+  roles: [prod_host]
 
 - name: Test server (home)
   hosts: test

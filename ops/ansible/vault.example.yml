@@ -16,3 +16,15 @@ vault_test_s3_access_key: "" # IONOS S3 key for the test bucket only; needed whe
 vault_test_s3_secret_key: ""
 vault_test_restic_password: ""
 vault_test_webhook_secret: "" # GitHub webhook HMAC secret
+
+# group_vars/prod/vault.yml (host IP and bucket keys are not here: the playbook reads them from tofu)
+vault_state_passphrase: "" # the TF_VAR_state_passphrase of ops/tofu
+vault_prod_mail_from: "" # AbiZeitBetrug <login@abizeitbetrug.de>, verified in Brevo
+vault_prod_postgres_password: ""
+vault_prod_auth_service_secret: ""
+vault_prod_better_auth_secret: "" # must differ from the service secret
+vault_prod_session_secret: ""
+vault_prod_google_client_secret: "" # needed while prod_google_client_id is set
+vault_prod_brevo_api_key: ""
+vault_prod_restic_password: "" # keep a copy off the server: without it the backups are unreadable
+vault_prod_backup_heartbeat_url: "" # external monitor, alerts after 26 h without a ping

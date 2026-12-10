@@ -1,0 +1,41 @@
+# Host IP and bucket keys come from tofu (first play of playbook.yml); secrets from group_vars/prod/vault.yml.
+prod_dir: /opt/abizeitbetrug # the CI deploy-prod job writes here too
+prod_host: abizeitbetrug.de
+prod_image_prefix: ghcr.io/lgoeldner/
+prod_pull_images: true
+# Commit SHA to run. Empty keeps what the host runs (CI sets it); a new host gets origin/main.
+prod_app_version: ""
+
+prod_mail_from: "{{ vault_prod_mail_from }}"
+prod_mail_reply_to: ""
+# Brevo account shared with test (300/day, test takes 50). Reserve + reminders must fit the limit.
+prod_mail_daily_limit: 250
+prod_mail_login_reserve: 150
+prod_reminder_daily_limit: 100
+prod_reminders_enabled: false
+# Real delivery refuses to start unless true: disable open and click tracking in Brevo first.
+prod_brevo_tracking_disabled: true
+prod_project_management: false
+
+# Same Google OAuth web client as test. Add https://abizeitbetrug.de/api/auth/callback/google to its
+# redirect URIs. Empty client id turns "Mit Google anmelden" off.
+prod_google_client_id: 795599594629-88a2d85rd6hsthrsfikvln6tjup0h7gt.apps.googleusercontent.com
+prod_google_client_secret: "{{ vault_prod_google_client_secret | default('') }}"
+
+prod_postgres_password: "{{ vault_prod_postgres_password }}"
+prod_auth_service_secret: "{{ vault_prod_auth_service_secret }}"
+prod_better_auth_secret: "{{ vault_prod_better_auth_secret }}"
+prod_session_secret: "{{ vault_prod_session_secret }}"
+prod_brevo_api_key: "{{ vault_prod_brevo_api_key }}"
+prod_restic_password: "{{ vault_prod_restic_password }}"
+prod_backup_heartbeat_url: "{{ vault_prod_backup_heartbeat_url }}"
+
+prod_s3_endpoint: "{{ tofu_s3.prod.endpoint }}"
+prod_s3_region: "{{ tofu_s3.prod.region }}"
+prod_s3_bucket: "{{ tofu_s3.prod.bucket }}"
+prod_s3_access_key: "{{ tofu_s3.prod.access_key }}"
+prod_s3_secret_key: "{{ tofu_s3.prod.secret_key }}"
+prod_restic_repository: "s3:{{ tofu_s3.backup.endpoint }}/{{ tofu_s3.backup.bucket }}"
+prod_restic_access_key: "{{ tofu_s3.backup.access_key }}"
+prod_restic_secret_key: "{{ tofu_s3.backup.secret_key }}"
+prod_restic_region: "{{ tofu_s3.backup.region }}"

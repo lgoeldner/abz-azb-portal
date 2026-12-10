@@ -4,7 +4,7 @@ Three hosts:
 
 - **edge** (OCI VM): test only. Caddy with Let's Encrypt (HTTP-01, stock image) for every public test name, forwarding into the reverse SSH tunnel. After the DNS switch to IONOS Cloud DNS, `edge_static_hosts` in `group_vars/edge/vars.yml` is emptied, so the edge no longer serves the apex or `www`. Runs in `/opt/edge`. User `deploy` there is a jump host only (no shell, forwards only to the tunnel's ssh port).
 - **test** (home server, Fedora): `abizeitbetrug-tunnel.service` (user `deploy`) dials `deploy@edge` and opens reverse forwards on the edge's loopback: `2222` → its sshd, `8081` → test Caddy, `9000` → webhook listener. No port forwarding at home, nothing listens on outside addresses. Also: the portal stack from `compose.yaml` + `compose.test.yaml` in `/opt/abizeitbetrug`, images from GHCR (`:dev`), a deploy webhook (GitHub tells the server when the `Images` workflow succeeded on `dev`), a systemd timer that pulls new images hourly as fallback, and PR previews (below). With `test_s3_bucket` set, the test stack stores uploads in the `abizeitbetrug-test` bucket; previews stay on disk.
-- **prod** (IONOS Cube, created by `ops/tofu/`): role `common` only. Put the IP from `tofu output prod_ip` into `inventory.yml`. The app deploy follows [../README.md](../README.md).
+- **prod** (IONOS Cube, created by `ops/tofu/`): roles `common` and `prod_host`, see [Prod](#prod).
 
 ```
 GitHub ── POST /hooks/deploy ──> edge Caddy ──> 127.0.0.1:9000 ══ tunnel ══> 127.0.0.1:9000 webhook listener
@@ -24,6 +24,23 @@ ssh ── ProxyJump deploy@edge ──> 127.0.0.1:2222 ══ tunnel ══> ss
 Interactive ssh from anywhere: `ssh -J deploy@<edge> -p 2222 deploy@127.0.0.1` (add `-o HostKeyAlias=<home host>` to reuse its known_hosts entry).
 
 `manage_ufw` is off: check the host's existing iptables rules (OCI images ship their own) before turning it on per host.
+
+## Prod
+
+```sh
+ansible-playbook playbook.yml --limit prod
+```
+
+The first play reads the server IP and the bucket keys from `tofu output` (this checkout's `ops/tofu/`, after `tofu init`), so nothing is copied by hand. Role `prod_host` then writes `.env`, `compose.yaml` and the Caddyfile to `/opt/abizeitbetrug`, pulls the images, initializes the backup repository once and starts the stack.
+
+Once, before the first run:
+
+1. `ansible-vault create group_vars/prod/vault.yml` with the keys from `vault.example.yml`.
+2. Put the real `impressum.html` and `datenschutz.html` into `legal/` in the repository root.
+3. Switch the nameservers ([../tofu/README.md](../tofu/README.md)), or Caddy gets no certificate.
+4. Release to `main` and wait for the `Images` workflow.
+
+The version is `APP_VERSION` on the host (the CI `deploy-prod` job moves it); a new host gets `origin/main`. Pin another one with `-e prod_app_version=<sha>`. `compose.yaml` and the Caddyfile come from that commit, so run `git fetch` first.
 
 ## Preview deployments
 
