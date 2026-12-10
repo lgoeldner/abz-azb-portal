@@ -9,26 +9,6 @@ variable "state_passphrase" {
   }
 }
 
-variable "server_expires_on" {
-  type        = string
-  description = "Date (YYYY-MM-DD) from which the Cube, datacenter, LAN and firewall no longer exist."
-
-  validation {
-    condition     = can(regex("^\\d{4}-\\d{2}-\\d{2}$", var.server_expires_on)) && can(timecmp("${var.server_expires_on}T00:00:00Z", "2000-01-01T00:00:00Z"))
-    error_message = "server_expires_on must be a valid date in the format YYYY-MM-DD."
-  }
-}
-
-variable "dns_expires_on" {
-  type        = string
-  description = "Date (YYYY-MM-DD) from which the DNS zone and its records no longer exist."
-
-  validation {
-    condition     = can(regex("^\\d{4}-\\d{2}-\\d{2}$", var.dns_expires_on)) && can(timecmp("${var.dns_expires_on}T00:00:00Z", "2000-01-01T00:00:00Z"))
-    error_message = "dns_expires_on must be a valid date in the format YYYY-MM-DD."
-  }
-}
-
 variable "location" {
   type        = string
   default     = "de/fra" # Fall back to de/txl if Cubes are refused here.

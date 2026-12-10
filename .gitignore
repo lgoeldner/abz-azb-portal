@@ -33,6 +33,5 @@ client_secret_*.json
 # OpenTofu (ops/tofu): encrypted terraform.tfstate is committed on purpose.
 ops/tofu/.terraform/
 ops/tofu/*.tfvars
-!ops/tofu/expiry.auto.tfvars
 ops/tofu/*.tfplan
 ops/tofu/.terraform.tfstate.lock.info

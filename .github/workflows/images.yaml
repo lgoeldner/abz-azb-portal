@@ -49,7 +49,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
   # CD: every push to main deploys these exact images to prod. Skipped while PROD_SSH_HOST is unset
-  # (before the first manual deploy, and after the Cube expired: clear the variable then).
+  # (before the first manual deploy, and after the Cube is destroyed: clear the variable then).
   deploy-prod:
     needs: build
     if: github.ref == 'refs/heads/main' && vars.PROD_SSH_HOST != ''
