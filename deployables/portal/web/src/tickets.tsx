@@ -1,3 +1,4 @@
+import { Select } from '@base-ui/react/select';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
@@ -5,6 +6,7 @@ import {
   ChevronDown,
   ClipboardCheck,
   FileText,
+  GripVertical,
   Hand,
   Info,
   ListChecks,
@@ -25,9 +27,9 @@ import {
   useId,
   useRef,
   useState,
-  type DragEvent,
   type FormEvent,
   type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -364,6 +366,43 @@ function AreaPicker({
   );
 }
 
+/** Größe as a React dropdown (Base UI Select): the native <select> list opens at the wrong place on some devices. */
+function SizePicker({ id, value, onChange }: { id: string; value: Size | ''; onChange: (size: Size) => void }) {
+  return (
+    <Select.Root value={value || null} onValueChange={(v) => v && onChange(v as Size)}>
+      <Select.Trigger
+        id={id}
+        className="mt-1.5 flex min-h-12 w-full items-center gap-2 rounded-ui border-2 border-line bg-white px-4 py-2 text-left text-[15px] focus:border-ink"
+      >
+        <Select.Value placeholder={<span className="text-muted">Bitte wählen</span>} />
+        <Select.Icon className="ml-auto flex-none">
+          <ChevronDown aria-hidden="true" className="size-4 text-muted" />
+        </Select.Icon>
+      </Select.Trigger>
+      <Select.Portal container={document.querySelector<HTMLElement>('[data-workspace]') ?? undefined}>
+        <Select.Positioner alignItemWithTrigger={false} sideOffset={4} className="z-50">
+          <Select.Popup className="min-w-[var(--anchor-width)] rounded-lg border border-[#e9e9e7] bg-white p-1.5 shadow-lg outline-none">
+            <Select.List>
+              {SIZES.map((s) => (
+                <Select.Item
+                  key={s}
+                  value={s}
+                  className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 text-[15px] outline-none data-[highlighted]:bg-soft"
+                >
+                  <Select.ItemText>{s}</Select.ItemText>
+                  <Select.ItemIndicator className="ml-auto">
+                    <Check aria-hidden="true" className="size-4" />
+                  </Select.ItemIndicator>
+                </Select.Item>
+              ))}
+            </Select.List>
+          </Select.Popup>
+        </Select.Positioner>
+      </Select.Portal>
+    </Select.Root>
+  );
+}
+
 // ---------------------------------------------------------------- Board
 
 const chip = (active: boolean) =>
@@ -405,6 +444,7 @@ export function Board() {
   const [query, setQuery] = useState('');
   const [dragId, setDragId] = useState('');
   const [over, setOver] = useState('');
+  const [pointer, setPointer] = useState({ x: 0, y: 0 });
   const tickets = useData<Ticket[]>('/tickets' + (showFinished ? '?include_finished=true' : ''));
   const areas = useData<Area[]>('/areas');
   const action = useTicketAction();
@@ -430,12 +470,101 @@ export function Board() {
     void action.run(() => api('/tickets/' + ticket.id + '/status', json('POST', { version: ticket.version, status })));
   }
   const dragged = tickets.data?.find((t) => t.id === dragId);
-  // A card only moves within its own Bereich.
-  function drop(event: DragEvent, areaOfColumn: string, status: Status) {
-    event.preventDefault();
-    setOver('');
-    setDragId('');
-    if (dragged && dragged.area_id === areaOfColumn) move(dragged, status);
+  // Within its Bereich a card changes status; into another Bereich only reviewers of both Bereiche may move it
+  // (the server answers 403 otherwise).
+  const canDrop = (t: Ticket, areaOfColumn: string) =>
+    areaOfColumn === t.area_id ||
+    (isReviewer(
+      user,
+      areas.data?.find((a) => a.id === t.area_id),
+    ) &&
+      isReviewer(
+        user,
+        areas.data?.find((a) => a.id === areaOfColumn),
+      ));
+  function drop(t: Ticket, areaOfColumn: string, status: Status) {
+    if (areaOfColumn === t.area_id) return move(t, status);
+    const target = areas.data?.find((a) => a.id === areaOfColumn);
+    void action.run(
+      async () => {
+        const moved = await api<Ticket>(
+          '/tickets/' + t.id,
+          json('PATCH', {
+            title: t.title,
+            body: t.body,
+            area_id: areaOfColumn,
+            assignee_ids: t.assignees.map((a) => a.id),
+            size: t.size,
+            goal: t.goal,
+            est_pages: t.est_pages,
+            version: t.version,
+          }),
+        );
+        if (moved.status !== status)
+          await api('/tickets/' + t.id + '/status', json('POST', { version: moved.version, status }));
+      },
+      'Nach ' + (target?.name ?? 'anderem Bereich') + ' verschoben.',
+    );
+  }
+  // Pointer-based dragging works with mouse, pen and touch (HTML5 drag and drop does not on phones).
+  // Touch only drags from the card's grip, so the rest of the card still scrolls the page.
+  function grab(t: Ticket, e: ReactPointerEvent) {
+    const target = e.target as Element;
+    const touch = e.pointerType === 'touch';
+    if (e.button !== 0 || target.closest('button') || (touch && !target.closest('[data-grip]'))) return;
+    // No text selection or native link drag while a mouse drags the card; the click still reaches the link.
+    if (!touch) e.preventDefault();
+    const [startX, startY] = [e.clientX, e.clientY];
+    let last = { x: startX, y: startY };
+    let moving = false;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const columnAt = ({ x, y }: { x: number; y: number }) => {
+      for (const el of document.elementsFromPoint(x, y)) {
+        const column = el.closest<HTMLElement>('[data-column]');
+        if (column?.dataset.area && canDrop(t, column.dataset.area)) return column;
+      }
+      return undefined;
+    };
+    // Holding the card near an edge scrolls the column strip and the page.
+    const scroll = () => {
+      const strip = document.elementsFromPoint(last.x, last.y)[0]?.closest<HTMLElement>('[data-strip]');
+      const rect = strip?.getBoundingClientRect();
+      if (strip && rect) strip.scrollLeft += last.x < rect.left + 48 ? -16 : last.x > rect.right - 48 ? 16 : 0;
+      window.scrollBy(0, last.y < 64 ? -14 : last.y > window.innerHeight - 64 ? 14 : 0);
+    };
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      if (!moving && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return;
+      ev.preventDefault();
+      last = { x: ev.clientX, y: ev.clientY };
+      if (!moving) {
+        moving = true;
+        setDragId(t.id);
+        timer = setInterval(scroll, 16);
+      }
+      setPointer(last);
+      const column = columnAt(last);
+      setOver(column ? column.dataset.area + ':' + column.dataset.column : '');
+    };
+    const end = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', end);
+      document.removeEventListener('pointercancel', end);
+      clearInterval(timer);
+      if (!moving) return;
+      setDragId('');
+      setOver('');
+      // The click that ends a mouse drag must not open the ticket.
+      const swallow = (click: Event) => click.stopPropagation();
+      window.addEventListener('click', swallow, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener('click', swallow, true));
+      const column = ev.type === 'pointerup' ? columnAt({ x: ev.clientX, y: ev.clientY }) : undefined;
+      if (column?.dataset.area && isStatus(column.dataset.column)) drop(t, column.dataset.area, column.dataset.column);
+    };
+    document.addEventListener('pointermove', move, { passive: false });
+    document.addEventListener('pointerup', end);
+    document.addEventListener('pointercancel', end);
   }
   const mayMove = (t: Ticket, area: Area) => isReviewer(user, area) || assigned(t, user.id);
 
@@ -536,7 +665,10 @@ export function Board() {
                     <AreaTag name={area.name} position={area.position} className="!text-[15px]" />
                     <span className="text-sm text-muted">{inArea.length}</span>
                   </summary>
-                  <div className="mt-2 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto pb-2 md:grid md:items-stretch md:grid-cols-2 md:overflow-visible xl:grid-cols-4">
+                  <div
+                    data-strip
+                    className="mt-2 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto pb-2 md:grid md:items-stretch md:grid-cols-2 md:overflow-visible xl:grid-cols-4"
+                  >
                     {STATUSES.map((status) => {
                       const tone = statusTone[status];
                       const cards = inArea.filter((t) => t.status === status);
@@ -546,18 +678,12 @@ export function Board() {
                           key={status}
                           aria-label={tone.label}
                           data-column={status}
+                          data-area={area.id}
                           className={
                             'w-[85vw] max-w-sm flex-none snap-start rounded-xl p-3 md:w-auto md:max-w-none ' +
                             tone.column +
                             (over === key && dragged ? ' outline outline-2 outline-ink/30' : '')
                           }
-                          onDragOver={(e) => {
-                            if (!dragged || dragged.area_id !== area.id) return;
-                            e.preventDefault();
-                            setOver(key);
-                          }}
-                          onDragLeave={() => setOver('')}
-                          onDrop={(e) => drop(e, area.id, status)}
                         >
                           <h3 className="mb-3 flex items-center gap-2 px-1">
                             <StatusPill status={status} />
@@ -572,11 +698,8 @@ export function Board() {
                                 position={area.position}
                                 busy={action.busy}
                                 movable={mayMove(t, area)}
-                                onDragStart={() => setDragId(t.id)}
-                                onDragEnd={() => {
-                                  setDragId('');
-                                  setOver('');
-                                }}
+                                dragging={t.id === dragId}
+                                onGrab={(e) => grab(t, e)}
                                 onMove={(s) => move(t, s)}
                               />
                             ))}
@@ -604,6 +727,15 @@ export function Board() {
         </div>
       ) : (
         <Empty>Keine Aufgaben</Empty>
+      )}
+      {dragged && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed z-50 max-w-60 truncate rounded-lg bg-ink px-3 py-2 text-sm font-bold text-white shadow-lg"
+          style={{ left: pointer.x + 14, top: pointer.y + 14 }}
+        >
+          #{dragged.number} {dragged.title}
+        </div>
       )}
     </div>
   );
@@ -684,8 +816,8 @@ function TicketCard({
   position,
   busy,
   movable,
-  onDragStart,
-  onDragEnd,
+  dragging,
+  onGrab,
   onMove,
 }: {
   ticket: Ticket;
@@ -693,25 +825,21 @@ function TicketCard({
   busy: boolean;
   /** Only assignees, a reviewer of the Bereich and admins may change the status (the server answers 403 otherwise). */
   movable: boolean;
-  onDragStart: () => void;
-  onDragEnd: () => void;
+  dragging: boolean;
+  /** Pointer press on the card: starts a drag once the pointer has moved (see Board). */
+  onGrab: (e: ReactPointerEvent) => void;
   onMove: (status: Status) => void;
 }) {
   return (
     <li>
       <article
-        draggable={movable}
         aria-label={'#' + t.number + ' ' + t.title}
         className={
           'relative grid gap-2 rounded-[10px] border border-[#e9e9e7] bg-white p-3.5 shadow-[0_1px_2px_rgba(15,15,15,0.06)] transition-colors hover:bg-[#fbfbfa] ' +
-          (movable ? 'cursor-grab active:cursor-grabbing' : '')
+          (movable ? 'cursor-grab ' : '') +
+          (dragging ? 'opacity-40' : '')
         }
-        onDragStart={(e) => {
-          e.dataTransfer.setData('text/plain', t.id);
-          e.dataTransfer.effectAllowed = 'move';
-          onDragStart();
-        }}
-        onDragEnd={onDragEnd}
+        onPointerDown={movable ? onGrab : undefined}
       >
         <div className="flex items-start gap-2">
           <FileText aria-hidden="true" className="mt-0.5 size-5 flex-none text-muted" />
@@ -722,6 +850,16 @@ function TicketCard({
           >
             <span className="line-clamp-3 break-words">{t.title}</span>
           </Link>
+          {movable && (
+            // Pointer-only handle (the status menu is the keyboard way); touch drags start here.
+            <span
+              aria-hidden="true"
+              data-grip
+              className="relative z-10 -my-2 -mr-2 grid size-11 flex-none touch-none place-items-center text-muted"
+            >
+              <GripVertical className="size-5" />
+            </span>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
           <AreaTag name={t.area_name} position={position} />
@@ -954,16 +1092,7 @@ function TicketForm({
           )}
         </Field>
         <Field name="Größe" help={HELP.groesse}>
-          {(id) => (
-            <select id={id} className={field} value={size} onChange={(e) => setSize(e.target.value as Size)}>
-              <option value="">Bitte wählen</option>
-              {SIZES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          )}
+          {(id) => <SizePicker id={id} value={size} onChange={setSize} />}
         </Field>
         {type === 'artikel' && (
           <Field name="Seiten" help={HELP.seiten}>

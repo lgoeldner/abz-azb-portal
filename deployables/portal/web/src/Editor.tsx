@@ -6,6 +6,7 @@ import { listItem } from '@milkdown/crepe/feature/list-item';
 import { placeholder as placeholderFeature } from '@milkdown/crepe/feature/placeholder';
 import { table } from '@milkdown/crepe/feature/table';
 import { toolbar } from '@milkdown/crepe/feature/toolbar';
+import { editorViewCtx, editorViewOptionsCtx } from '@milkdown/kit/core';
 import { uploadConfig } from '@milkdown/kit/plugin/upload';
 import { callCommand } from '@milkdown/kit/utils';
 import {
@@ -59,6 +60,23 @@ export interface MarkdownEditorProps {
 }
 
 const SAFE_LINK = /^(https?:|mailto:)/i;
+
+/**
+ * Milkdown writes every empty paragraph as a literal "<br />" line ("* <br />" for an empty list item).
+ * Stored text must not contain it: drop those lines and the blank runs they leave.
+ */
+const EMPTY_LINE = /^[ \t]*(?:(?:>[ \t]*)*(?:[*+-]|\d+[.)])[ \t]+)?<br\s*\/?>[ \t]*(?:\r?\n|$)/gim;
+export const withoutEmptyLineMarkers = (markdown: string) =>
+  markdown.replace(EMPTY_LINE, '').replace(/\n{3,}/g, '\n\n');
+
+/**
+ * An Enter keydown that belongs to a composition (Android keyboards report keyCode 229 or isComposing).
+ * ProseMirror ignores those on purpose: they are part of a confused composition sequence and the real
+ * line break arrives as a DOM change. Milkdown's input-rules plugin handles them eagerly on Chrome Android
+ * and splits the paragraph at every word the keyboard commits, so the editor view swallows them first.
+ */
+export const isComposingEnter = (event: KeyboardEvent) =>
+  event.key === 'Enter' && (event.isComposing || event.keyCode === 229);
 
 type Run = (crepe: CrepeBuilder) => void;
 const cmd =
@@ -171,11 +189,19 @@ export default function MarkdownEditor({
     // Uploads are not allowed, so pasted files are ignored.
     crepe.editor.config((ctx) => {
       ctx.update(uploadConfig.key, (prev) => ({ ...prev, uploader: async () => [] }));
+      // View props run before plugin props, so this precedes Milkdown's own keydown handler.
+      ctx.update(editorViewOptionsCtx, (prev) => ({
+        ...prev,
+        handleDOMEvents: {
+          ...prev.handleDOMEvents,
+          keydown: (_view, event) => isComposingEnter(event),
+        },
+      }));
     });
     crepe.setReadonly(readonly);
     crepe.on((listener) => {
       listener.markdownUpdated((_ctx, markdown, previous) => {
-        if (markdown !== previous) onChangeRef.current?.(markdown);
+        if (markdown !== previous) onChangeRef.current?.(withoutEmptyLineMarkers(markdown));
       });
     });
     const created = crepe.create();
@@ -228,9 +254,16 @@ export default function MarkdownEditor({
                 title={tool.label}
                 aria-label={tool.label}
                 disabled={!ready}
-                // Keep the editor selection: do not let the button take focus.
+                // Keep the editor selection: do not let the button take focus (touch fires pointerdown first,
+                // its emulated mouse events come too late to keep the keyboard open).
+                onPointerDown={(event) => event.preventDefault()}
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => crepeRef.current && tool.run(crepeRef.current)}
+                onClick={() => {
+                  const crepe = crepeRef.current;
+                  if (!crepe) return;
+                  tool.run(crepe);
+                  crepe.editor.action((ctx) => ctx.get(editorViewCtx).focus());
+                }}
               >
                 {tool.icon ? <tool.icon aria-hidden="true" size={16} /> : tool.text}
               </button>

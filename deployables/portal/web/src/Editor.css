@@ -128,3 +128,20 @@
 .md-editor .milkdown-toolbar {
   z-index: 30;
 }
+
+/* Touch screens: no hover block handle, so the left gutter goes; 16px stops iOS from zooming on focus; 44px targets. */
+@media (hover: none), (pointer: coarse) {
+  .md-editor .milkdown {
+    --crepe-base-font-size: 16px;
+  }
+  .md-editor .milkdown .ProseMirror {
+    padding-left: 1rem;
+  }
+  .md-editor[data-readonly] .milkdown .ProseMirror {
+    padding-left: 0;
+  }
+  .md-editor-bar button {
+    min-width: 2.75rem;
+    height: 2.75rem;
+  }
+}

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -144,6 +144,11 @@ async function pickArea(user: ReturnType<typeof userEvent.setup>, name: string, 
   await user.click(await screen.findByRole('option', { name }));
 }
 
+async function pickSize(user: ReturnType<typeof userEvent.setup>, size: string) {
+  await user.click(screen.getByRole('combobox', { name: 'Größe' }));
+  await user.click(await screen.findByRole('option', { name: size }));
+}
+
 describe('ticket board', () => {
   const work = ticket({
     id: 't-work',
@@ -225,6 +230,71 @@ describe('ticket page review panel', () => {
   });
 });
 
+describe('ticket board dragging', () => {
+  const redaktion = ticket();
+  const layout = ticket({
+    id: 't-layout',
+    number: 2,
+    title: 'Layout bauen',
+    area_id: 'area-layout',
+    area_name: 'Layout',
+  });
+  const column = (area: string, status: string) =>
+    document.querySelector<HTMLElement>(`[data-area="${area}"][data-column="${status}"]`) as HTMLElement;
+
+  /** Drags the card with the mouse onto an element (jsdom has no layout, so the hit test is stubbed). */
+  async function dragCard(name: string, onto: HTMLElement) {
+    const card = await screen.findByRole('article', { name });
+    document.elementsFromPoint = () => [onto];
+    fireEvent.pointerDown(card, { button: 0, pointerId: 1, pointerType: 'mouse', clientX: 5, clientY: 5 });
+    fireEvent.pointerMove(document, { pointerId: 1, pointerType: 'mouse', clientX: 120, clientY: 90 });
+    fireEvent.pointerUp(document, { pointerId: 1, pointerType: 'mouse', clientX: 120, clientY: 90 });
+  }
+
+  it('moves a ticket to the status column of its own Bereich', async () => {
+    const api = installApi([redaktion, layout]);
+    renderAt('/tickets', manager);
+    await screen.findByRole('article', { name: '#1 Angebote besorgen' });
+    await dragCard('#1 Angebote besorgen', column('area-redaktion', 'review'));
+    await waitFor(() => expect(api.writes).toHaveLength(1));
+    expect(api.writes[0]).toMatchObject({
+      path: '/tickets/ticket-1/status',
+      body: { version: 3, status: 'review' },
+    });
+  });
+
+  it('moves a ticket into another Bereich as a full edit with the current version, then into the column status', async () => {
+    const api = installApi([redaktion, layout]);
+    renderAt('/tickets', admin);
+    await screen.findByRole('article', { name: '#1 Angebote besorgen' });
+    await dragCard('#1 Angebote besorgen', column('area-layout', 'review'));
+    await waitFor(() => expect(api.writes).toHaveLength(2));
+    expect(api.writes[0]).toMatchObject({
+      path: '/tickets/ticket-1',
+      method: 'PATCH',
+      body: {
+        title: 'Angebote besorgen',
+        area_id: 'area-layout',
+        assignee_ids: ['manager-1'],
+        size: 'M',
+        goal: '5 Angebote',
+        est_pages: null,
+        version: 3,
+      },
+    });
+    expect(api.writes[1]).toMatchObject({ path: '/tickets/ticket-1/status', body: { status: 'review' } });
+  });
+
+  it('sends nothing when the person may not move tickets between these Bereiche', async () => {
+    const api = installApi([redaktion, layout]);
+    renderAt('/tickets', manager);
+    await screen.findByRole('article', { name: '#1 Angebote besorgen' });
+    await dragCard('#1 Angebote besorgen', column('area-layout', 'review'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(api.writes).toHaveLength(0);
+  });
+});
+
 describe('ticket page', () => {
   it('saves edits as a full TicketEdit that keeps the assignee and carries the version', async () => {
     const api = installApi([ticket()]);
@@ -290,7 +360,7 @@ describe('new ticket', () => {
     renderAt('/tickets/neu?bereich=area-layout&status=review', manager);
     await user.type(await screen.findByLabelText('Titel'), 'Seiten gestalten');
     expect(screen.getByRole('button', { name: 'Bereich' })).toHaveTextContent('Layout');
-    await user.selectOptions(screen.getByLabelText('Größe'), 'S');
+    await pickSize(user, 'S');
     await user.type(screen.getByLabelText('Zieldefinition'), '10 Seiten');
     await user.click(screen.getByRole('button', { name: 'Aufgabe anlegen' }));
     await waitFor(() => expect(api.writes).toHaveLength(2));
@@ -305,7 +375,7 @@ describe('new ticket', () => {
   async function fill(user: ReturnType<typeof userEvent.setup>, size?: string, goal?: string) {
     await user.type(await screen.findByLabelText('Titel'), 'Sponsoren anfragen');
     await pickArea(user, 'Redaktion');
-    if (size) await user.selectOptions(screen.getByLabelText('Größe'), size);
+    if (size) await pickSize(user, size);
     if (goal) await user.type(screen.getByLabelText('Zieldefinition'), goal);
   }
 

@@ -1,0 +1,35 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import MarkdownEditor, { isComposingEnter, withoutEmptyLineMarkers } from './Editor';
+
+// jsdom has no layout: ProseMirror's virtual cursor asks ranges for their rects.
+Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+
+describe('markdown editor', () => {
+  it('never hands out the literal "<br />" empty-line marker, also for empty list items', async () => {
+    const onChange = vi.fn();
+    render(<MarkdownEditor value={'Eins\n\n* <br />\n\n<br />\n\nZwei'} onChange={onChange} />);
+    const rule = screen.getByRole('button', { name: 'Trennlinie' });
+    await waitFor(() => expect(rule).toBeEnabled());
+    await userEvent.click(rule);
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    const markdown = onChange.mock.calls.at(-1)?.[0] as string;
+    expect(markdown).toContain('Eins');
+    expect(markdown).toContain('Zwei');
+    expect(markdown).not.toMatch(/<br/i);
+  });
+
+  it('removes only lines that consist of the marker', () => {
+    expect(withoutEmptyLineMarkers('a\n\n<br />\n\n* <br />\n- a <br /> b\n\nb\n')).toBe('a\n\n- a <br /> b\n\nb\n');
+  });
+
+  it('treats an Enter that belongs to a composition as no line break', () => {
+    const key = (init: KeyboardEventInit) => new KeyboardEvent('keydown', init);
+    expect(isComposingEnter(key({ key: 'Enter', isComposing: true }))).toBe(true);
+    expect(isComposingEnter(key({ key: 'Enter', keyCode: 229 }))).toBe(true);
+    expect(isComposingEnter(key({ key: 'Enter', keyCode: 13 }))).toBe(false);
+    expect(isComposingEnter(key({ key: 'a', isComposing: true }))).toBe(false);
+  });
+});
