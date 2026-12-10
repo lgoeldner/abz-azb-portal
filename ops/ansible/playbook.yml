@@ -2,6 +2,7 @@
 - name: Prod address and bucket keys from tofu
   hosts: prod
   gather_facts: false
+  tags: [always] # without it a --tags run would have no prod address
   tasks:
     - name: State passphrase is set
       ansible.builtin.assert:
