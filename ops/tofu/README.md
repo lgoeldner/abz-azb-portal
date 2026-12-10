@@ -1,7 +1,7 @@
 # Production infrastructure (IONOS Cloud)
 
 OpenTofu module for the production Cube, DNS zone and object storage buckets.
-State is local (`terraform.tfstate`), encrypted with AES-GCM and committed to git.
+State is local (`terraform.tfstate`) and encrypted with AES-GCM. It stays out of git because the repository is public: back it up after every apply.
 The passphrase is not in the repository.
 
 ## What it creates
@@ -33,7 +33,7 @@ tofu plan -out=prod.tfplan
 tofu apply prod.tfplan
 ```
 
-Commit `terraform.tfstate` after every apply.
+Back up `terraform.tfstate` after every apply. Without it OpenTofu no longer knows its resources, and Ansible cannot deploy prod.
 Read the outputs with `tofu output prod_ip`, `tofu output s3_endpoints` and `tofu output -json s3_buckets` (secret keys).
 
 ## Nameservers

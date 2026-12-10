@@ -30,9 +30,10 @@ azb_ci_key
 # Google OAuth client downloads; the secret belongs in the Ansible vault.
 client_secret_*.json
 
-# OpenTofu (ops/tofu): encrypted terraform.tfstate is committed on purpose.
+# OpenTofu (ops/tofu): the repository is public, so the state stays out of git, encrypted or not.
 ops/tofu/.terraform/
 ops/tofu/*.tfvars
 ops/tofu/*.tfplan
+ops/tofu/terraform.tfstate
 ops/tofu/terraform.tfstate.backup
 ops/tofu/.terraform.tfstate.lock.info

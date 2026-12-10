@@ -12,7 +12,7 @@ terraform {
     }
   }
 
-  # State and plan files are encrypted. The encrypted state is committed to git.
+  # State and plan files are encrypted. The state is not committed: the repository is public.
   encryption {
     key_provider "pbkdf2" "state" {
       passphrase = var.state_passphrase
