@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const categoryCols = "id::text,name,description,kind,template,repeatable,ongoing,closes_at,status,allow_self_vote,all_people,max_choices,allow_phrases,version,created_at,opened_at,hidden"
+const categoryCols = "id::text,name,description,kind,template,repeatable,ongoing,closes_at,status,allow_self_vote,all_people,max_choices,allow_phrases,duo,version,created_at,opened_at,hidden"
 
 func validKind(k string) bool {
 	return k == "idea" || k == "quote" || k == "memory" || k == "photo" || k == "steckbrief" || k == "person" || k == "proposal" || k == "words"
@@ -41,7 +41,7 @@ func pollStatusAt(status string, closesAt *time.Time, now time.Time) string {
 
 func scanCategory(row pgx.Row) (Category, error) {
 	c := Category{Options: []PollOption{}, MyWords: []string{}, MyOptionIDs: []string{}}
-	e := row.Scan(&c.ID, &c.Name, &c.Description, &c.Kind, &c.Template, &c.Repeatable, &c.Ongoing, &c.ClosesAt, &c.Status, &c.AllowSelfVote, &c.AllPeople, &c.MaxChoices, &c.AllowPhrases, &c.Version, &c.CreatedAt, &c.OpenedAt, &c.Hidden)
+	e := row.Scan(&c.ID, &c.Name, &c.Description, &c.Kind, &c.Template, &c.Repeatable, &c.Ongoing, &c.ClosesAt, &c.Status, &c.AllowSelfVote, &c.AllPeople, &c.MaxChoices, &c.AllowPhrases, &c.Duo, &c.Version, &c.CreatedAt, &c.OpenedAt, &c.Hidden)
 	if e == nil {
 		now := time.Now()
 		if ballotKind(c.Kind) {
@@ -244,6 +244,7 @@ type categoryInput struct {
 	AllPeople     *bool      `json:"all_people"`
 	MaxChoices    *int       `json:"max_choices"`
 	AllowPhrases  *bool      `json:"allow_phrases"`
+	Duo           *bool      `json:"duo"`
 	Options       []struct {
 		Label  string  `json:"label"`
 		UserID *string `json:"user_id,omitempty"`
@@ -316,6 +317,9 @@ func validateCategory(in categoryInput) error {
 	}
 	if in.Kind != "words" && in.AllowPhrases != nil && *in.AllowPhrases {
 		return bad("Phrasenmodus ist nur für Wortwolken erlaubt.")
+	}
+	if in.Kind != "person" && in.Duo != nil && *in.Duo {
+		return bad("Duo ist nur für Personenabstimmungen erlaubt.")
 	}
 	if contributionKind(in.Kind) {
 		if len(in.Options) != 0 {
@@ -408,6 +412,10 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 		if in.AllowPhrases == nil {
 			allowPhrases := in.Kind == "words" && old.Kind == "words" && old.AllowPhrases
 			in.AllowPhrases = &allowPhrases
+		}
+		if in.Duo == nil {
+			duo := in.Kind == "person" && old.Duo
+			in.Duo = &duo
 		}
 		if in.Repeatable == nil {
 			repeatable := old.Repeatable
@@ -517,9 +525,13 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 	selfVote := in.AllowSelfVote && ballotKind(in.Kind)
 	allPeople := in.Kind == "person" && in.AllPeople != nil && *in.AllPeople
 	allowPhrases := in.Kind == "words" && in.AllowPhrases != nil && *in.AllowPhrases
+	duo := in.Kind == "person" && in.Duo != nil && *in.Duo
 	maxChoices := 1
 	if in.MaxChoices != nil {
 		maxChoices = *in.MaxChoices
+	}
+	if duo {
+		maxChoices = 2
 	}
 	name := strings.TrimSpace(in.Name)
 	if create {
@@ -528,12 +540,12 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 		if contributionKind(in.Kind) && ongoing {
 			status = "open"
 		}
-		_, e = tx.Exec(r.Context(), "INSERT INTO categories(id,name,description,kind,template,repeatable,ongoing,closes_at,status,allow_self_vote,all_people,max_choices,allow_phrases,opened_at) VALUES($1,$2,$3,$4,$12,$5,$6,$7,$8,$9,$10,$11,$13,CASE WHEN $8='open' THEN now() END)", id, name, in.Description, in.Kind, rep, ongoing, closesAt, status, selfVote, allPeople, maxChoices, in.Template, allowPhrases)
+		_, e = tx.Exec(r.Context(), "INSERT INTO categories(id,name,description,kind,template,repeatable,ongoing,closes_at,status,allow_self_vote,all_people,max_choices,allow_phrases,duo,opened_at) VALUES($1,$2,$3,$4,$12,$5,$6,$7,$8,$9,$10,$11,$13,$14,CASE WHEN $8='open' THEN now() END)", id, name, in.Description, in.Kind, rep, ongoing, closesAt, status, selfVote, allPeople, maxChoices, in.Template, allowPhrases, duo)
 		if e == nil && u.Role == "manager" {
 			_, e = tx.Exec(r.Context(), "UPDATE users SET category_ids=array_append(category_ids,$2::uuid) WHERE id=$1", u.ID, id)
 		}
 	} else {
-		_, e = tx.Exec(r.Context(), "UPDATE categories SET name=$2,description=$3,kind=$4,repeatable=$5,ongoing=$6,closes_at=$7,allow_self_vote=$8,all_people=$9,max_choices=$10,allow_phrases=$11,version=version+1 WHERE id=$1", id, name, in.Description, in.Kind, rep, ongoing, closesAt, selfVote, allPeople, maxChoices, allowPhrases)
+		_, e = tx.Exec(r.Context(), "UPDATE categories SET name=$2,description=$3,kind=$4,repeatable=$5,ongoing=$6,closes_at=$7,allow_self_vote=$8,all_people=$9,max_choices=$10,allow_phrases=$11,duo=$12,version=version+1 WHERE id=$1", id, name, in.Description, in.Kind, rep, ongoing, closesAt, selfVote, allPeople, maxChoices, allowPhrases, duo)
 		if e == nil && ballotKind(in.Kind) {
 			_, e = tx.Exec(r.Context(), "DELETE FROM poll_options WHERE poll_id=$1", id)
 		}

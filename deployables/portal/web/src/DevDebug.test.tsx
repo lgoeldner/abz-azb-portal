@@ -60,6 +60,7 @@ it('keeps contribution debug metadata outside its navigation link and omits priv
               hidden: false,
               allow_self_vote: false,
               allow_phrases: false,
+              duo: false,
               options: [],
               my_option_id: null,
               my_option_ids: [],

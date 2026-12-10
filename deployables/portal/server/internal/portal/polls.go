@@ -204,6 +204,9 @@ func (a *App) vote(w http.ResponseWriter, r *http.Request) error {
 		seen[id] = true
 	}
 	slices.Sort(ids)
+	if p.Duo && len(ids) != 2 {
+		return bad("Wähle genau zwei Personen.")
+	}
 	if len(ids) > p.MaxChoices {
 		return bad("Zu viele Optionen ausgewählt.")
 	}
@@ -315,7 +318,19 @@ func (a *App) results(w http.ResponseWriter, r *http.Request) error {
 		jsonOut(w, 200, out)
 		return nil
 	}
-	rows, e := a.DB.Query(r.Context(), "SELECT o.id::text,o.label,count(b.user_id)::int FROM poll_options o LEFT JOIN ballots b ON b.option_id=o.id AND b.poll_id=o.poll_id WHERE o.poll_id=$1 GROUP BY o.id ORDER BY o.position", id)
+	query := "SELECT o.id::text,o.label,count(b.user_id)::int FROM poll_options o LEFT JOIN ballots b ON b.option_id=o.id AND b.poll_id=o.poll_id WHERE o.poll_id=$1 GROUP BY o.id ORDER BY o.position"
+	if c.Duo {
+		// One row per unordered pair; a voter who repeats a pair counts once. A ballot left with a single row
+		// (the other person was erased) has no partner and drops out.
+		query = `SELECT a.id::text||','||o.id::text,a.label||' & '||o.label,count(DISTINCT b1.user_id)::int AS votes
+			FROM ballots b1
+			JOIN ballots b2 ON b2.poll_id=b1.poll_id AND b2.user_id=b1.user_id AND b2.ballot_id=b1.ballot_id AND b1.option_id<b2.option_id
+			JOIN poll_options a ON a.poll_id=b1.poll_id AND a.id=b1.option_id
+			JOIN poll_options o ON o.poll_id=b2.poll_id AND o.id=b2.option_id
+			WHERE b1.poll_id=$1
+			GROUP BY a.id,o.id ORDER BY votes DESC,a.label||' & '||o.label,a.id,o.id`
+	}
+	rows, e := a.DB.Query(r.Context(), query, id)
 	if e != nil {
 		return e
 	}

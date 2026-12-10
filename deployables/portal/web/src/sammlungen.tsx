@@ -71,6 +71,7 @@ const debugData = (c: Category) => ({
   allowSelfVote: c.allow_self_vote,
   allPeople: c.all_people,
   maxChoices: c.max_choices,
+  duo: c.duo,
   hasVoted: Boolean(c.my_option_ids?.length || c.my_option_id),
 });
 const badgeLabel = (c: Category) =>
@@ -298,6 +299,8 @@ export function SammlungForm({
   const [allPeople, setAllPeople] = useState(sammlung?.kind === 'person' ? sammlung.all_people : true);
   const [allowSelfVote, setAllowSelfVote] = useState(sammlung?.allow_self_vote ?? false);
   const [allowPhrases, setAllowPhrases] = useState(sammlung?.allow_phrases ?? false);
+  const [duo, setDuo] = useState(sammlung?.duo ?? false);
+  const isDuo = kind === 'person' && duo;
   const [maxChoices, setMaxChoices] = useState(sammlung?.max_choices ?? (initialKind === 'words' ? 3 : 1));
   const [selected, setSelected] = useState<string[]>(
     sammlung?.options.flatMap((o) => (o.user_id ? [o.user_id] : [])) ?? [],
@@ -355,7 +358,7 @@ export function SammlungForm({
       throw new Error('Bitte mindestens zwei Optionen auswählen.');
     if (!definitionLocked && single && kind === 'person' && !allPeople && choices.length < 2)
       throw new Error('Bitte mindestens zwei Kandidat:innen auswählen.');
-    if (!definitionLocked && single && (!Number.isInteger(maxChoices) || maxChoices < 1 || maxChoices > 500))
+    if (!definitionLocked && single && !isDuo && (!Number.isInteger(maxChoices) || maxChoices < 1 || maxChoices > 500))
       throw new Error('Die Zahl der auswählbaren Optionen muss zwischen 1 und 500 liegen.');
     // A retry after a failed follow-up step must update the Abstimmung saved by the first attempt, not create another.
     const target = current.current;
@@ -381,7 +384,8 @@ export function SammlungForm({
     allow_self_vote: kind === 'person' && allowSelfVote,
     ...(kind === 'words' ? { allow_phrases: allowPhrases } : {}),
     all_people: kind === 'person' && allPeople,
-    max_choices: single ? maxChoices : 1,
+    ...(kind === 'person' ? { duo: isDuo } : {}),
+    max_choices: isDuo ? 2 : single ? maxChoices : 1,
     options: choices,
   });
   // An existing draft saves itself: the definition is still editable and the poll is not yet open to votes.
@@ -394,6 +398,7 @@ export function SammlungForm({
     allPeople,
     allowSelfVote,
     allowPhrases,
+    isDuo,
     maxChoices,
     selected,
     options,
@@ -707,53 +712,71 @@ export function SammlungForm({
             ))}
           {single && (
             <>
-              <div className="space-y-2">
-                <label className={label} htmlFor="max_choices">
-                  {kind === 'words' ? 'Maximale Zahl der Einträge pro Person' : 'Maximale Zahl der Stimmen pro Person'}
-                </label>
-                <div className="flex items-center gap-4">
-                  <button
-                    className="flex size-14 shrink-0 items-center justify-center rounded-full bg-white text-ink transition hover:bg-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40"
-                    type="button"
-                    aria-label={
-                      kind === 'person'
-                        ? 'Weniger Personen'
-                        : kind === 'words'
-                          ? 'Weniger Einträge'
-                          : 'Weniger Optionen'
-                    }
-                    disabled={maxChoices <= 1 || action.busy}
-                    onClick={() => setMaxChoices((value) => Math.min(500, Math.max(1, value - 1)))}
-                  >
-                    <Minus aria-hidden="true" size={24} />
-                  </button>
+              {kind === 'person' && (
+                <label className="flex cursor-pointer items-center justify-between gap-4 text-[15px]">
+                  <span>Duo (zwei Personen pro Stimme)</span>
                   <input
-                    className="h-16 w-24 appearance-none [-moz-appearance:textfield] rounded-xl border border-transparent bg-transparent text-center font-display text-4xl font-semibold tabular-nums text-ink outline-none transition focus:border-ink focus:bg-white [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                    type="number"
-                    name="max_choices"
-                    id="max_choices"
-                    min={1}
-                    max={500}
-                    step={1}
-                    required
-                    value={maxChoices}
+                    className="peer sr-only"
+                    type="checkbox"
+                    role="switch"
+                    checked={duo}
                     disabled={action.busy}
-                    onChange={(event) => setMaxChoices(Number(event.target.value))}
-                    onFocus={(event) => event.currentTarget.select()}
+                    onChange={(event) => setDuo(event.target.checked)}
                   />
-                  <button
-                    className="flex size-14 shrink-0 items-center justify-center rounded-full bg-white text-ink transition hover:bg-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40"
-                    type="button"
-                    aria-label={
-                      kind === 'person' ? 'Mehr Personen' : kind === 'words' ? 'Mehr Einträge' : 'Mehr Optionen'
-                    }
-                    disabled={maxChoices >= 500 || action.busy}
-                    onClick={() => setMaxChoices((value) => Math.max(1, Math.min(500, value + 1)))}
-                  >
-                    <Plus aria-hidden="true" size={24} />
-                  </button>
+                  <span className={switchTrack}></span>
+                </label>
+              )}
+              {!isDuo && (
+                <div className="space-y-2">
+                  <label className={label} htmlFor="max_choices">
+                    {kind === 'words'
+                      ? 'Maximale Zahl der Einträge pro Person'
+                      : 'Maximale Zahl der Stimmen pro Person'}
+                  </label>
+                  <div className="flex items-center gap-4">
+                    <button
+                      className="flex size-14 shrink-0 items-center justify-center rounded-full bg-white text-ink transition hover:bg-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40"
+                      type="button"
+                      aria-label={
+                        kind === 'person'
+                          ? 'Weniger Personen'
+                          : kind === 'words'
+                            ? 'Weniger Einträge'
+                            : 'Weniger Optionen'
+                      }
+                      disabled={maxChoices <= 1 || action.busy}
+                      onClick={() => setMaxChoices((value) => Math.min(500, Math.max(1, value - 1)))}
+                    >
+                      <Minus aria-hidden="true" size={24} />
+                    </button>
+                    <input
+                      className="h-16 w-24 appearance-none [-moz-appearance:textfield] rounded-xl border border-transparent bg-transparent text-center font-display text-4xl font-semibold tabular-nums text-ink outline-none transition focus:border-ink focus:bg-white [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      type="number"
+                      name="max_choices"
+                      id="max_choices"
+                      min={1}
+                      max={500}
+                      step={1}
+                      required
+                      value={maxChoices}
+                      disabled={action.busy}
+                      onChange={(event) => setMaxChoices(Number(event.target.value))}
+                      onFocus={(event) => event.currentTarget.select()}
+                    />
+                    <button
+                      className="flex size-14 shrink-0 items-center justify-center rounded-full bg-white text-ink transition hover:bg-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40"
+                      type="button"
+                      aria-label={
+                        kind === 'person' ? 'Mehr Personen' : kind === 'words' ? 'Mehr Einträge' : 'Mehr Optionen'
+                      }
+                      disabled={maxChoices >= 500 || action.busy}
+                      onClick={() => setMaxChoices((value) => Math.max(1, Math.min(500, value + 1)))}
+                    >
+                      <Plus aria-hidden="true" size={24} />
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
               {kind === 'person' && (
                 <label className="flex cursor-pointer items-center justify-between gap-4 text-[15px]">
                   <span>Stimme für die eigene Person erlauben</span>
@@ -769,7 +792,8 @@ export function SammlungForm({
                 </label>
               )}
               <p className="text-sm text-muted">
-                {`Pro Person bis zu ${maxChoices} Stimme(n).`} Nach dem Öffnen ist die Definition gesperrt.
+                {isDuo ? 'Jede Stimme ist ein Paar aus zwei Personen.' : `Pro Person bis zu ${maxChoices} Stimme(n).`}{' '}
+                Nach dem Öffnen ist die Definition gesperrt.
               </p>
             </>
           )}
@@ -899,6 +923,7 @@ function ClassLine({ sammlung }: { sammlung: Category }) {
       <span className="inline-flex items-center gap-1.5 align-[-3px]">
         <KindIcon icon={kindIcon[sammlung.kind]} />
         {kindLabel[sammlung.kind]}
+        {sammlung.duo && ' · Duo'}
       </span>
       {sammlung.description && `. ${sammlung.description}`}
       {sammlung.closes_at && <span className="block text-sm text-muted">Ende: {date(sammlung.closes_at)}</span>}

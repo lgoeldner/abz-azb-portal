@@ -39,6 +39,7 @@ function personPoll(overrides: Partial<Category> = {}): Category {
     hidden: false,
     allow_self_vote: false,
     allow_phrases: false,
+    duo: false,
     options: [
       { id: 'self', label: 'Mia Beispiel', user_id: student.id },
       { id: 'alice', label: 'Alice Beispiel', user_id: 'user-alice' },
@@ -100,6 +101,7 @@ function installApi(
         hidden: false,
         allow_self_vote: false,
         allow_phrases: body?.allow_phrases === true,
+        duo: body?.duo === true,
         options: (body?.options as Category['options'] | undefined) ?? [],
         my_option_id: null,
         my_option_ids: [],
@@ -751,6 +753,29 @@ describe('Abstimmungen person polls', () => {
     expect(writes[0].body).toMatchObject({ publish: false, options: [{ label: 'A' }, { label: 'B' }] });
   });
 
+  it('creates a Duo poll with two choices per vote and no choice-count control', async () => {
+    const { writes } = installApi();
+    renderPortal('/sammlungen', admin);
+    await openPersonForm('person');
+
+    const duo = screen.getByRole('switch', { name: 'Duo (zwei Personen pro Stimme)' });
+    expect(duo).not.toBeChecked();
+    fireEvent.click(duo);
+    expect(screen.queryByLabelText('Maximale Zahl der Stimmen pro Person')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Traumpaar' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Als Entwurf teilen' }));
+
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0].body).toMatchObject({ kind: 'person', duo: true, max_choices: 2 });
+  });
+
+  it('keeps a Duo poll out of other kinds', async () => {
+    installApi();
+    renderPortal('/sammlungen', admin);
+    await openPersonForm('proposal');
+    expect(screen.queryByRole('switch', { name: 'Duo (zwei Personen pro Stimme)' })).not.toBeInTheDocument();
+  });
+
   it('advances after saving a multi-person ballot and restores saved choices when revisited', async () => {
     const poll = personPoll();
     const { writes } = installApi([poll]);
@@ -865,6 +890,18 @@ describe('draft autosave', () => {
     expect(writes[1].body).toMatchObject({ version: poll.version + 1, name: 'Abimotto final' });
     await wait(1800);
     expect(writes).toHaveLength(2);
+  });
+
+  it('autosaves the Duo setting as part of the definition', async () => {
+    const { poll, writes } = await openDraftForm();
+
+    fireEvent.click(await screen.findByRole('switch', { name: 'Duo (zwei Personen pro Stimme)' }));
+    await waitFor(() => expect(writes).toHaveLength(1), { timeout: 3000 });
+    expect(writes[0]).toMatchObject({
+      path: `/categories/${poll.id}`,
+      method: 'PATCH',
+      body: { version: poll.version, kind: 'person', duo: true, max_choices: 2 },
+    });
   });
 
   it('does not autosave a new poll', async () => {

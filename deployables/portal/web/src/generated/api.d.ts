@@ -923,6 +923,8 @@ export interface components {
             /** Format: date-time */
             created_at: string;
             description: string;
+            /** @description Person polls only: each vote is an unordered pair of exactly two different people (max_choices is 2) and results count pairs. Defaults to false. */
+            duo: boolean;
             /** @description Published poll is hidden from the Jahrgang and voting is suspended independently of status. */
             hidden: boolean;
             id: string;
@@ -974,6 +976,8 @@ export interface components {
              */
             closes_at?: null | string;
             description?: string;
+            /** @description Person polls only: each vote is an unordered pair of exactly two different people and max_choices is fixed at 2. Omission preserves the mode on edit; switching away from person resets it. */
+            duo?: boolean;
             /** @enum {string} */
             kind?: "idea" | "quote" | "memory" | "photo" | "steckbrief" | "person" | "proposal" | "words";
             /** @description Maximum selections for person/proposal polls or entries per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1. */
@@ -1004,6 +1008,8 @@ export interface components {
              */
             closes_at?: null | string;
             description: string;
+            /** @description Person polls only: each vote is an unordered pair of exactly two different people and max_choices is fixed at 2. Defaults false on creation and preserves the mode when omitted on edit. */
+            duo?: boolean;
             /** @enum {string} */
             kind: "idea" | "quote" | "memory" | "photo" | "steckbrief" | "person" | "proposal" | "words";
             /** @description Maximum selections for person/proposal polls or entries per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1. */

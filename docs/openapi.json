@@ -379,6 +379,10 @@
           "description": {
             "type": "string"
           },
+          "duo": {
+            "description": "Person polls only: each vote is an unordered pair of exactly two different people (max_choices is 2) and results count pairs. Defaults to false.",
+            "type": "boolean"
+          },
           "hidden": {
             "description": "Published poll is hidden from the Jahrgang and voting is suspended independently of status.",
             "type": "boolean"
@@ -499,6 +503,7 @@
           "all_people",
           "max_choices",
           "allow_phrases",
+          "duo",
           "options",
           "my_option_id",
           "my_option_ids",
@@ -571,6 +576,10 @@
           "description": {
             "maxLength": 500,
             "type": "string"
+          },
+          "duo": {
+            "description": "Person polls only: each vote is an unordered pair of exactly two different people and max_choices is fixed at 2. Omission preserves the mode on edit; switching away from person resets it.",
+            "type": "boolean"
           },
           "kind": {
             "enum": [
@@ -652,6 +661,10 @@
           "description": {
             "maxLength": 500,
             "type": "string"
+          },
+          "duo": {
+            "description": "Person polls only: each vote is an unordered pair of exactly two different people and max_choices is fixed at 2. Defaults false on creation and preserves the mode when omitted on edit.",
+            "type": "boolean"
           },
           "kind": {
             "enum": [

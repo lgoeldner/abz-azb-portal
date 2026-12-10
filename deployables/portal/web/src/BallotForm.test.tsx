@@ -37,6 +37,7 @@ function poll(overrides: Partial<Category> = {}): Category {
     my_option_ids: [],
     all_people: false,
     allow_phrases: false,
+    duo: false,
     max_choices: 2,
     version: 1,
     created_at: '2026-10-01T00:00:00Z',
@@ -111,6 +112,57 @@ describe('BallotForm', () => {
     );
     await waitFor(() => expect(invalidate).toHaveBeenCalled());
     expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it('submits a Duo vote only with exactly two people and never offers a third', async () => {
+    const fetchMock = mockFetch();
+    renderForm({
+      ballot: poll({
+        kind: 'person',
+        duo: true,
+        max_choices: 2,
+        options: [
+          { id: 'option-1', label: 'Alice Beispiel', user_id: 'user-alice' },
+          { id: 'option-2', label: 'Bob Beispiel', user_id: 'user-bob' },
+          { id: 'option-3', label: 'Cara Beispiel', user_id: 'user-cara' },
+          { id: 'option-4', label: 'Mia Beispiel', user_id: student.id },
+        ],
+      }),
+    });
+
+    expect(screen.getByRole('group', { name: 'Wähle zwei Personen' })).toBeInTheDocument();
+    expect(screen.getByText('Wähle zwei Personen', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '0 von 2' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Alice Beispiel' }));
+    expect(screen.getByRole('button', { name: '1 von 2' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Bob Beispiel' }));
+    expect(screen.getByRole('button', { name: /Cara Beispiel/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Mia Beispiel.*Eigene Stimme nicht erlaubt/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Stimme speichern' }));
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/categories/poll-1/ballot',
+        expect.objectContaining({ method: 'PUT', body: JSON.stringify({ option_ids: ['option-1', 'option-2'] }) }),
+      ),
+    );
+  });
+
+  it('does not let a single remaining person of a saved Duo vote be submitted', () => {
+    renderForm({
+      ballot: poll({
+        kind: 'person',
+        duo: true,
+        max_choices: 2,
+        my_option_ids: ['option-1'],
+        options: [
+          { id: 'option-1', label: 'Alice Beispiel', user_id: 'user-alice' },
+          { id: 'option-2', label: 'Bob Beispiel', user_id: 'user-bob' },
+        ],
+      }),
+      choices: ['option-1'],
+    });
+    expect(screen.getByRole('button', { name: '1 von 2' })).toBeDisabled();
   });
 
   it('shows accessible proposal rows, removable chips, and progress until the full selection is ready', () => {

@@ -33,6 +33,7 @@ const category: Category = {
   hidden: false,
   allow_self_vote: false,
   allow_phrases: false,
+  duo: false,
   options: [],
   my_option_id: null,
   my_option_ids: [],

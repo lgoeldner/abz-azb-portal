@@ -103,8 +103,10 @@ export function BallotForm({
   const progressTarget = Math.min(poll.max_choices, Math.max(selectableOptionIds.size, 1));
   const selectedCount = new Set(choices.filter((choice) => selectableOptionIds.has(choice))).size;
   const proposalNeedsFullSelection = poll.kind === 'proposal' && (poll.repeatable || savedChoices.length === 0);
-  const meetsSelectionRequirement =
-    !proposalNeedsFullSelection || (progressTarget > 0 && selectedCount >= progressTarget);
+  // A Duo vote is exactly one pair, never one person.
+  const meetsSelectionRequirement = poll.duo
+    ? selectedCount === 2
+    : !proposalNeedsFullSelection || (progressTarget > 0 && selectedCount >= progressTarget);
   const validChoices =
     poll.status === 'open' &&
     eligible &&
@@ -162,10 +164,11 @@ export function BallotForm({
     <>
       {action.feedback}
       <form className="ballot-form" onSubmit={submit}>
+        {poll.duo && <p className="text-sm text-muted">Wähle zwei Personen</p>}
         <PeoplePicker
           mode="ballot"
           avatars={poll.kind === 'person'}
-          legend={`${poll.kind === 'person' ? 'Personen' : 'Optionen'} auswählen`}
+          legend={poll.duo ? 'Wähle zwei Personen' : `${poll.kind === 'person' ? 'Personen' : 'Optionen'} auswählen`}
           searchLabel={poll.kind === 'person' ? 'Person suchen' : 'Option suchen'}
           options={poll.options.map((option) => ({
             id: option.id,
@@ -174,7 +177,7 @@ export function BallotForm({
           }))}
           selectedIds={choices}
           onChange={onChoicesChange}
-          maxSelected={poll.max_choices}
+          maxSelected={poll.duo ? 2 : poll.max_choices}
           disabledUserIds={disabledUserIds}
           disabled={disabled || poll.status !== 'open' || !eligible || action.busy}
         />

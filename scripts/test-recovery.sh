@@ -126,6 +126,18 @@ WHERE poll_id='60000000-0000-4000-8000-000000000001';
 INSERT INTO ballot_audit(id,poll_id,user_id,option_id,ballot_id)
 SELECT gen_random_uuid(),poll_id,user_id,option_id,'60000000-0000-4000-8000-000000000201'
 FROM ballots WHERE poll_id='60000000-0000-4000-8000-000000000001';
+-- A Duo poll keeps its flag, two-choice limit and a pair vote (two rows under one ballot_id).
+INSERT INTO categories(id,name,description,kind,status,max_choices,opened_at,all_people,duo)
+VALUES ('61000000-0000-4000-8000-000000000001','Recovery duo poll','','person','open',2,now(),false,true);
+INSERT INTO poll_options(id,poll_id,label,position,user_id) VALUES
+('61000000-0000-4000-8000-000000000101','61000000-0000-4000-8000-000000000001','Mia',0,'00000000-0000-4000-8000-000000000003'),
+('61000000-0000-4000-8000-000000000102','61000000-0000-4000-8000-000000000001','Leon',1,'00000000-0000-4000-8000-000000000004');
+INSERT INTO ballots(poll_id,user_id,ballot_id,option_id)
+SELECT poll_id,'00000000-0000-4000-8000-000000000002','61000000-0000-4000-8000-000000000201',id FROM poll_options
+WHERE poll_id='61000000-0000-4000-8000-000000000001';
+INSERT INTO ballot_audit(id,poll_id,user_id,option_id,ballot_id)
+SELECT gen_random_uuid(),poll_id,user_id,option_id,ballot_id
+FROM ballots WHERE poll_id='61000000-0000-4000-8000-000000000001';
 -- Reconstruct the legacy representation on this disposable database and
 -- apply the lifecycle migration before taking the recovery snapshot.
 UPDATE categories SET status='draft' WHERE id='60000000-0000-4000-8000-000000000001';
@@ -260,6 +272,7 @@ check_count() {
   fi
 }
 check_count 'migrated hidden poll lifecycle' "SELECT count(*) FROM categories WHERE id='60000000-0000-4000-8000-000000000001' AND status='closed' AND hidden AND opened_at IS NOT NULL" 1
+check_count 'duo poll flag and pair ballot' "SELECT (SELECT count(*) FROM categories WHERE id='61000000-0000-4000-8000-000000000001' AND duo AND kind='person' AND max_choices=2)*10+(SELECT count(*) FROM ballots WHERE poll_id='61000000-0000-4000-8000-000000000001' AND ballot_id='61000000-0000-4000-8000-000000000201')" 12
 check_count 'legacy Go sessions' 'SELECT count(*) FROM sessions' 0
 check_count 'consent proof' "SELECT count(*) FROM consents WHERE user_id='00000000-0000-4000-8000-000000000003' AND version='recovery-fixture' AND accepted_at='2026-11-01T10:00:00Z'" 1
 check_count 'Better Auth sessions' 'SELECT count(*) FROM auth_sessions' 0
