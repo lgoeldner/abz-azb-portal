@@ -1,4 +1,5 @@
 import type { User, UserEdit } from './api-types';
+import { compressImage } from './compressImage';
 export type * from './api-types';
 export class ApiError extends Error {
   constructor(
@@ -13,7 +14,19 @@ let csrf = '';
 export function setCsrf(value: string) {
   csrf = value;
 }
+// Every image upload is a FormData body, so photos are compressed here once.
+async function compressUploads(body: FormData): Promise<FormData> {
+  const out = new FormData();
+  for (const [key, value] of body.entries()) {
+    if (value instanceof File) {
+      const file = await compressImage(value);
+      out.append(key, file, file.name);
+    } else out.append(key, value);
+  }
+  return out;
+}
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  if (init.body instanceof FormData) init = { ...init, body: await compressUploads(init.body) };
   const headers = new Headers(init.headers);
   if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json');
   const betterAuth = path.startsWith('/api/auth/'); // same origin is its only CSRF check

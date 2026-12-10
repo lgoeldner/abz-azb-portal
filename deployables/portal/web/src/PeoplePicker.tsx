@@ -65,14 +65,14 @@ export function PeoplePicker({
         const option = options.find((item) => item.id === id);
         if (!option) return null;
         return (
-          <li key={id}>
+          <li key={id} className="max-w-full">
             <button
               type="button"
               className="inline-flex min-h-10 max-w-full items-center gap-2 rounded-full bg-pop px-3 text-sm font-semibold text-ink hover:bg-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               aria-label={`${option.name} entfernen`}
               onClick={() => toggle(option)}
             >
-              <span className="min-w-0 break-words">{option.name}</span>{' '}
+              <span className={ballot ? 'min-w-0 truncate' : 'min-w-0 break-words'}>{option.name}</span>{' '}
               <span className="shrink-0" aria-hidden="true">
                 ×
               </span>
@@ -157,7 +157,7 @@ export function PeoplePicker({
                   ) : (
                     <BallotMark checked={isSelected} />
                   ))}
-                <span className="min-w-0 grow break-words">{option.name}</span>
+                <span className="min-w-0 grow break-words [overflow-wrap:anywhere]">{option.name}</span>
                 {isSelf ? (
                   <small className="max-w-28 shrink-0 whitespace-normal text-right text-xs leading-tight sm:max-w-none">
                     Eigene Stimme nicht erlaubt
