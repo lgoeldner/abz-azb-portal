@@ -870,6 +870,17 @@ describe('student start page', () => {
     expect(screen.queryByRole('navigation', { name: 'Bereich wechseln' })).toBeNull();
   });
 
+  it('links the logo to the student home from the Redaktion', async () => {
+    mount({ ...user, role: 'manager' }, { polls: [], submissions: [] }, '/redaktion');
+    expect(await screen.findByRole('link', { name: 'AbiZeitBetrug Startseite' })).toHaveAttribute('href', '/');
+  });
+
+  it('opens a repeatable collection from the student home straight in its form', async () => {
+    mount(user, { polls: [sammlung('again', 'Lieblingszitat', 'quote', { repeatable: true })], submissions: [] });
+    const card = await screen.findByRole('link', { name: /Lieblingszitat/ });
+    expect(card).toHaveAttribute('href', '/beitraege/neu?kategorie=again');
+  });
+
   it('shows the mode switch on the editorial home in the selected state', async () => {
     mount({ ...user, role: 'manager' }, { polls: [], submissions: [] }, '/redaktion');
     const switcher = await screen.findByRole('navigation', { name: 'Bereich wechseln' });

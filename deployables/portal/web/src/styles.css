@@ -33,6 +33,10 @@
 }
 
 @layer base {
+  /* The app has no dark theme: keep Android browsers from auto-darkening it. */
+  :root {
+    color-scheme: light;
+  }
   html,
   body,
   #root {
@@ -403,11 +407,18 @@ html[data-env]::after {
   content: attr(data-env);
   top: calc(3px + env(safe-area-inset-top, 0px));
   right: max(0.75rem, env(safe-area-inset-right, 0px));
-  padding: 0 0.5rem 0.125rem;
+  box-sizing: border-box;
+  block-size: 16px;
+  overflow: hidden;
+  padding: 0 0.5rem;
   border-radius: 0 0 calc(var(--radius-ui) / 2) calc(var(--radius-ui) / 2);
   color: var(--env-fg);
-  font: 700 0.625rem/1.5 var(--font-sans);
+  /* Fixed px and no text inflation, so Android Firefox cannot make the chip taller. */
+  font: 700 10px/14px var(--font-sans);
   letter-spacing: 0.08em;
+  -webkit-text-size-adjust: none;
+  -moz-text-size-adjust: none;
+  text-size-adjust: none;
 }
 @media print {
   html[data-env]::before,

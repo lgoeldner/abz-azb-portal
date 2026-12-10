@@ -24,13 +24,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import {
-  useEffect,
-  useState,
-  useSyncExternalStore,
-  type MouseEvent as ReactMouseEvent,
-  type ReactNode,
-} from 'react';
+import { useEffect, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import {
   api,
@@ -404,11 +398,7 @@ function Layout() {
             className={`mx-auto w-full flex-1 px-6 py-6 sm:px-8 sm:py-8 ${pathname === '/tickets' ? 'max-w-[96rem]' : homeMode ? 'max-w-[calc(85ch+4rem)]' : 'max-w-[calc(85ch+4rem)] has-[[data-wide]]:max-w-5xl'}`}
           >
             <div className="mb-8 flex min-w-0 items-center justify-between gap-3">
-              <Link
-                to={redaktion ? '/redaktion' : '/'}
-                aria-label="AbiZeitBetrug Startseite"
-                className="inline-flex min-w-0 flex-none rounded-full"
-              >
+              <Link to="/" aria-label="AbiZeitBetrug Startseite" className="inline-flex min-w-0 flex-none rounded-full">
                 <Brand compact={editorial(user)} />
               </Link>
               {editorial(user) && <HomeModeSwitch active={redaktion ? 'redaktion' : 'jahrgang'} />}
@@ -782,9 +772,7 @@ function Panel({
         {trigger}
       </Drawer.Trigger>
       <Drawer.Portal container={container}>
-        <Drawer.Backdrop
-          className="fixed inset-0 z-50 bg-black/20 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none"
-        />
+        <Drawer.Backdrop className="fixed inset-0 z-50 bg-black/20 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none" />
         <Drawer.Viewport className="fixed inset-0 z-50">
           <Drawer.Popup
             className={`flex flex-col bg-white text-ink shadow-lg outline-none ring-1 ring-black/5 [--color-pill:#e4e6e9] transition-[transform,opacity] duration-200 ease-out [transform:translateY(var(--drawer-swipe-movement-y,0px))] data-[swiping]:transition-none motion-reduce:transition-none ${isAccount ? dockBottomSheet : navigationBottomSheet}`}
@@ -1132,7 +1120,7 @@ function StudentHome() {
                 return (
                   <li key={collection.id} className="min-w-0">
                     <Link
-                      to={`/sammlungen/${collection.id}`}
+                      to={`/beitraege/neu?kategorie=${collection.id}`}
                       className="flex h-full flex-col gap-3 rounded-ui border border-line bg-paper p-5 transition-colors [corner-shape:squircle] hover:border-ink"
                     >
                       <h3 className={`${heading} flex min-w-0 items-start gap-2`}>

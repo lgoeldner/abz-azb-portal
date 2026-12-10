@@ -353,7 +353,7 @@ function DocumentEditor({ initial }: { initial: Document | null }) {
           onPointerDownCapture={() => (touched.current = true)}
         >
           <p className={label}>Inhalt</p>
-          <div className="mt-1.5">
+          <div className="mt-1.5 rounded-ui border border-line bg-white px-4 py-3">
             <Suspense fallback={<EditorFallback />}>
               <MarkdownEditor
                 key={editorKey}
