@@ -96,7 +96,7 @@ func TestPollLifecycleMigrationPreservesLegacyRecords(t *testing.T) {
 	draft, legacy, option, entry := ID(), ID(), ID(), ID()
 	for _, id := range []string{draft, legacy} {
 		if _, err := pool.Exec(ctx, `INSERT INTO categories(id,name,kind,status,opened_at,ongoing,closes_at,version)
-			VALUES($1,'Legacy fixture','person','draft',CASE WHEN $1=$2 THEN now()-interval '2 days' END,false,now()+interval '1 day',4)`, id, legacy); err != nil {
+			VALUES($1,'Legacy fixture','person','draft',CASE WHEN $1::uuid=$2::uuid THEN now()-interval '2 days' END,false,now()+interval '1 day',4)`, id, legacy); err != nil {
 			t.Fatal(err)
 		}
 	}
