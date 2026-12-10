@@ -74,7 +74,7 @@ The portal runs at <https://localhost> by default. The certificate is locally is
 
 ```sh
 make check                      # fast: portal Go tests, web typecheck/tests, contract, repo map
-make check-all                  # everything: race tests, scripts, auth, build, linters
+make check-all                  # everything = check-contract check-server check-web check-auth check-ops
 bash scripts/test-recovery.sh   # backup/restore drill
 ```
 
