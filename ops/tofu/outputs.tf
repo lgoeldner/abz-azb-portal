@@ -1,11 +1,11 @@
 output "prod_ip" {
-  description = "Public IP of the Cube. null while the server does not exist."
-  value       = local.server_on ? ionoscloud_cube_server.prod[0].primary_ip : null
+  description = "Public IP of the Cube."
+  value       = ionoscloud_cube_server.prod.primary_ip
 }
 
 output "dns_nameservers" {
-  description = "Nameservers to set in the IONOS domain panel. null while the zone does not exist."
-  value       = local.dns_on ? ionoscloud_dns_zone.main[0].nameservers : null
+  description = "Nameservers to set in the IONOS domain panel."
+  value       = ionoscloud_dns_zone.main.nameservers
 }
 
 output "s3_endpoints" {

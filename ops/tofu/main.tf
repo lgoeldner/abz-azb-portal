@@ -1,14 +1,9 @@
 locals {
-  # plantimestamp() is the time of the plan, so a plain apply after the date
-  # removes the compute and DNS resources.
-  server_on = timecmp(plantimestamp(), "${var.server_expires_on}T00:00:00Z") < 0
-  dns_on    = timecmp(plantimestamp(), "${var.dns_expires_on}T00:00:00Z") < 0
-
   domain = "abizeitbetrug.de"
 }
 
 # ---------------------------------------------------------------------------
-# Compute (gated by server_expires_on)
+# Compute
 # ---------------------------------------------------------------------------
 
 data "ionoscloud_template" "cube" {
@@ -16,22 +11,19 @@ data "ionoscloud_template" "cube" {
 }
 
 resource "ionoscloud_datacenter" "prod" {
-  count    = local.server_on ? 1 : 0
   name     = "abizeitbetrug-prod"
   location = var.location
 }
 
 resource "ionoscloud_lan" "public" {
-  count         = local.server_on ? 1 : 0
-  datacenter_id = ionoscloud_datacenter.prod[0].id
+  datacenter_id = ionoscloud_datacenter.prod.id
   name          = "public"
   public        = true
 }
 
 resource "ionoscloud_cube_server" "prod" {
-  count         = local.server_on ? 1 : 0
   name          = "abizeitbetrug-prod"
-  datacenter_id = ionoscloud_datacenter.prod[0].id
+  datacenter_id = ionoscloud_datacenter.prod.id
   template_uuid = data.ionoscloud_template.cube.id
   image_name    = "ubuntu:latest"
   ssh_key_path  = [pathexpand(var.ssh_key_path)]
@@ -51,7 +43,7 @@ resource "ionoscloud_cube_server" "prod" {
   }
 
   nic {
-    lan             = ionoscloud_lan.public[0].id
+    lan             = ionoscloud_lan.public.id
     name            = "public"
     dhcp            = true
     firewall_active = true
@@ -68,10 +60,10 @@ locals {
 }
 
 resource "ionoscloud_firewall" "ingress" {
-  for_each         = local.server_on ? local.firewall_rules : {}
-  datacenter_id    = ionoscloud_datacenter.prod[0].id
-  server_id        = ionoscloud_cube_server.prod[0].id
-  nic_id           = ionoscloud_cube_server.prod[0].primary_nic
+  for_each         = local.firewall_rules
+  datacenter_id    = ionoscloud_datacenter.prod.id
+  server_id        = ionoscloud_cube_server.prod.id
+  nic_id           = ionoscloud_cube_server.prod.primary_nic
   name             = each.key
   protocol         = each.value.protocol
   port_range_start = each.value.port
@@ -80,11 +72,11 @@ resource "ionoscloud_firewall" "ingress" {
 }
 
 # ---------------------------------------------------------------------------
-# DNS (gated by dns_expires_on; A records for the Cube also by server_expires_on)
+# DNS
 # ---------------------------------------------------------------------------
 
 locals {
-  cube_ip = local.server_on ? ionoscloud_cube_server.prod[0].primary_ip : null
+  cube_ip = ionoscloud_cube_server.prod.primary_ip
 
   # Copied from the previous zone (verified 2026-12-07).
   dns_records = {
@@ -105,22 +97,20 @@ locals {
     autodiscover = { name = "autodiscover", type = "CNAME", content = "adsredir.ionos.info" }
   }
 
-  # Only while the Cube exists; otherwise the names would point at a dead IP.
-  dns_cube_records = local.server_on ? {
+  dns_cube_records = {
     apex = { name = "@", type = "A", content = local.cube_ip }
     www  = { name = "www", type = "A", content = local.cube_ip }
-  } : {}
+  }
 }
 
 resource "ionoscloud_dns_zone" "main" {
-  count       = local.dns_on ? 1 : 0
   name        = local.domain
   description = "Abizeitung portal"
 }
 
 resource "ionoscloud_dns_record" "main" {
-  for_each = local.dns_on ? merge(local.dns_records, local.dns_cube_records) : {}
-  zone_id  = ionoscloud_dns_zone.main[0].id
+  for_each = merge(local.dns_records, local.dns_cube_records)
+  zone_id  = ionoscloud_dns_zone.main.id
   name     = each.value.name
   type     = each.value.type
   content  = each.value.content
@@ -129,7 +119,7 @@ resource "ionoscloud_dns_record" "main" {
 }
 
 # ---------------------------------------------------------------------------
-# Object Storage (never gated by expiry)
+# Object Storage
 # ---------------------------------------------------------------------------
 
 locals {
