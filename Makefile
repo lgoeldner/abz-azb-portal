@@ -1,7 +1,7 @@
 COMPOSE := docker compose
 DEV_COMPOSE := docker compose --env-file .env.dev -f compose.yaml -f compose.dev.yaml
 
-.PHONY: env doctor dev dev\:auth allowlist dev\:frontend dev\:backend down check lint audit backup restore migrate
+.PHONY: env doctor dev dev\:auth allowlist dev\:frontend dev\:backend down check check-all lint audit backup restore migrate
 
 dev:
 	bash scripts/dev.sh
@@ -31,7 +31,15 @@ dev\:backend:
 down:
 	$(DEV_COMPOSE) -f compose.dev.real-auth.yaml --profile production down
 
+# Fast default for everyday portal changes (server, web, API contract, repo map).
 check:
+	cd deployables/portal/server && go test ./...
+	cd deployables/portal/web && { test -d node_modules || npm ci; } && npm run typecheck && npm test
+	node scripts/check-contract.mjs
+	bash scripts/check-repo-map.sh
+
+# Everything: scripts, backup, auth, race tests, production build, linters. Use for ops/auth/backup changes and before releases.
+check-all:
 	bash -n scripts/*.sh deployables/backup/*.sh deployables/portal/entrypoint.sh ops/ansible/roles/test_host/files/preview-sync.sh
 	bash scripts/test-preview-slug.sh
 	bash scripts/test-preview-paths.sh
@@ -41,7 +49,7 @@ check:
 	cd deployables/portal/server && go test -race ./... && go vet ./...
 	cd deployables/auth-mock && go test -race ./... && go vet ./...
 	cd deployables/auth && npm ci && npm run check
-	cd deployables/portal/web && npm ci && npm run typecheck && npm test -- --run && npm run build
+	cd deployables/portal/web && npm ci && npm run typecheck && npm test && npm run build
 	node scripts/check-contract.mjs
 	bash scripts/check-repo-map.sh
 	$(MAKE) lint

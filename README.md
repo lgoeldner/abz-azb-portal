@@ -73,7 +73,8 @@ make down   # stop it, keeping data
 The portal runs at <https://localhost> by default. The certificate is locally issued, so the browser warns. `make dev:auth` swaps the mock login for the real auth service and needs Brevo credentials in `.env.dev`.
 
 ```sh
-make check                      # tests and static checks; needs Go and Node
+make check                      # fast: portal Go tests, web typecheck/tests, contract, repo map
+make check-all                  # everything: race tests, scripts, auth, build, linters
 bash scripts/test-recovery.sh   # backup/restore drill
 ```
 
