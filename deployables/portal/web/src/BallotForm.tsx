@@ -100,13 +100,14 @@ export function BallotForm({
       .filter((option) => !option.user_id || !disabledUserIds.includes(option.user_id))
       .map((option) => option.id),
   );
-  const progressTarget = Math.min(poll.max_choices, Math.max(selectableOptionIds.size, 1));
+  const requiredCount = poll.duo ? 2 : poll.exact_choices ? poll.max_choices : null;
+  const progressTarget = requiredCount ?? Math.min(poll.max_choices, Math.max(selectableOptionIds.size, 1));
   const selectedCount = new Set(choices.filter((choice) => selectableOptionIds.has(choice))).size;
   const proposalNeedsFullSelection = poll.kind === 'proposal' && (poll.repeatable || savedChoices.length === 0);
-  // A Duo vote is exactly one pair, never one person.
-  const meetsSelectionRequirement = poll.duo
-    ? selectedCount === 2
-    : !proposalNeedsFullSelection || (progressTarget > 0 && selectedCount >= progressTarget);
+  const meetsSelectionRequirement =
+    requiredCount !== null
+      ? selectedCount === requiredCount
+      : !proposalNeedsFullSelection || (progressTarget > 0 && selectedCount >= progressTarget);
   const validChoices =
     poll.status === 'open' &&
     eligible &&
@@ -159,16 +160,22 @@ export function BallotForm({
     : savedChoices.length
       ? 'Stimme ändern'
       : 'Stimme speichern';
+  const selectionLabel =
+    requiredCount === null
+      ? `${poll.kind === 'person' ? 'Personen' : 'Optionen'} auswählen`
+      : poll.duo
+        ? 'Wähle zwei Personen'
+        : `Wähle genau ${requiredCount} ${requiredCount === 1 ? 'Person' : 'Personen'}`;
 
   return (
     <>
       {action.feedback}
       <form className="ballot-form" onSubmit={submit}>
-        {poll.duo && <p className="text-sm text-muted">Wähle zwei Personen</p>}
+        {requiredCount !== null && <p className="text-sm text-muted">{selectionLabel}</p>}
         <PeoplePicker
           mode="ballot"
           avatars={poll.kind === 'person'}
-          legend={poll.duo ? 'Wähle zwei Personen' : `${poll.kind === 'person' ? 'Personen' : 'Optionen'} auswählen`}
+          legend={selectionLabel}
           searchLabel={poll.kind === 'person' ? 'Person suchen' : 'Option suchen'}
           options={poll.options.map((option) => ({
             id: option.id,
@@ -177,7 +184,7 @@ export function BallotForm({
           }))}
           selectedIds={choices}
           onChange={onChoicesChange}
-          maxSelected={poll.duo ? 2 : poll.max_choices}
+          maxSelected={poll.max_choices}
           disabledUserIds={disabledUserIds}
           disabled={disabled || poll.status !== 'open' || !eligible || action.busy}
         />
@@ -189,6 +196,9 @@ export function BallotForm({
             disabled={!canSubmit}
             actionable={validChoices && meetsSelectionRequirement && !disabled}
           />
+        )}
+        {poll.exact_choices && eligible && poll.status === 'open' && selectableOptionIds.size < progressTarget && (
+          <p className={notice}>Für diese Abstimmung stehen dir aktuell zu wenige Personen zur Auswahl.</p>
         )}
         {!eligible && <p className={notice}>Nur freigegebene Mitglieder des Jahrgangs dürfen abstimmen.</p>}
       </form>

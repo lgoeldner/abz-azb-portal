@@ -139,12 +139,23 @@ INSERT INTO ballot_audit(id,poll_id,user_id,option_id,ballot_id)
 SELECT gen_random_uuid(),poll_id,user_id,option_id,ballot_id
 FROM ballots WHERE poll_id='61000000-0000-4000-8000-000000000001';
 -- Reconstruct the legacy representation on this disposable database and
--- apply the lifecycle migration before taking the recovery snapshot.
+-- apply the lifecycle and exact-choice migrations before taking the snapshot.
 UPDATE categories SET status='draft' WHERE id='60000000-0000-4000-8000-000000000001';
 ALTER TABLE categories DROP COLUMN hidden;
-DELETE FROM schema_migrations WHERE version='027_poll_lifecycle.sql';
+ALTER TABLE categories DROP COLUMN exact_choices;
+DELETE FROM schema_migrations WHERE version IN ('027_poll_lifecycle.sql','030_exact_person_polls.sql');
 SQL
 dc run --rm "${app_env[@]}" "$portal_image" migrate
+dc exec -i "$pg" psql -X -v ON_ERROR_STOP=1 -U portal -d portal <<'SQL'
+INSERT INTO categories(id,name,kind,status,max_choices,opened_at,all_people,exact_choices)
+VALUES ('62000000-0000-4000-8000-000000000001','Recovery exact person poll','person','open',2,now(),false,true);
+INSERT INTO poll_options(id,poll_id,label,position,user_id)
+SELECT gen_random_uuid(),'62000000-0000-4000-8000-000000000001',label,position,user_id
+FROM poll_options WHERE poll_id='61000000-0000-4000-8000-000000000001';
+INSERT INTO ballots(poll_id,user_id,ballot_id,option_id)
+SELECT poll_id,'00000000-0000-4000-8000-000000000002','62000000-0000-4000-8000-000000000201',id
+FROM poll_options WHERE poll_id='62000000-0000-4000-8000-000000000001';
+SQL
 
 # Recovery must revoke every credential that could outlive the point-in-time
 # restore and cancel queued work without refunding ambiguous quota.
@@ -272,7 +283,8 @@ check_count() {
   fi
 }
 check_count 'migrated hidden poll lifecycle' "SELECT count(*) FROM categories WHERE id='60000000-0000-4000-8000-000000000001' AND status='closed' AND hidden AND opened_at IS NOT NULL" 1
-check_count 'duo poll flag and pair ballot' "SELECT (SELECT count(*) FROM categories WHERE id='61000000-0000-4000-8000-000000000001' AND duo AND kind='person' AND max_choices=2)*10+(SELECT count(*) FROM ballots WHERE poll_id='61000000-0000-4000-8000-000000000001' AND ballot_id='61000000-0000-4000-8000-000000000201')" 12
+check_count 'duo poll flag and pair ballot' "SELECT (SELECT count(*) FROM categories WHERE id='61000000-0000-4000-8000-000000000001' AND duo AND NOT exact_choices AND kind='person' AND max_choices=2)*10+(SELECT count(*) FROM ballots WHERE poll_id='61000000-0000-4000-8000-000000000001' AND ballot_id='61000000-0000-4000-8000-000000000201')" 12
+check_count 'exact person poll flag and ballot' "SELECT (SELECT count(*) FROM categories WHERE id='62000000-0000-4000-8000-000000000001' AND exact_choices AND NOT duo AND kind='person' AND max_choices=2)*10+(SELECT count(*) FROM ballots WHERE poll_id='62000000-0000-4000-8000-000000000001' AND ballot_id='62000000-0000-4000-8000-000000000201')" 12
 check_count 'legacy Go sessions' 'SELECT count(*) FROM sessions' 0
 check_count 'consent proof' "SELECT count(*) FROM consents WHERE user_id='00000000-0000-4000-8000-000000000003' AND version='recovery-fixture' AND accepted_at='2026-11-01T10:00:00Z'" 1
 check_count 'Better Auth sessions' 'SELECT count(*) FROM auth_sessions' 0

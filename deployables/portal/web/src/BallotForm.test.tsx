@@ -38,6 +38,7 @@ function poll(overrides: Partial<Category> = {}): Category {
     all_people: false,
     allow_phrases: false,
     duo: false,
+    exact_choices: false,
     max_choices: 2,
     version: 1,
     created_at: '2026-10-01T00:00:00Z',
@@ -163,6 +164,44 @@ describe('BallotForm', () => {
       choices: ['option-1'],
     });
     expect(screen.getByRole('button', { name: '1 von 2' })).toBeDisabled();
+  });
+
+  it('requires the full configured individual selection before letting a voter submit', async () => {
+    const fetchMock = mockFetch();
+    renderForm({ ballot: poll({ kind: 'person', exact_choices: true, max_choices: 2 }) });
+
+    expect(screen.getByRole('group', { name: 'Wähle genau 2 Personen' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Zusammen' }));
+    expect(screen.getByRole('button', { name: '1 von 2' })).toBeDisabled();
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Einmalig' }));
+    expect(screen.getByRole('button', { name: /Für immer/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Stimme speichern' }));
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/categories/poll-1/ballot',
+        expect.objectContaining({ body: JSON.stringify({ option_ids: ['option-1', 'option-2'] }) }),
+      ),
+    );
+  });
+
+  it('keeps the exact target if a voter no longer has enough eligible options', () => {
+    renderForm({
+      ballot: poll({
+        kind: 'person',
+        exact_choices: true,
+        max_choices: 2,
+        options: [
+          { id: 'option-1', label: 'Alice Beispiel', user_id: 'user-alice' },
+          { id: 'option-2', label: student.name, user_id: student.id },
+        ],
+      }),
+      choices: ['option-1'],
+    });
+
+    expect(screen.getByRole('button', { name: '1 von 2' })).toBeDisabled();
+    expect(screen.getByText('Für diese Abstimmung stehen dir aktuell zu wenige Personen zur Auswahl.')).toBeVisible();
   });
 
   it('shows accessible proposal rows, removable chips, and progress until the full selection is ready', () => {

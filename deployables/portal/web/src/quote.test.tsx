@@ -29,6 +29,7 @@ function category(id: string, kind: Category['kind'], name: string): Category {
     allow_self_vote: false,
     allow_phrases: false,
     duo: false,
+    exact_choices: false,
     options: [],
     my_option_id: null,
     my_option_ids: [],

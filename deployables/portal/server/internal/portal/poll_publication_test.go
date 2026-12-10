@@ -121,7 +121,7 @@ func TestPollLifecycleMigrationPreservesLegacyRecords(t *testing.T) {
 		t.Helper()
 		var result string
 		if err := pool.QueryRow(ctx, `SELECT jsonb_build_object(
-			'poll',to_jsonb(c)-'status'-'hidden'-'version'-'duo',
+			'poll',to_jsonb(c)-'status'-'hidden'-'version'-'duo'-'exact_choices',
 			'options',(SELECT jsonb_agg(to_jsonb(o)) FROM poll_options o WHERE poll_id=c.id),
 			'ballots',(SELECT jsonb_agg(to_jsonb(b)) FROM ballots b WHERE poll_id=c.id),
 			'history',(SELECT jsonb_agg(to_jsonb(h)) FROM ballot_audit h WHERE poll_id=c.id),
@@ -138,9 +138,9 @@ func TestPollLifecycleMigrationPreservesLegacyRecords(t *testing.T) {
 	if preserved() != before {
 		t.Fatal("migration changed legacy poll data beyond status and visibility")
 	}
-	var duo bool
-	if err := pool.QueryRow(ctx, "SELECT duo FROM categories WHERE id=$1", legacy).Scan(&duo); err != nil || duo {
-		t.Fatalf("legacy person poll must not become a duo poll: duo=%v err=%v", duo, err)
+	var duo, exactChoices bool
+	if err := pool.QueryRow(ctx, "SELECT duo,exact_choices FROM categories WHERE id=$1", legacy).Scan(&duo, &exactChoices); err != nil || duo || exactChoices {
+		t.Fatalf("legacy person poll must retain capped selections: duo=%v exact_choices=%v err=%v", duo, exactChoices, err)
 	}
 	app := appForPool(t, pool, issuer)
 	legacyPoll, _ := listedCategory(t, app, pool, ManagerID, legacy)

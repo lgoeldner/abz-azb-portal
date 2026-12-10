@@ -383,6 +383,10 @@
             "description": "Person polls only: each vote is an unordered pair of exactly two different people (max_choices is 2) and results count pairs. Defaults to false.",
             "type": "boolean"
           },
+          "exact_choices": {
+            "description": "Non-pair person polls only: each ballot must contain exactly max_choices distinct eligible candidates. Otherwise max_choices is an upper limit.",
+            "type": "boolean"
+          },
           "hidden": {
             "description": "Published poll is hidden from the Jahrgang and voting is suspended independently of status.",
             "type": "boolean"
@@ -504,6 +508,7 @@
           "max_choices",
           "allow_phrases",
           "duo",
+          "exact_choices",
           "options",
           "my_option_id",
           "my_option_ids",
@@ -579,6 +584,10 @@
           },
           "duo": {
             "description": "Person polls only: each vote is an unordered pair of exactly two different people and max_choices is fixed at 2. Omission preserves the mode on edit; switching away from person resets it.",
+            "type": "boolean"
+          },
+          "exact_choices": {
+            "description": "Non-pair person polls only: require exactly max_choices distinct eligible candidates per ballot. Omission preserves the mode on compatible drafts and resets it when switching to a pair or another kind.",
             "type": "boolean"
           },
           "kind": {
@@ -664,6 +673,10 @@
           },
           "duo": {
             "description": "Person polls only: each vote is an unordered pair of exactly two different people and max_choices is fixed at 2. Defaults false on creation and preserves the mode when omitted on edit.",
+            "type": "boolean"
+          },
+          "exact_choices": {
+            "description": "Non-pair person polls only: require exactly max_choices distinct eligible candidates per ballot. Omission defaults to false on creation.",
             "type": "boolean"
           },
           "kind": {

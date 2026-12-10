@@ -30,6 +30,7 @@ type Category struct {
 	MaxChoices    int                  `json:"max_choices" minimum:"1" maximum:"500" description:"Maximum selections for person/proposal polls or entries per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1."`
 	AllowPhrases  bool                 `json:"allow_phrases" description:"Word portraits only: accept each ballot entry as a word or a phrase of up to 64 Unicode codepoints. Defaults to false."`
 	Duo           bool                 `json:"duo" description:"Person polls only: each vote is an unordered pair of exactly two different people (max_choices is 2) and results count pairs. Defaults to false."`
+	ExactChoices  bool                 `json:"exact_choices" description:"Non-pair person polls only: each ballot must contain exactly max_choices distinct eligible candidates. Otherwise max_choices is an upper limit."`
 	Options       []PollOption         `json:"options" description:"Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ entries."`
 	MyWords       []string             `json:"my_words" required:"false" description:"Only the viewer’s current original normalized words or phrases, empty for other kinds or before voting. Originals are unchanged by editorial moderation."`
 	MyOptionID    *string              `json:"my_option_id" description:"First current selection in canonical ID order (legacy compatibility), or null."`

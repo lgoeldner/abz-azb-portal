@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, Minus, Plus } from 'lucide-react';
+import { ArrowLeftRight, ChevronDown, Minus, Plus } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -277,6 +277,62 @@ function localDeadline(value?: string | null) {
 /** A short pause after the last change, then an existing draft saves itself. */
 const AUTOSAVE_MS = 1500;
 
+function PersonPollSection({ title, children }: { title: string; children: ReactNode }) {
+  const titleId = useId();
+  return (
+    <section
+      aria-labelledby={titleId}
+      className="grid gap-2 border-t border-line pt-4 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-4"
+    >
+      <h3 id={titleId} className={label}>
+        {title}
+      </h3>
+      <div className="min-w-0 space-y-3">{children}</div>
+    </section>
+  );
+}
+
+function PersonPollRadio({
+  name,
+  text,
+  description,
+  checked,
+  onSelect,
+}: {
+  name: string;
+  text: string;
+  description?: string;
+  checked: boolean;
+  onSelect: () => void;
+}) {
+  const descriptionId = useId();
+  return (
+    <label
+      className={`min-w-0 cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-70 ${
+        description
+          ? `rounded-ui border px-3 py-2 text-sm font-semibold ${checked ? 'border-ink bg-pop' : 'border-line bg-white hover:bg-soft'}`
+          : chip(checked)
+      }`}
+    >
+      <input
+        type="radio"
+        name={name}
+        className="sr-only"
+        checked={checked}
+        aria-label={text}
+        aria-describedby={description ? descriptionId : undefined}
+        onChange={onSelect}
+      />
+      <span>{text}</span>
+      {description && (
+        <span id={descriptionId} className="mt-0.5 block text-xs font-normal text-muted">
+          {description}
+        </span>
+      )}
+    </label>
+  );
+}
+
 export function SammlungForm({
   sammlung,
   initialKind,
@@ -308,7 +364,12 @@ export function SammlungForm({
   const [allowSelfVote, setAllowSelfVote] = useState(sammlung?.allow_self_vote ?? false);
   const [allowPhrases, setAllowPhrases] = useState(sammlung?.allow_phrases ?? false);
   const [duo, setDuo] = useState(sammlung?.duo ?? false);
-  const isDuo = kind === 'person' && duo;
+  const [exactChoices, setExactChoices] = useState(
+    sammlung?.kind === 'person' ? sammlung.exact_choices === true : true,
+  );
+  const person = kind === 'person';
+  const isDuo = person && duo;
+  const requireExact = person && !isDuo && exactChoices;
   const [maxChoices, setMaxChoices] = useState(sammlung?.max_choices ?? (initialKind === 'words' ? 3 : 1));
   const [selected, setSelected] = useState<string[]>(
     sammlung?.options.flatMap((o) => (o.user_id ? [o.user_id] : [])) ?? [],
@@ -394,7 +455,7 @@ export function SammlungForm({
     allow_self_vote: kind === 'person' && allowSelfVote,
     ...(kind === 'words' ? { allow_phrases: allowPhrases } : {}),
     all_people: kind === 'person' && allPeople,
-    ...(kind === 'person' ? { duo: isDuo } : {}),
+    ...(person ? { duo: isDuo, exact_choices: requireExact } : {}),
     max_choices: isDuo ? 2 : single ? maxChoices : 1,
     options: choices,
   });
@@ -409,6 +470,7 @@ export function SammlungForm({
     allowSelfVote,
     allowPhrases,
     isDuo,
+    requireExact,
     maxChoices,
     selected,
     options,
@@ -542,7 +604,7 @@ export function SammlungForm({
           current.current = saved;
         }
         if (user.role === 'admin' && Object.keys(grants).length) {
-          // Apply only changed checkboxes to fresh records so unrelated grants survive.
+          // Apply only changed grants to fresh records so unrelated grants survive.
           const currentUsers = await api<User[]>('/admin/users');
           for (const manager of currentUsers.filter((u) => u.role === 'manager')) {
             const now = manager.category_ids.includes(saved.id);
@@ -561,8 +623,119 @@ export function SammlungForm({
       publish ? 'Abstimmung veröffentlicht.' : creatingVote ? 'Entwurf geteilt.' : 'Abstimmung gespeichert.',
     );
   }
+  const deadlineFields = (
+    <>
+      {!ongoing && (
+        <EndDatePicker value={closesAt} onChange={setClosesAt} disabled={action.busy || (!!sammlung && !single)} />
+      )}
+      {(!sammlung || (single && !definitionLocked)) && (
+        <button type="button" className={btn.secondary} disabled={action.busy} onClick={() => setOngoing(!ongoing)}>
+          {ongoing ? (
+            <>
+              <Plus aria-hidden="true" className="size-4 shrink-0" /> Ablaufdatum hinzufügen
+            </>
+          ) : (
+            'Ablaufdatum entfernen'
+          )}
+        </button>
+      )}
+    </>
+  );
+  const isAssigned = (manager: User) =>
+    grants[manager.id] ?? (!!sammlung && manager.category_ids.includes(sammlung.id));
+  const editGrants = user.role === 'admin' && (
+    <fieldset className="min-w-0 space-y-3" disabled={action.busy}>
+      <legend className={label}>Wer darf bearbeiten</legend>
+      <p className="text-sm text-muted">
+        Die Administration darf alle Abstimmungen bearbeiten. Redaktionsmitglieder bearbeiten eigene und zugewiesene
+        Abstimmungen und lesen alle Beiträge.
+      </p>
+      {users.isPending ? (
+        <Loading />
+      ) : users.error ? (
+        <Failure error={users.error} retry={() => users.refetch()} />
+      ) : managers.length && person ? (
+        <div className="flex max-h-60 flex-wrap gap-2 overflow-y-auto p-1">
+          {managers.map((manager) => {
+            const assigned = isAssigned(manager);
+            return (
+              <button
+                key={manager.id}
+                type="button"
+                className={`${chip(assigned)} min-w-0 max-w-full whitespace-normal text-left [overflow-wrap:anywhere]`}
+                aria-pressed={assigned}
+                onClick={() => setGrants({ ...grants, [manager.id]: !assigned })}
+              >
+                {manager.name}
+              </button>
+            );
+          })}
+        </div>
+      ) : managers.length ? (
+        <PersonChecklist
+          people={managers}
+          checked={isAssigned}
+          onToggle={(manager, checked) => setGrants({ ...grants, [manager.id]: checked })}
+        />
+      ) : (
+        <p className="text-sm text-muted">Noch niemand in der Redaktion.</p>
+      )}
+    </fieldset>
+  );
+  const voteCountLabelId = useId();
+  const choiceCount = (
+    <div className="flex items-center gap-2 sm:gap-4">
+      <button
+        className="flex size-14 shrink-0 items-center justify-center rounded-full bg-white text-ink transition hover:bg-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40"
+        type="button"
+        aria-label={kind === 'person' ? 'Weniger Personen' : kind === 'words' ? 'Weniger Einträge' : 'Weniger Optionen'}
+        disabled={maxChoices <= 1 || action.busy}
+        onClick={() => setMaxChoices((value) => Math.min(500, Math.max(1, value - 1)))}
+      >
+        <Minus aria-hidden="true" size={24} />
+      </button>
+      <input
+        className="h-16 w-24 appearance-none [-moz-appearance:textfield] rounded-xl border border-transparent bg-transparent text-center font-display text-4xl font-semibold tabular-nums text-ink outline-none transition focus:border-ink focus:bg-white [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        type="number"
+        name="max_choices"
+        id="max_choices"
+        aria-labelledby={person ? `${voteCountLabelId}-mode ${voteCountLabelId}-suffix` : undefined}
+        min={1}
+        max={500}
+        step={1}
+        required
+        value={maxChoices}
+        disabled={action.busy}
+        onChange={(event) => setMaxChoices(Number(event.target.value))}
+        onFocus={(event) => event.currentTarget.select()}
+      />
+      <button
+        className="flex size-14 shrink-0 items-center justify-center rounded-full bg-white text-ink transition hover:bg-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40"
+        type="button"
+        aria-label={kind === 'person' ? 'Mehr Personen' : kind === 'words' ? 'Mehr Einträge' : 'Mehr Optionen'}
+        disabled={maxChoices >= 500 || action.busy}
+        onClick={() => setMaxChoices((value) => Math.max(1, Math.min(500, value + 1)))}
+      >
+        <Plus aria-hidden="true" size={24} />
+      </button>
+    </div>
+  );
+  const settingsSummary = [
+    repeatable ? 'Mehrmals pro Person' : 'Einmal pro Person',
+    allowSelfVote ? 'Eigenstimme erlaubt' : 'Keine Eigenstimme',
+    ongoing ? 'Kein Ablaufdatum' : closesAt ? `Endet am ${day(closesAt)}` : 'Ablaufdatum fehlt',
+  ].join(' · ');
   return (
-    <form className={`${panel} mb-10 space-y-5`} onSubmit={submit}>
+    <form
+      className={`${panel} mb-10 space-y-5`}
+      onSubmit={submit}
+      onInvalid={(event) => {
+        if (event.target instanceof HTMLElement) {
+          const disclosure = event.target.closest('details');
+          if (disclosure) disclosure.open = true;
+        }
+      }}
+    >
       {sammlung && (
         <h2 className={heading}>
           {definitionLocked && ongoing ? 'Berechtigungen bearbeiten' : 'Abstimmung bearbeiten'}
@@ -601,266 +774,253 @@ export function SammlungForm({
               ))}
             </div>
           </fieldset>
-          <PollTextFields poll={sammlung} fields={fields} onFields={setFields} />
-          <div className="space-y-2">
-            <label className="flex cursor-pointer items-center justify-between gap-4 text-[15px]">
-              <span>Wiederholbar</span>
-              <input
-                className="peer sr-only"
-                type="checkbox"
-                role="switch"
-                checked={repeatable && kind !== 'steckbrief'}
-                disabled={!!sammlung || action.busy || kind === 'steckbrief'}
-                onChange={(event) => setRepeatable(event.target.checked)}
-              />
-              <span className={switchTrack}></span>
-            </label>
-            <p className="text-sm text-muted">
-              {kind === 'steckbrief'
-                ? 'Jede Person füllt genau einen Steckbrief aus.'
-                : repeatable
-                  ? 'Mehrere Beiträge oder Abstimmungen pro Person erlauben.'
-                  : 'Ein Beitrag oder eine änderbare Stimme pro Person.'}
-            </p>
-          </div>
-          {sammlung && (
-            <p className="text-sm text-muted">
-              {single
-                ? 'Die Wiederholbarkeit steht nach dem Anlegen fest.'
-                : 'Wiederholbarkeit und Ablaufdatum stehen nach dem Anlegen fest.'}
-            </p>
-          )}
-          {single &&
-            (kind === 'words' ? (
+          {person ? (
+            <>
+              <PersonPollSection title="Titel & Beschreibung">
+                <PollTextFields poll={sammlung} fields={fields} onFields={setFields} />
+              </PersonPollSection>
+              <PersonPollSection title="Wahlmodus">
+                <fieldset className="min-w-0" disabled={action.busy}>
+                  <legend className="sr-only">Wahlmodus</legend>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <PersonPollRadio
+                      name="person-mode"
+                      text="Einzelwahl"
+                      description="Personen einzeln zählen"
+                      checked={!isDuo}
+                      onSelect={() => setDuo(false)}
+                    />
+                    <PersonPollRadio
+                      name="person-mode"
+                      text="Pärchen"
+                      description="Zwei Personen als Paar zählen"
+                      checked={isDuo}
+                      onSelect={() => setDuo(true)}
+                    />
+                  </div>
+                  {!isDuo && (
+                    <div className="mt-4">
+                      <div className="flex flex-wrap items-center gap-1.5 text-sm font-bold">
+                        <button
+                          type="button"
+                          className="inline-flex min-h-9 items-center gap-2 rounded-full border border-ink/25 bg-white px-3 text-ink hover:border-ink hover:bg-pop focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                          aria-pressed={!exactChoices}
+                          aria-label="Maximale Stimmen"
+                          onClick={() => setExactChoices(!exactChoices)}
+                        >
+                          <span id={`${voteCountLabelId}-mode`}>{exactChoices ? 'Stimmen' : 'Maximale Stimmen'}</span>
+                          <ArrowLeftRight size={14} aria-hidden="true" />
+                        </button>
+                        <label id={`${voteCountLabelId}-suffix`} htmlFor="max_choices">
+                          pro Person
+                        </label>
+                      </div>
+                      {choiceCount}
+                    </div>
+                  )}
+                </fieldset>
+              </PersonPollSection>
+              <PersonPollSection title="Kandidat:innen">
+                <fieldset className="min-w-0 space-y-3" disabled={action.busy}>
+                  <legend className="sr-only">Kandidat:innen</legend>
+                  <div className="flex flex-wrap gap-2">
+                    <PersonPollRadio
+                      name="candidate-pool"
+                      text="Alle"
+                      checked={allPeople}
+                      onSelect={() => setAllPeople(true)}
+                    />
+                    <PersonPollRadio
+                      name="candidate-pool"
+                      text="Liste selbst zusammenstellen"
+                      checked={!allPeople}
+                      onSelect={() => setAllPeople(false)}
+                    />
+                  </div>
+                  {allPeople ? (
+                    <p className="text-sm text-muted">
+                      Beim Öffnen werden alle freigegebenen Mitglieder als Kandidat:innen aufgenommen.
+                    </p>
+                  ) : roster.isPending ? (
+                    <Loading />
+                  ) : roster.error ? (
+                    <Failure error={roster.error} retry={() => roster.refetch()} />
+                  ) : (
+                    <PeoplePicker
+                      legend="Kandidat:innen (mindestens zwei)"
+                      options={roster.data.map((candidate) => ({ ...candidate, user_id: candidate.id }))}
+                      selectedIds={selected}
+                      onChange={setSelected}
+                      disabled={action.busy}
+                    />
+                  )}
+                </fieldset>
+              </PersonPollSection>
+              <details className="group border-y border-line py-3">
+                <summary className="flex cursor-pointer list-none items-start justify-between gap-3 rounded-sm py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink [&::-webkit-details-marker]:hidden">
+                  <span>
+                    <span className={label}>Weitere Einstellungen</span>
+                    <span className="mt-0.5 block text-sm text-muted">{settingsSummary}</span>
+                  </span>
+                  <ChevronDown size={18} aria-hidden="true" className="mt-0.5 shrink-0 group-open:rotate-180" />
+                </summary>
+                <div className="mt-4 space-y-4">
+                  <label className="grid items-center gap-1.5 text-sm font-bold sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                    Stimmabgaben pro Person
+                    <select
+                      className={field}
+                      value={repeatable ? 'multiple' : 'once'}
+                      disabled={!!sammlung || action.busy}
+                      onChange={(event) => setRepeatable(event.target.value === 'multiple')}
+                    >
+                      <option value="once">Einmal</option>
+                      <option value="multiple">Mehrmals</option>
+                    </select>
+                  </label>
+                  {sammlung && <p className="text-sm text-muted">Die Wiederholbarkeit steht nach dem Anlegen fest.</p>}
+                  <label className="grid items-center gap-1.5 text-sm font-bold sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                    Eigenstimme
+                    <select
+                      className={field}
+                      value={allowSelfVote ? 'allow' : 'deny'}
+                      disabled={action.busy}
+                      onChange={(event) => setAllowSelfVote(event.target.value === 'allow')}
+                    >
+                      <option value="deny">Nicht erlaubt</option>
+                      <option value="allow">Erlaubt</option>
+                    </select>
+                  </label>
+                  {deadlineFields}
+                  {editGrants}
+                </div>
+              </details>
+            </>
+          ) : (
+            <>
+              <PollTextFields poll={sammlung} fields={fields} onFields={setFields} />
               <div className="space-y-2">
                 <label className="flex cursor-pointer items-center justify-between gap-4 text-[15px]">
-                  <span>Mehrere Wörter pro Eintrag erlauben</span>
+                  <span>Wiederholbar</span>
                   <input
                     className="peer sr-only"
                     type="checkbox"
                     role="switch"
-                    checked={allowPhrases}
-                    disabled={action.busy}
-                    onChange={(event) => setAllowPhrases(event.target.checked)}
+                    checked={repeatable && kind !== 'steckbrief'}
+                    disabled={!!sammlung || action.busy || kind === 'steckbrief'}
+                    onChange={(event) => setRepeatable(event.target.checked)}
                   />
                   <span className={switchTrack}></span>
                 </label>
                 <p className="text-sm text-muted">
-                  {allowPhrases
-                    ? 'Auch ganze Sätze sind möglich. Jeder Eintrag darf höchstens 64 Zeichen lang sein.'
-                    : 'Pro Eintrag ist ein einzelnes Wort mit höchstens 64 Zeichen erlaubt.'}
+                  {kind === 'steckbrief'
+                    ? 'Jede Person füllt genau einen Steckbrief aus.'
+                    : repeatable
+                      ? 'Mehrere Beiträge oder Abstimmungen pro Person erlauben.'
+                      : 'Ein Beitrag oder eine änderbare Stimme pro Person.'}
                 </p>
               </div>
-            ) : kind === 'proposal' ? (
-              <div className="space-y-3">
-                <label className={label}>
-                  Antwortoption hinzufügen
-                  <input
-                    className={field}
-                    type="text"
-                    maxLength={300}
-                    placeholder="Option eingeben"
-                    value={optionDraft}
-                    disabled={action.busy}
-                    onChange={(event) => setOptionDraft(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-                        event.preventDefault();
-                        addOption();
-                      }
-                    }}
-                  />
-                </label>
-                <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    className={btn.secondary}
-                    disabled={action.busy || !optionDraft.trim() || options.length >= 500}
-                    onClick={addOption}
-                  >
-                    Hinzufügen
-                  </button>
-                  <span className="text-sm text-muted">{options.length} von 500 Optionen</span>
-                </div>
-                {options.length > 0 && (
-                  <ul className="flex flex-wrap gap-2" aria-label="Antwortoptionen">
-                    {options.map((option, index) => (
-                      <li key={`${index}-${option}`} className="min-w-0 max-w-full">
-                        <button
-                          type="button"
-                          className="inline-flex min-h-10 max-w-full items-center gap-2 rounded-full bg-pop px-3 text-sm font-semibold text-ink hover:bg-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60"
-                          aria-label={`${option} entfernen`}
-                          disabled={action.busy}
-                          onClick={() => setOptions(options.filter((_, itemIndex) => itemIndex !== index))}
-                        >
-                          <span className="min-w-0 break-words">{option}</span>
-                          <span className="shrink-0" aria-hidden="true">
-                            ×
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <label className="flex cursor-pointer items-center justify-between gap-4 text-[15px]">
-                  <span>Alle freigegebenen Personen zur Abstimmung zulassen</span>
-                  <input
-                    className="peer sr-only"
-                    type="checkbox"
-                    role="switch"
-                    checked={allPeople}
-                    onChange={(event) => setAllPeople(event.target.checked)}
-                  />
-                  <span className={switchTrack}></span>
-                </label>
-                {allPeople ? (
-                  <p className="text-sm text-muted">
-                    Bei der Öffnung werden alle freigegebenen Mitglieder aufgenommen. Danach bleibt die Personenliste
-                    unverändert.
-                  </p>
-                ) : roster.isPending ? (
-                  <Loading />
-                ) : roster.error ? (
-                  <Failure error={roster.error} />
-                ) : (
-                  <PeoplePicker
-                    legend="Kandidat:innen (mindestens zwei)"
-                    options={roster.data?.map((person) => ({ ...person, user_id: person.id })) ?? []}
-                    selectedIds={selected}
-                    onChange={setSelected}
-                    disabled={action.busy}
-                  />
-                )}
-              </div>
-            ))}
-          {single && (
-            <>
-              {kind === 'person' && (
-                <label className="flex cursor-pointer items-center justify-between gap-4 text-[15px]">
-                  <span>Duo (zwei Personen pro Stimme)</span>
-                  <input
-                    className="peer sr-only"
-                    type="checkbox"
-                    role="switch"
-                    checked={duo}
-                    disabled={action.busy}
-                    onChange={(event) => setDuo(event.target.checked)}
-                  />
-                  <span className={switchTrack}></span>
-                </label>
+              {sammlung && (
+                <p className="text-sm text-muted">
+                  {single
+                    ? 'Die Wiederholbarkeit steht nach dem Anlegen fest.'
+                    : 'Wiederholbarkeit und Ablaufdatum stehen nach dem Anlegen fest.'}
+                </p>
               )}
-              {!isDuo && (
-                <div className="space-y-2">
-                  <label className={label} htmlFor="max_choices">
-                    {kind === 'words'
-                      ? 'Maximale Zahl der Einträge pro Person'
-                      : 'Maximale Zahl der Stimmen pro Person'}
-                  </label>
-                  <div className="flex items-center gap-4">
-                    <button
-                      className="flex size-14 shrink-0 items-center justify-center rounded-full bg-white text-ink transition hover:bg-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40"
-                      type="button"
-                      aria-label={
-                        kind === 'person'
-                          ? 'Weniger Personen'
-                          : kind === 'words'
-                            ? 'Weniger Einträge'
-                            : 'Weniger Optionen'
-                      }
-                      disabled={maxChoices <= 1 || action.busy}
-                      onClick={() => setMaxChoices((value) => Math.min(500, Math.max(1, value - 1)))}
-                    >
-                      <Minus aria-hidden="true" size={24} />
-                    </button>
-                    <input
-                      className="h-16 w-24 appearance-none [-moz-appearance:textfield] rounded-xl border border-transparent bg-transparent text-center font-display text-4xl font-semibold tabular-nums text-ink outline-none transition focus:border-ink focus:bg-white [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                      type="number"
-                      name="max_choices"
-                      id="max_choices"
-                      min={1}
-                      max={500}
-                      step={1}
-                      required
-                      value={maxChoices}
-                      disabled={action.busy}
-                      onChange={(event) => setMaxChoices(Number(event.target.value))}
-                      onFocus={(event) => event.currentTarget.select()}
-                    />
-                    <button
-                      className="flex size-14 shrink-0 items-center justify-center rounded-full bg-white text-ink transition hover:bg-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40"
-                      type="button"
-                      aria-label={
-                        kind === 'person' ? 'Mehr Personen' : kind === 'words' ? 'Mehr Einträge' : 'Mehr Optionen'
-                      }
-                      disabled={maxChoices >= 500 || action.busy}
-                      onClick={() => setMaxChoices((value) => Math.max(1, Math.min(500, value + 1)))}
-                    >
-                      <Plus aria-hidden="true" size={24} />
-                    </button>
+              {single &&
+                (kind === 'words' ? (
+                  <div className="space-y-2">
+                    <label className="flex cursor-pointer items-center justify-between gap-4 text-[15px]">
+                      <span>Mehrere Wörter pro Eintrag erlauben</span>
+                      <input
+                        className="peer sr-only"
+                        type="checkbox"
+                        role="switch"
+                        checked={allowPhrases}
+                        disabled={action.busy}
+                        onChange={(event) => setAllowPhrases(event.target.checked)}
+                      />
+                      <span className={switchTrack}></span>
+                    </label>
+                    <p className="text-sm text-muted">
+                      {allowPhrases
+                        ? 'Auch ganze Sätze sind möglich. Jeder Eintrag darf höchstens 64 Zeichen lang sein.'
+                        : 'Pro Eintrag ist ein einzelnes Wort mit höchstens 64 Zeichen erlaubt.'}
+                    </p>
                   </div>
-                </div>
+                ) : (
+                  <div className="space-y-3">
+                    <label className={label}>
+                      Antwortoption hinzufügen
+                      <input
+                        className={field}
+                        type="text"
+                        maxLength={300}
+                        placeholder="Option eingeben"
+                        value={optionDraft}
+                        disabled={action.busy}
+                        onChange={(event) => setOptionDraft(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                            event.preventDefault();
+                            addOption();
+                          }
+                        }}
+                      />
+                    </label>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        className={btn.secondary}
+                        disabled={action.busy || !optionDraft.trim() || options.length >= 500}
+                        onClick={addOption}
+                      >
+                        Hinzufügen
+                      </button>
+                      <span className="text-sm text-muted">{options.length} von 500 Optionen</span>
+                    </div>
+                    {options.length > 0 && (
+                      <ul className="flex flex-wrap gap-2" aria-label="Antwortoptionen">
+                        {options.map((option, index) => (
+                          <li key={`${index}-${option}`} className="min-w-0 max-w-full">
+                            <button
+                              type="button"
+                              className="inline-flex min-h-10 max-w-full items-center gap-2 rounded-full bg-pop px-3 text-sm font-semibold text-ink hover:bg-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60"
+                              aria-label={`${option} entfernen`}
+                              disabled={action.busy}
+                              onClick={() => setOptions(options.filter((_, itemIndex) => itemIndex !== index))}
+                            >
+                              <span className="min-w-0 break-words">{option}</span>
+                              <span className="shrink-0" aria-hidden="true">
+                                ×
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ))}
+              {single && (
+                <>
+                  <div className="space-y-2">
+                    <label className={label} htmlFor="max_choices">
+                      {kind === 'words'
+                        ? 'Maximale Zahl der Einträge pro Person'
+                        : 'Maximale Zahl der Stimmen pro Person'}
+                    </label>
+                    {choiceCount}
+                  </div>
+                  <p className="text-sm text-muted">
+                    Pro Person bis zu {maxChoices} Stimme(n). Nach dem Öffnen ist die Definition gesperrt.
+                  </p>
+                </>
               )}
-              {kind === 'person' && (
-                <label className="flex cursor-pointer items-center justify-between gap-4 text-[15px]">
-                  <span>Stimme für die eigene Person erlauben</span>
-                  <input
-                    className="peer sr-only"
-                    type="checkbox"
-                    role="switch"
-                    checked={allowSelfVote}
-                    disabled={action.busy}
-                    onChange={(event) => setAllowSelfVote(event.target.checked)}
-                  />
-                  <span className={switchTrack}></span>
-                </label>
-              )}
-              <p className="text-sm text-muted">
-                {isDuo ? 'Jede Stimme ist ein Paar aus zwei Personen.' : `Pro Person bis zu ${maxChoices} Stimme(n).`}{' '}
-                Nach dem Öffnen ist die Definition gesperrt.
-              </p>
             </>
           )}
         </>
       )}
-      {!ongoing && (
-        <EndDatePicker value={closesAt} onChange={setClosesAt} disabled={action.busy || (!!sammlung && !single)} />
-      )}
-      {(!sammlung || (single && !definitionLocked)) && (
-        <button type="button" className={btn.secondary} disabled={action.busy} onClick={() => setOngoing(!ongoing)}>
-          {ongoing ? (
-            <>
-              <Plus aria-hidden="true" className="size-4 shrink-0" /> Ablaufdatum hinzufügen
-            </>
-          ) : (
-            'Ablaufdatum entfernen'
-          )}
-        </button>
-      )}
-      {user.role === 'admin' && (
-        <fieldset className="min-w-0 space-y-3" disabled={action.busy}>
-          <legend className={label}>Wer darf bearbeiten</legend>
-          <p className="text-sm text-muted">
-            Die Administration darf alle Abstimmungen bearbeiten. Redaktionsmitglieder bearbeiten eigene und zugewiesene
-            Abstimmungen und lesen alle Beiträge.
-          </p>
-          {users.isPending ? (
-            <Loading />
-          ) : users.error ? (
-            <Failure error={users.error} retry={() => users.refetch()} />
-          ) : managers.length ? (
-            <PersonChecklist
-              people={managers}
-              checked={(manager) => grants[manager.id] ?? (!!sammlung && manager.category_ids.includes(sammlung.id))}
-              onToggle={(manager, checked) => setGrants({ ...grants, [manager.id]: checked })}
-            />
-          ) : (
-            <p className="text-sm text-muted">Noch niemand in der Redaktion.</p>
-          )}
-        </fieldset>
-      )}
+      {(!person || definitionLocked) && deadlineFields}
+      {(!person || definitionLocked) && editGrants}
       {!publication && action.feedback}
       {autosaving && (
         <>
@@ -949,7 +1109,7 @@ function ClassLine({ sammlung }: { sammlung: Category }) {
       <span className="inline-flex items-center gap-1.5 align-[-3px]">
         <KindIcon icon={kindIcon[sammlung.kind]} />
         {kindLabel[sammlung.kind]}
-        {sammlung.duo && ' · Duo'}
+        {sammlung.duo && ' · Pärchen'}
       </span>
       {sammlung.description && `. ${sammlung.description}`}
       {sammlung.closes_at && <span className="block text-sm text-muted">Ende: {date(sammlung.closes_at)}</span>}

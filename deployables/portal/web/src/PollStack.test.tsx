@@ -21,6 +21,7 @@ function category(overrides: Partial<Category> = {}): Category {
     allow_self_vote: false,
     allow_phrases: false,
     duo: false,
+    exact_choices: false,
     options: [{ id: 'option-1', label: 'Zusammen' }],
     my_option_id: null,
     my_option_ids: [],

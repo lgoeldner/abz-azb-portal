@@ -3,6 +3,7 @@ package portal
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -206,6 +207,12 @@ func (a *App) vote(w http.ResponseWriter, r *http.Request) error {
 	slices.Sort(ids)
 	if p.Duo && len(ids) != 2 {
 		return bad("Wähle genau zwei Personen.")
+	}
+	if p.ExactChoices && len(ids) != p.MaxChoices {
+		if p.MaxChoices == 1 {
+			return bad("Wähle genau eine Person.")
+		}
+		return bad(fmt.Sprintf("Wähle genau %d Personen.", p.MaxChoices))
 	}
 	if len(ids) > p.MaxChoices {
 		return bad("Zu viele Optionen ausgewählt.")

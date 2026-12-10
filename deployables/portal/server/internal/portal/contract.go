@@ -26,6 +26,7 @@ type CategoryInput struct {
 	MaxChoices    int              `json:"max_choices" required:"false" minimum:"1" maximum:"500" description:"Maximum selections for person/proposal polls or entries per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1."`
 	AllowPhrases  bool             `json:"allow_phrases" required:"false" description:"Word portraits only; allow entries with spaces and punctuation up to 64 Unicode codepoints. Defaults false on creation and preserves the mode when omitted on edit."`
 	Duo           bool             `json:"duo" required:"false" description:"Person polls only: each vote is an unordered pair of exactly two different people and max_choices is fixed at 2. Defaults false on creation and preserves the mode when omitted on edit."`
+	ExactChoices  bool             `json:"exact_choices" required:"false" description:"Non-pair person polls only: require exactly max_choices distinct eligible candidates per ballot. Omission defaults to false on creation."`
 }
 
 type SubmissionInput struct {
@@ -68,6 +69,7 @@ type CategoryEdit struct {
 	MaxChoices    int              `json:"max_choices" required:"false" minimum:"1" maximum:"500" description:"Maximum selections for person/proposal polls or entries per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1."`
 	AllowPhrases  bool             `json:"allow_phrases" required:"false" description:"Word portraits only; allow entries with spaces and punctuation up to 64 Unicode codepoints. Omission preserves the mode on edit; switching away from words resets it."`
 	Duo           bool             `json:"duo" required:"false" description:"Person polls only: each vote is an unordered pair of exactly two different people and max_choices is fixed at 2. Omission preserves the mode on edit; switching away from person resets it."`
+	ExactChoices  bool             `json:"exact_choices" required:"false" description:"Non-pair person polls only: require exactly max_choices distinct eligible candidates per ballot. Omission preserves the mode on compatible drafts and resets it when switching to a pair or another kind."`
 }
 
 type WordModerationInput struct {

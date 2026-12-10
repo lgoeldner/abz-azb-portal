@@ -40,6 +40,7 @@ function personPoll(overrides: Partial<Category> = {}): Category {
     allow_self_vote: false,
     allow_phrases: false,
     duo: false,
+    exact_choices: false,
     options: [
       { id: 'self', label: 'Mia Beispiel', user_id: student.id },
       { id: 'alice', label: 'Alice Beispiel', user_id: 'user-alice' },
@@ -102,6 +103,7 @@ function installApi(
         allow_self_vote: false,
         allow_phrases: body?.allow_phrases === true,
         duo: body?.duo === true,
+        exact_choices: body?.exact_choices === true,
         options: (body?.options as Category['options'] | undefined) ?? [],
         my_option_id: null,
         my_option_ids: [],
@@ -207,7 +209,11 @@ function renderPortal(path: string, user: Me['user'], _categories: Category[] = 
 async function openPersonForm(kind = 'person') {
   fireEvent.click(screen.getByRole('button', { name: /Neue Abstimmung/ }));
   fireEvent.click(screen.getByRole('radio', { name: kindLabel[kind as Kind] }));
-  expect(screen.getByLabelText('Maximale Zahl der Stimmen pro Person')).toHaveValue(1);
+  expect(
+    screen.getByRole('spinbutton', {
+      name: kind === 'person' ? 'Stimmen pro Person' : 'Maximale Zahl der Stimmen pro Person',
+    }),
+  ).toHaveValue(1);
 }
 
 function addProposalOption(value: string, byEnter = false) {
@@ -508,7 +514,7 @@ describe('Abstimmungen person polls', () => {
     });
     renderPortal(`/redaktion/sammlungen/${poll.id}`, admin);
     fireEvent.click(await screen.findByRole('button', { name: 'Berechtigungen bearbeiten' }));
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Redaktion Test' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Redaktion Test', pressed: false }));
     fireEvent.click(screen.getByRole('button', { name: '1w' }));
     fireEvent.click(screen.getByRole('button', { name: 'Abstimmung speichern' }));
     await screen.findByText('Berechtigung fehlgeschlagen.');
@@ -763,27 +769,87 @@ describe('Abstimmungen person polls', () => {
     expect(writes[0].body).toMatchObject({ publish: false, options: [{ label: 'A' }, { label: 'B' }] });
   });
 
-  it('creates a Duo poll with two choices per vote and no choice-count control', async () => {
+  it.each([true, false])('stores the count rule for a new person poll (exact: %s)', async (exact) => {
+    const { writes } = installApi();
+    renderPortal('/sammlungen', admin);
+    await openPersonForm();
+
+    expect(screen.getByRole('radio', { name: 'Einzelwahl' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Alle' })).toBeChecked();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Mehr Personen' }));
+    if (!exact) fireEvent.click(screen.getByRole('button', { name: 'Maximale Stimmen', pressed: false }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Pärchen' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Einzelwahl' }));
+    expect(
+      screen.getByRole('spinbutton', { name: exact ? 'Stimmen pro Person' : 'Maximale Stimmen pro Person' }),
+    ).toHaveValue(2);
+
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Leute' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Als Entwurf teilen' }));
+
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0].body).toMatchObject({ kind: 'person', duo: false, exact_choices: exact, max_choices: 2 });
+  });
+
+  it('progressively shows candidate search and keeps the existing deadline picker in the person form', async () => {
+    const { writes } = installApi();
+    renderPortal('/sammlungen', admin);
+    await openPersonForm();
+
+    expect(screen.queryByRole('searchbox', { name: 'Person suchen' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Liste selbst zusammenstellen' }));
+    fireEvent.change(await screen.findByRole('searchbox', { name: 'Person suchen' }), { target: { value: 'Alice' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Alice Beispiel', pressed: false }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bob Beispiel', pressed: false }));
+
+    const summary = screen.getByText('Weitere Einstellungen').closest('summary')!;
+    fireEvent.click(summary);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Stimmabgaben pro Person' }), {
+      target: { value: 'multiple' },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Eigenstimme' }), { target: { value: 'allow' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ablaufdatum hinzufügen' }));
+    fireEvent.click(screen.getByRole('button', { name: '1w' }));
+    expect(summary).toHaveTextContent(/Mehrmals pro Person · Eigenstimme erlaubt · Endet am/);
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Leute' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Als Entwurf teilen' }));
+
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0].body).toMatchObject({
+      all_people: false,
+      allow_self_vote: true,
+      repeatable: true,
+      ongoing: false,
+      closes_at: expect.any(String),
+      options: [
+        { label: 'Alice Beispiel', user_id: 'user-alice' },
+        { label: 'Bob Beispiel', user_id: 'user-bob' },
+      ],
+    });
+  });
+
+  it('creates a Pärchen poll with exactly two choices and no choice-count control', async () => {
     const { writes } = installApi();
     renderPortal('/sammlungen', admin);
     await openPersonForm('person');
 
-    const duo = screen.getByRole('switch', { name: 'Duo (zwei Personen pro Stimme)' });
+    const duo = screen.getByRole('radio', { name: 'Pärchen' });
     expect(duo).not.toBeChecked();
     fireEvent.click(duo);
-    expect(screen.queryByLabelText('Maximale Zahl der Stimmen pro Person')).not.toBeInTheDocument();
+    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Traumpaar' } });
     fireEvent.click(screen.getByRole('button', { name: 'Als Entwurf teilen' }));
 
     await waitFor(() => expect(writes).toHaveLength(1));
-    expect(writes[0].body).toMatchObject({ kind: 'person', duo: true, max_choices: 2 });
+    expect(writes[0].body).toMatchObject({ kind: 'person', duo: true, exact_choices: false, max_choices: 2 });
   });
 
-  it('keeps a Duo poll out of other kinds', async () => {
+  it('keeps Pärchen mode out of other kinds', async () => {
     installApi();
     renderPortal('/sammlungen', admin);
     await openPersonForm('proposal');
-    expect(screen.queryByRole('switch', { name: 'Duo (zwei Personen pro Stimme)' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'Pärchen' })).not.toBeInTheDocument();
   });
 
   it('advances after saving a multi-person ballot and restores saved choices when revisited', async () => {
@@ -862,7 +928,9 @@ describe('draft autosave', () => {
 
     fireEvent.change(name, { target: { value: '   ' } });
     fireEvent.change(screen.getByLabelText('Beschreibung'), { target: { value: 'Neu' } });
-    fireEvent.change(screen.getByLabelText('Maximale Zahl der Stimmen pro Person'), { target: { value: '0' } });
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Maximale Stimmen pro Person' }), {
+      target: { value: '0' },
+    });
     expect(
       await screen.findByText('Entwurf unvollständig – noch nicht gespeichert', {}, { timeout: 3000 }),
     ).toBeInTheDocument();
@@ -965,15 +1033,29 @@ describe('draft autosave', () => {
     expect(writes).toHaveLength(2);
   });
 
-  it('autosaves the Duo setting as part of the definition', async () => {
+  it('preserves the maximum rule on older drafts until the count rule chip is toggled', async () => {
     const { poll, writes } = await openDraftForm();
 
-    fireEvent.click(await screen.findByRole('switch', { name: 'Duo (zwei Personen pro Stimme)' }));
+    expect(screen.getByRole('spinbutton', { name: 'Maximale Stimmen pro Person' })).toHaveValue(poll.max_choices);
+    fireEvent.click(screen.getByRole('button', { name: 'Maximale Stimmen', pressed: true }));
+    expect(screen.getByRole('spinbutton', { name: 'Stimmen pro Person' })).toHaveValue(poll.max_choices);
     await waitFor(() => expect(writes).toHaveLength(1), { timeout: 3000 });
     expect(writes[0]).toMatchObject({
       path: `/categories/${poll.id}`,
       method: 'PATCH',
-      body: { version: poll.version, kind: 'person', duo: true, max_choices: 2 },
+      body: { version: poll.version, kind: 'person', duo: false, exact_choices: true, max_choices: poll.max_choices },
+    });
+  });
+
+  it('autosaves Pärchen mode as part of the definition', async () => {
+    const { poll, writes } = await openDraftForm();
+
+    fireEvent.click(await screen.findByRole('radio', { name: 'Pärchen' }));
+    await waitFor(() => expect(writes).toHaveLength(1), { timeout: 3000 });
+    expect(writes[0]).toMatchObject({
+      path: `/categories/${poll.id}`,
+      method: 'PATCH',
+      body: { version: poll.version, kind: 'person', duo: true, exact_choices: false, max_choices: 2 },
     });
   });
 
