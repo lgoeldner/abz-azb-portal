@@ -216,7 +216,10 @@ export function Sammlungen() {
 
 function CollectionBadge({ collection: c }: { collection: Category }) {
   return (
-    <span title={c.closes_at ? `Ende: ${date(c.closes_at)}` : undefined}>
+    <span
+      className="col-start-2 flex min-w-0 justify-self-start [&>span]:max-w-full [&>span]:gap-1 [&>span]:px-1.5 [&>span]:py-0.5 [&>span]:whitespace-normal [&>span>span]:shrink-0"
+      title={c.closes_at ? `Ende: ${date(c.closes_at)}` : undefined}
+    >
       <Badge
         status={c.status}
         label={
@@ -231,30 +234,35 @@ function CollectionBadge({ collection: c }: { collection: Category }) {
 
 function Cards({ items }: { items: Category[] }) {
   return (
-    <ul
-      className="collection-ledger divide-y divide-line rounded-ui border border-line bg-white"
-      aria-label="Abstimmungen"
-    >
-      {items.map((c) => (
-        <li key={c.id}>
-          <Link
-            to={`/redaktion/sammlungen/${c.id}`}
-            className="flex min-h-20 items-center gap-4 rounded-ui px-5 py-4 transition-colors hover:bg-soft"
-          >
-            <KindIcon icon={kindIcon[c.kind]} className="size-4 text-muted" />
-            <span className="min-w-0 flex-1">
-              <strong className="font-display line-clamp-2 break-words text-[15px] font-semibold">{c.name}</strong>
-              <span className="line-clamp-2 break-words text-sm text-muted">{c.description || kindLabel[c.kind]}</span>
-            </span>
-            <CollectionBadge collection={c} />
-            <span className="hidden text-sm text-muted sm:block">
-              {repeatableKinds.includes(c.kind) ? 'Beiträge lesen' : 'Ergebnisse ansehen'}
-            </span>
-            <Arrow />
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <div className="@container">
+      <ul
+        className="grid grid-cols-1 gap-2 @min-[440px]:grid-cols-2 @min-[660px]:grid-cols-3"
+        aria-label="Abstimmungen"
+      >
+        {items.map((c) => (
+          <li key={c.id} className="min-w-0">
+            <Link
+              to={`/redaktion/sammlungen/${c.id}`}
+              className="grid h-full grid-cols-[auto_minmax(0,1fr)] grid-rows-[1fr_auto] items-start gap-x-2 gap-y-1 rounded-[10px] border border-line bg-white px-3 py-2.5 transition-colors hover:bg-soft"
+            >
+              <KindIcon icon={kindIcon[c.kind]} className="mt-0.5 size-4 text-muted" />
+              <span>
+                <strong className="font-display line-clamp-2 break-words text-[15px] leading-tight font-semibold">
+                  {c.name}
+                </strong>
+                <span className="mt-0.5 line-clamp-2 break-words text-sm leading-snug text-muted">
+                  {c.description || kindLabel[c.kind]}
+                </span>
+              </span>
+              <CollectionBadge collection={c} />
+              <span className="sr-only">
+                {repeatableKinds.includes(c.kind) ? 'Beiträge lesen' : 'Ergebnisse ansehen'}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
