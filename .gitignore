@@ -34,4 +34,5 @@ client_secret_*.json
 ops/tofu/.terraform/
 ops/tofu/*.tfvars
 ops/tofu/*.tfplan
+ops/tofu/terraform.tfstate.backup
 ops/tofu/.terraform.tfstate.lock.info

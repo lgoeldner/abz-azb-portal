@@ -83,11 +83,11 @@ locals {
     test      = { name = "test", type = "A", content = var.edge_ip }
     test-wild = { name = "*.test", type = "A", content = var.edge_ip }
 
-    mx00 = { name = "@", type = "MX", content = "mx00.ionos.de", priority = 10 }
-    mx01 = { name = "@", type = "MX", content = "mx01.ionos.de", priority = 10 }
+    mx00 = { name = "", type = "MX", content = "mx00.ionos.de", priority = 10 }
+    mx01 = { name = "", type = "MX", content = "mx01.ionos.de", priority = 10 }
 
-    spf   = { name = "@", type = "TXT", content = "v=spf1 include:_spf-eu.ionos.com ~all" }
-    brevo = { name = "@", type = "TXT", content = "brevo-code:8c603d152cfba6d6177db7219b2ce488" }
+    spf   = { name = "", type = "TXT", content = "v=spf1 include:_spf-eu.ionos.com ~all" }
+    brevo = { name = "", type = "TXT", content = "brevo-code:8c603d152cfba6d6177db7219b2ce488" }
 
     dmarc        = { name = "_dmarc", type = "CNAME", content = "dmarc.ionos.de" }
     brevo1       = { name = "brevo1._domainkey", type = "CNAME", content = "b1.abizeitbetrug-de.dkim.brevo.com" }
@@ -98,7 +98,7 @@ locals {
   }
 
   dns_cube_records = {
-    apex = { name = "@", type = "A", content = local.cube_ip }
+    apex = { name = "", type = "A", content = local.cube_ip }
     www  = { name = "www", type = "A", content = local.cube_ip }
   }
 }
@@ -154,10 +154,29 @@ resource "ionoscloud_user" "s3" {
   active         = true
 }
 
+# S3 keys need the S3 privilege, which comes from a group.
+resource "ionoscloud_group" "s3" {
+  name         = "s3-access"
+  s3_privilege = true
+  user_ids     = [for u in ionoscloud_user.s3 : u.id]
+}
+
 resource "ionoscloud_s3_key" "s3" {
-  for_each = local.buckets
-  user_id  = ionoscloud_user.s3[each.key].id
-  active   = true
+  for_each   = local.buckets
+  user_id    = ionoscloud_user.s3[each.key].id
+  active     = true
+  depends_on = [ionoscloud_group.s3]
+}
+
+# eu-central-3 and eu-central-4 buckets are contract-owned: policies name users as
+# <contract number>:<user id>, not by canonical user ID.
+data "ionoscloud_contracts" "this" {}
+
+locals {
+  s3_principals = {
+    for k, u in ionoscloud_user.s3 :
+    k => "arn:aws:iam:::user/${data.ionoscloud_contracts.this.contracts[0].contract_number}:${u.id}"
+  }
 }
 
 # eu-central-4: prod and test
@@ -209,7 +228,7 @@ resource "ionoscloud_s3_bucket_policy" "eu4" {
         "arn:aws:s3:::${each.value.name}",
         "arn:aws:s3:::${each.value.name}/*",
       ]
-      Principal = ["arn:aws:iam:::user/${ionoscloud_user.s3[each.key].s3_canonical_user_id}"]
+      Principal = { AWS = [local.s3_principals[each.key]] }
     }]
   })
 
@@ -297,7 +316,7 @@ resource "ionoscloud_s3_bucket_policy" "backup" {
         "arn:aws:s3:::${local.buckets.backup.name}",
         "arn:aws:s3:::${local.buckets.backup.name}/*",
       ]
-      Principal = ["arn:aws:iam:::user/${ionoscloud_user.s3["backup"].s3_canonical_user_id}"]
+      Principal = { AWS = [local.s3_principals["backup"]] }
     }]
   })
 

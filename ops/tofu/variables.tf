@@ -23,7 +23,6 @@ variable "ssh_key_path" {
 
 variable "edge_ip" {
   type        = string
-  default     = "92.5.178.193"
   description = "Public IP of the test server. test.abizeitbetrug.de and *.test point here."
 }
 

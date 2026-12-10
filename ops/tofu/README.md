@@ -11,7 +11,7 @@ The passphrase is not in the repository.
 | Server | datacenter, public LAN, Cube (Basic Cube XS, Ubuntu, 2 GB swapfile), firewall rules 22/tcp, 80/tcp, 443/tcp, 443/udp |
 | DNS | zone `abizeitbetrug.de` and all records (TTL 300) |
 | Buckets | `abizeitbetrug-prod` and `abizeitbetrug-test` (eu-central-4), `abizeitbetrug-backup` (eu-central-3, restic) |
-| Keys | one IONOS user and one S3 key per bucket, bucket policy allows only that user |
+| Keys | one IONOS user and one S3 key per bucket, bucket policy allows only that user; the users get the S3 privilege from the group `s3-access` |
 
 The apex and `www` A records point to the Cube.
 `test` and `*.test` point to `edge_ip`.
@@ -25,6 +25,7 @@ export IONOS_TOKEN=...             # Cloud API token
 export IONOS_S3_ACCESS_KEY=...     # admin object storage key (creates the buckets)
 export IONOS_S3_SECRET_KEY=...
 export TF_VAR_state_passphrase=... # at least 16 characters
+export TF_VAR_edge_ip=...          # public IP of the OCI edge (test and *.test)
 
 cd ops/tofu
 tofu init
