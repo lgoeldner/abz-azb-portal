@@ -247,7 +247,7 @@ describe('ticket board dragging', () => {
     const card = await screen.findByRole('article', { name });
     document.elementsFromPoint = () => [onto];
     fireEvent.pointerDown(card, { button: 0, pointerId: 1, pointerType: 'mouse', clientX: 5, clientY: 5 });
-    fireEvent.pointerMove(document, { pointerId: 1, pointerType: 'mouse', clientX: 120, clientY: 90 });
+    fireEvent.pointerMove(document, { pointerId: 1, pointerType: 'mouse', buttons: 1, clientX: 120, clientY: 90 });
     fireEvent.pointerUp(document, { pointerId: 1, pointerType: 'mouse', clientX: 120, clientY: 90 });
   }
 
@@ -283,6 +283,21 @@ describe('ticket board dragging', () => {
       },
     });
     expect(api.writes[1]).toMatchObject({ path: '/tickets/ticket-1/status', body: { status: 'review' } });
+  });
+
+  it('ends the drag without a drop when the mouse was released outside the window', async () => {
+    const api = installApi([redaktion, layout]);
+    renderAt('/tickets', manager);
+    const card = await screen.findByRole('article', { name: '#1 Angebote besorgen' });
+    document.elementsFromPoint = () => [column('area-redaktion', 'review')];
+    fireEvent.pointerDown(card, { button: 0, pointerId: 1, pointerType: 'mouse', clientX: 5, clientY: 5 });
+    fireEvent.pointerMove(document, { pointerId: 1, pointerType: 'mouse', buttons: 1, clientX: 120, clientY: 90 });
+    fireEvent.pointerMove(document, { pointerId: 1, pointerType: 'mouse', buttons: 0, clientX: 125, clientY: 95 });
+    // The button is up: a later move or release must not drop or keep dragging.
+    fireEvent.pointerMove(document, { pointerId: 1, pointerType: 'mouse', buttons: 0, clientX: 130, clientY: 99 });
+    fireEvent.pointerUp(document, { pointerId: 1, pointerType: 'mouse', clientX: 130, clientY: 99 });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(api.writes).toHaveLength(0);
   });
 
   it('sends nothing when the person may not move tickets between these Bereiche', async () => {

@@ -328,9 +328,11 @@ export function SammlungForm({
     setOptionDraft('');
   }
   // Every client-side check of a definition; the same ones guard the manual save and the autosave.
-  function validated() {
+  // Only the manual save merges the half-typed option; the autosave never sends it.
+  function validated(withPendingOption = true) {
+    if (!fields.name.trim()) throw new Error('Bitte einen Namen eingeben.');
     const proposalOptions = options.map((option) => option.trim()).filter(Boolean);
-    const pendingOption = optionDraft.trim();
+    const pendingOption = withPendingOption ? optionDraft.trim() : '';
     if (!definitionLocked && single && kind === 'proposal' && pendingOption) {
       if (pendingOption.length > 300) throw new Error('Antwortoptionen dürfen höchstens 300 Zeichen lang sein.');
       if (proposalOptions.some((option) => option.toLowerCase() === pendingOption.toLowerCase()))
@@ -402,9 +404,13 @@ export function SammlungForm({
     maxChoices,
     selected,
     options,
-    optionDraft,
   ]);
   const [savedKey, setSavedKey] = useState(draftKey);
+  const savedRef = useRef(savedKey);
+  const markSaved = (key: string) => {
+    savedRef.current = key;
+    setSavedKey(key);
+  };
   // After a failure the autosave waits for the next change; after a conflict it stops until the form is reopened.
   const [auto, setAuto] = useState<{
     phase: 'idle' | 'saving' | 'incomplete' | 'failed' | 'conflict';
@@ -418,29 +424,34 @@ export function SammlungForm({
   const unsaved = autosaving && draftKey !== savedKey;
   const stopped =
     auto.phase === 'conflict' || ((auto.phase === 'incomplete' || auto.phase === 'failed') && auto.key === draftKey);
+  // Resolves to false only when the save failed, so a flush before closing can keep the form open.
   async function autosave() {
     const startKey = draftKey;
     let plan: ReturnType<typeof validated>;
     try {
-      plan = validated();
+      plan = validated(false);
     } catch {
       setAuto({ phase: 'incomplete', key: startKey });
-      return;
+      return true;
     }
-    if (!plan.target) return;
+    if (!plan.target) return true;
     const { id, version } = plan.target;
     setAuto({ phase: 'saving', key: startKey });
+    let ok = true;
     const run = (async () => {
       try {
         current.current = await api<Category>(
           `/categories/${id}`,
           json('PATCH', { version, ...definition(plan.choices, plan.deadline, fields.name, fields.description) }),
         );
-        setSavedKey(startKey);
+        markSaved(startKey);
         setAuto({ phase: 'idle', key: startKey });
         // The header's publish button reads the poll from the query; it must carry the new version.
-        await queryClient.invalidateQueries();
+        await queryClient.invalidateQueries({
+          predicate: (q) => typeof q.queryKey[0] === 'string' && q.queryKey[0].startsWith('/categories'),
+        });
       } catch (e) {
+        ok = false;
         setAuto({
           phase: e instanceof ApiError && e.status === 409 ? 'conflict' : 'failed',
           key: startKey,
@@ -450,6 +461,13 @@ export function SammlungForm({
     })();
     inflight.current = run;
     await run;
+    return ok;
+  }
+  // Abbrechen must not drop edits that are still waiting for their autosave.
+  async function cancel() {
+    await inflight.current;
+    if (autosaving && !stopped && draftKey !== savedRef.current && !(await autosave())) return;
+    onSaved();
   }
   const autosaveRef = useRef(autosave);
   useEffect(() => {
@@ -507,7 +525,7 @@ export function SammlungForm({
                 }),
               );
         current.current = saved;
-        setSavedKey(draftKey);
+        markSaved(draftKey);
         if (publish && target && saved.status === 'draft') {
           saved = await api<Category>(
             `/categories/${saved.id}/status`,
@@ -845,7 +863,7 @@ export function SammlungForm({
         </>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <button type="button" className={btn.secondary} onClick={onSaved}>
+        <button type="button" className={btn.secondary} onClick={() => void cancel()}>
           Abbrechen
         </button>
         <div className="flex flex-wrap items-center gap-3">

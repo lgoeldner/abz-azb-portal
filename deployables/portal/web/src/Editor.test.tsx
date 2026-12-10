@@ -25,6 +25,17 @@ describe('markdown editor', () => {
     expect(withoutEmptyLineMarkers('a\n\n<br />\n\n* <br />\n- a <br /> b\n\nb\n')).toBe('a\n\n- a <br /> b\n\nb\n');
   });
 
+  it('leaves fenced and indented code, and an empty first ordered item, untouched', () => {
+    const fenced = 'a\n\n```html\n<br />\n\n\n\n* <br />\nx\n```\n\n~~~\n<br />\n\n\n~~~\n\nb';
+    expect(withoutEmptyLineMarkers(fenced)).toBe(fenced);
+    const indented = 'a\n\n    <br />\n\n\n    x\n\nb';
+    expect(withoutEmptyLineMarkers(indented)).toBe(indented);
+    expect(withoutEmptyLineMarkers('1. <br />\n2. b\n')).toBe('1. <br />\n2. b\n');
+    expect(withoutEmptyLineMarkers('a\n\n\n\n```\n<br />\n```\n\n\n<br />\n\nb\n')).toBe(
+      'a\n\n```\n<br />\n```\n\nb\n',
+    );
+  });
+
   it('treats an Enter that belongs to a composition as no line break', () => {
     const key = (init: KeyboardEventInit) => new KeyboardEvent('keydown', init);
     expect(isComposingEnter(key({ key: 'Enter', isComposing: true }))).toBe(true);

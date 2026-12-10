@@ -534,6 +534,8 @@ export function Board() {
     };
     const move = (ev: PointerEvent) => {
       if (ev.pointerId !== e.pointerId) return;
+      // Mouse released outside the window: no pointerup arrives, so end the drag here.
+      if (ev.pointerType === 'mouse' && ev.buttons === 0) return end(ev);
       if (!moving && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return;
       ev.preventDefault();
       last = { x: ev.clientX, y: ev.clientY };
@@ -556,7 +558,10 @@ export function Board() {
       setDragId('');
       setOver('');
       // The click that ends a mouse drag must not open the ticket.
-      const swallow = (click: Event) => click.stopPropagation();
+      const swallow = (click: Event) => {
+        click.stopPropagation();
+        click.preventDefault();
+      };
       window.addEventListener('click', swallow, { capture: true, once: true });
       setTimeout(() => window.removeEventListener('click', swallow, true));
       const column = ev.type === 'pointerup' ? columnAt({ x: ev.clientX, y: ev.clientY }) : undefined;

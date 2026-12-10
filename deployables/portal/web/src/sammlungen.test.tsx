@@ -860,6 +860,69 @@ describe('draft autosave', () => {
     expect(writes).toEqual([]);
   });
 
+  it('treats a blank name as incomplete and sends nothing', async () => {
+    const { writes, name } = await openDraftForm();
+
+    fireEvent.change(name, { target: { value: '   ' } });
+    expect(
+      await screen.findByText('Entwurf unvollständig – noch nicht gespeichert', {}, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    await wait(1800);
+    expect(writes).toEqual([]);
+  });
+
+  it('never autosaves the half-typed option, but the manual save still adds it', async () => {
+    const poll = personPoll({
+      kind: 'proposal',
+      status: 'draft',
+      opened_at: null,
+      max_choices: 1,
+      options: [
+        { id: 'o1', label: 'Ja' },
+        { id: 'o2', label: 'Nein' },
+      ],
+    });
+    const { writes } = installApi([poll]);
+    renderPortal(`/redaktion/sammlungen/${poll.id}`, admin);
+    fireEvent.click(await screen.findByRole('button', { name: 'Abstimmung bearbeiten' }));
+    fireEvent.change(await screen.findByLabelText('Antwortoption hinzufügen'), { target: { value: 'Viellei' } });
+    await wait(1800);
+    expect(writes).toEqual([]);
+
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Neuer Name' } });
+    await waitFor(() => expect(writes).toHaveLength(1), { timeout: 3000 });
+    expect(writes[0].body).toMatchObject({ name: 'Neuer Name', options: [{ label: 'Ja' }, { label: 'Nein' }] });
+    expect(screen.getByLabelText('Antwortoption hinzufügen')).toHaveValue('Viellei');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Abstimmung speichern' }));
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1].body.options).toEqual([{ label: 'Ja' }, { label: 'Nein' }, { label: 'Viellei' }]);
+  });
+
+  it('flushes a pending autosave when the form is cancelled', async () => {
+    const { poll, writes, name } = await openDraftForm();
+
+    fireEvent.change(name, { target: { value: 'Last-minute' } });
+    expect(writes).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]).toMatchObject({
+      path: `/categories/${poll.id}`,
+      method: 'PATCH',
+      body: { version: poll.version, name: 'Last-minute' },
+    });
+    await waitFor(() => expect(screen.queryByLabelText('Name')).not.toBeInTheDocument());
+  });
+
+  it('cancels without a write when the pending draft is incomplete', async () => {
+    const { writes, name } = await openDraftForm();
+
+    fireEvent.change(name, { target: { value: ' ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByLabelText('Name')).not.toBeInTheDocument());
+    expect(writes).toEqual([]);
+  });
+
   it('stops autosaving after a conflict and keeps the edits', async () => {
     const { writes, fetchMock, name } = await openDraftForm();
     const original = fetchMock.getMockImplementation()!;

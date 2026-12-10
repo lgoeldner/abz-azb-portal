@@ -113,14 +113,19 @@ func eraseUser(ctx context.Context, tx pgx.Tx, id string, web bool, deletedBy st
 		return nil, nil, errors.New("unknown user")
 	}
 	about := "SELECT id FROM poll_options WHERE user_id=$1"
+	// The GDPR erase drops the whole ballot (every row sharing poll, voter and ballot_id) when any row names the person,
+	// so a duo or multi-select voter never keeps a lone remainder that still counts as a vote. Legacy audit rows without
+	// ballot_id are single rows and match on their option only.
+	wholeBallots := "DELETE FROM ballots b WHERE b.user_id=$1 OR EXISTS (SELECT 1 FROM ballots x WHERE x.poll_id=b.poll_id AND x.user_id=b.user_id AND x.ballot_id=b.ballot_id AND x.option_id IN (" + about + "))"
+	wholeHistory := "DELETE FROM ballot_audit b WHERE b.user_id=$1 OR b.option_id IN (" + about + ") OR (b.ballot_id IS NOT NULL AND EXISTS (SELECT 1 FROM ballot_audit x WHERE x.poll_id=b.poll_id AND x.user_id=b.user_id AND x.ballot_id=b.ballot_id AND x.option_id IN (" + about + ")))"
 	if status == "deleted" {
 		if web {
 			return nil, nil, errors.New("user is already deleted")
 		}
 		counts := map[string]int{}
 		for _, s := range []struct{ key, sql string }{
-			{"ballots", "DELETE FROM ballots WHERE option_id IN (" + about + ")"},
-			{"ballot_history", "DELETE FROM ballot_audit WHERE option_id IN (" + about + ")"},
+			{"ballots", wholeBallots},
+			{"ballot_history", wholeHistory},
 			{"person_options", "DELETE FROM poll_options WHERE user_id=$1"},
 			{"recovery_record", "DELETE FROM deleted_users WHERE user_id=$1"},
 		} {
@@ -173,8 +178,7 @@ func eraseUser(ctx context.Context, tx pgx.Tx, id string, web bool, deletedBy st
 		return nil, nil, err
 	}
 	own := "SELECT id FROM submissions WHERE author_id=$1"
-	ballotsSQL := "DELETE FROM ballots WHERE user_id=$1 OR option_id IN (" + about + ")"
-	historySQL := "DELETE FROM ballot_audit WHERE user_id=$1 OR option_id IN (" + about + ")"
+	ballotsSQL, historySQL := wholeBallots, wholeHistory
 	optionsSQL := "DELETE FROM poll_options WHERE user_id=$1"
 	var optionsArgs []any
 	if web {

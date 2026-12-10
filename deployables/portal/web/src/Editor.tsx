@@ -64,10 +64,58 @@ const SAFE_LINK = /^(https?:|mailto:)/i;
 /**
  * Milkdown writes every empty paragraph as a literal "<br />" line ("* <br />" for an empty list item).
  * Stored text must not contain it: drop those lines and the blank runs they leave.
+ * Fenced and indented code stay untouched, and so does an empty first item of an ordered list (removing it
+ * would renumber the list), so only lines with no prefix, a quote or a bullet marker are dropped.
  */
-const EMPTY_LINE = /^[ \t]*(?:(?:>[ \t]*)*(?:[*+-]|\d+[.)])[ \t]+)?<br\s*\/?>[ \t]*(?:\r?\n|$)/gim;
-export const withoutEmptyLineMarkers = (markdown: string) =>
-  markdown.replace(EMPTY_LINE, '').replace(/\n{3,}/g, '\n\n');
+const EMPTY_LINE = /^[ \t]*(?:>[ \t]*)*(?:[*+-][ \t]+)?<br\s*\/?>[ \t]*\r?$/i;
+const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+const INDENTED = /^(?: {4}|\t)/;
+const LIST_ITEM = /^ {0,3}(?:[*+-]|\d+[.)])[ \t]/;
+export const withoutEmptyLineMarkers = (markdown: string) => {
+  const trailing = markdown.endsWith('\n');
+  const lines = markdown.split('\n');
+  if (trailing) lines.pop();
+  const out: string[] = [];
+  let fence = '';
+  let inList = false;
+  let indentedCode = false;
+  lines.forEach((line, i) => {
+    const blank = line.trim() === '';
+    if (fence) {
+      out.push(line);
+      const close = FENCE.exec(line)?.[1] ?? '';
+      if (close[0] === fence[0] && close.length >= fence.length && line.trim() === close) fence = '';
+      return;
+    }
+    const open = FENCE.exec(line)?.[1];
+    if (open && !(open[0] === '`' && line.slice(line.indexOf(open) + open.length).includes('`'))) {
+      fence = open;
+      indentedCode = false;
+      out.push(line);
+      return;
+    }
+    // An indented line that follows a blank line (or code) outside a list is an indented code block.
+    const previousBlank = i === 0 || lines[i - 1].trim() === '';
+    if (INDENTED.test(line) && !blank && !inList && (previousBlank || indentedCode)) {
+      indentedCode = true;
+      out.push(line);
+      return;
+    }
+    if (blank && indentedCode) {
+      const next = lines.slice(i + 1).find((l) => l.trim() !== '');
+      if (next !== undefined && INDENTED.test(next)) {
+        out.push(line);
+        return;
+      }
+    }
+    indentedCode = false;
+    if (EMPTY_LINE.test(line)) return;
+    if (blank && line === '' && out.length && out[out.length - 1] === '') return;
+    if (!blank && !INDENTED.test(line)) inList = LIST_ITEM.test(line);
+    out.push(line);
+  });
+  return out.join('\n') + (trailing ? '\n' : '');
+};
 
 /**
  * An Enter keydown that belongs to a composition (Android keyboards report keyCode 229 or isComposing).
@@ -194,7 +242,8 @@ export default function MarkdownEditor({
         ...prev,
         handleDOMEvents: {
           ...prev.handleDOMEvents,
-          keydown: (_view, event) => isComposingEnter(event),
+          keydown: (view, event) =>
+            isComposingEnter(event) || (prev.handleDOMEvents?.keydown?.call(prev, view, event) ?? false),
         },
       }));
     });

@@ -275,4 +275,14 @@ func TestDuoErasedPersonLeavesNoPairInResults(t *testing.T) {
 	if len(got) != 1 || got[0].OptionID != f.pair(ManagerID, AdminID) || got[0].Count != 1 {
 		t.Fatalf("only the pair without the erased person remains; the partners' lone halves never count: %+v", got)
 	}
+	// A voter whose pair named the erased person keeps no lone half: no ballot rows, and a free slate to vote again.
+	for _, voter := range []string{ManagerID, AdminID} {
+		var n int
+		if err := f.pool.QueryRow(ctx, "SELECT count(*) FROM ballots WHERE poll_id=$1 AND user_id=$2", f.poll.ID, voter).Scan(&n); err != nil || n != 0 {
+			t.Fatalf("voter %s keeps %d ballot rows after the erase: err=%v", voter, n, err)
+		}
+		if mine, _ := listedCategory(t, f.app, f.pool, voter, f.poll.ID); len(mine.MyOptionIDs) != 0 {
+			t.Fatalf("voter %s still has my_option_ids=%v", voter, mine.MyOptionIDs)
+		}
+	}
 }
