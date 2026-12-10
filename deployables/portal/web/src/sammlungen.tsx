@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Minus, Plus } from 'lucide-react';
+import { ChevronDown, Minus, Plus } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -1258,6 +1258,7 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
   // Keep the remaining deck visible when the first ballot refreshes this poll.
   const [votingAgain] = useState(() => poll.repeatable && hasVoted(poll));
   const draft = poll.status === 'draft';
+  const wholeCohort = poll.kind === 'person' && poll.all_people;
   const results = useData<PollResult[]>(`/categories/${id}/results`, redaktion && editorial(user) && !draft);
   const wordEntries = useData<WordEntry[]>(
     `/categories/${id}/words`,
@@ -1457,19 +1458,30 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
               <BallotPrivacyNotice />
             </section>
           ) : redaktion && draft ? (
-            <section className={panel}>
-              <h2 className={heading}>Auswahlmöglichkeiten</h2>
-              {poll.kind === 'person' && poll.all_people && (
-                <p className="mt-1 text-sm text-muted">Beim Veröffentlichen wird die Jahrgangsliste übernommen.</p>
+            <details className={`${panel} group`}>
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+                <ChevronDown
+                  aria-hidden="true"
+                  className="size-5 shrink-0 -rotate-90 text-muted transition-transform group-open:rotate-0"
+                />
+                <span>
+                  <span className={`${heading} block`}>Auswahlmöglichkeiten</span>
+                  {wholeCohort && <span className="block text-sm text-muted">Ganzer Jahrgang</span>}
+                </span>
+              </summary>
+              {wholeCohort && (
+                <p className="mt-3 text-sm text-muted">Beim Veröffentlichen wird die Jahrgangsliste übernommen.</p>
               )}
-              <ul className="divide-y divide-line" aria-label="Auswahlmöglichkeiten">
-                {poll.options.map((option) => (
-                  <li key={option.id} className="min-w-0 break-words py-3 text-[15px]">
-                    {option.label}
-                  </li>
-                ))}
-              </ul>
-            </section>
+              {poll.options.length > 0 && (
+                <ul className="mt-3 divide-y divide-line" aria-label="Auswahlmöglichkeiten">
+                  {poll.options.map((option) => (
+                    <li key={option.id} className="min-w-0 break-words py-3 text-[15px]">
+                      {option.label}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </details>
           ) : redaktion ? (
             <section className={panel}>
               <h2 className={heading}>Gesamtergebnisse</h2>

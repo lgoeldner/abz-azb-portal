@@ -701,12 +701,22 @@ describe('Abstimmungen person polls', () => {
     ]);
   });
 
-  it('lets an unassigned Redaktion member review a draft without edit or publish controls', async () => {
-    const poll = personPoll({ status: 'draft', opened_at: null });
+  it.each([false, true])('lets an unassigned editor expand draft options (all_people: %s)', async (allPeople) => {
+    const poll = personPoll({ status: 'draft', opened_at: null, all_people: allPeople });
     installApi([poll]);
     renderPortal(`/redaktion/sammlungen/${poll.id}`, { ...student, role: 'manager', category_ids: [] });
 
     await screen.findByRole('heading', { name: poll.name });
+    const summary = screen.getByText('Auswahlmöglichkeiten').closest('summary')!;
+    const disclosure = summary.closest('details');
+    expect(disclosure).not.toHaveAttribute('open');
+    if (allPeople) {
+      expect(within(summary).getByText('Ganzer Jahrgang')).toBeVisible();
+    } else {
+      expect(within(summary).queryByText('Ganzer Jahrgang')).not.toBeInTheDocument();
+    }
+    fireEvent.click(summary);
+    expect(disclosure).toHaveAttribute('open');
     expect(screen.getByRole('list', { name: 'Auswahlmöglichkeiten' })).toHaveTextContent('Alice Beispiel');
     expect(screen.queryByRole('button', { name: 'Abstimmung veröffentlichen' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Aktionen' })).not.toBeInTheDocument();
