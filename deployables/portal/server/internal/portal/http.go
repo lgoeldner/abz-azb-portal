@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"html"
 	"io"
 	"log/slog"
 	"net/http"
@@ -19,6 +20,9 @@ import (
 	"strings"
 	"time"
 )
+
+// processStartedAt is the server process start, which may be later than deployment.
+var processStartedAt = time.Now().UTC()
 
 type App struct {
 	DB         *pgxpool.Pool
@@ -279,16 +283,22 @@ func (a *App) serveIndex(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, p)
 		return
 	}
-	st, err := os.Stat(p)
 	page, readErr := os.ReadFile(p)
-	if err != nil || readErr != nil {
+	if readErr != nil {
 		http.ServeFile(w, r, p) // same error responses as the unlabelled path
 		return
 	}
-	// EnvLabel comes from the Validate allowlist, so it needs no escaping.
-	page = bytes.Replace(page, []byte("<html"), []byte(`<html data-env="`+a.Config.EnvLabel+`"`), 1)
+	// Escape image metadata before placing it in HTML attributes.
+	attrs := `<html data-env="` + html.EscapeString(a.Config.EnvLabel) + `"`
+	if commit := os.Getenv("BUILD_COMMIT"); commit != "" {
+		attrs += ` data-deploy-commit="` + html.EscapeString(commit) + `"`
+	}
+	attrs += ` data-deploy-time="` + processStartedAt.Format(time.RFC3339) + `"`
+	page = bytes.Replace(page, []byte("<html"), []byte(attrs), 1)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	http.ServeContent(w, r, "index.html", st.ModTime(), bytes.NewReader(page))
+	// Metadata is process-specific; file modification time cannot validate this response.
+	w.Header().Set("Cache-Control", "no-store")
+	http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(page))
 }
 
 func (a *App) me(w http.ResponseWriter, r *http.Request) error {

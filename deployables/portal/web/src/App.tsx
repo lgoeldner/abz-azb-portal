@@ -421,10 +421,26 @@ function Layout() {
           <footer className="px-6 pb-6 text-[13px] text-muted sm:px-8">
             AbiZeitBetrug. Privater Jahrgangsbereich LMGU 2027
             <LegalLinks className="mt-2 text-xs" />
+            <DeployNotice />
           </footer>
         </div>
       </div>
     </>
+  );
+}
+
+function DeployNotice() {
+  const { env, deployTime, deployCommit } = document.documentElement.dataset;
+  if (!env || env === 'prod' || env === 'production') return null;
+  const timestamp = deployTime && new Date(deployTime);
+  const formatted =
+    timestamp && !Number.isNaN(timestamp.getTime())
+      ? new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' }).format(timestamp)
+      : 'unbekannt';
+  return (
+    <p className="mt-2 text-xs">
+      Serverstart: {formatted} · Commit: {deployCommit ? deployCommit.slice(0, 7) : 'unbekannt'}
+    </p>
   );
 }
 

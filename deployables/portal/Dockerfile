@@ -22,6 +22,8 @@ RUN --mount=type=cache,id=portal-go-mod,target=/go/pkg/mod \
     CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/portal ./cmd/portal
 
 FROM alpine:3.22 AS runtime
+ARG BUILD_COMMIT=""
+ENV BUILD_COMMIT=${BUILD_COMMIT}
 RUN apk add --no-cache ca-certificates tzdata \
     && addgroup -S -g 10001 portal && adduser -S -D -H -u 10001 -G portal portal \
     && mkdir -p /app/static /var/lib/portal/uploads /var/lib/portal/status \

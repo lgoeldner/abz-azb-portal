@@ -100,7 +100,7 @@ file `deployables/portal/server/migrations/028_user_gender.sql` :: users.gender 
 file `deployables/portal/server/migrations/029_duo_polls.sql` :: categories.duo: person polls whose votes are pairs; CHECK duo implies kind person and max_choices 2 [migration, poll, duo]
 test `deployables/portal/server/internal/portal/duo_polls_test.go` :: duo definition rules, exactly-two votes, unordered pair results per distinct voter, erasure drops pairs [poll, duo, invariant]
 file `deployables/portal/server/migrations/025_word_phrases.sql` :: word-cloud phrase mode with existing polls defaulting to single-word input [migration, words, phrases]
-file `deployables/portal/server/internal/portal/http.go` :: App, router, apiRoutes (the route table with OpenAPI summaries and body types), errors, canEdit/canRead/canMutate, CSRF/session middleware, serveIndex adds data-env from ENV_LABEL to index.html [routes, permissions, middleware, env]
+file `deployables/portal/server/internal/portal/http.go` :: App, router, apiRoutes (the route table with OpenAPI summaries and body types), errors, canEdit/canRead/canMutate, CSRF/session middleware, serveIndex adds data-env, server start time and image commit to non-production index.html [routes, permissions, middleware, env]
 file `deployables/portal/server/internal/portal/contract.go` :: request bodies, query structs and extra response bodies; struct tags are the OpenAPI constraints [types, json, openapi, contract]
 file `deployables/portal/server/internal/portal/openapi.go` :: OpenAPI(): reflects apiRoutes and types with swaggest/jsonschema-go into docs/openapi.json [openapi, codegen, contract]
 file `deployables/portal/server/cmd/openapi/main.go` :: prints the generated OpenAPI document to stdout [openapi, codegen]
@@ -334,3 +334,5 @@ file `deployables/portal/web/src/GoogleAccount.tsx` :: Google link/unlink sectio
 rule Google sign-in resolves only explicit bindings made from a fresh session (any Google address); bindings are deleted on login email change, erasure and restore; provider tokens are never stored [google, auth, revocation]
 route POST /api/auth/passkey/{generate-register-options,verify-registration,generate-authenticate-options,verify-authentication,delete-passkey,update-passkey}, GET /api/auth/passkey/list-user-passkeys :: auth-service routes, not Go and not in openapi.json; contract in implementation-contract.md (server-core.mjs) [passkey, auth, webauthn]
 rule Passkeys are deleted on login email change, erasure and restore, not on auth-mode cutover (the dev mock has none); enrollment needs a session at most 1 hour old; the RP ID is the BETTER_AUTH_URL hostname; magic links stay as recovery [passkey, revocation, auth]
+
+test `deployables/portal/server/internal/portal/deploy_info_test.go` :: non-production server start and image commit metadata, HTML escaping and production omission [deploy, environment, invariant]
