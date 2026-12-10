@@ -101,6 +101,7 @@ file `deployables/portal/server/migrations/007_word_polls.sql` :: word category 
 file `deployables/portal/server/migrations/006_proposal_multiselect.sql` :: allows proposal selection caps while preserving existing poll definitions and ballots [migration, proposal, choices]
 file `deployables/portal/server/migrations/026_photo_tags.sql` :: additive optional photo Stichwort (tag, at most 60 characters) on submissions and revisions, existing rows get the empty tag [migration, photo, tag, history]
 file `deployables/portal/server/migrations/027_poll_lifecycle.sql` :: independent poll visibility; legacy hidden published polls become closed and hidden, with existing records preserved [poll, lifecycle, migration]
+file `deployables/portal/server/migrations/028_user_gender.sql` :: users.gender ('m'/'w', NULL unknown), stored only, never exposed by the API; erasure clears it [migration, users, gender, privacy]
 file `deployables/portal/server/migrations/025_word_phrases.sql` :: word-cloud phrase mode with existing polls defaulting to single-word input [migration, words, phrases]
 file `deployables/portal/server/internal/portal/http.go` :: App, router, apiRoutes (the route table with OpenAPI summaries and body types), errors, canEdit/canRead/canMutate, CSRF/session middleware, serveIndex adds data-env from ENV_LABEL to index.html [routes, permissions, middleware, env]
 file `deployables/portal/server/internal/portal/contract.go` :: request bodies, query structs and extra response bodies; struct tags are the OpenAPI constraints [types, json, openapi, contract]
