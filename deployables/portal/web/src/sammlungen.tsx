@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   api,
+  ApiError,
   canEdit,
   date,
   day,
@@ -264,6 +265,9 @@ function localDeadline(value?: string | null) {
   return new Date(end.getTime() - end.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 
+/** A short pause after the last change, then an existing draft saves itself. */
+const AUTOSAVE_MS = 1500;
+
 export function SammlungForm({
   sammlung,
   initialKind,
@@ -275,7 +279,9 @@ export function SammlungForm({
 }) {
   const { user } = useSession();
   const action = useAction();
+  const queryClient = useQueryClient();
   const current = useRef<Category | null>(sammlung ?? null);
+  const [fields, setFields] = useState({ name: sammlung?.name ?? '', description: sammlung?.description ?? '' });
   const [publication, setPublication] = useState<FormData | null>(null);
   const [kind, setKind] = useState<Kind>(sammlung?.kind ?? initialKind ?? 'memory');
   const [repeatable, setRepeatable] = useState(sammlung?.repeatable ?? false);
@@ -318,6 +324,151 @@ export function SammlungForm({
     setOptions([...options, next]);
     setOptionDraft('');
   }
+  // Every client-side check of a definition; the same ones guard the manual save and the autosave.
+  function validated() {
+    const proposalOptions = options.map((option) => option.trim()).filter(Boolean);
+    const pendingOption = optionDraft.trim();
+    if (!definitionLocked && single && kind === 'proposal' && pendingOption) {
+      if (pendingOption.length > 300) throw new Error('Antwortoptionen dürfen höchstens 300 Zeichen lang sein.');
+      if (proposalOptions.some((option) => option.toLowerCase() === pendingOption.toLowerCase()))
+        throw new Error('Diese Antwortoption ist bereits vorhanden.');
+      proposalOptions.push(pendingOption);
+    }
+    if (!definitionLocked && single && kind === 'proposal' && proposalOptions.length > 500)
+      throw new Error('Es sind höchstens 500 Antwortoptionen erlaubt.');
+    const choices = !single
+      ? []
+      : kind === 'person'
+        ? allPeople
+          ? []
+          : selected.map((id) => ({
+              label:
+                roster.data?.find((u) => u.id === id)?.name ??
+                sammlung?.options.find((o) => o.user_id === id)?.label ??
+                '',
+              user_id: id,
+            }))
+        : kind === 'words'
+          ? []
+          : proposalOptions.map((text) => ({ label: text }));
+    if (!definitionLocked && single && kind === 'proposal' && choices.length < 2)
+      throw new Error('Bitte mindestens zwei Optionen auswählen.');
+    if (!definitionLocked && single && kind === 'person' && !allPeople && choices.length < 2)
+      throw new Error('Bitte mindestens zwei Kandidat:innen auswählen.');
+    if (!definitionLocked && single && (!Number.isInteger(maxChoices) || maxChoices < 1 || maxChoices > 500))
+      throw new Error('Die Zahl der auswählbaren Optionen muss zwischen 1 und 500 liegen.');
+    // A retry after a failed follow-up step must update the Abstimmung saved by the first attempt, not create another.
+    const target = current.current;
+    const deadlineChanged =
+      ongoing !== (target?.ongoing ?? true) || (!ongoing && closesAt !== localDeadline(target?.closes_at));
+    if (!ongoing && (!target || deadlineChanged) && (!closesAt || new Date(closesAt).getTime() <= Date.now()))
+      throw new Error('Bitte ein Enddatum in der Zukunft auswählen.');
+    const deadline = ongoing ? null : deadlineChanged || !target ? new Date(closesAt).toISOString() : target.closes_at;
+    return { choices, target, deadlineChanged, deadline };
+  }
+  const definition = (
+    choices: { label: string; user_id?: string }[],
+    deadline: string | null,
+    name: unknown,
+    description: unknown,
+  ) => ({
+    name,
+    description,
+    kind,
+    repeatable: repeatable && kind !== 'steckbrief',
+    ongoing,
+    closes_at: deadline,
+    allow_self_vote: kind === 'person' && allowSelfVote,
+    ...(kind === 'words' ? { allow_phrases: allowPhrases } : {}),
+    all_people: kind === 'person' && allPeople,
+    max_choices: single ? maxChoices : 1,
+    options: choices,
+  });
+  // An existing draft saves itself: the definition is still editable and the poll is not yet open to votes.
+  const autosaving = !!sammlung && single && !definitionLocked;
+  const draftKey = JSON.stringify([
+    fields,
+    kind,
+    ongoing,
+    closesAt,
+    allPeople,
+    allowSelfVote,
+    allowPhrases,
+    maxChoices,
+    selected,
+    options,
+    optionDraft,
+  ]);
+  const [savedKey, setSavedKey] = useState(draftKey);
+  // After a failure the autosave waits for the next change; after a conflict it stops until the form is reopened.
+  const [auto, setAuto] = useState<{
+    phase: 'idle' | 'saving' | 'incomplete' | 'failed' | 'conflict';
+    key: string;
+    error?: Error;
+  }>({
+    phase: 'idle',
+    key: draftKey,
+  });
+  const inflight = useRef<Promise<void> | null>(null);
+  const unsaved = autosaving && draftKey !== savedKey;
+  const stopped =
+    auto.phase === 'conflict' || ((auto.phase === 'incomplete' || auto.phase === 'failed') && auto.key === draftKey);
+  async function autosave() {
+    const startKey = draftKey;
+    let plan: ReturnType<typeof validated>;
+    try {
+      plan = validated();
+    } catch {
+      setAuto({ phase: 'incomplete', key: startKey });
+      return;
+    }
+    if (!plan.target) return;
+    const { id, version } = plan.target;
+    setAuto({ phase: 'saving', key: startKey });
+    const run = (async () => {
+      try {
+        current.current = await api<Category>(
+          `/categories/${id}`,
+          json('PATCH', { version, ...definition(plan.choices, plan.deadline, fields.name, fields.description) }),
+        );
+        setSavedKey(startKey);
+        setAuto({ phase: 'idle', key: startKey });
+        // The header's publish button reads the poll from the query; it must carry the new version.
+        await queryClient.invalidateQueries();
+      } catch (e) {
+        setAuto({
+          phase: e instanceof ApiError && e.status === 409 ? 'conflict' : 'failed',
+          key: startKey,
+          error: e as Error,
+        });
+      }
+    })();
+    inflight.current = run;
+    await run;
+  }
+  const autosaveRef = useRef(autosave);
+  useEffect(() => {
+    autosaveRef.current = autosave;
+  });
+  useEffect(() => {
+    if (!unsaved || stopped || action.busy || auto.phase === 'saving') return;
+    const timer = window.setTimeout(() => void autosaveRef.current(), AUTOSAVE_MS);
+    return () => window.clearTimeout(timer);
+  }, [unsaved, stopped, action.busy, auto.phase, draftKey]);
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsaved]);
+  const autoStatus =
+    auto.phase === 'saving'
+      ? 'Speichert…'
+      : auto.phase === 'incomplete' && stopped
+        ? 'Entwurf unvollständig – noch nicht gespeichert'
+        : unsaved
+          ? 'Nicht gespeichert'
+          : 'Gespeichert';
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
@@ -331,48 +482,9 @@ export function SammlungForm({
   async function save(data: FormData, publish: boolean) {
     await action.run(
       async () => {
-        const proposalOptions = options.map((option) => option.trim()).filter(Boolean);
-        const pendingOption = optionDraft.trim();
-        if (!definitionLocked && single && kind === 'proposal' && pendingOption) {
-          if (pendingOption.length > 300) throw new Error('Antwortoptionen dürfen höchstens 300 Zeichen lang sein.');
-          if (proposalOptions.some((option) => option.toLowerCase() === pendingOption.toLowerCase()))
-            throw new Error('Diese Antwortoption ist bereits vorhanden.');
-          proposalOptions.push(pendingOption);
-        }
-        if (!definitionLocked && single && kind === 'proposal' && proposalOptions.length > 500)
-          throw new Error('Es sind höchstens 500 Antwortoptionen erlaubt.');
-        const choices = !single
-          ? []
-          : kind === 'person'
-            ? allPeople
-              ? []
-              : selected.map((id) => ({
-                  label:
-                    roster.data?.find((u) => u.id === id)?.name ??
-                    sammlung?.options.find((o) => o.user_id === id)?.label ??
-                    '',
-                  user_id: id,
-                }))
-            : kind === 'words'
-              ? []
-              : proposalOptions.map((text) => ({ label: text }));
-        if (!definitionLocked && single && kind === 'proposal' && choices.length < 2)
-          throw new Error('Bitte mindestens zwei Optionen auswählen.');
-        if (!definitionLocked && single && kind === 'person' && !allPeople && choices.length < 2)
-          throw new Error('Bitte mindestens zwei Kandidat:innen auswählen.');
-        if (!definitionLocked && single && (!Number.isInteger(maxChoices) || maxChoices < 1 || maxChoices > 500))
-          throw new Error('Die Zahl der auswählbaren Optionen muss zwischen 1 und 500 liegen.');
-        // A retry after a failed follow-up step must update the Abstimmung saved by the first attempt, not create another.
-        const target = current.current;
-        const deadlineChanged =
-          ongoing !== (target?.ongoing ?? true) || (!ongoing && closesAt !== localDeadline(target?.closes_at));
-        if (!ongoing && (!target || deadlineChanged) && (!closesAt || new Date(closesAt).getTime() <= Date.now()))
-          throw new Error('Bitte ein Enddatum in der Zukunft auswählen.');
-        const deadline = ongoing
-          ? null
-          : deadlineChanged || !target
-            ? new Date(closesAt).toISOString()
-            : target.closes_at;
+        // A running autosave must land first: its version is the one this save has to start from.
+        await inflight.current;
+        const { choices, target, deadlineChanged, deadline } = validated();
         const lockSavedVote = !!target && singleKinds.includes(target.kind) && !!target.opened_at;
         let saved =
           definitionLocked || lockSavedVote
@@ -386,20 +498,11 @@ export function SammlungForm({
                 target ? `/categories/${target.id}` : '/categories',
                 json(target ? 'PATCH' : 'POST', {
                   ...(target ? { version: target.version } : { ...(single ? { publish } : {}) }),
-                  name: data.get('name'),
-                  description: data.get('description'),
-                  kind,
-                  repeatable: repeatable && kind !== 'steckbrief',
-                  ongoing,
-                  closes_at: deadline,
-                  allow_self_vote: kind === 'person' && allowSelfVote,
-                  ...(kind === 'words' ? { allow_phrases: allowPhrases } : {}),
-                  all_people: kind === 'person' && allPeople,
-                  max_choices: single ? maxChoices : 1,
-                  options: choices,
+                  ...definition(choices, deadline, data.get('name'), data.get('description')),
                 }),
               );
         current.current = saved;
+        setSavedKey(draftKey);
         if (publish && target && saved.status === 'draft') {
           saved = await api<Category>(
             `/categories/${saved.id}/status`,
@@ -467,7 +570,7 @@ export function SammlungForm({
               ))}
             </div>
           </fieldset>
-          <PollTextFields poll={sammlung} />
+          <PollTextFields poll={sammlung} fields={fields} onFields={setFields} />
           <div className="space-y-2">
             <label className="flex cursor-pointer items-center justify-between gap-4 text-[15px]">
               <span>Wiederholbar</span>
@@ -709,6 +812,14 @@ export function SammlungForm({
         </fieldset>
       )}
       {!publication && action.feedback}
+      {autosaving && (
+        <>
+          {auto.error && stopped && <Failure error={auto.error} />}
+          <p className="text-sm text-muted" role="status">
+            {auto.error && stopped ? 'Nicht gespeichert' : autoStatus}
+          </p>
+        </>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button type="button" className={btn.secondary} onClick={onSaved}>
           Abbrechen
@@ -1357,14 +1468,14 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
             <section className="poll-stack__card min-w-0 space-y-5">
               <h2 className={heading}>
                 {canVote(poll)
-                    ? poll.kind === 'person'
-                      ? 'Wen wählst du?'
-                      : poll.kind === 'words'
-                        ? 'Dein Eintrag'
-                        : 'Welche Option wählst du?'
-                    : poll.status === 'expired'
-                      ? 'Die Frist für diese Abstimmung ist abgelaufen.'
-                      : 'Diese Abstimmung ist beendet.'}
+                  ? poll.kind === 'person'
+                    ? 'Wen wählst du?'
+                    : poll.kind === 'words'
+                      ? 'Dein Eintrag'
+                      : 'Welche Option wählst du?'
+                  : poll.status === 'expired'
+                    ? 'Die Frist für diese Abstimmung ist abgelaufen.'
+                    : 'Diese Abstimmung ist beendet.'}
               </h2>
               <BallotForm poll={poll} choices={choices} onChoicesChange={setChoices} />
             </section>
@@ -1484,16 +1595,42 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
   );
 }
 
-function PollTextFields({ poll }: { poll?: Category | null }) {
+type PollFields = { name: string; description: string };
+// Uncontrolled unless `fields` is given: the poll form needs to see edits to autosave them.
+function PollTextFields({
+  poll,
+  fields,
+  onFields,
+}: {
+  poll?: Category | null;
+  fields?: PollFields;
+  onFields?: (next: PollFields) => void;
+}) {
   return (
     <>
       <label className={label}>
         Name
-        <input className={field} name="name" defaultValue={poll?.name} maxLength={100} required />
+        <input
+          className={field}
+          name="name"
+          {...(fields
+            ? { value: fields.name, onChange: (e) => onFields?.({ ...fields, name: e.target.value }) }
+            : { defaultValue: poll?.name })}
+          maxLength={100}
+          required
+        />
       </label>
       <label className={label}>
         Beschreibung
-        <textarea className={field} name="description" defaultValue={poll?.description} maxLength={500} rows={3} />
+        <textarea
+          className={field}
+          name="description"
+          {...(fields
+            ? { value: fields.description, onChange: (e) => onFields?.({ ...fields, description: e.target.value }) }
+            : { defaultValue: poll?.description })}
+          maxLength={500}
+          rows={3}
+        />
       </label>
     </>
   );

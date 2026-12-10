@@ -788,3 +788,91 @@ describe('Abstimmungen person polls', () => {
     expect(screen.queryByRole('heading', { name: 'Gesamtergebnisse' })).not.toBeInTheDocument();
   });
 });
+
+describe('draft autosave', () => {
+  const draft = () => personPoll({ status: 'draft', opened_at: null });
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  async function openDraftForm() {
+    const poll = draft();
+    const api = installApi([poll]);
+    renderPortal(`/redaktion/sammlungen/${poll.id}`, admin);
+    fireEvent.click(await screen.findByRole('button', { name: 'Abstimmung bearbeiten' }));
+    return { poll, ...api, name: await screen.findByLabelText('Name') };
+  }
+
+  it('saves an edited draft once after the pause, with only the poll write, and keeps the form open', async () => {
+    const { poll, writes, name } = await openDraftForm();
+
+    fireEvent.change(name, { target: { value: 'Abimotto' } });
+    fireEvent.change(name, { target: { value: 'Abimotto 2027' } });
+    expect(writes).toEqual([]);
+    await waitFor(() => expect(writes).toHaveLength(1), { timeout: 3000 });
+    expect(writes[0]).toMatchObject({
+      path: `/categories/${poll.id}`,
+      method: 'PATCH',
+      body: { version: poll.version, name: 'Abimotto 2027' },
+    });
+    expect(await screen.findByText('Gespeichert')).toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveValue('Abimotto 2027');
+
+    // The next autosave continues from the version the first one returned.
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Abimotto 2028' } });
+    await waitFor(() => expect(writes).toHaveLength(2), { timeout: 3000 });
+    expect(writes[1].body).toMatchObject({ version: poll.version + 1, name: 'Abimotto 2028' });
+    expect(writes.every((write) => write.path === `/categories/${poll.id}`)).toBe(true);
+  });
+
+  it('sends nothing while the draft is incomplete and says so', async () => {
+    const { writes, name } = await openDraftForm();
+
+    fireEvent.change(name, { target: { value: '   ' } });
+    fireEvent.change(screen.getByLabelText('Beschreibung'), { target: { value: 'Neu' } });
+    fireEvent.change(screen.getByLabelText('Maximale Zahl der Stimmen pro Person'), { target: { value: '0' } });
+    expect(
+      await screen.findByText('Entwurf unvollständig – noch nicht gespeichert', {}, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    await wait(1800);
+    expect(writes).toEqual([]);
+  });
+
+  it('stops autosaving after a conflict and keeps the edits', async () => {
+    const { writes, fetchMock, name } = await openDraftForm();
+    const original = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) =>
+      init?.method === 'PATCH'
+        ? Response.json({ error: { code: 'conflict', message: 'Stale' } }, { status: 409 })
+        : original(input, init),
+    );
+
+    fireEvent.change(name, { target: { value: 'Abimotto' } });
+    expect(await screen.findByText('Eine neuere Version liegt vor.', {}, { timeout: 3000 })).toBeInTheDocument();
+    fireEvent.change(name, { target: { value: 'Abimotto 2' } });
+    await wait(1800);
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'PATCH')).toHaveLength(1);
+    expect(writes).toEqual([]);
+    expect(screen.getByLabelText('Name')).toHaveValue('Abimotto 2');
+  });
+
+  it('lets the manual save continue from the autosaved version and cancels a pending autosave', async () => {
+    const { poll, writes, name } = await openDraftForm();
+
+    fireEvent.change(name, { target: { value: 'Abimotto' } });
+    await waitFor(() => expect(writes).toHaveLength(1), { timeout: 3000 });
+    await screen.findByText('Gespeichert');
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Abimotto final' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Abstimmung speichern' }));
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1].body).toMatchObject({ version: poll.version + 1, name: 'Abimotto final' });
+    await wait(1800);
+    expect(writes).toHaveLength(2);
+  });
+
+  it('does not autosave a new poll', async () => {
+    const { writes } = installApi();
+    renderPortal('/sammlungen', admin);
+    await openPersonForm('proposal');
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Neu' } });
+    await wait(1800);
+    expect(writes).toEqual([]);
+  });
+});
