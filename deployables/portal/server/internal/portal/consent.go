@@ -15,9 +15,8 @@ const ConsentVersion = "entwurf-2026-11-16"
 const consentDraft = true
 
 var consentText = []string{
-	"Entwurf: Dieser Text ist noch nicht final und wird vor dem Start geprüft.",
-	"Ich willige ein, dass meine Beiträge, Fotos und Bildunterschriften in diesem Portal gespeichert werden und dass die Redaktion sie für die gedruckte Abizeitung des Jahrgangs 2027 auswählen, kürzen und veröffentlichen darf.",
-	"Ich weiß, dass meine Stimmen in Abstimmungen mit meinem Namen gespeichert werden. Die Redaktion sieht nur Ergebnisse. Nur die Administration kann einsehen, wer wie abgestimmt hat.",
+	"Ich willige ein, dass meine Beiträge, Fotos und Bildunterschriften in diesem Portal gespeichert werden und dass die Redaktion sie für die gedruckte Abizeitung des Jahrgangs 2027 auswählen, verändern und veröffentlichen darf.",
+	"Ich weiß, dass meine Stimmen in Abstimmungen mit meinem Namen gespeichert werden.",
 	"Ich lade nur Fotos hoch, die ich selbst gemacht habe oder verwenden darf, und nur, wenn die abgebildeten Personen einverstanden sind. Ich schreibe nichts Beleidigendes oder Unwahres über andere.",
 	"Ich kann diese Einwilligung jederzeit widerrufen und die Löschung meiner Daten verlangen. Bereits gedruckte Ausgaben bleiben davon unberührt. Einzelheiten stehen in der Datenschutzerklärung.",
 }
