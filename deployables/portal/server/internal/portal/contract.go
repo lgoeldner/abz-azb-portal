@@ -138,6 +138,8 @@ type Me struct {
 	ConsentRequired bool `json:"consent_required"`
 	// ProjectManagement mirrors the global PROJECT_MANAGEMENT flag; when false the ticket, Bereich and document routes answer 404.
 	ProjectManagement bool `json:"project_management,omitempty"`
+	// HideSteckbrief is set when FEATURE_STECKBRIEF=false: Steckbrief collections are not listed and cannot be created.
+	HideSteckbrief bool `json:"hide_steckbrief,omitempty"`
 	// ContactEmail is the appeal address shown to disabled users: info@ in production (ENV_LABEL prod), test@ everywhere else.
 	ContactEmail string `json:"contact_email"`
 }

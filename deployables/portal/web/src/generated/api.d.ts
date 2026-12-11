@@ -1188,6 +1188,7 @@ export interface components {
             consent_required: boolean;
             contact_email: string;
             csrf_token: string;
+            hide_steckbrief?: boolean;
             project_management?: boolean;
             user: components["schemas"]["User"];
         };

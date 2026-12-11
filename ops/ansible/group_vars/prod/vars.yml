@@ -16,6 +16,8 @@ prod_reminders_enabled: false
 # Real delivery refuses to start unless true: disable open and click tracking in Brevo first.
 prod_brevo_tracking_disabled: true
 prod_project_management: false
+features:
+  steckbrief: false
 
 # "Mit Google anmelden" is off in prod for now. To enable: set the test client id from
 # group_vars/test and add https://abizeitbetrug.de/api/auth/callback/google to its redirect URIs.

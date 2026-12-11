@@ -52,7 +52,7 @@ import {
   SubmissionList,
   card,
   btn,
-  allKinds,
+  visibleKinds,
   Avatar,
   isBallot,
   isSubmissionCollection,
@@ -1395,7 +1395,7 @@ function EditorialHome() {
           </div>
           {(isAdmin ? state(categories) : managerCategoriesState) ?? (
             <ul className="mt-4 grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-3">
-              {allKinds.map((kind) => {
+              {visibleKinds(session).map((kind) => {
                 const mine = (categories.data ?? []).filter((c) => c.kind === kind && canEdit(user, c.id));
                 const ids = new Set(mine.map((c) => c.id));
                 const n = writableSubmissions.filter((s) => ids.has(s.category_id)).length;

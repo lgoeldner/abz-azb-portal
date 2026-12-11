@@ -62,6 +62,7 @@ services:
       REMINDER_DAILY_LIMIT: ${REMINDER_DAILY_LIMIT:-150}
       REMINDERS_ENABLED: ${REMINDERS_ENABLED:-false}
       PROJECT_MANAGEMENT: ${PROJECT_MANAGEMENT:-false}
+      FEATURE_STECKBRIEF: ${FEATURE_STECKBRIEF:-true}
     volumes:
       - uploads:/var/lib/portal/uploads
       - backup_status:/var/lib/portal/status:ro

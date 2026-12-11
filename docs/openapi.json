@@ -1352,6 +1352,9 @@
           "csrf_token": {
             "type": "string"
           },
+          "hide_steckbrief": {
+            "type": "boolean"
+          },
           "project_management": {
             "type": "boolean"
           },

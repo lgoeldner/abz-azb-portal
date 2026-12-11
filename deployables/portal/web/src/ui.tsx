@@ -187,6 +187,7 @@ export const isBallot = (kind: Kind) => ballotKinds.includes(kind);
 export const repeatableKinds = submissionKinds;
 export const singleKinds = ballotKinds;
 export const allKinds: Kind[] = [...submissionKinds, ...ballotKinds];
+export const visibleKinds = (me: Me) => allKinds.filter((k) => k !== 'steckbrief' || !me.hide_steckbrief);
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const time = (value: string | null | undefined) => (value ? new Date(value).getTime() : 0);
 export const newestOpened = (a: Category, b: Category) =>

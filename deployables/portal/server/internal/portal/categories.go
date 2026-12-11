@@ -218,7 +218,9 @@ func (a *App) listCategories(w http.ResponseWriter, r *http.Request) error {
 			rows.Close()
 			return e
 		}
-		out = append(out, c)
+		if !a.Config.HideSteckbrief || c.Kind != "steckbrief" {
+			out = append(out, c)
+		}
 	}
 	e = rows.Err()
 	rows.Close()
@@ -527,6 +529,9 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 		if e = validateCategory(in); e != nil {
 			return e
 		}
+	}
+	if a.Config.HideSteckbrief && in.Kind == "steckbrief" {
+		return bad("Steckbriefe sind derzeit deaktiviert.")
 	}
 	rep := *in.Repeatable
 	ongoing := *in.Ongoing

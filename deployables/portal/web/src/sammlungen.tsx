@@ -44,6 +44,7 @@ import {
   useAction,
   useData,
   useSession,
+  visibleKinds,
   type Kind,
   switchTrack,
 } from './ui';
@@ -87,7 +88,8 @@ const chip = (active: boolean) =>
 
 // ---------- list ----------
 export function Sammlungen() {
-  const { user } = useSession();
+  const session = useSession();
+  const { user } = session;
   const [params, setParams] = useSearchParams();
   const categories = useData<Category[]>('/categories');
   const klasse = isKind(params.get('klasse')) ? (params.get('klasse') as Kind) : null;
@@ -143,7 +145,7 @@ export function Sammlungen() {
         <Link to="/sammlungen" className={chip(!klasse)} aria-current={!klasse ? 'true' : undefined}>
           Alle
         </Link>
-        {allKinds.map((k) => (
+        {visibleKinds(session).map((k) => (
           <Link
             key={k}
             to={`/sammlungen?klasse=${k}`}
@@ -342,7 +344,8 @@ export function SammlungForm({
   initialKind?: Kind | null;
   onSaved: () => void;
 }) {
-  const { user } = useSession();
+  const session = useSession();
+  const { user } = session;
   const action = useAction();
   const queryClient = useQueryClient();
   const current = useRef<Category | null>(sammlung ?? null);
@@ -378,7 +381,7 @@ export function SammlungForm({
   const [optionDraft, setOptionDraft] = useState('');
   // A Steckbrief keeps its kind; no other collection can become one.
   const classes: Kind[] = !sammlung
-    ? allKinds
+    ? visibleKinds(session)
     : sammlung.kind === 'steckbrief'
       ? ['steckbrief']
       : single

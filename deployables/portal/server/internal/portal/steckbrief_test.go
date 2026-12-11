@@ -20,6 +20,36 @@ func createSteckbriefCategory(t *testing.T, app *App, pool *pgxpool.Pool, extra 
 	return decodeCategory(t, authenticatedRequest(t, app, pool, AdminID, http.MethodPost, "/api/v1/categories", `{"name":"Steckbrief","description":""`+extra+`,"kind":"steckbrief"}`), http.StatusCreated)
 }
 
+func TestSteckbriefFeatureOff(t *testing.T) {
+	app, pool := timelineApp(t)
+	createSteckbriefCategory(t, app, pool, "")
+	cfg := app.Config
+	cfg.HideSteckbrief = true
+	hidden, err := New(context.Background(), cfg, pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := countRows(t, pool, "SELECT count(*) FROM categories")
+	if res := authenticatedRequest(t, hidden, pool, AdminID, http.MethodPost, "/api/v1/categories", `{"name":"S","description":"","kind":"steckbrief"}`); res.Code != 400 {
+		t.Fatalf("create with the feature off: %d %s", res.Code, res.Body)
+	}
+	if n := countRows(t, pool, "SELECT count(*) FROM categories"); n != before {
+		t.Fatalf("rejected create persisted: %d -> %d", before, n)
+	}
+	for _, user := range []string{AdminID, MiaID} {
+		for _, c := range categoriesFor(t, hidden, user) {
+			if c.Kind == "steckbrief" {
+				t.Fatalf("steckbrief listed: %+v", c)
+			}
+		}
+	}
+	var me Me
+	res := authenticatedRequest(t, hidden, pool, MiaID, http.MethodGet, "/api/v1/me", "")
+	if err = json.Unmarshal(res.Body.Bytes(), &me); err != nil || !me.HideSteckbrief {
+		t.Fatalf("/me flag: %s", res.Body)
+	}
+}
+
 // steckbriefBody renders answers as the JSON string a client sends in the submission body field.
 func steckbriefBody(pairs ...string) string {
 	answers := map[string]string{}
