@@ -1,9 +1,11 @@
 name: CI
 
 on:
-  # dont reenable without perms
-  #push: # every branch
+  # main only; dont add other branches without perms
+  push:
+    branches: [main]
   pull_request:
+    branches: [main]
   #schedule:
   #  - cron: '17 5 * * 1' # weekly, so new advisories surface without a push
   workflow_dispatch:
