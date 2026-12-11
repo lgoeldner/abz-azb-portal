@@ -29,4 +29,5 @@ Give each worker file ownership, an API contract, and acceptance tests. Do not l
 - When the user requests a worktree, finish and commit the work in that worktree, run checks, and leave the worktree and branch available for review. Wait for the user's explicit approval before merging into dev or pushing the merged work. Once approved, merge into dev, push dev, and remove the worktree. Do not push the worktree branch.
 - For worktrees created on the agent's own initiative, merge into dev once the work is finished and checks pass, then push dev and remove the worktree.
 - Proceed autonomously within the authorized task. Avoid unnecessary questions and permission prompts; use required approvals only when needed.
-- Do not be afraid to work on the running development system.
+- Do not be afraid to work on the running development system
+- DevOps: Prefer ergonomic, practical and minimal solution. 90% of the use with 50% of the code.
