@@ -39,8 +39,7 @@ Once, before the first run:
 2. Put the real `impressum.html` and `datenschutz.html` into `legal/` in the repository root.
 3. Switch the nameservers ([../tofu/README.md](../tofu/README.md)), or Caddy gets no certificate.
 4. Release to `main` and wait for the `Images` workflow.
-5. In the Google Cloud console, add the redirect URI `https://abizeitbetrug.de/api/auth/callback/google` to the OAuth client (or empty `prod_google_client_id`).
-6. Create the heartbeat monitor for `vault_prod_backup_heartbeat_url`; it should alert after 26 hours without a ping.
+5. Create the heartbeat monitor for `vault_prod_backup_heartbeat_url`; it should alert after 26 hours without a ping.
 
 The version is `APP_VERSION` on the host (the CI `deploy-prod` job moves it); a new host gets `origin/main`. Pin another one with `-e prod_app_version=<sha>`. `compose.yaml` and the Caddyfile come from that commit, so run `git fetch` first.
 

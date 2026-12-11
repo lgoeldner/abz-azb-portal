@@ -17,10 +17,11 @@ prod_reminders_enabled: false
 prod_brevo_tracking_disabled: true
 prod_project_management: false
 
-# Same Google OAuth web client as test. Add https://abizeitbetrug.de/api/auth/callback/google to its
-# redirect URIs. Empty client id turns "Mit Google anmelden" off.
-prod_google_client_id: 795599594629-88a2d85rd6hsthrsfikvln6tjup0h7gt.apps.googleusercontent.com
-prod_google_client_secret: "{{ vault_prod_google_client_secret | default('') }}"
+# "Mit Google anmelden" is off in prod for now. To enable: set the test client id from
+# group_vars/test and add https://abizeitbetrug.de/api/auth/callback/google to its redirect URIs.
+# The secret stays tied to the id: the auth service refuses to start with only one of them.
+prod_google_client_id: ""
+prod_google_client_secret: "{{ vault_prod_google_client_secret | default('') if prod_google_client_id else '' }}"
 
 prod_postgres_password: "{{ vault_prod_postgres_password }}"
 prod_auth_service_secret: "{{ vault_prod_auth_service_secret }}"
