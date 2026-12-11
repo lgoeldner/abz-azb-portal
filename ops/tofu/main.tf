@@ -89,12 +89,16 @@ locals {
     spf   = { name = "", type = "TXT", content = "v=spf1 include:_spf-eu.ionos.com ~all" }
     brevo = { name = "", type = "TXT", content = "brevo-code:8c603d152cfba6d6177db7219b2ce488" }
 
-    dmarc        = { name = "_dmarc", type = "CNAME", content = "dmarc.ionos.de" }
-    brevo1       = { name = "brevo1._domainkey", type = "CNAME", content = "b1.abizeitbetrug-de.dkim.brevo.com" }
-    brevo2       = { name = "brevo2._domainkey", type = "CNAME", content = "b2.abizeitbetrug-de.dkim.brevo.com" }
-    ionos1       = { name = "s1-ionos._domainkey", type = "CNAME", content = "s1.dkim.ionos.com" }
-    ionos2       = { name = "s2-ionos._domainkey", type = "CNAME", content = "s2.dkim.ionos.com" }
-    autodiscover = { name = "autodiscover", type = "CNAME", content = "adsredir.ionos.info" }
+    dmarc = { name = "_dmarc", type = "TXT", content = "v=DMARC1; p=none; rua=mailto:rua@dmarc.brevo.com" }
+    # Brevo branded domain: login mail links point at r.mail-test.
+    brevo-link     = { name = "mail-test", type = "CNAME", content = "mail-test-abizeitbetrug-de.brand.brevosend.com" }
+    brevo-link-r   = { name = "r.mail-test", type = "CNAME", content = "mail-test-abizeitbetrug-de.r.brand.brevosend.com" }
+    brevo-link-img = { name = "img.mail-test", type = "CNAME", content = "mail-test-abizeitbetrug-de.img.brand.brevosend.com" }
+    brevo1         = { name = "brevo1._domainkey", type = "CNAME", content = "b1.abizeitbetrug-de.dkim.brevo.com" }
+    brevo2         = { name = "brevo2._domainkey", type = "CNAME", content = "b2.abizeitbetrug-de.dkim.brevo.com" }
+    ionos1         = { name = "s1-ionos._domainkey", type = "CNAME", content = "s1.dkim.ionos.com" }
+    ionos2         = { name = "s2-ionos._domainkey", type = "CNAME", content = "s2.dkim.ionos.com" }
+    autodiscover   = { name = "autodiscover", type = "CNAME", content = "adsredir.ionos.info" }
   }
 
   dns_cube_records = {
