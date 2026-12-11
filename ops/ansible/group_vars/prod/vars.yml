@@ -1,5 +1,10 @@
 # Host IP and bucket keys come from tofu (first play of playbook.yml); secrets from group_vars/prod/vault.yml.
 
+# Replaces the list in all.yml, so azb-ci is repeated. azb-prod-cd is the deploy-prod job's key (secret PROD_SSH_KEY).
+deploy_ssh_keys:
+  - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEgEJUv1mGn1RCL33FDCqPN8W91hh9/qTngwirBV1gFV azb-ci
+  - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHfgii2FpLvt9l3uwv+ZUJVlHFRSKyFkOVcJ64ZO/1iC azb-prod-cd
+
 features:
   steckbrief: false
   wordcloud: false
