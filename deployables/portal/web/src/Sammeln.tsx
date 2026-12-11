@@ -339,17 +339,14 @@ export function Sammeln({ category, own }: { category: Category; own: Submission
                   <p id="new-caption-hint" className="text-sm text-muted">
                     {captionHint}
                   </p>
-                  <ul className="grid min-w-0 items-start gap-3 sm:grid-cols-2" aria-label="Ausgewählte Fotos">
+                  <ul className="grid min-w-0 gap-3" aria-label="Ausgewählte Fotos">
                     {images.map((image, index) => (
                       <li
                         key={`${image.file.name}-${image.file.size}-${image.file.lastModified}-${index}`}
                         className="min-w-0 rounded-ui bg-white p-3"
                       >
                         <LocalThumb file={image.file} />
-                        <div className="mt-2 flex items-center justify-between gap-2">
-                          <strong className="min-w-0 truncate text-sm" title={image.file.name}>
-                            {image.file.name}
-                          </strong>
+                        <div className="mt-2 flex justify-end">
                           <button
                             type="button"
                             className={btn.text}

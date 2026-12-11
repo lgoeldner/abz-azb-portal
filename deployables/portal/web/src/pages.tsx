@@ -687,11 +687,7 @@ export function ContributionDetail() {
                         onChange={(e) => setFile(e.target.files?.[0] ?? null)}
                       />
                     </label>
-                    {file && (
-                      <div className="max-w-xs">
-                        <LocalThumb file={file} />
-                      </div>
-                    )}
+                    {file && <LocalThumb file={file} />}
                     <label className={`${label} block`}>
                       Bildtext <small className="font-normal text-muted">optional</small>
                       <textarea

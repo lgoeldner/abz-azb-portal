@@ -120,7 +120,7 @@ export function PhotoGallery({
   }
 
   // Independent masonry columns; photos are dealt left to right so reading order stays row-wise.
-  const count = useNarrow() ? 2 : 3;
+  const count = useNarrow() ? 1 : 2;
   const columns = Array.from({ length: count }, (_, c) => photos.filter((_, i) => i % count === c));
 
   if (!photos.length) return null;
@@ -130,7 +130,7 @@ export function PhotoGallery({
       {columns.map((column, columnIndex) => (
         <div className="photo-gallery__column" key={columnIndex}>
           {column.map((photo) => {
-            const label = photo.caption || photo.filename;
+            const label = photo.caption || 'Foto';
             const editingThis = editing === photo.id;
             const editable = typeof allowCaptionEdit === 'function' ? allowCaptionEdit(photo) : allowCaptionEdit;
             return (
@@ -141,25 +141,11 @@ export function PhotoGallery({
                   aria-label={`${label} vergrößern`}
                   onClick={() => setViewing(photo)}
                 >
-                  <img
-                    className="photo-gallery__image"
-                    src={photo.preview_url}
-                    alt={photo.caption || photo.filename}
-                    loading="lazy"
-                  />
+                  <img className="photo-gallery__image" src={photo.preview_url} alt={label} loading="lazy" />
                 </button>
                 <figcaption className="photo-gallery__caption">
                   {photo.caption && <p className="photo-gallery__text">{photo.caption}</p>}
-                  {photo.author_name && (
-                    <p className="photo-gallery__source">
-                      {photo.filename} <span>· {photo.author_name}</span>
-                    </p>
-                  )}
-                  {!photo.author_name && (
-                    <p className="photo-gallery__file">
-                      {photo.filename} <span>· {(photo.size_bytes / 1024).toFixed(0)} KB</span>
-                    </p>
-                  )}
+                  {photo.author_name && <p className="photo-gallery__source">{photo.author_name}</p>}
                   {editingThis && editable && onSaveCaption ? (
                     <form
                       className="photo-gallery__caption-form"
@@ -248,7 +234,7 @@ export function PhotoGallery({
       {viewing && (
         <dialog
           className="photo-lightbox"
-          aria-label={viewing.caption || viewing.filename}
+          aria-label={viewing.caption || 'Foto'}
           ref={(dialog) => {
             if (dialog && !dialog.open) dialog.showModal();
           }}
@@ -261,9 +247,9 @@ export function PhotoGallery({
           }}
         >
           {/* The 1600px preview is already cached from the gallery; only the download fetches the original. */}
-          <img className="photo-lightbox__image" src={viewing.preview_url} alt={viewing.caption || viewing.filename} />
+          <img className="photo-lightbox__image" src={viewing.preview_url} alt={viewing.caption || 'Foto'} />
           <div className="photo-lightbox__bar">
-            <p className="photo-lightbox__caption">{viewing.caption || viewing.filename}</p>
+            <p className="photo-lightbox__caption">{viewing.caption}</p>
             {viewing.href && (
               <a
                 className="photo-lightbox__icon"

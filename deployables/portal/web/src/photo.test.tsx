@@ -259,8 +259,8 @@ describe('photo contributions', () => {
     fireEvent.submit(input.closest('form')!);
 
     expect(await screen.findByRole('img', { name: 'Schon eingereicht' })).toBeInTheDocument();
-    expect(await screen.findByRole('img', { name: 'added-4.jpg' })).toBeInTheDocument();
-    expect(await screen.findByRole('img', { name: 'added-5.jpg' })).toBeInTheDocument();
+    // Uncaptioned photos get a neutral label, never the filename.
+    expect(await screen.findAllByRole('img', { name: 'Foto' })).toHaveLength(2);
     expect(calls.filter((call) => call.path === '/submissions' && call.method === 'POST')).toHaveLength(0);
     const uploads = calls.filter((call) => call.path === `/submissions/${existing.id}/attachments`);
     expect(uploads).toHaveLength(2);

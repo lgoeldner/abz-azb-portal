@@ -59,8 +59,7 @@
   overflow-wrap: anywhere;
 }
 
-.photo-gallery__source,
-.photo-gallery__file {
+.photo-gallery__source {
   margin: 0.2rem 0 0;
   color: var(--color-muted);
   font-size: 0.8rem;
@@ -149,7 +148,7 @@
   display: block;
   width: 100%;
   height: auto;
-  max-height: 20rem;
+  max-height: 80vh;
   object-fit: contain;
   border-radius: 0.7rem;
   background: var(--color-photo);
@@ -169,7 +168,6 @@
   padding: 0;
   border-radius: 999px;
   background: rgb(255 255 255 / 0.9);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
   color: var(--color-bad);
 }
 
