@@ -20,6 +20,7 @@ func TestRosterParsingRejectsConflictsAndImplicitPrivilege(t *testing.T) {
 		"email,name,admitted\na@example.test,A,true\n",
 		"email,name,login_enabled\na@example.test,A,true\n",
 		"email,name\nA <a@example.test>,A\n",
+		"email,name,gender\na@example.test,A,x\n",
 	} {
 		if _, err := parseRoster(strings.NewReader(input), false); err == nil {
 			t.Fatal("unsafe roster accepted")
@@ -94,5 +95,34 @@ func TestProvisioningStableIDsRollbackAndCredentialInvalidation(t *testing.T) {
 	}
 	if err = RunUserCommand(ctx, pool, nil, []string{"disable", "--id", AdminID, "--apply"}, &output); err == nil {
 		t.Fatal("last administrator disabled")
+	}
+}
+
+func TestProvisioningGenderIsSetAndKept(t *testing.T) {
+	pool := integrationPool(t)
+	ctx := context.Background()
+	for _, csv := range []string{
+		"email,name,gender\na@example.test,A,w\n",
+		"email,name,gender\na@example.test,A,\n",
+		"email,name\na@example.test,A\n",
+	} {
+		rows, err := parseRoster(strings.NewReader(csv), false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback(ctx)
+		if _, err = importRoster(ctx, tx, rows); err != nil {
+			t.Fatal(err)
+		}
+		if err = tx.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if got := scalar[string](t, pool, "SELECT COALESCE(gender,'') FROM users WHERE login_email='a@example.test'"); got != "w" {
+			t.Fatalf("gender %q after %q", got, csv)
+		}
 	}
 }

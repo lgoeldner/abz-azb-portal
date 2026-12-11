@@ -20,6 +20,7 @@ import (
 type provisionRecord struct {
 	ID, Email, Name string
 	Role, Status    *string
+	Gender          *string
 }
 
 func normalizedEmail(value string) (string, error) {
@@ -42,7 +43,7 @@ func parseRoster(reader io.Reader, allowElevated bool) ([]provisionRecord, error
 		return nil, errors.New("CSV header required")
 	}
 	fields := map[string]int{}
-	allowed := map[string]bool{"id": true, "email": true, "name": true, "role": true, "status": true}
+	allowed := map[string]bool{"id": true, "email": true, "name": true, "role": true, "status": true, "gender": true}
 	for i, key := range header {
 		key = strings.TrimSpace(key)
 		if !allowed[key] {
@@ -107,6 +108,12 @@ func parseRoster(reader io.Reader, allowElevated bool) ([]provisionRecord, error
 			}
 			row.Status = &status
 		}
+		if gender := get("gender"); gender != "" {
+			if gender != "m" && gender != "w" {
+				return nil, errors.New("invalid gender in CSV (m or w)")
+			}
+			row.Gender = &gender
+		}
 		rows = append(rows, row)
 	}
 	if len(rows) == 0 {
@@ -122,7 +129,7 @@ func importRoster(ctx context.Context, tx pgx.Tx, rows []provisionRecord) ([]str
 			id = row.ID
 		}
 		var uid string
-		if err := tx.QueryRow(ctx, "SELECT portal_provision_user($1::uuid,$2,$3,$4,$5)::text", id, row.Email, row.Name, row.Role, row.Status).Scan(&uid); err != nil {
+		if err := tx.QueryRow(ctx, "SELECT portal_provision_user($1::uuid,$2,$3,$4,$5,$6)::text", id, row.Email, row.Name, row.Role, row.Status, row.Gender).Scan(&uid); err != nil {
 			return nil, errors.New("user import rejected; no changes committed (check identity conflicts and administrator safeguards)")
 		}
 		ids = append(ids, uid)

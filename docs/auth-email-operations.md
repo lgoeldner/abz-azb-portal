@@ -23,8 +23,8 @@ The existing portal image contains the CLI. It requires DATABASE_URL; maintenanc
 CSV example (private file, never commit a real roster):
 
 ```csv
-id,email,name,role,status
-,student@example.org,Example Student,student,active,true
+id,email,name,role,status,gender
+,student@example.org,Example Student,student,active,w
 ```
 
 For an existing person, put their existing UUID in `id`. An omitted UUID matches an existing normalized email or creates a new person. Never infer an existing identity from a display name. Keep an explicit reviewed UUID mapping during migration.
@@ -34,7 +34,7 @@ docker compose run --rm --no-deps -v /absolute/private/roster.csv:/run/roster.cs
 docker compose run --rm --no-deps -v /absolute/private/roster.csv:/run/roster.csv:ro portal users import --file /run/roster.csv --apply
 ```
 
-Imports are transactional and idempotent. A committed `--apply` also emails an invite to each user who newly becomes active from commissioned or new; dry runs, re-imports, disabled users released again and plain role changes send nothing. This needs working mail credentials; invite failures are logged and do not undo the import. Direct psql (`portal_provision_user`) sends no mail. Missing people are not deleted. Empty optional role/status cells preserve existing values; new records default to student and status `commissioned` (provisioned silently, no login, already a person-poll candidate). Every non-deleted user belongs to the Jahrgang; a `cohort_member` column is rejected as unknown. `status` is `commissioned`, `active` or `disabled`; the lifecycle trigger rejects other changes (for example active back to commissioned) and the whole import rolls back. Deleting is not a CSV status. Add `--allow-elevated` for explicitly assigned manager/admin roles. The first admin needs role=admin and status=active with an address they control. Imports do not send invitations. Output contains only counts and UUIDs.
+Imports are transactional and idempotent. A committed `--apply` also emails an invite to each user who newly becomes active from commissioned or new; dry runs, re-imports, disabled users released again and plain role changes send nothing. This needs working mail credentials; invite failures are logged and do not undo the import. Direct psql (`portal_provision_user`) sends no mail. Missing people are not deleted. Optional `gender` is `m` or `w`; new records without it stay unknown. Empty optional role/status/gender cells preserve existing values; new records default to student and status `commissioned` (provisioned silently, no login, already a person-poll candidate). Every non-deleted user belongs to the Jahrgang; a `cohort_member` column is rejected as unknown. `status` is `commissioned`, `active` or `disabled`; the lifecycle trigger rejects other changes (for example active back to commissioned) and the whole import rolls back. Deleting is not a CSV status. Add `--allow-elevated` for explicitly assigned manager/admin roles. The first admin needs role=admin and status=active with an address they control. Imports do not send invitations. Output contains only counts and UUIDs.
 
 ```sh
 portal users set-email --id USER_UUID --email corrected@example.org --dry-run
@@ -48,7 +48,7 @@ Without `--apply`, these commands roll back. Supported changes preserve the last
 From a trusted psql connection (local socket or SSH tunnel), use the same functions:
 
 ```sql
-SELECT portal_provision_user(NULL, 'student@example.org', 'Example Student', 'student', 'active');  -- arguments: id, email, name, role, status (commissioned|active|disabled; NULL keeps or defaults to commissioned)
+SELECT portal_provision_user(NULL, 'student@example.org', 'Example Student', 'student', 'active', 'w');  -- arguments: id, email, name, role, status (commissioned|active|disabled; NULL keeps or defaults to commissioned), gender (m|w; NULL keeps)
 SELECT portal_set_user_email('USER_UUID'::uuid, 'corrected@example.org');
 SELECT portal_disable_user('USER_UUID'::uuid);  -- status disabled; the person can still sign in but sees only the appeal screen
 ```
