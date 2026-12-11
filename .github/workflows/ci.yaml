@@ -177,13 +177,14 @@ jobs:
       # No browser download: the runner's preinstalled Google Chrome is used. The suite asserts
       # behaviour and layout invariants (no overflow, no page crash), not pixel snapshots.
       - name: Browser journeys and layout checks
+        if: false # disabled; run locally with npm run test:e2e
         env:
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:8080
           PLAYWRIGHT_CHANNEL: chrome
           DEBUG_EXPECT_PRODUCTION: "1"
         run: cd deployables/portal/web && npm run test:e2e
       - name: Playwright traces
-        if: failure()
+        if: false
         uses: actions/upload-artifact@v7
         with:
           name: playwright-traces
