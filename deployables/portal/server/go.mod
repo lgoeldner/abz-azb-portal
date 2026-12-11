@@ -1,13 +1,13 @@
 module abizeitbetrug/server
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/aws/aws-sdk-go-v2 v1.48.0
 	github.com/aws/aws-sdk-go-v2/credentials v1.21.1
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.114.10
 	github.com/coreos/go-oidc/v3 v3.21.0
-	github.com/go-jose/go-jose/v4 v4.1.4
+	github.com/go-jose/go-jose/v4 v4.1.6
 	github.com/gorilla/csrf v1.7.3
 	github.com/jackc/pgx/v5 v5.11.0
 	github.com/swaggest/jsonschema-go v0.3.78
