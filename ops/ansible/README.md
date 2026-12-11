@@ -41,7 +41,7 @@ Once, before the first run:
 4. Release to `main` and wait for the `Images` workflow.
 5. Create the heartbeat monitor for `vault_prod_backup_heartbeat_url`; it should alert after 26 hours without a ping.
 
-The version is `APP_VERSION` on the host (the CI `deploy-prod` job moves it); a new host gets `origin/main`. Pin another one with `-e prod_app_version=<sha>`. `compose.yaml` and the Caddyfile come from that commit, so run `git fetch` first.
+The version is `APP_VERSION` on the host (the CI `deploy-prod` job moves it); a new host gets `origin/main`. Pin another one with `-e app_version=<sha>`. `compose.yaml` and the Caddyfile come from that commit, so run `git fetch` first.
 
 ## Preview deployments
 

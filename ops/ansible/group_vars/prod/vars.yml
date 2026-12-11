@@ -1,44 +1,56 @@
 # Host IP and bucket keys come from tofu (first play of playbook.yml); secrets from group_vars/prod/vault.yml.
-prod_dir: /opt/abizeitbetrug # the CI deploy-prod job writes here too
-prod_host: abizeitbetrug.de
-prod_image_prefix: ghcr.io/lgoeldner/
-prod_pull_images: true
-# Commit SHA to run. Empty keeps what the host runs (CI sets it); a new host gets origin/main.
-prod_app_version: ""
 
-prod_mail_from: "{{ vault_prod_mail_from }}"
-prod_mail_reply_to: ""
-# Brevo account shared with test (300/day, test takes 50). Reserve + reminders must fit the limit.
-prod_mail_daily_limit: 250
-prod_mail_login_reserve: 150
-prod_reminder_daily_limit: 100
-prod_reminders_enabled: false
-# Real delivery refuses to start unless true: disable open and click tracking in Brevo first.
-prod_brevo_tracking_disabled: true
-prod_project_management: false
 features:
   steckbrief: false
+  project_management: false
+  google_login: false
 
-# "Mit Google anmelden" is off in prod for now. To enable: set the test client id from
-# group_vars/test and add https://abizeitbetrug.de/api/auth/callback/google to its redirect URIs.
-# The secret stays tied to the id: the auth service refuses to start with only one of them.
-prod_google_client_id: ""
-prod_google_client_secret: "{{ vault_prod_google_client_secret | default('') if prod_google_client_id else '' }}"
+app:
+  host: abizeitbetrug.de
+  dir: /opt/abizeitbetrug # the CI deploy-prod job writes here too
+  image_prefix: ghcr.io/lgoeldner/
+  pull_images: true
 
-prod_postgres_password: "{{ vault_prod_postgres_password }}"
-prod_auth_service_secret: "{{ vault_prod_auth_service_secret }}"
-prod_better_auth_secret: "{{ vault_prod_better_auth_secret }}"
-prod_session_secret: "{{ vault_prod_session_secret }}"
-prod_brevo_api_key: "{{ vault_prod_brevo_api_key }}"
-prod_restic_password: "{{ vault_prod_restic_password }}"
-prod_backup_heartbeat_url: "{{ vault_prod_backup_heartbeat_url }}"
+# Commit SHA to run. Empty keeps what the host runs (CI sets it); a new host gets origin/main.
+# Not under app: so that -e app_version=<sha> can override it.
+app_version: ""
 
-prod_s3_endpoint: "{{ tofu_s3.prod.endpoint }}"
-prod_s3_region: "{{ tofu_s3.prod.region }}"
-prod_s3_bucket: "{{ tofu_s3.prod.bucket }}"
-prod_s3_access_key: "{{ tofu_s3.prod.access_key }}"
-prod_s3_secret_key: "{{ tofu_s3.prod.secret_key }}"
-prod_restic_repository: "s3:{{ tofu_s3.backup.endpoint }}/{{ tofu_s3.backup.bucket }}"
-prod_restic_access_key: "{{ tofu_s3.backup.access_key }}"
-prod_restic_secret_key: "{{ tofu_s3.backup.secret_key }}"
-prod_restic_region: "{{ tofu_s3.backup.region }}"
+# Prod's own OAuth web client (redirect URI https://abizeitbetrug.de/api/auth/callback/google).
+# Only written to the host while features.google_login is on.
+google:
+  client_id: 795599594629-6h7cupt7f5mfi5kd0nb9d9sei5uj7l6c.apps.googleusercontent.com
+  client_secret: "{{ vault_prod_google_client_secret | default('') }}"
+
+mail:
+  sender: "{{ vault_prod_mail_from }}"
+  reply_to: ""
+  brevo_api_key: "{{ vault_prod_brevo_api_key }}"
+  # Real delivery refuses to start unless true: disable open and click tracking in Brevo first.
+  brevo_tracking_disabled: true
+  # Brevo account shared with test (300/day, test takes 50). Reserve + reminders must fit the limit.
+  daily_limit: 250
+  login_reserve: 150
+  reminders:
+    enabled: false
+    daily_limit: 100
+
+secrets:
+  postgres_password: "{{ vault_prod_postgres_password }}"
+  auth_service: "{{ vault_prod_auth_service_secret }}"
+  better_auth: "{{ vault_prod_better_auth_secret }}"
+  session: "{{ vault_prod_session_secret }}"
+
+s3:
+  endpoint: "{{ tofu_s3.prod.endpoint }}"
+  region: "{{ tofu_s3.prod.region }}"
+  bucket: "{{ tofu_s3.prod.bucket }}"
+  access_key: "{{ tofu_s3.prod.access_key }}"
+  secret_key: "{{ tofu_s3.prod.secret_key }}"
+
+backup:
+  repository: "s3:{{ tofu_s3.backup.endpoint }}/{{ tofu_s3.backup.bucket }}"
+  password: "{{ vault_prod_restic_password }}"
+  access_key: "{{ tofu_s3.backup.access_key }}"
+  secret_key: "{{ tofu_s3.backup.secret_key }}"
+  region: "{{ tofu_s3.backup.region }}"
+  heartbeat_url: "{{ vault_prod_backup_heartbeat_url }}"

@@ -24,7 +24,7 @@ vault_prod_postgres_password: ""
 vault_prod_auth_service_secret: ""
 vault_prod_better_auth_secret: "" # must differ from the service secret
 vault_prod_session_secret: ""
-vault_prod_google_client_secret: "" # needed while prod_google_client_id is set
+vault_prod_google_client_secret: "" # needed while features.google_login is true
 vault_prod_brevo_api_key: ""
 vault_prod_restic_password: "" # keep a copy off the server: without it the backups are unreadable
 vault_prod_backup_heartbeat_url: "" # external monitor, alerts after 26 h without a ping

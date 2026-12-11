@@ -7,12 +7,12 @@
     {{ ['vault_prod_mail_from', 'vault_prod_postgres_password', 'vault_prod_auth_service_secret',
         'vault_prod_better_auth_secret', 'vault_prod_session_secret', 'vault_prod_brevo_api_key',
         'vault_prod_restic_password', 'vault_prod_backup_heartbeat_url']
-       + (['vault_prod_google_client_secret'] if prod_google_client_id else []) }}
+       + (['vault_prod_google_client_secret'] if features.google_login else []) }}
 
 # Owned by deploy: the CI deploy-prod job overwrites these files and edits .env without sudo.
 - name: App directories
   ansible.builtin.file:
-    path: "{{ prod_dir }}/{{ item }}"
+    path: "{{ app.dir }}/{{ item }}"
     state: directory
     owner: deploy
     group: deploy
@@ -23,7 +23,7 @@
 - name: Legal pages
   ansible.builtin.copy:
     src: "{{ playbook_dir }}/../../legal/{{ item }}"
-    dest: "{{ prod_dir }}/legal/{{ item }}"
+    dest: "{{ app.dir }}/legal/{{ item }}"
     owner: deploy
     group: deploy
     mode: "0644"
@@ -32,7 +32,7 @@
 
 - name: Legal pages on the host
   ansible.builtin.stat:
-    path: "{{ prod_dir }}/legal/{{ item }}"
+    path: "{{ app.dir }}/legal/{{ item }}"
   loop: [impressum.html, datenschutz.html]
   register: prod_legal
 
@@ -43,12 +43,12 @@
 
 - name: Current environment file
   ansible.builtin.stat:
-    path: "{{ prod_dir }}/.env"
+    path: "{{ app.dir }}/.env"
   register: prod_env
 
 - name: Current environment
   ansible.builtin.slurp:
-    src: "{{ prod_dir }}/.env"
+    src: "{{ app.dir }}/.env"
   register: prod_env_content
   when: prod_env.stat.exists
   no_log: true
@@ -57,7 +57,7 @@
 - name: Version to run
   ansible.builtin.set_fact:
     prod_version: >-
-      {{ prod_app_version
+      {{ app_version
          or (prod_env_content.content | default('') | b64decode
              | regex_findall('(?m)^APP_VERSION=([0-9a-f]{40})$') | first | default(''))
          or lookup('ansible.builtin.pipe', 'git -C ' ~ playbook_dir ~ ' rev-parse origin/main') }}
@@ -65,13 +65,13 @@
 - name: Version is a commit SHA
   ansible.builtin.assert:
     that: prod_version is match('^[0-9a-f]{40}$')
-    fail_msg: "prod_app_version must be a full commit SHA, got {{ prod_version }}"
+    fail_msg: "app_version must be a full commit SHA, got {{ prod_version }}"
 
 # Same files as the images, taken from git (run `git fetch` if the commit is unknown).
 - name: Compose file
   ansible.builtin.copy:
     content: "{{ lookup('ansible.builtin.pipe', 'git -C ' ~ playbook_dir ~ ' show ' ~ prod_version ~ ':compose.yaml') }}\n"
-    dest: "{{ prod_dir }}/compose.yaml"
+    dest: "{{ app.dir }}/compose.yaml"
     owner: deploy
     group: deploy
     mode: "0644"
@@ -79,7 +79,7 @@
 - name: Caddyfile
   ansible.builtin.copy:
     content: "{{ lookup('ansible.builtin.pipe', 'git -C ' ~ playbook_dir ~ ' show ' ~ prod_version ~ ':deployables/caddy/Caddyfile') }}\n"
-    dest: "{{ prod_dir }}/deployables/caddy/Caddyfile"
+    dest: "{{ app.dir }}/deployables/caddy/Caddyfile"
     owner: deploy
     group: deploy
     mode: "0644"
@@ -88,7 +88,7 @@
 - name: Environment
   ansible.builtin.template:
     src: env.j2
-    dest: "{{ prod_dir }}/.env"
+    dest: "{{ app.dir }}/.env"
     owner: deploy
     group: deploy
     mode: "0600"
@@ -97,14 +97,14 @@
 - name: Pull images
   ansible.builtin.command: docker compose pull --quiet
   args:
-    chdir: "{{ prod_dir }}"
-  when: prod_pull_images
+    chdir: "{{ app.dir }}"
+  when: app.pull_images
   changed_when: false
 
 - name: Backup repository exists
   ansible.builtin.command: docker compose run --rm --no-deps --entrypoint restic backup cat config
   args:
-    chdir: "{{ prod_dir }}"
+    chdir: "{{ app.dir }}"
   register: prod_restic
   failed_when: false
   changed_when: false
@@ -114,7 +114,7 @@
 - name: Initialize backup repository
   ansible.builtin.command: docker compose run --rm --no-deps --entrypoint restic backup init
   args:
-    chdir: "{{ prod_dir }}"
+    chdir: "{{ app.dir }}"
   when: prod_restic.rc != 0
   changed_when: true
 
@@ -122,7 +122,7 @@
 - name: Stack running
   ansible.builtin.command: docker compose up -d --remove-orphans --wait
   args:
-    chdir: "{{ prod_dir }}"
+    chdir: "{{ app.dir }}"
   register: prod_up
   changed_when: "'Started' in prod_up.stderr or 'Recreated' in prod_up.stderr"
 
@@ -130,6 +130,6 @@
 - name: Reload Caddy
   ansible.builtin.command: docker compose up -d --force-recreate --no-deps caddy
   args:
-    chdir: "{{ prod_dir }}"
+    chdir: "{{ app.dir }}"
   when: prod_caddyfile is changed
   changed_when: true
