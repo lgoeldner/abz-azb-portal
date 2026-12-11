@@ -435,7 +435,8 @@ describe('verwaltung', () => {
     localStorage.setItem('abizeit-settings-hint', '1');
     mount('/', student);
     const konto = await screen.findByRole('region', { name: 'Konto' });
-    expect(within(konto).getByRole('status')).toHaveTextContent('Passkey (Login mit Fingerabdruck / Face ID)');
+    expect(within(konto).getByRole('heading', { name: 'Schneller anmelden' })).toBeVisible();
+    expect(within(konto).getByRole('status')).toHaveTextContent('Mit Fingerabdruck oder Face ID anmelden.');
     fireEvent.click(within(konto).getByRole('button', { name: 'Hinweis schließen' }));
     expect(within(konto).queryByRole('status')).toBeNull();
     expect(localStorage.getItem('abizeit-settings-hint')).toBeNull();
@@ -443,12 +444,21 @@ describe('verwaltung', () => {
     localStorage.setItem('abizeit-settings-hint', '1');
     mount('/', student);
     const accountDock = await screen.findByRole('region', { name: 'Konto' });
-    expect(within(accountDock).getByRole('status')).toHaveTextContent('Passkey (Login mit Fingerabdruck / Face ID)');
     fireEvent.click(within(accountDock).getByRole('button', { name: /^Konto öffnen:/ }));
     const accountSheet = await screen.findByRole('dialog', { name: student.name });
     expect(accountDock.querySelector('[role="status"]')).toBeInTheDocument();
     fireEvent.click(within(accountSheet).getByRole('link', { name: 'Einstellungen' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Einstellungen' })).toBeInTheDocument();
+    expect(localStorage.getItem('abizeit-settings-hint')).toBeNull();
+  });
+
+  it('opens settings directly from the login hint and dismisses it', async () => {
+    localStorage.setItem('abizeit-settings-hint', '1');
+    mount('/', student);
+    const konto = await screen.findByRole('region', { name: 'Konto' });
+    fireEvent.click(within(konto).getByRole('link', { name: 'Zu den Einstellungen' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Einstellungen' })).toBeVisible();
+    expect(within(konto).queryByRole('status')).toBeNull();
     expect(localStorage.getItem('abizeit-settings-hint')).toBeNull();
   });
 

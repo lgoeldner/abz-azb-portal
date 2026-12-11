@@ -475,21 +475,38 @@ function Dock() {
       className="relative rounded-[30px] bg-white p-1.5 shadow-lg ring-1 ring-black/5 [--color-pill:#e4e6e9]"
     >
       {hint && location.pathname !== '/einstellungen' && (
-        <span
-          role="status"
-          className="absolute bottom-full left-0 mb-3 w-64 rounded-ui bg-ink p-3 pr-9 text-sm text-white"
-        >
-          Tipp: Richte unter Einstellungen einen Passkey (Login mit Fingerabdruck / Face ID) oder Google ein. Dann
-          brauchst du keinen E-Mail-Link mehr.
+        <div className="absolute bottom-full left-0 mb-3 w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-ui bg-ink p-5 text-sm text-white shadow-lg [max-height:calc(100dvh-7rem-env(safe-area-inset-bottom))]">
+          <div role="status">
+            <h2 className="pr-10 font-display text-lg font-bold">Schneller anmelden</h2>
+            <p className="mt-1 text-white/85">Mit diesen Optionen kannst du dich ohne E-Mail-Link anmelden.</p>
+            <dl className="mt-4 grid gap-2">
+              <div>
+                <dt className="font-bold">Passkey</dt>
+                <dd className="text-white/85">Mit Fingerabdruck oder Face ID anmelden.</dd>
+              </div>
+              <div>
+                <dt className="font-bold">Google</dt>
+                <dd className="text-white/85">Dein Google-Konto verknüpfen und damit anmelden.</dd>
+              </div>
+            </dl>
+          </div>
           <button
             type="button"
             aria-label="Hinweis schließen"
             onClick={closeHint}
-            className="absolute right-2 top-2 grid size-6 place-items-center rounded-full hover:bg-white/20"
+            className="absolute right-3 top-3 grid size-9 place-items-center rounded-full hover:bg-white/20"
           >
             <X aria-hidden="true" className="size-4" />
           </button>
-        </span>
+          <Link
+            to="/einstellungen"
+            onClick={closeHint}
+            className="mt-5 flex min-h-11 items-center justify-center gap-2 rounded-full bg-white px-4 font-bold text-ink hover:bg-white/85"
+          >
+            <Settings aria-hidden="true" className="size-4 shrink-0" />
+            Zu den Einstellungen
+          </Link>
+        </div>
       )}
       <Panel
         key={location.key}
