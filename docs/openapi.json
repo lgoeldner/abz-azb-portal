@@ -1352,7 +1352,13 @@
           "csrf_token": {
             "type": "string"
           },
+          "hide_duo": {
+            "type": "boolean"
+          },
           "hide_steckbrief": {
+            "type": "boolean"
+          },
+          "hide_wordcloud": {
             "type": "boolean"
           },
           "project_management": {

@@ -785,22 +785,24 @@ export function SammlungForm({
               <PersonPollSection title="Wahlmodus">
                 <fieldset className="min-w-0" disabled={action.busy}>
                   <legend className="sr-only">Wahlmodus</legend>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <PersonPollRadio
-                      name="person-mode"
-                      text="Einzelwahl"
-                      description="Personen einzeln zählen"
-                      checked={!isDuo}
-                      onSelect={() => setDuo(false)}
-                    />
-                    <PersonPollRadio
-                      name="person-mode"
-                      text="Pärchen"
-                      description="Zwei Personen als Paar zählen"
-                      checked={isDuo}
-                      onSelect={() => setDuo(true)}
-                    />
-                  </div>
+                  {!session.hide_duo && (
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <PersonPollRadio
+                        name="person-mode"
+                        text="Einzelwahl"
+                        description="Personen einzeln zählen"
+                        checked={!isDuo}
+                        onSelect={() => setDuo(false)}
+                      />
+                      <PersonPollRadio
+                        name="person-mode"
+                        text="Pärchen"
+                        description="Zwei Personen als Paar zählen"
+                        checked={isDuo}
+                        onSelect={() => setDuo(true)}
+                      />
+                    </div>
+                  )}
                   {!isDuo && (
                     <div className="mt-4">
                       <div className="flex flex-wrap items-center gap-1.5 text-sm font-bold">

@@ -63,6 +63,8 @@ services:
       REMINDERS_ENABLED: ${REMINDERS_ENABLED:-false}
       PROJECT_MANAGEMENT: ${PROJECT_MANAGEMENT:-false}
       FEATURE_STECKBRIEF: ${FEATURE_STECKBRIEF:-true}
+      FEATURE_WORDCLOUD: ${FEATURE_WORDCLOUD:-true}
+      FEATURE_DUO: ${FEATURE_DUO:-true}
     volumes:
       - uploads:/var/lib/portal/uploads
       - backup_status:/var/lib/portal/status:ro

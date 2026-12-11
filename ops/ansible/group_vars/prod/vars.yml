@@ -2,6 +2,8 @@
 
 features:
   steckbrief: false
+  wordcloud: false
+  duo: false
   project_management: false
   google_login: false
 

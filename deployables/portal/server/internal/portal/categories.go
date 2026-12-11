@@ -218,7 +218,7 @@ func (a *App) listCategories(w http.ResponseWriter, r *http.Request) error {
 			rows.Close()
 			return e
 		}
-		if !a.Config.HideSteckbrief || c.Kind != "steckbrief" {
+		if !a.featureOff(c.Kind, c.Duo) {
 			out = append(out, c)
 		}
 	}
@@ -232,6 +232,11 @@ func (a *App) listCategories(w http.ResponseWriter, r *http.Request) error {
 	}
 	jsonOut(w, 200, out)
 	return nil
+}
+
+// featureOff reports whether a feature flag unlists this kind of collection and refuses to create it.
+func (a *App) featureOff(kind string, duo bool) bool {
+	return a.Config.HideSteckbrief && kind == "steckbrief" || a.Config.HideWordCloud && kind == "words" || a.Config.HideDuo && duo
 }
 
 type categoryInput struct {
@@ -530,15 +535,15 @@ func (a *App) writeCategory(w http.ResponseWriter, r *http.Request) error {
 			return e
 		}
 	}
-	if a.Config.HideSteckbrief && in.Kind == "steckbrief" {
-		return bad("Steckbriefe sind derzeit deaktiviert.")
-	}
 	rep := *in.Repeatable
 	ongoing := *in.Ongoing
 	selfVote := in.AllowSelfVote && ballotKind(in.Kind)
 	allPeople := in.Kind == "person" && in.AllPeople != nil && *in.AllPeople
 	allowPhrases := in.Kind == "words" && in.AllowPhrases != nil && *in.AllowPhrases
 	duo := in.Kind == "person" && in.Duo != nil && *in.Duo
+	if a.featureOff(in.Kind, duo) {
+		return bad("Diese Art der Abstimmung ist derzeit deaktiviert.")
+	}
 	exactChoices := in.ExactChoices != nil && *in.ExactChoices
 	maxChoices := 1
 	if in.MaxChoices != nil {

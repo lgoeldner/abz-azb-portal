@@ -34,8 +34,11 @@ type Config struct {
 	// HideSteckbrief (FEATURE_STECKBRIEF=false) unlists Steckbrief collections and refuses to create them.
 	// ponytail: submissions and reminders of already existing ones stay; gate them if Steckbrief is turned off after use.
 	HideSteckbrief bool
-	S3             S3Config
-	Mail           MailConfig
+	// HideWordCloud (FEATURE_WORDCLOUD=false) and HideDuo (FEATURE_DUO=false) do the same for word-cloud and pair polls.
+	HideWordCloud bool
+	HideDuo       bool
+	S3            S3Config
+	Mail          MailConfig
 }
 
 func env(k, d string) string {
@@ -48,7 +51,7 @@ func LoadConfig() (Config, error) { return LoadConfigForCommand("serve") }
 
 // Maintenance commands require database configuration, never a live identity/mail provider.
 func LoadConfigForCommand(command string) (Config, error) {
-	c := Config{Env: env("APP_ENV", "development"), Addr: env("ADDR", ":8080"), DatabaseURL: os.Getenv("DATABASE_URL"), PublicURL: env("PUBLIC_URL", "http://localhost:8080"), UploadDir: env("UPLOAD_DIR", "./data/uploads"), LegalDir: env("LEGAL_DIR", "./legal"), StaticDir: env("STATIC_DIR", "../web/dist"), AuthMode: env("AUTH_MODE", "mock"), Issuer: os.Getenv("OIDC_ISSUER"), BackchannelURL: os.Getenv("OIDC_BACKCHANNEL_URL"), ClientID: os.Getenv("OIDC_CLIENT_ID"), ClientSecret: os.Getenv("OIDC_CLIENT_SECRET"), SessionSecret: os.Getenv("SESSION_SECRET"), BootstrapSubject: os.Getenv("BOOTSTRAP_ADMIN_SUBJECT"), BackupStatusFile: os.Getenv("BACKUP_STATUS_FILE"), AuthInternalURL: os.Getenv("AUTH_INTERNAL_URL"), AuthServiceSecret: os.Getenv("AUTH_SERVICE_SECRET"), TrustedProxyCIDRs: os.Getenv("TRUSTED_PROXY_CIDRS"), ProjectManagement: os.Getenv("PROJECT_MANAGEMENT") == "true", EnvLabel: os.Getenv("ENV_LABEL"), HideSteckbrief: os.Getenv("FEATURE_STECKBRIEF") == "false", S3: loadS3Config()}
+	c := Config{Env: env("APP_ENV", "development"), Addr: env("ADDR", ":8080"), DatabaseURL: os.Getenv("DATABASE_URL"), PublicURL: env("PUBLIC_URL", "http://localhost:8080"), UploadDir: env("UPLOAD_DIR", "./data/uploads"), LegalDir: env("LEGAL_DIR", "./legal"), StaticDir: env("STATIC_DIR", "../web/dist"), AuthMode: env("AUTH_MODE", "mock"), Issuer: os.Getenv("OIDC_ISSUER"), BackchannelURL: os.Getenv("OIDC_BACKCHANNEL_URL"), ClientID: os.Getenv("OIDC_CLIENT_ID"), ClientSecret: os.Getenv("OIDC_CLIENT_SECRET"), SessionSecret: os.Getenv("SESSION_SECRET"), BootstrapSubject: os.Getenv("BOOTSTRAP_ADMIN_SUBJECT"), BackupStatusFile: os.Getenv("BACKUP_STATUS_FILE"), AuthInternalURL: os.Getenv("AUTH_INTERNAL_URL"), AuthServiceSecret: os.Getenv("AUTH_SERVICE_SECRET"), TrustedProxyCIDRs: os.Getenv("TRUSTED_PROXY_CIDRS"), ProjectManagement: os.Getenv("PROJECT_MANAGEMENT") == "true", EnvLabel: os.Getenv("ENV_LABEL"), HideSteckbrief: os.Getenv("FEATURE_STECKBRIEF") == "false", HideWordCloud: os.Getenv("FEATURE_WORDCLOUD") == "false", HideDuo: os.Getenv("FEATURE_DUO") == "false", S3: loadS3Config()}
 	if c.Env == "development" && c.AuthMode == "mock" && c.AuthInternalURL == "" {
 		c.Issuer = env("OIDC_ISSUER", "http://localhost:9090")
 		c.ClientID = env("OIDC_CLIENT_ID", "portal-dev")

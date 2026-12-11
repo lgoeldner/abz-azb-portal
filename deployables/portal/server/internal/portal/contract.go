@@ -140,6 +140,10 @@ type Me struct {
 	ProjectManagement bool `json:"project_management,omitempty"`
 	// HideSteckbrief is set when FEATURE_STECKBRIEF=false: Steckbrief collections are not listed and cannot be created.
 	HideSteckbrief bool `json:"hide_steckbrief,omitempty"`
+	// HideWordCloud is set when FEATURE_WORDCLOUD=false: word-cloud polls are not listed and cannot be created.
+	HideWordCloud bool `json:"hide_wordcloud,omitempty"`
+	// HideDuo is set when FEATURE_DUO=false: pair polls are not listed and cannot be created.
+	HideDuo bool `json:"hide_duo,omitempty"`
 	// ContactEmail is the appeal address shown to disabled users: info@ in production (ENV_LABEL prod), test@ everywhere else.
 	ContactEmail string `json:"contact_email"`
 }

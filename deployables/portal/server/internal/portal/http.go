@@ -311,7 +311,7 @@ func (a *App) me(w http.ResponseWriter, r *http.Request) error {
 	if a.Config.EnvLabel == "prod" {
 		contact = "info@abizeitbetrug.de"
 	}
-	jsonOut(w, 200, Me{User: u.User, CSRFToken: u.CSRF, ConsentRequired: !ok, ProjectManagement: a.Config.ProjectManagement, HideSteckbrief: a.Config.HideSteckbrief, ContactEmail: contact})
+	jsonOut(w, 200, Me{User: u.User, CSRFToken: u.CSRF, ConsentRequired: !ok, ProjectManagement: a.Config.ProjectManagement, HideSteckbrief: a.Config.HideSteckbrief, HideWordCloud: a.Config.HideWordCloud, HideDuo: a.Config.HideDuo, ContactEmail: contact})
 	return nil
 }
 
