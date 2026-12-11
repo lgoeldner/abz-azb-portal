@@ -100,4 +100,22 @@ describe('PeoplePicker', () => {
     expect(screen.queryByRole('button', { name: 'Bob Beispiel' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Alice Beispiel entfernen' })).toBeInTheDocument();
   });
+
+  it('disables the ballot search, choices, and selected chips when the picker is disabled', () => {
+    render(
+      <PeoplePicker
+        mode="ballot"
+        legend="Personen auswählen"
+        options={people.slice(0, 5)}
+        selectedIds={['alice']}
+        onChange={() => {}}
+        maxSelected={2}
+        disabled
+      />,
+    );
+
+    expect(screen.getByRole('searchbox', { name: 'Person suchen' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Alice Beispiel' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Alice Beispiel entfernen' })).toBeDisabled();
+  });
 });

@@ -70,6 +70,7 @@ export function PeoplePicker({
               type="button"
               className="inline-flex min-h-10 max-w-full items-center gap-2 rounded-full bg-pop px-3 text-sm font-semibold text-ink hover:bg-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               aria-label={`${option.name} entfernen`}
+              disabled={disabled}
               onClick={() => toggle(option)}
             >
               <span className={ballot ? 'min-w-0 truncate' : 'min-w-0 break-words'}>{option.name}</span>{' '}
@@ -88,22 +89,15 @@ export function PeoplePicker({
       className={ballot ? undefined : field}
       type="search"
       maxLength={200}
+      disabled={disabled}
       placeholder={searchLabel === 'Person suchen' ? 'Name suchen' : 'Option suchen'}
       value={search}
       onChange={(event) => setSearch(event.target.value)}
     />
   );
 
-  return (
-    <fieldset className={ballot ? 'ballot-picker' : 'min-w-0 space-y-3'} disabled={disabled}>
-      <legend className={ballot ? `${label} sr-only` : label}>{legend}</legend>
-      {!ballot && (
-        <p className="text-sm text-muted" aria-live="polite">
-          {maxSelected === undefined
-            ? `${selectedIds.length} ausgewählt`
-            : `${selectedIds.length} von ${maxSelected} ausgewählt`}
-        </p>
-      )}
+  const pickerContent = (
+    <>
       {ballot && searchable ? (
         // Chips and search share one field. The label stays outside so chip text never names the searchbox.
         <div className="ballot-search no-drag">
@@ -147,7 +141,7 @@ export function PeoplePicker({
                     : `flex min-h-11 w-full items-center justify-between gap-3 rounded-ui px-3 text-left text-[15px] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ink ${unavailable ? 'cursor-not-allowed text-muted' : 'hover:bg-soft'}`
                 }
                 aria-pressed={isSelected}
-                disabled={unavailable}
+                disabled={disabled || unavailable}
                 onClick={() => toggle(option)}
               >
                 {ballot &&
@@ -177,6 +171,27 @@ export function PeoplePicker({
           </li>
         )}
       </ul>
+    </>
+  );
+
+  if (ballot) {
+    // Chromium wraps fieldset contents in an anonymous box that prevents choices from filling dashboard cards.
+    return (
+      <div className="ballot-picker" role="group" aria-label={legend}>
+        {pickerContent}
+      </div>
+    );
+  }
+
+  return (
+    <fieldset className="min-w-0 space-y-3" disabled={disabled}>
+      <legend className={label}>{legend}</legend>
+      <p className="text-sm text-muted" aria-live="polite">
+        {maxSelected === undefined
+          ? `${selectedIds.length} ausgewählt`
+          : `${selectedIds.length} von ${maxSelected} ausgewählt`}
+      </p>
+      {pickerContent}
     </fieldset>
   );
 }

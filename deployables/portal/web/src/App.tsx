@@ -841,7 +841,7 @@ function useDesktopViewport() {
 }
 
 // The account sheet is bottom-anchored below the desktop breakpoint.
-const dockBottomSheet = `${accountPanelRadius} fixed inset-x-0 bottom-0 mx-auto max-h-[85dvh] w-full max-w-[42rem] rounded-t-(--account-panel-radius) rounded-b-none pb-[env(safe-area-inset-bottom)] data-[ending-style]:[transform:translateY(100%)] data-[starting-style]:[transform:translateY(100%)] after:absolute after:inset-x-0 after:top-full after:h-[50dvh] after:bg-white`;
+const dockBottomSheet = `${accountPanelRadius} fixed inset-x-0 bottom-0 mx-auto max-h-[85dvh] w-screen max-w-[42rem] rounded-t-(--account-panel-radius) rounded-b-none pb-[env(safe-area-inset-bottom)] data-[ending-style]:[transform:translateY(100%)] data-[starting-style]:[transform:translateY(100%)] after:absolute after:inset-x-0 after:top-full after:h-[50dvh] after:bg-white`;
 const navigationBottomSheet =
   'fixed inset-x-0 bottom-0 mx-auto max-h-[85dvh] max-w-[444px] rounded-t-[30px] pb-[env(safe-area-inset-bottom)] data-[ending-style]:[transform:translateY(100%)] data-[starting-style]:[transform:translateY(100%)] after:absolute after:inset-x-0 after:top-full after:h-[50dvh] after:bg-white';
 

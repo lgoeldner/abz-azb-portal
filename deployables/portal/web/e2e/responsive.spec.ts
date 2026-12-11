@@ -341,13 +341,12 @@ test('desktop people ballot uses the space above save and skips a short prompt i
   const choices = card.locator('.ballot-choice-list');
   const save = card.getByRole('button', { name: '0 von 1' });
   await expect(save).toBeVisible();
-  await expect
-    .poll(async () => {
-      const listBox = (await choices.boundingBox())!;
-      const saveBox = (await save.boundingBox())!;
-      return saveBox.y - listBox.y - listBox.height;
-    })
-    .toBeLessThan(12);
+  const gapAboveSave = async () => {
+    const [listBox, saveBox] = await Promise.all([choices.boundingBox(), save.boundingBox()]);
+    return saveBox!.y - listBox!.y - listBox!.height;
+  };
+  await expect.poll(gapAboveSave).toBeGreaterThanOrEqual(0);
+  await expect.poll(gapAboveSave).toBeLessThan(12);
   await expect.poll(() => choices.evaluate((list) => list.scrollHeight - list.clientHeight)).toBeGreaterThan(0);
 });
 
@@ -586,6 +585,8 @@ test.describe('student voting on a tablet', () => {
     await page.goto('/');
     const card = page.getByRole('region', { name: 'Abstimmungen, die auf dich warten' }).getByRole('article');
     const prompt = card.getByRole('group', { name: 'Text der Abstimmung' });
+    await card.getByRole('button', { name: 'Zweite Option', exact: true }).tap();
+    await expect(card.getByRole('button', { name: 'Stimme speichern' })).toBeEnabled();
     const swipe = await touchSwipe(page);
     await swipe(prompt, 200, [
       [2, -18],
@@ -595,8 +596,6 @@ test.describe('student voting on a tablet', () => {
     const scrolledBefore = await prompt.evaluate((element) => element.scrollTop);
     expect(scrolledBefore).toBeGreaterThan(0);
 
-    await card.getByRole('button', { name: 'Zweite Option', exact: true }).tap();
-    await expect(card.getByRole('button', { name: 'Stimme speichern' })).toBeEnabled();
     await swipe(prompt, 200, [
       [2, 18],
       [4, 65],

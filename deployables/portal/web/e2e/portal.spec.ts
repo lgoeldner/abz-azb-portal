@@ -21,7 +21,6 @@ async function signInAs(page: Page, role: 'Jahrgang' | 'Redaktion' | 'Administra
 test('student signs in, submits a contribution, and returns to the open ballots', async ({ page }) => {
   await signInAs(page, 'Jahrgang');
   await page.getByRole('region', { name: 'Wiederholbar' }).getByRole('link', { name: /Ideen/ }).click();
-  await page.getByRole('link', { name: /Beitrag einreichen/ }).click();
   // One text field: its first line becomes the title.
   const title = `E2E Erinnerung ${Date.now()}`;
   await page
@@ -82,7 +81,6 @@ test('editor reads and annotates an original, exports without approval, and sees
   await signInAs(page, 'Jahrgang');
   const title = `E2E Redaktion ${Date.now()}`;
   await page.getByRole('region', { name: 'Wiederholbar' }).getByRole('link', { name: /Ideen/ }).click();
-  await page.getByRole('link', { name: /Beitrag einreichen/ }).click();
   await page
     .getByRole('textbox', { name: 'Dein Beitrag', exact: true })
     .fill(`${title}\nEin Original für die spätere Moderation.`);
@@ -117,7 +115,7 @@ test('editor reads and annotates an original, exports without approval, and sees
   await page.getByRole('link', { name: /ZIP herunterladen/ }).click();
   await expect(downloadPromise).resolves.toBeTruthy();
 
-  await page.getByRole('link', { name: 'AbiZeitBetrug Startseite' }).click();
+  await page.getByRole('navigation', { name: 'Bereich wechseln' }).getByRole('link', { name: 'Redaktion' }).click();
   await page
     .getByRole('region', { name: 'Meine Abstimmungen' })
     .getByRole('link', { name: /Unser Abimotto/ })
