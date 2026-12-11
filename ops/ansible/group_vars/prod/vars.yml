@@ -4,7 +4,7 @@ features:
   steckbrief: false
   wordcloud: false
   duo: false
-  project_management: false
+  project_management: true
   google_login: false
 
 app:
