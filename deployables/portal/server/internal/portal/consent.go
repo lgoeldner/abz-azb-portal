@@ -10,9 +10,8 @@ import (
 )
 
 // ConsentVersion names the consent text below. Changing the text requires a new version; every user then consents again.
-// ponytail: draft text, replace with the reviewed final text and a non-draft version before go-live (see PRIVACY.md).
-const ConsentVersion = "entwurf-2026-11-16"
-const consentDraft = true
+const ConsentVersion = "2026-12-11"
+const consentDraft = false
 
 var consentText = []string{
 	"Ich willige ein, dass meine Beiträge, Fotos und Bildunterschriften in diesem Portal gespeichert werden und dass die Redaktion sie für die gedruckte Abizeitung des Jahrgangs 2027 auswählen, verändern und veröffentlichen darf.",

@@ -65,7 +65,7 @@ All texts are needed before go-live and must be reachable from the login page wi
 
 ## 5. Implemented, and what is still open
 
-- **Consent step (not final):** after login every user must accept the current consent version before any other API call works. Text and version live in `consent.go` and are marked as a draft. Before go-live: replace the text with the reviewed one and set a non-draft version (everyone consents again).
+- **Consent step:** after login every user must accept the current consent version before any other API call works. Text and version live in `consent.go` (final since 2026-12-11). Every text change needs a new version (everyone consents again).
 - **Reminder emails** still go to admitted users who have not accepted the consent text yet. Decide whether reminders need consent.
 - **Consent withdrawal (Art. 7(3)):** not built. For now a withdrawal is handled as an erasure request.
 - **Erasure (Art. 17 DSGVO):** one command, `docker compose run --rm portal erase --id <uuid>` (dry run), then the same with `--apply`. It deletes own contributions with image files, corrections, votes, person-poll options about the person (and others' votes for them), sessions, credentials and stored addresses. The user row stays as a nameless tombstone so team tickets and edit history keep working; ticket comments and shared documents (meeting notes, notes) written by the person stay (anonymised); the person's reading marks on documents are deleted. Quotes about the person inside other people's contributions must be found and removed by hand. Known limits:
