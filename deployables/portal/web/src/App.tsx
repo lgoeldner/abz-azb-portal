@@ -430,8 +430,7 @@ function Layout() {
 }
 
 function DeployNotice() {
-  const { env, deployTime, deployCommit } = document.documentElement.dataset;
-  if (!env || env === 'prod' || env === 'production') return null;
+  const { deployTime, deployCommit } = document.documentElement.dataset;
   const timestamp = deployTime && new Date(deployTime);
   const formatted =
     timestamp && !Number.isNaN(timestamp.getTime())

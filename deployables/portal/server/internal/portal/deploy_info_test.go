@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestDeployInfoOnlyOnNonProductionShell(t *testing.T) {
+func TestDeployInfoOnShellEnvMarkerOnlyOutsideProduction(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte("<!doctype html><html><body></body></html>"), 0600); err != nil {
 		t.Fatal(err)
@@ -21,10 +21,10 @@ func TestDeployInfoOnlyOnNonProductionShell(t *testing.T) {
 			a.serveIndex(w, httptest.NewRequest("GET", "/", nil))
 			body := w.Body.String()
 			nonprod := label == "dev" || label == "test" || label == "preview"
-			if strings.Contains(body, "data-deploy-time=") != nonprod || strings.Contains(body, "data-deploy-commit=") != nonprod {
+			if !strings.Contains(body, "data-deploy-time=") || strings.Contains(body, "data-env=") != nonprod {
 				t.Fatalf("unexpected metadata: %s", body)
 			}
-			if nonprod && !strings.Contains(body, `abc&#34;&lt;test&gt;`) {
+			if !strings.Contains(body, `abc&#34;&lt;test&gt;`) {
 				t.Fatalf("commit not escaped: %s", body)
 			}
 		})

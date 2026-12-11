@@ -104,7 +104,7 @@ file `deployables/portal/server/migrations/030_exact_person_polls.sql` :: indivi
 file `deployables/portal/server/migrations/031_provision_gender.sql` :: portal_provision_user takes p_gender (also CSV column gender), NULL keeps the stored value [migration, users, gender, provisioning, import]
 test `deployables/portal/server/internal/portal/exact_person_polls_test.go` :: exact-count definition, publication and ballot rules with legacy upper-limit compatibility [poll, exact choices, invariant]
 file `deployables/portal/server/migrations/025_word_phrases.sql` :: word-cloud phrase mode with existing polls defaulting to single-word input [migration, words, phrases]
-file `deployables/portal/server/internal/portal/http.go` :: App, router, apiRoutes (the route table with OpenAPI summaries and body types), errors, canEdit/canRead/canMutate, CSRF/session middleware, serveIndex adds data-env, server start time and image commit to non-production index.html [routes, permissions, middleware, env]
+file `deployables/portal/server/internal/portal/http.go` :: App, router, apiRoutes (the route table with OpenAPI summaries and body types), errors, canEdit/canRead/canMutate, CSRF/session middleware, serveIndex adds server start time and image commit to index.html, plus data-env outside production [routes, permissions, middleware, env]
 file `deployables/portal/server/internal/portal/contract.go` :: request bodies, query structs and extra response bodies; struct tags are the OpenAPI constraints [types, json, openapi, contract]
 file `deployables/portal/server/internal/portal/openapi.go` :: OpenAPI(): reflects apiRoutes and types with swaggest/jsonschema-go into docs/openapi.json [openapi, codegen, contract]
 file `deployables/portal/server/cmd/openapi/main.go` :: prints the generated OpenAPI document to stdout [openapi, codegen]
@@ -341,4 +341,4 @@ rule Google sign-in resolves only explicit bindings made from a fresh session (a
 route POST /api/auth/passkey/{generate-register-options,verify-registration,generate-authenticate-options,verify-authentication,delete-passkey,update-passkey}, GET /api/auth/passkey/list-user-passkeys :: auth-service routes, not Go and not in openapi.json; contract in implementation-contract.md (server-core.mjs) [passkey, auth, webauthn]
 rule Passkeys are deleted on login email change, erasure and restore, not on auth-mode cutover (the dev mock has none); enrollment needs a session at most 1 hour old; the RP ID is the BETTER_AUTH_URL hostname; magic links stay as recovery [passkey, revocation, auth]
 
-test `deployables/portal/server/internal/portal/deploy_info_test.go` :: non-production server start and image commit metadata, HTML escaping and production omission [deploy, environment, invariant]
+test `deployables/portal/server/internal/portal/deploy_info_test.go` :: server start and image commit metadata, HTML escaping, no environment marker in production [deploy, environment, invariant]

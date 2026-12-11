@@ -274,22 +274,22 @@ func (a *App) routes() {
 	a.handler = m
 }
 
-// serveIndex serves the SPA shell. Non-production deployments (ENV_LABEL dev, preview,
-// test) get data-env on <html>; the stylesheet draws the environment marker from it.
+// serveIndex serves the SPA shell with the server start time and image commit for the footer.
+// Non-production deployments (ENV_LABEL dev, preview, test) also get data-env on <html>;
+// the stylesheet draws the environment marker from it.
 // The file is read per request so a rebuilt frontend is picked up like ServeFile does.
 func (a *App) serveIndex(w http.ResponseWriter, r *http.Request) {
 	p := filepath.Join(a.Config.StaticDir, "index.html")
-	if a.Config.EnvLabel == "" || a.Config.EnvLabel == "prod" {
-		http.ServeFile(w, r, p)
-		return
-	}
 	page, readErr := os.ReadFile(p)
 	if readErr != nil {
-		http.ServeFile(w, r, p) // same error responses as the unlabelled path
+		http.ServeFile(w, r, p) // same error responses as plain file serving
 		return
 	}
 	// Escape image metadata before placing it in HTML attributes.
-	attrs := `<html data-env="` + html.EscapeString(a.Config.EnvLabel) + `"`
+	attrs := `<html`
+	if a.Config.EnvLabel != "" && a.Config.EnvLabel != "prod" {
+		attrs += ` data-env="` + html.EscapeString(a.Config.EnvLabel) + `"`
+	}
 	if commit := os.Getenv("BUILD_COMMIT"); commit != "" {
 		attrs += ` data-deploy-commit="` + html.EscapeString(commit) + `"`
 	}
