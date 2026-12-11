@@ -75,16 +75,25 @@ jobs:
           install -d -m 700 ~/.ssh
           printf '%s\n' "$PROD_SSH_KEY" >~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
           printf '%s\n' "$PROD_SSH_KNOWN_HOSTS" >~/.ssh/known_hosts
-      # Compose files come from this commit; .env and legal/ stay on the host. The entrypoint migrates on start.
+      # Compose files and feature flags come from this commit; the rest of .env and legal/ stay on the host.
+      # The entrypoint migrates on start. google_login also needs a vault secret, so only Ansible applies it.
       - name: Deploy ${{ github.sha }}
         run: |
           set -euo pipefail
+          flags=
+          for pair in PROJECT_MANAGEMENT=project_management FEATURE_STECKBRIEF=steckbrief FEATURE_WORDCLOUD=wordcloud FEATURE_DUO=duo; do
+            value=$(yq ".features.${pair#*=}" ops/ansible/group_vars/prod/vars.yml)
+            [[ $value == true || $value == false ]]
+            flags+="${pair%=*}=$value"$'\n'
+          done
           tar -cf - compose.yaml deployables/caddy/Caddyfile | ssh -o BatchMode=yes "deploy@$HOST" 'tar -xf - -C /opt/abizeitbetrug'
           ssh -o BatchMode=yes "deploy@$HOST" "set -e; cd /opt/abizeitbetrug
             sed -i 's/^APP_VERSION=.*/APP_VERSION=${{ github.sha }}/' .env
             grep -qx 'APP_VERSION=${{ github.sha }}' .env
-            docker compose --profile production pull --quiet
-            docker compose --profile production up -d --remove-orphans"
+            docker compose --profile production pull --quiet"
+          printf '%s' "$flags" | ssh -o BatchMode=yes "deploy@$HOST" 'set -e; cd /opt/abizeitbetrug
+            while IFS== read -r key value; do sed -i "/^$key=/d" .env; echo "$key=$value" >>.env; done
+            docker compose --profile production up -d --remove-orphans'
       - name: Ready
         run: |
           for _ in $(seq 30); do curl -fsS https://abizeitbetrug.de/readyz && exit 0; sleep 10; done
