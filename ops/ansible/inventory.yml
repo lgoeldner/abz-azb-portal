@@ -5,7 +5,7 @@ all:
       hosts:
         oci-edge:
           ansible_host: 92.5.178.193
-          ansible_user: root  # IONOS images put the ssh key on root; common creates deploy
+          ansible_user: ubuntu  # OCI images refuse root; the play escalates with sudo, common creates deploy
     prod:
       hosts:
         ionos-prod:
