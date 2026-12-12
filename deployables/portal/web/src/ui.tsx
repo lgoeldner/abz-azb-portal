@@ -412,7 +412,7 @@ export function Avatar({
   return (
     <span
       aria-hidden="true"
-      className={`grid flex-none place-items-center rounded-full font-bold text-white ${AVATAR_TONES[Math.abs(hash(user.id)) % AVATAR_TONES.length]} ${className}`}
+      className={`grid flex-none place-items-center rounded-full font-sans font-bold tracking-normal text-white ${AVATAR_TONES[Math.abs(hash(user.id)) % AVATAR_TONES.length]} ${className}`}
     >
       {initialsOf(user.name) || '?'}
     </span>

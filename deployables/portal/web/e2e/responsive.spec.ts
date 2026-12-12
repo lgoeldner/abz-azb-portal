@@ -166,6 +166,15 @@ async function expectAccountMenuHeader(menu: Locator) {
   await expect(avatar).toBeInViewport();
   await expect(contributions).toBeInViewport();
 
+  const pillAvatar = menu.page().locator('button[aria-label^="Konto öffnen:"] > span[aria-hidden="true"]').first();
+  for (const property of ['font-family', 'font-size', 'font-weight', 'letter-spacing']) {
+    const pillValue = await pillAvatar.evaluate(
+      (element, css) => getComputedStyle(element).getPropertyValue(css),
+      property,
+    );
+    await expect(avatar).toHaveCSS(property, pillValue);
+  }
+
   const menuBox = (await menu.boundingBox())!;
   const avatarBox = (await avatar.boundingBox())!;
   const contributionsBox = (await contributions.boundingBox())!;
@@ -339,6 +348,10 @@ test('desktop people ballot uses the space above save and skips a short prompt i
   expect(await prompt.getAttribute('tabindex')).toBeNull();
 
   const choices = card.locator('.ballot-choice-list');
+  const pickerAvatar = choices.getByRole('button', { name: 'Person 1', exact: true }).locator('[aria-hidden="true"]');
+  await expect(pickerAvatar).toHaveCSS('font-family', /Figtree Variable/);
+  await expect(pickerAvatar).toHaveCSS('font-weight', '700');
+  await expect(pickerAvatar).toHaveCSS('letter-spacing', 'normal');
   const save = card.getByRole('button', { name: '0 von 1' });
   await expect(save).toBeVisible();
   const gapAboveSave = async () => {
