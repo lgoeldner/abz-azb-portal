@@ -264,7 +264,14 @@ func (a *App) routes() {
 			respondError(w, missing())
 			return
 		}
-		p := filepath.Join(a.Config.StaticDir, filepath.Clean("/"+r.URL.Path))
+		path := r.URL.Path
+		if path == "/favicon.svg" {
+			switch a.Config.EnvLabel {
+			case "dev", "preview", "test":
+				path = "/favicon-" + a.Config.EnvLabel + ".svg"
+			}
+		}
+		p := filepath.Join(a.Config.StaticDir, filepath.Clean("/"+path))
 		if st, e := os.Stat(p); e == nil && !st.IsDir() {
 			http.ServeFile(w, r, p)
 			return

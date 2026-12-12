@@ -653,14 +653,14 @@ func mailFailureCode(err error) string {
 	return "provider_unavailable"
 }
 
-// mailHTML wraps content in the portal look (white card, red-cornered logo mark, ink pill button) using inline styles and tables for mail clients.
+// mailHTML wraps content in the portal look (white card, calendar logo, ink pill button) using inline styles and tables for mail clients.
 // ponytail: light theme only, mail clients handle dark mode inconsistently.
 func mailHTML(title, intro, buttonLabel, buttonURL, footer string) string {
 	const font = "font-family:'Avenir Next','Segoe UI',Helvetica,Arial,sans-serif;"
 	return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>` + html.EscapeString(title) + `</title></head>` +
 		`<body style="margin:0;padding:0;background:#f4f2ed;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f2ed;"><tr><td align="center" style="padding:24px 12px;">` +
 		`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border:2px solid #e4e0d6;border-radius:24px;"><tr><td style="padding:28px;` + font + `color:#141413;font-size:16px;line-height:1.5;">` +
-		`<table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:20px;"><tr><td width="40" height="40" style="width:40px;height:40px;"><img src="` + mailLogoSrc + `" width="40" height="40" alt="27" style="display:block;border:0;"></td><td style="padding-left:10px;font-size:18px;font-weight:800;color:#141413;` + font + `">AbiZeitBetrug</td></tr></table>` +
+		`<table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:20px;"><tr><td width="40" height="40" style="width:40px;height:40px;"><img src="` + mailLogoSrc + `" width="40" height="40" alt="" style="display:block;border:0;"></td><td style="padding-left:10px;font-size:18px;font-weight:800;color:#141413;` + font + `">AbiZeitBetrug</td></tr></table>` +
 		`<h1 style="margin:0 0 12px;font-size:28px;line-height:1.15;font-weight:800;letter-spacing:-0.5px;color:#141413;">` + html.EscapeString(title) + `</h1>` +
 		`<p style="margin:0 0 24px;color:#5c5750;">` + intro + `</p>` +
 		`<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:999px;background:#141413;"><a href="` + html.EscapeString(buttonURL) + `" style="display:inline-block;padding:13px 28px;border-radius:999px;border:2px solid #141413;background:#141413;color:#ffffff;font-weight:700;text-decoration:none;` + font + `">` + html.EscapeString(buttonLabel) + `</a></td></tr></table>` +

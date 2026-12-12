@@ -46,3 +46,26 @@ func TestDeployInfoIgnoresFileModificationValidators(t *testing.T) {
 		t.Fatalf("unexpected response: status=%d headers=%v body=%s", w.Code, w.Header(), w.Body.String())
 	}
 }
+
+func TestPublicFaviconMatchesEnvironment(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"favicon.svg", "favicon-dev.svg", "favicon-preview.svg", "favicon-test.svg"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(name), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for label, want := range map[string]string{
+		"": "favicon.svg", "prod": "favicon.svg", "dev": "favicon-dev.svg",
+		"test": "favicon-test.svg", "preview": "favicon-preview.svg",
+	} {
+		t.Run(label, func(t *testing.T) {
+			a := App{Config: Config{StaticDir: dir, EnvLabel: label}}
+			a.routes()
+			w := httptest.NewRecorder()
+			a.ServeHTTP(w, httptest.NewRequest("GET", "/favicon.svg", nil))
+			if w.Code != 200 || w.Body.String() != want {
+				t.Fatalf("favicon response: %d %q, want %q", w.Code, w.Body.String(), want)
+			}
+		})
+	}
+}

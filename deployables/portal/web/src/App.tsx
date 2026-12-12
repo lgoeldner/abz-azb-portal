@@ -283,21 +283,8 @@ function RedirectToSammlung() {
 const time = (value: string | null | undefined) => (value ? new Date(value).getTime() : 0);
 const statusOrder = { open: 0, draft: 1, expired: 2, closed: 3 } as const;
 
-// Colours follow the surrounding page; `workspace` pins the Redaktion palette (corner, 27, ink, paper) on any page.
-function Mark({ className = 'size-8', workspace }: { className?: string; workspace?: 'redaktion' }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 40 40" className={`flex-none ${className}`} data-workspace={workspace}>
-      <g transform="rotate(-7 20 20)">
-        <path d="M5 4h30a2 2 0 0 1 2 2v28a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" className="fill-ink" />
-        <path d="M37 6v11H26a2 2 0 0 1-2-2V4h11a2 2 0 0 1 2 2z" className="fill-accent" />
-        <path d="M24 4v11a2 2 0 0 0 2 2h11" fill="none" strokeWidth="1.5" className="stroke-paper" />
-        <text x="4.5" y="31" fontSize="21" fontWeight="800" letterSpacing="-1.5" className="fill-pop font-display">
-          27
-        </text>
-        <rect x="6" y="9" width="13" height="2.4" rx="1.2" className="fill-paper" />
-      </g>
-    </svg>
-  );
+function Mark({ className }: { className: string }) {
+  return <img src="/favicon.svg" alt="" className={`flex-none ${className}`} />;
 }
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
@@ -883,7 +870,7 @@ function NavDrawer({ container }: { container: HTMLElement | null }) {
         title={
           <>
             <span className="grid size-12 flex-none place-items-center">
-              <Mark className="size-9" workspace="redaktion" />
+              <Mark className="size-9" />
             </span>
             Redaktionsmenü
           </>

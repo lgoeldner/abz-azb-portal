@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 104 104" fill="#141413">
+<g transform="rotate(-7 50 50)">
+<path d="M25 8a6 6 0 0 1 12 0v13a6 6 0 0 1-12 0ZM63 8a6 6 0 0 1 12 0v13a6 6 0 0 1-12 0Z"/>
+<path fill="#c2410c" d="M6 34V23Q6 13 16 13H21V21a10 10 0 0 0 20 0V13H59V21a10 10 0 0 0 20 0V13H84Q94 13 94 23V34Z"/>
+<path fill-rule="evenodd" d="M6 34H94V83Q94 95 82 95H18Q6 95 6 83Z M20 50L38 60 50 42 62 60 80 50 73 82H27Z"/>
+</g>
+</svg>

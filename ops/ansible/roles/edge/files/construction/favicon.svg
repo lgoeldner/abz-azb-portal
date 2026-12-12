@@ -1,1 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><g transform="rotate(-7 20 20)"><path d="M5 4h30a2 2 0 0 1 2 2v28a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" fill="#141413"/><path d="M37 6v11H26a2 2 0 0 1-2-2V4h11a2 2 0 0 1 2 2z" fill="#d41f2b"/><path d="M24 4v11a2 2 0 0 0 2 2h11" fill="none" stroke="#fff" stroke-width="1.5"/><text x="4.5" y="31" font-size="21" font-weight="800" letter-spacing="-1.5" font-family="Helvetica, Arial, sans-serif" fill="#f8dbdd">27</text><rect x="6" y="9" width="13" height="2.4" rx="1.2" fill="#fff"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 104 104" fill="#141413">
+<g transform="rotate(-7 50 50)">
+<path d="M25 8a6 6 0 0 1 12 0v13a6 6 0 0 1-12 0ZM63 8a6 6 0 0 1 12 0v13a6 6 0 0 1-12 0Z"/>
+<path fill="#d41f2b" d="M6 34V23Q6 13 16 13H21V21a10 10 0 0 0 20 0V13H59V21a10 10 0 0 0 20 0V13H84Q94 13 94 23V34Z"/>
+<path fill-rule="evenodd" d="M6 34H94V83Q94 95 82 95H18Q6 95 6 83Z M20 50L38 60 50 42 62 60 80 50 73 82H27Z"/>
+</g>
+</svg>
