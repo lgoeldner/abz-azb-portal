@@ -69,7 +69,7 @@ Risk to keep in mind: a preview is an admin-everything fake instance. Reachable 
 
 On demand, no schedule. The plaintext is never stored.
 
-1. `docker run --rm caddy:2.10-alpine caddy hash-password` (prompts for the new password).
+1. `docker run --rm -it caddy:2.10-alpine caddy hash-password` (prompts for the new password).
 2. `ansible-vault edit group_vars/edge/vault.yml`, set `vault_edge_preview_basic_auth_hash` to the hash (single-quote it: it contains `$`).
 3. `ansible-playbook playbook.yml --limit edge`: renders the Caddyfile and reloads Caddy gracefully, open connections survive.
 4. Hand the new password to contributors out of band.
