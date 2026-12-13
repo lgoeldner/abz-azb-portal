@@ -583,6 +583,11 @@ describe('photo contributions', () => {
     );
     const image = within(lightbox).getByRole('img');
     fireEvent.touchStart(image, { touches: [{ clientX: 240, clientY: 100 }] });
+    fireEvent.touchMove(image, { touches: [{ clientX: 212, clientY: 105 }] });
+    fireEvent.touchEnd(image, { changedTouches: [{ clientX: 212, clientY: 105 }] });
+    expect(within(lightbox).getByRole('img', { name: 'Mias Moment' })).toBeInTheDocument();
+    fireEvent.touchStart(image, { touches: [{ clientX: 240, clientY: 100 }] });
+    fireEvent.touchMove(image, { touches: [{ clientX: 60, clientY: 110 }] });
     fireEvent.touchEnd(image, { changedTouches: [{ clientX: 60, clientY: 110 }] });
     expect(within(lightbox).getByRole('img', { name: 'Mias zweiter Moment' })).toBeInTheDocument();
     fireEvent.click(within(lightbox).getByRole('button', { name: 'Schließen' }));

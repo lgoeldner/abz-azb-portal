@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Download, Ellipsis, ExternalLink, Pencil, Trash2, X } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useMemo, useRef, useState } from 'react';
 
 import type { Attachment, Submission } from './api';
 import './PhotoGallery.css';
@@ -67,7 +67,15 @@ export function photosFromSubmissions(
   );
 }
 
-function Preview({ photo, detail = false }: { photo: GalleryPhoto; detail?: boolean }) {
+function Preview({
+  photo,
+  detail = false,
+  onRatio,
+}: {
+  photo: GalleryPhoto;
+  detail?: boolean;
+  onRatio?: (ratio: number) => void;
+}) {
   const [failed, setFailed] = useState(false);
   return (
     <img
@@ -75,6 +83,9 @@ function Preview({ photo, detail = false }: { photo: GalleryPhoto; detail?: bool
       src={failed || !photo.preview_url ? photo.url : photo.preview_url}
       alt={photo.caption || 'Foto'}
       loading={detail ? 'eager' : 'lazy'}
+      onLoad={({ currentTarget: image }) => {
+        if (image.naturalHeight) onRatio?.(image.naturalWidth / image.naturalHeight);
+      }}
       onError={() => setFailed(true)}
     />
   );
@@ -258,37 +269,68 @@ function PhotoActions({
   );
 }
 
+function PhotoTile({
+  photo,
+  actions,
+  open,
+}: {
+  photo: GalleryPhoto;
+  actions: Omit<GalleryProps, 'photos'>;
+  open: () => void;
+}) {
+  const [ratio, setRatio] = useState(1);
+  return (
+    <figure className="photo-gallery__item" style={{ '--ratio': ratio } as CSSProperties}>
+      <button
+        type="button"
+        className="photo-gallery__image-link"
+        aria-label={`${photo.caption || 'Foto'} vergrößern`}
+        onClick={open}
+      >
+        <Preview photo={photo} onRatio={setRatio} />
+      </button>
+      <PhotoActions photo={photo} {...actions} />
+      {photo.href && (
+        <figcaption className="photo-gallery__caption">
+          {photo.caption && <p>{photo.caption}</p>}
+          {photo.author_name && <p className="photo-gallery__source">{photo.author_name}</p>}
+          <a href={photo.href}>Beitrag öffnen</a>
+        </figcaption>
+      )}
+    </figure>
+  );
+}
+
 export function PhotoGallery({ photos, ...actions }: GalleryProps) {
   const [viewingId, setViewingId] = useState<string | null>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
+  const strip = useRef<HTMLDivElement>(null);
   const index = photos.findIndex((photo) => photo.id === viewingId);
   const viewing = photos[index];
-  function move(delta: number) {
-    setViewingId(photos[(index + delta + photos.length) % photos.length].id);
+  function adjacent(delta: number) {
+    return photos[(index + delta + photos.length) % photos.length];
+  }
+
+  function move(delta: number, drag = 0) {
+    const track = strip.current;
+    if (!track || photos.length < 2) return;
+    start.current = null;
+    track.style.transform = '';
+    // Recenter on the new photo, then animate from the position at release.
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      track.animate?.(
+        [{ transform: `translateX(${delta * track.clientWidth + drag}px)` }, { transform: 'translateX(0)' }],
+        { duration: 240, easing: 'cubic-bezier(.22,.7,.25,1)' },
+      );
+    }
+    setViewingId(adjacent(delta).id);
   }
 
   if (!photos.length) return null;
   return (
     <section className="photo-gallery" aria-label="Fotogalerie">
       {photos.map((photo) => (
-        <figure className="photo-gallery__item" key={photo.id}>
-          <button
-            type="button"
-            className="photo-gallery__image-link"
-            aria-label={`${photo.caption || 'Foto'} vergrößern`}
-            onClick={() => setViewingId(photo.id)}
-          >
-            <Preview photo={photo} />
-          </button>
-          <PhotoActions photo={photo} {...actions} />
-          {photo.href && (
-            <figcaption className="photo-gallery__caption">
-              {photo.caption && <p>{photo.caption}</p>}
-              {photo.author_name && <p className="photo-gallery__source">{photo.author_name}</p>}
-              <a href={photo.href}>Beitrag öffnen</a>
-            </figcaption>
-          )}
-        </figure>
+        <PhotoTile key={photo.id} photo={photo} actions={actions} open={() => setViewingId(photo.id)} />
       ))}
       {viewing && (
         <dialog
@@ -345,20 +387,44 @@ export function PhotoGallery({ photos, ...actions }: GalleryProps) {
               }
             />
           </div>
-          <div
-            className="photo-lightbox__stage"
-            onTouchStart={({ touches }) => {
-              start.current = touches.length === 1 ? { x: touches[0].clientX, y: touches[0].clientY } : null;
-            }}
-            onTouchEnd={({ changedTouches }) => {
-              if (!start.current) return;
-              const dx = changedTouches[0].clientX - start.current.x;
-              const dy = changedTouches[0].clientY - start.current.y;
-              start.current = null;
-              if (Math.abs(dx) > Math.max(50, Math.abs(dy))) move(dx < 0 ? 1 : -1);
-            }}
-          >
-            <Preview key={viewing.id} photo={viewing} detail />
+          <div className="photo-lightbox__stage">
+            <div
+              className="photo-lightbox__strip"
+              ref={strip}
+              onTouchStart={({ touches }) => {
+                if (photos.length < 2) return;
+                if (touches.length !== 1) {
+                  move(0);
+                  return;
+                }
+                start.current = { x: touches[0].clientX, y: touches[0].clientY };
+              }}
+              onTouchMove={({ touches, currentTarget }) => {
+                if (!start.current) return;
+                const dx = touches[0].clientX - start.current.x;
+                const dy = touches[0].clientY - start.current.y;
+                if (Math.abs(dx) > Math.abs(dy)) currentTarget.style.transform = `translateX(${dx}px)`;
+              }}
+              onTouchCancel={() => move(0)}
+              onTouchEnd={({ changedTouches }) => {
+                if (!start.current) return;
+                const dx = changedTouches[0].clientX - start.current.x;
+                const dy = changedTouches[0].clientY - start.current.y;
+                if (Math.abs(dx) <= Math.abs(dy)) move(0);
+                else move(Math.abs(dx) > 50 ? (dx < 0 ? 1 : -1) : 0, dx);
+              }}
+            >
+              {(photos.length > 1 ? [-1, 0, 1] : [0]).map((offset) => (
+                <div
+                  key={photos.length === 2 && offset === -1 ? 'duplicate-' + adjacent(offset).id : adjacent(offset).id}
+                  className="photo-lightbox__slide"
+                  aria-hidden={offset !== 0}
+                  style={{ transform: `translateX(${offset * 100}%)` }}
+                >
+                  <Preview photo={adjacent(offset)} detail />
+                </div>
+              ))}
+            </div>
             {photos.length > 1 && (
               <>
                 <button type="button" aria-label="Vorheriges Foto" onClick={() => move(-1)}>

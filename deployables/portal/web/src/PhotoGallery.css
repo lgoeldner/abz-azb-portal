@@ -1,18 +1,18 @@
+/* Proportional bases and growth give each row a common height. Cap sparse rows. */
 .photo-gallery {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
-  gap: 4px;
-}
-@media (max-width: 639px) {
-  .photo-gallery {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 3px;
-  }
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: clamp(6px, 1vw, 10px);
+  --row-height: clamp(90px, 25vw, 160px);
 }
 .photo-gallery__item {
+  container-type: inline-size;
+  flex: var(--ratio) 1 calc(var(--ratio) * var(--row-height));
+  max-width: min(100%, calc(var(--ratio) * var(--row-height) * 1.65));
   position: relative;
   margin: 0;
-  min-width: 0;
+  min-width: 48px;
 }
 
 .photo-gallery__image-link {
@@ -22,8 +22,8 @@
   border: 0;
   cursor: zoom-in;
   overflow: hidden;
-  aspect-ratio: 1;
-  border-radius: 5px;
+  aspect-ratio: var(--ratio);
+  border-radius: 14px;
   background: var(--color-photo);
   line-height: 0;
 }
@@ -37,13 +37,8 @@
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   border-radius: inherit;
-  transition: transform 180ms ease;
-}
-
-.photo-gallery__image-link:hover .photo-gallery__image {
-  transform: scale(1.015);
 }
 
 .photo-gallery__caption {
@@ -161,6 +156,11 @@
   color: var(--color-ink);
   box-shadow: 0 3px 16px #0003;
 }
+@container (width < 92px) {
+  .photo-actions__options {
+    flex-direction: column;
+  }
+}
 .photo-actions__options button:hover {
   background: var(--color-soft);
 }
@@ -272,7 +272,13 @@ body:has(.photo-lightbox[open]) {
 .photo-lightbox__stage {
   position: relative;
   min-height: 0;
+  overflow: hidden;
   touch-action: pan-y pinch-zoom;
+}
+.photo-lightbox__strip,
+.photo-lightbox__slide {
+  position: absolute;
+  inset: 0;
 }
 .photo-lightbox__image {
   width: 100%;
@@ -297,9 +303,4 @@ body:has(.photo-lightbox[open]) {
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-@media (prefers-reduced-motion: reduce) {
-  .photo-gallery__image {
-    transition: none;
-  }
 }
