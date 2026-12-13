@@ -1,0 +1,306 @@
+.email-log {
+  font-family: var(--font-sans);
+  overflow: hidden;
+  color: var(--color-ink);
+}
+.email-log__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 1.5rem;
+}
+.email-log__eyebrow {
+  color: var(--color-muted);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.email-log__header h2 {
+  margin: 0.25rem 0 0;
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+.email-log__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.email-log__filters label {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--color-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.email-log__filters select {
+  min-width: 9.5rem;
+  padding: 0.6rem 2rem 0.6rem 0.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.5rem;
+  background-color: white;
+  color: var(--color-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.email-log__inbox {
+  display: none;
+}
+.email-log__table-wrap {
+  border-top: 1px solid var(--color-line);
+}
+.email-log__table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.875rem;
+}
+.email-log__table th {
+  padding: 0.8rem 0.6rem;
+  background: var(--color-soft);
+  color: var(--color-muted);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.email-log__table td {
+  padding: 0.8rem 0.6rem;
+  border-top: 1px solid var(--color-line);
+  vertical-align: middle;
+}
+.email-log__table th:first-child,
+.email-log__table td:first-child {
+  padding-left: 1.5rem;
+}
+.email-log__table th:last-child,
+.email-log__table td:last-child {
+  padding-right: 1.5rem;
+}
+.email-log__table tbody tr:hover {
+  background: color-mix(in srgb, var(--color-soft) 55%, white);
+}
+.email-log__date {
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.email-log__recipient {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.email-log__kind {
+  display: inline-flex;
+  vertical-align: middle;
+  color: var(--color-muted);
+}
+.email-log__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 999px;
+  background: #f0f1f0;
+  color: #4a5550;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.email-log__status > span {
+  flex: none;
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+.email-log__status--delivered {
+  background: #e7f4e9;
+  color: #28623c;
+}
+.email-log__status--accepted {
+  background: #e9f0f8;
+  color: #345b7e;
+}
+.email-log__status--failed,
+.email-log__status--bounced,
+.email-log__status--suppressed {
+  background: #fbeae7;
+  color: #993e32;
+}
+.email-log__status--pending,
+.email-log__status--queued,
+.email-log__status--deferred {
+  background: #f9f1dd;
+  color: #805c1a;
+}
+.email-log__failure {
+  display: block;
+  margin-top: 0.35rem;
+  color: #993e32;
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.email-log__action {
+  text-align: right;
+  white-space: nowrap;
+}
+.email-log__action button,
+.email-log__detail-head button {
+  color: var(--color-accent);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+  text-underline-offset: 0.2em;
+}
+.email-log__action button {
+  padding: 0.45rem;
+  margin: -0.45rem;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+.email-log__action button:hover {
+  background: var(--color-soft);
+}
+.email-log__detail-head button:hover {
+  text-decoration: underline;
+}
+.email-log button:focus-visible,
+.email-log select:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+}
+.email-log__empty {
+  padding: 2rem 1.5rem;
+  color: var(--color-muted);
+  text-align: center;
+  font-size: 0.875rem;
+}
+.email-log__footer {
+  padding: 1rem 1.5rem;
+  border-top: 1px solid var(--color-line);
+}
+.email-log__detail {
+  margin: auto;
+  width: min(30rem, 92vw);
+  color: var(--color-ink);
+  padding: 1.25rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.75rem;
+  background: white;
+}
+.email-log__detail::backdrop {
+  background: rgb(12 22 38 / 36%);
+}
+.email-log__detail-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: start;
+}
+.email-log__detail-head h3 {
+  margin-top: 0.2rem;
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+.email-log__detail-summary {
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.email-log__events:not(:empty) {
+  margin-top: 1rem;
+  border-top: 1px solid var(--color-line);
+}
+.email-log__events li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid var(--color-line);
+  font-size: 0.8125rem;
+}
+.email-log__events time {
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 820px) {
+  .email-log__header {
+    padding: 1.25rem;
+  }
+  .email-log__filters {
+    width: 100%;
+  }
+  .email-log__filters label {
+    min-width: 0;
+    flex: 1 1 0;
+  }
+  .email-log__filters select {
+    width: 100%;
+    padding-right: 0.25rem;
+    min-width: 0;
+  }
+  .email-log__table {
+    display: none;
+  }
+  .email-log__inbox {
+    display: block;
+  }
+  .email-log .email-log__day h3 {
+    padding: 0.45rem 1.25rem;
+    background: var(--color-soft);
+    color: var(--color-muted);
+    font-size: 0.8125rem;
+    font-weight: 800;
+    letter-spacing: 0.025em;
+  }
+  .email-log__inbox-row {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.8rem 1.25rem;
+    border-bottom: 1px solid var(--color-line);
+    text-align: left;
+  }
+  .email-log__inbox-row:hover {
+    background: color-mix(in srgb, var(--color-soft) 55%, white);
+  }
+  .email-log__inbox-content {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    gap: 0.3rem;
+  }
+  .email-log__inbox-address {
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .email-log__inbox-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.15rem 0.65rem;
+    color: var(--color-muted);
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+  .email-log__inbox-meta time {
+    font-variant-numeric: tabular-nums;
+  }
+  .email-log__inbox-meta .email-log__status {
+    padding: 0;
+    background: none;
+    font-size: inherit;
+  }
+  .email-log__inbox-chevron {
+    flex: none;
+    color: var(--color-muted);
+  }
+}
