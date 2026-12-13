@@ -236,7 +236,7 @@ async function expectMenuOutline(action: Locator, thickness: number, focused = f
 test('editor home keeps its switch aligned and its ticket carousel usable', async ({ page }) => {
   await useFixtures(page, 'manager', true);
 
-  for (const width of [320, 1280]) {
+  for (const width of [320, 384, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     const main = page.getByRole('main');
@@ -262,6 +262,8 @@ test('editor home keeps its switch aligned and its ticket carousel usable', asyn
       logo: await logo.boundingBox(),
       switch: await modeSwitch.boundingBox(),
     };
+    await expect(logo.getByText('abizeitbetrug.de')).toBeVisible();
+    expect(headerBefore.logo!.x + headerBefore.logo!.width).toBeLessThanOrEqual(headerBefore.switch!.x);
     const switchSurface = modeSwitch.locator('div').first();
     const surfaceStyles = () =>
       switchSurface.evaluate((element) => {
