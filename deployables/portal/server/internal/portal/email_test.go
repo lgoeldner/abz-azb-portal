@@ -449,7 +449,7 @@ VALUES($1,$2,$3,'login','delivered',$4,now()-interval '30 hours')`, id, MiaID, o
 	}
 }
 
-func TestAdminMessageFiltersMaskAndPageStable(t *testing.T) {
+func TestAdminMessageRecipientsAndStablePagination(t *testing.T) {
 	pool, service := mailTestService(t, false)
 	ctx := context.Background()
 	now := time.Now().UTC()
@@ -483,8 +483,27 @@ VALUES($1,$2,'login','accepted',$3,$4,$4)`, id, MiaID, fmt.Sprintf("page-%d", i)
 	if err := json.Unmarshal(response.Body.Bytes(), &first); err != nil {
 		t.Fatal(err)
 	}
-	if len(first.Items) != 1 || first.NextCursor == nil || first.Items[0].RecipientMasked != "m•••@example.test" || strings.Contains(response.Body.String(), "mia.weber@example.test") {
-		t.Fatalf("message response did not mask/page as expected: %s", response.Body)
+	if len(first.Items) != 1 || first.NextCursor == nil || first.Items[0].RecipientEmail != "mia.weber@example.test" {
+		t.Fatal("expected a page with the original recipient and a continuation cursor")
+	}
+	id := first.Items[0].ID
+	detail := httptest.NewRequest(http.MethodGet, "/api/v1/admin/email/messages/"+id, nil)
+	detail.SetPathValue("id", id)
+	detail = detail.WithContext(request.Context())
+	response = httptest.NewRecorder()
+	app.endpoint(app.emailMessageDetail).ServeHTTP(response, detail)
+	var result EmailMessageDetail
+	if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &result) != nil || result.Message.RecipientEmail != first.Items[0].RecipientEmail {
+		t.Fatal("detail must show the same original destination as the list")
+	}
+	for _, viewer := range []User{{Role: "student", Status: "active"}, {Role: "manager", Status: "active"}, {Role: "admin", Status: "disabled"}} {
+		for req, handler := range map[*http.Request]endpoint{request: app.emailMessages, detail: app.emailMessageDetail} {
+			denied := httptest.NewRecorder()
+			app.endpoint(handler).ServeHTTP(denied, req.WithContext(context.WithValue(ctx, contextKey{}, requestUser{User: viewer})))
+			if denied.Code != http.StatusForbidden || strings.Contains(denied.Body.String(), "mia.weber@example.test") {
+				t.Fatalf("recipient audit must be private for %s %s", viewer.Status, viewer.Role)
+			}
+		}
 	}
 	path = "/api/v1/admin/email/messages?kind=login&from=" + url.QueryEscape(from) + "&to=" + url.QueryEscape(to) + "&limit=1&cursor=" + url.QueryEscape(*first.NextCursor)
 	request = httptest.NewRequest(http.MethodGet, path, nil)

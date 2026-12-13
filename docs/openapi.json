@@ -1060,6 +1060,9 @@
               "string"
             ]
           },
+          "recipient_email": {
+            "type": "string"
+          },
           "recipient_masked": {
             "type": "string"
           },
@@ -1096,6 +1099,7 @@
           "created_at",
           "user_id",
           "user_name",
+          "recipient_email",
           "recipient_masked",
           "kind",
           "status",
@@ -4307,7 +4311,7 @@
             "description": "Error"
           }
         },
-        "summary": "Admin-only paginated masked delivery metadata; never message bodies or login links"
+        "summary": "Admin-only paginated recipient addresses and delivery metadata; never message bodies or login links"
       }
     },
     "/api/v1/admin/email/messages/{id}": {
@@ -4345,7 +4349,7 @@
             "description": "Error"
           }
         },
-        "summary": "Admin-only sanitized delivery attempt and event history"
+        "summary": "Admin-only recipient address and sanitized delivery attempt and event history"
       }
     },
     "/api/v1/admin/email/reconcile": {

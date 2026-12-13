@@ -559,7 +559,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Admin-only paginated masked delivery metadata; never message bodies or login links */
+        /** Admin-only paginated recipient addresses and delivery metadata; never message bodies or login links */
         get: operations["getAdminEmailMessages"];
         put?: never;
         post?: never;
@@ -576,7 +576,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Admin-only sanitized delivery attempt and event history */
+        /** Admin-only recipient address and sanitized delivery attempt and event history */
         get: operations["getAdminEmailMessagesId"];
         put?: never;
         post?: never;
@@ -1123,6 +1123,7 @@ export interface components {
             /** @enum {string} */
             kind: "login" | "reminder";
             provider_message_id: null | string;
+            recipient_email: string;
             recipient_masked: string;
             /** @enum {string} */
             status: "queued" | "accepted" | "delivered" | "deferred" | "bounced" | "failed" | "suppressed" | "cancelled" | "unknown";

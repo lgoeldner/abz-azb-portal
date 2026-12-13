@@ -21,7 +21,7 @@ Built with **Go, PostgreSQL, React and TypeScript**, deployed with Docker Compos
 **Administration**
 
 - Roles and per-category permissions, activity log, backup status.
-- Email quota management and masked delivery history.
+- Email quota management and admin-only delivery history with full recipient addresses.
 
 ## Architecture
 

@@ -369,6 +369,7 @@ type EmailMessage struct {
 	CreatedAt         time.Time `json:"created_at"`
 	UserID            *string   `json:"user_id" format:"uuid"`
 	UserName          *string   `json:"user_name"`
+	RecipientEmail    string    `json:"recipient_email"`
 	RecipientMasked   string    `json:"recipient_masked"`
 	Kind              string    `json:"kind" enum:"login,reminder"`
 	Status            string    `json:"status" enum:"queued,accepted,delivered,deferred,bounced,failed,suppressed,cancelled,unknown"`
@@ -483,11 +484,10 @@ ORDER BY m.created_at DESC,m.id DESC LIMIT $6`, args...)
 	items := make([]EmailMessage, 0, limit+1)
 	for rows.Next() {
 		var item EmailMessage
-		var recipient string
-		if err := rows.Scan(&item.ID, &item.CreatedAt, &item.UserID, &item.UserName, &recipient, &item.Kind, &item.Status, &item.ProviderMessageID, &item.FailureCode, &item.Attempts); err != nil {
+		if err := rows.Scan(&item.ID, &item.CreatedAt, &item.UserID, &item.UserName, &item.RecipientEmail, &item.Kind, &item.Status, &item.ProviderMessageID, &item.FailureCode, &item.Attempts); err != nil {
 			return err
 		}
-		item.RecipientMasked = maskEmail(recipient)
+		item.RecipientMasked = maskEmail(item.RecipientEmail)
 		items = append(items, item)
 	}
 	if err := rows.Err(); err != nil {
@@ -521,16 +521,15 @@ func (a *App) emailMessageDetail(w http.ResponseWriter, r *http.Request) error {
 		return missing()
 	}
 	var item EmailMessage
-	var recipient string
 	err := a.DB.QueryRow(r.Context(), `SELECT m.id::text,m.created_at,m.user_id::text,u.name,d.recipient_snapshot,
 m.kind,m.status,m.provider_message_id,m.failure_code,
 (SELECT count(*) FROM mail_attempts x WHERE x.message_id=m.id)
 FROM mail_messages m LEFT JOIN users u ON u.id=m.user_id JOIN mail_destinations d ON d.message_id=m.id WHERE m.id=$1`, id).Scan(
-		&item.ID, &item.CreatedAt, &item.UserID, &item.UserName, &recipient, &item.Kind, &item.Status, &item.ProviderMessageID, &item.FailureCode, &item.Attempts)
+		&item.ID, &item.CreatedAt, &item.UserID, &item.UserName, &item.RecipientEmail, &item.Kind, &item.Status, &item.ProviderMessageID, &item.FailureCode, &item.Attempts)
 	if err != nil {
 		return err
 	}
-	item.RecipientMasked = maskEmail(recipient)
+	item.RecipientMasked = maskEmail(item.RecipientEmail)
 	events := make([]EmailMessageEvent, 0)
 	rows, err := a.DB.Query(r.Context(), `SELECT id::text,status,COALESCE(finished_at,started_at),failure_code
 FROM mail_attempts WHERE message_id=$1
