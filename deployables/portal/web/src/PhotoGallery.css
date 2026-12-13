@@ -1,20 +1,18 @@
-/* Masonry: independent flex columns (filled round-robin in PhotoGallery.tsx), photos at natural aspect ratio. */
 .photo-gallery {
-  display: flex;
-  align-items: flex-start;
-  gap: clamp(0.75rem, 1.5vw, 1.25rem);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+  gap: 4px;
 }
-
-.photo-gallery__column {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  gap: clamp(1rem, 2vw, 1.5rem);
-  min-width: 0;
+@media (max-width: 639px) {
+  .photo-gallery {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px;
+  }
 }
-
 .photo-gallery__item {
+  position: relative;
   margin: 0;
+  min-width: 0;
 }
 
 .photo-gallery__image-link {
@@ -24,7 +22,8 @@
   border: 0;
   cursor: zoom-in;
   overflow: hidden;
-  border-radius: var(--radius-ui);
+  aspect-ratio: 1;
+  border-radius: 5px;
   background: var(--color-photo);
   line-height: 0;
 }
@@ -37,7 +36,8 @@
 .photo-gallery__image {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
+  object-fit: cover;
   border-radius: inherit;
   transition: transform 180ms ease;
 }
@@ -53,7 +53,7 @@
   line-height: 1.45;
 }
 
-.photo-gallery__text {
+.photo-gallery__caption p {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -96,44 +96,18 @@
   outline-offset: 2px;
 }
 
-.photo-gallery__caption-actions,
-.photo-gallery__actions {
+.photo-gallery__caption-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
-  margin-top: 0.45rem;
+  justify-content: space-between;
 }
-
 .photo-gallery__caption-actions button,
-.photo-gallery__actions a,
-.photo-gallery__actions button {
-  display: inline-flex;
-  align-items: center;
+.photo-gallery__caption a {
   min-height: 44px;
-  padding: 0.55rem 0.35rem;
-  color: var(--color-ink);
-  font: inherit;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   font-weight: 700;
   text-decoration: underline;
-  text-underline-offset: 0.2rem;
-  cursor: pointer;
 }
-
-.photo-gallery__caption-actions button:focus-visible,
-.photo-gallery__actions a:focus-visible,
-.photo-gallery__actions button:focus-visible {
-  border-radius: 0.35rem;
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-
-.photo-gallery__caption-actions button:disabled,
-.photo-gallery__actions button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
 .photo-gallery__hint {
   color: var(--color-muted);
   font-size: 0.75rem;
@@ -154,47 +128,63 @@
   background: var(--color-photo);
 }
 
-/* Trash icon floats on the photo's top-right corner (positioned against the figure). */
-.photo-gallery__item {
+.photo-actions {
   position: relative;
 }
-
-.photo-gallery__actions .photo-gallery__icon {
+.photo-gallery__item > .photo-actions {
   position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
-  justify-content: center;
+  top: 0;
+  right: 0;
+}
+.photo-actions > button,
+.photo-actions__options button,
+.photo-lightbox__bar > :is(button, a),
+.photo-lightbox__stage button {
+  display: grid;
+  place-items: center;
   width: 44px;
-  padding: 0;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.9);
+  height: 44px;
+  border-radius: 50%;
+}
+.photo-gallery__item > .photo-actions > button {
+  background: radial-gradient(circle, rgb(0 0 0 / 0.58) 48%, transparent 51%);
+  color: white;
+}
+.photo-actions__options {
+  position: absolute;
+  right: 4px;
+  top: 42px;
+  z-index: 2;
+  display: flex;
+  background: white;
+  border-radius: 2rem;
+  color: var(--color-ink);
+  box-shadow: 0 3px 16px #0003;
+}
+.photo-actions__options button:hover {
+  background: var(--color-soft);
+}
+.photo-actions__delete {
   color: var(--color-bad);
 }
-
-.photo-gallery__actions .photo-gallery__icon:hover,
-.photo-gallery__actions .photo-gallery__icon[aria-expanded='true'] {
+.photo-prompt {
+  margin: auto;
+  width: min(24rem, 92vw);
+  max-height: 90dvh;
+  padding: 1.2rem;
+  border: 0;
+  border-radius: 1.25rem;
   background: white;
-}
-
-/* Remove confirmation: a floating light pill with two large buttons (cancel, trash).
-   It hovers over the photo below the trash icon instead of growing the tile or the lightbox bar. */
-.confirm-pill {
-  box-sizing: border-box;
-  position: absolute;
-  z-index: 2;
-  top: 3.4rem;
-  right: 0.4rem;
-  left: 0.4rem;
-  display: grid;
-  gap: 0.6rem;
-  padding: 0.75rem;
-  border: 1px solid var(--color-line);
-  border-radius: 1.75rem;
-  background: white;
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.22);
   color: var(--color-ink);
 }
+.photo-prompt::backdrop {
+  background: #0007;
+}
 
+.confirm-pill {
+  display: grid;
+  gap: 1rem;
+}
 .confirm-pill p {
   margin: 0;
   padding: 0 0.4rem;
@@ -241,28 +231,6 @@
   opacity: 0.55;
 }
 
-/* Tiles can be narrow on phones: fixed-width trash, cancel takes the rest. */
-.photo-gallery__item .confirm-pill__buttons {
-  grid-template-columns: minmax(0, 1fr) 3.25rem;
-}
-
-.photo-gallery .photo-gallery__item .confirm-pill__buttons button {
-  padding: 0.6rem 0.25rem;
-  font-size: 0.85rem;
-}
-
-.photo-lightbox__bar {
-  position: relative;
-}
-
-.photo-lightbox__confirm .confirm-pill {
-  top: auto;
-  right: 0.6rem;
-  bottom: calc(100% + 0.6rem);
-  left: auto;
-  width: min(22rem, calc(100% - 1.2rem));
-}
-
 .photo-gallery__error {
   margin: 0.5rem 0 0;
   color: var(--color-bad);
@@ -271,78 +239,65 @@
 
 .photo-lightbox {
   margin: auto;
-  max-width: min(94vw, 80rem);
-  max-height: 94vh;
-  padding: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
   border: 0;
-  border-radius: 1rem;
-  background: #111;
+  background: #101010;
   color: white;
 }
-
+.photo-lightbox[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+body:has(.photo-lightbox[open]) {
+  overflow: hidden;
+}
 .photo-lightbox::backdrop {
-  background: rgb(0 0 0 / 0.8);
+  background: #101010;
 }
-
-.photo-lightbox__image {
-  display: block;
-  max-width: 100%;
-  max-height: calc(94vh - 4rem);
-  margin: 0 auto;
-  object-fit: contain;
-}
-
 .photo-lightbox__bar {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.4rem 0.5rem 0.4rem 1rem;
+  padding: 0.5rem;
 }
-
-.photo-lightbox__caption {
+.photo-lightbox__bar span {
   flex: 1;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  font-size: 0.9rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  padding-left: 0.5rem;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
 }
-
-.photo-lightbox__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 999px;
-  color: white;
-  cursor: pointer;
+.photo-lightbox__stage {
+  position: relative;
+  min-height: 0;
+  touch-action: pan-y pinch-zoom;
 }
-
-.photo-lightbox__icon:hover {
-  background: rgb(255 255 255 / 0.15);
+.photo-lightbox__image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
-
-.photo-lightbox__icon:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+.photo-lightbox__stage button {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  background: #0006;
+  left: 0.5rem;
 }
-
-@media (max-width: 639px) {
-  .photo-gallery {
-    gap: 0.75rem;
-  }
-
-  .photo-gallery__column {
-    gap: 1rem;
-  }
-
-  .photo-gallery__image-link {
-    border-radius: 0.9rem;
-  }
+.photo-lightbox__stage button:last-child {
+  left: auto;
+  right: 0.5rem;
 }
-
+.photo-lightbox__caption {
+  padding: 1rem;
+  text-align: center;
+  max-height: 24dvh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 @media (prefers-reduced-motion: reduce) {
   .photo-gallery__image {
     transition: none;

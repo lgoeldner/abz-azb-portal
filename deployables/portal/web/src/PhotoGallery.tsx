@@ -1,5 +1,8 @@
-import { Download, ExternalLink, Trash2, X } from 'lucide-react';
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { ChevronLeft, ChevronRight, Download, Ellipsis, ExternalLink, Pencil, Trash2, X } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+
+import type { Attachment, Submission } from './api';
+import './PhotoGallery.css';
 
 function ConfirmRemove({
   warning,
@@ -34,21 +37,6 @@ function ConfirmRemove({
   );
 }
 
-const narrowQuery = '(max-width: 639px)';
-function useNarrow() {
-  return useSyncExternalStore(
-    (onChange) => {
-      const query = window.matchMedia(narrowQuery);
-      query.addEventListener('change', onChange);
-      return () => query.removeEventListener('change', onChange);
-    },
-    () => window.matchMedia(narrowQuery).matches,
-    () => false,
-  );
-}
-import type { Attachment, Submission } from './api';
-import './PhotoGallery.css';
-
 export type GalleryPhoto = Attachment & {
   href?: string;
   author_name?: string;
@@ -79,15 +67,20 @@ export function photosFromSubmissions(
   );
 }
 
-export function PhotoGallery({
-  photos,
-  allowCaptionEdit = false,
-  canRemove,
-  busy = false,
-  onSaveCaption,
-  onRemove,
-  removeWarning,
-}: {
+function Preview({ photo, detail = false }: { photo: GalleryPhoto; detail?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <img
+      className={detail ? 'photo-lightbox__image' : 'photo-gallery__image'}
+      src={failed || !photo.preview_url ? photo.url : photo.preview_url}
+      alt={photo.caption || 'Foto'}
+      loading={detail ? 'eager' : 'lazy'}
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+type GalleryProps = {
   photos: GalleryPhoto[];
   allowCaptionEdit?: boolean | ((photo: GalleryPhoto) => boolean);
   canRemove?: (photo: GalleryPhoto) => boolean;
@@ -96,140 +89,206 @@ export function PhotoGallery({
   onRemove?: (photo: GalleryPhoto) => void;
   /** Extra sentence shown in the remove confirmation, e.g. when removal withdraws the whole batch. */
   removeWarning?: (photo: GalleryPhoto) => string | undefined;
-}) {
-  const [confirming, setConfirming] = useState<string | null>(null);
-  const [lightboxConfirm, setLightboxConfirm] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
-  const [draft, setDraft] = useState('');
-  const [saving, setSaving] = useState<string | null>(null);
-  const [error, setError] = useState('');
-  const [viewing, setViewing] = useState<GalleryPhoto | null>(null);
+};
 
-  async function save(photo: GalleryPhoto) {
+function PhotoActions({
+  photo,
+  allowCaptionEdit,
+  canRemove,
+  busy = false,
+  onSaveCaption,
+  onRemove,
+  removeWarning,
+}: Omit<GalleryProps, 'photos'> & { photo: GalleryPhoto }) {
+  const [mode, setMode] = useState<'actions' | 'edit' | 'remove' | null>(null);
+  const [draft, setDraft] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const trigger = useRef<HTMLButtonElement>(null);
+  const editable = typeof allowCaptionEdit === 'function' ? allowCaptionEdit(photo) : allowCaptionEdit;
+  const removable = canRemove?.(photo) && onRemove;
+  if (!(editable && onSaveCaption) && !removable) return null;
+
+  async function save() {
     if (!onSaveCaption) return;
-    setSaving(photo.id);
+    setSaving(true);
     setError('');
     try {
       await onSaveCaption(photo.id, draft);
-      setEditing(null);
+      setMode(null);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Der Bildtext konnte nicht gespeichert werden.');
     } finally {
-      setSaving(null);
+      setSaving(false);
     }
   }
 
-  // Independent masonry columns; photos are dealt left to right so reading order stays row-wise.
-  const count = useNarrow() ? 1 : 2;
-  const columns = Array.from({ length: count }, (_, c) => photos.filter((_, i) => i % count === c));
+  const editLabel = photo.caption ? 'Bildtext bearbeiten' : 'Bildtext ergänzen';
+  return (
+    <div
+      className="photo-actions"
+      onBlur={(event) => {
+        if (mode === 'actions' && !event.currentTarget.contains(event.relatedTarget)) setMode(null);
+      }}
+      onKeyDown={(event) => {
+        if (mode === 'actions' && event.key === 'Escape') {
+          event.preventDefault();
+          setMode(null);
+          trigger.current?.focus();
+        }
+      }}
+    >
+      <button
+        type="button"
+        ref={trigger}
+        aria-label="Fotoaktionen"
+        title="Fotoaktionen"
+        aria-expanded={mode === 'actions'}
+        disabled={busy || saving}
+        onClick={(event) => {
+          event.currentTarget.focus();
+          setMode(mode === 'actions' ? null : 'actions');
+        }}
+      >
+        <Ellipsis aria-hidden size={21} />
+      </button>
+      {mode === 'actions' && (
+        <div
+          className="photo-actions__options"
+          role="group"
+          aria-label="Foto bearbeiten oder entfernen"
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          {editable && onSaveCaption && (
+            <button
+              type="button"
+              aria-label={editLabel}
+              title={editLabel}
+              onClick={() => {
+                setDraft(photo.caption);
+                setError('');
+                setMode('edit');
+              }}
+            >
+              <Pencil aria-hidden size={19} />
+            </button>
+          )}
+          {removable && (
+            <button
+              type="button"
+              aria-label="Foto entfernen"
+              title="Foto entfernen"
+              className="photo-actions__delete"
+              onClick={() => {
+                setError('');
+                setMode('remove');
+              }}
+            >
+              <Trash2 aria-hidden size={19} />
+            </button>
+          )}
+        </div>
+      )}
+      {(mode === 'edit' || mode === 'remove') && (
+        <dialog
+          className="photo-prompt"
+          aria-label={mode === 'edit' ? editLabel : 'Foto entfernen'}
+          ref={(dialog) => {
+            if (dialog && !dialog.open) dialog.showModal();
+          }}
+          onCancel={(event) => {
+            if (saving) event.preventDefault();
+          }}
+          onClose={() => setMode(null)}
+          onKeyDown={(event) => event.stopPropagation()}
+        >
+          {mode === 'edit' ? (
+            <form
+              className="photo-gallery__caption-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void save();
+              }}
+            >
+              <label htmlFor={`caption-${photo.id}`}>Bildtext</label>
+              <textarea
+                id={`caption-${photo.id}`}
+                value={draft}
+                maxLength={2000}
+                rows={3}
+                placeholder={captionPlaceholder}
+                aria-describedby={`caption-hint-${photo.id}`}
+                autoFocus
+                disabled={busy || saving}
+                onChange={(event) => setDraft(event.target.value)}
+              />
+              <small id={`caption-hint-${photo.id}`} className="photo-gallery__hint">
+                {captionHint}
+              </small>
+              <div className="photo-gallery__caption-actions">
+                <button type="button" disabled={busy || saving} onClick={() => setMode(null)}>
+                  Abbrechen
+                </button>
+                <button type="submit" disabled={busy || saving}>
+                  {saving ? 'Speichert …' : 'Bildtext speichern'}
+                </button>
+              </div>
+            </form>
+          ) : (
+            removable && (
+              <ConfirmRemove
+                warning={removeWarning?.(photo)}
+                busy={busy}
+                onCancel={() => setMode(null)}
+                onConfirm={() => {
+                  setMode(null);
+                  removable(photo);
+                }}
+              />
+            )
+          )}
+          {error && (
+            <p role="alert" className="photo-gallery__error">
+              {error}
+            </p>
+          )}
+        </dialog>
+      )}
+    </div>
+  );
+}
+
+export function PhotoGallery({ photos, ...actions }: GalleryProps) {
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const index = photos.findIndex((photo) => photo.id === viewingId);
+  const viewing = photos[index];
+  function move(delta: number) {
+    setViewingId(photos[(index + delta + photos.length) % photos.length].id);
+  }
 
   if (!photos.length) return null;
-
   return (
     <section className="photo-gallery" aria-label="Fotogalerie">
-      {columns.map((column, columnIndex) => (
-        <div className="photo-gallery__column" key={columnIndex}>
-          {column.map((photo) => {
-            const label = photo.caption || 'Foto';
-            const editingThis = editing === photo.id;
-            const editable = typeof allowCaptionEdit === 'function' ? allowCaptionEdit(photo) : allowCaptionEdit;
-            return (
-              <figure className="photo-gallery__item" key={photo.id}>
-                <button
-                  type="button"
-                  className="photo-gallery__image-link"
-                  aria-label={`${label} vergrößern`}
-                  onClick={() => setViewing(photo)}
-                >
-                  <img className="photo-gallery__image" src={photo.preview_url} alt={label} loading="lazy" />
-                </button>
-                <figcaption className="photo-gallery__caption">
-                  {photo.caption && <p className="photo-gallery__text">{photo.caption}</p>}
-                  {photo.author_name && <p className="photo-gallery__source">{photo.author_name}</p>}
-                  {editingThis && editable && onSaveCaption ? (
-                    <form
-                      className="photo-gallery__caption-form"
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        void save(photo);
-                      }}
-                    >
-                      <label htmlFor={`caption-${photo.id}`}>Bildtext</label>
-                      <textarea
-                        id={`caption-${photo.id}`}
-                        value={draft}
-                        maxLength={2000}
-                        rows={3}
-                        placeholder={captionPlaceholder}
-                        aria-describedby={`caption-hint-${photo.id}`}
-                        autoFocus
-                        disabled={busy || saving !== null}
-                        onChange={(event) => setDraft(event.target.value)}
-                      />
-                      <small id={`caption-hint-${photo.id}`} className="photo-gallery__hint">
-                        {captionHint}
-                      </small>
-                      <div className="photo-gallery__caption-actions">
-                        <button type="button" disabled={busy || saving !== null} onClick={() => setEditing(null)}>
-                          Abbrechen
-                        </button>
-                        <button type="submit" disabled={busy || saving !== null}>
-                          {saving === photo.id ? 'Speichert …' : 'Bildtext speichern'}
-                        </button>
-                      </div>
-                    </form>
-                  ) : (
-                    <div className="photo-gallery__actions">
-                      {photo.href && <a href={photo.href}>Beitrag öffnen</a>}
-                      {editable && onSaveCaption && (
-                        <button
-                          type="button"
-                          disabled={busy || saving !== null}
-                          onClick={() => {
-                            setDraft(photo.caption);
-                            setEditing(photo.id);
-                            setError('');
-                          }}
-                        >
-                          Bildtext {photo.caption ? 'bearbeiten' : 'ergänzen'}
-                        </button>
-                      )}
-                      {canRemove?.(photo) && onRemove && (
-                        <button
-                          type="button"
-                          className="photo-gallery__icon"
-                          aria-label="Foto entfernen"
-                          title="Foto entfernen"
-                          aria-expanded={confirming === photo.id}
-                          disabled={busy || saving !== null}
-                          onClick={() => setConfirming(confirming === photo.id ? null : photo.id)}
-                        >
-                          <Trash2 aria-hidden size={18} />
-                        </button>
-                      )}
-                      {canRemove?.(photo) && onRemove && confirming === photo.id && (
-                        <ConfirmRemove
-                          warning={removeWarning?.(photo)}
-                          busy={busy}
-                          onCancel={() => setConfirming(null)}
-                          onConfirm={() => {
-                            setConfirming(null);
-                            onRemove(photo);
-                          }}
-                        />
-                      )}
-                    </div>
-                  )}
-                  {error && editingThis && (
-                    <p role="alert" className="photo-gallery__error">
-                      {error}
-                    </p>
-                  )}
-                </figcaption>
-              </figure>
-            );
-          })}
-        </div>
+      {photos.map((photo) => (
+        <figure className="photo-gallery__item" key={photo.id}>
+          <button
+            type="button"
+            className="photo-gallery__image-link"
+            aria-label={`${photo.caption || 'Foto'} vergrößern`}
+            onClick={() => setViewingId(photo.id)}
+          >
+            <Preview photo={photo} />
+          </button>
+          <PhotoActions photo={photo} {...actions} />
+          {photo.href && (
+            <figcaption className="photo-gallery__caption">
+              {photo.caption && <p>{photo.caption}</p>}
+              {photo.author_name && <p className="photo-gallery__source">{photo.author_name}</p>}
+              <a href={photo.href}>Beitrag öffnen</a>
+            </figcaption>
+          )}
+        </figure>
       ))}
       {viewing && (
         <dialog
@@ -238,30 +297,34 @@ export function PhotoGallery({
           ref={(dialog) => {
             if (dialog && !dialog.open) dialog.showModal();
           }}
-          onClose={() => {
-            setViewing(null);
-            setLightboxConfirm(false);
+          onClose={(event) => {
+            if (event.target === event.currentTarget) setViewingId(null);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowLeft') move(-1);
+            if (event.key === 'ArrowRight') move(1);
           }}
           onClick={(event) => {
             if (event.target === event.currentTarget) event.currentTarget.close();
           }}
         >
-          {/* The 1600px preview is already cached from the gallery; only the download fetches the original. */}
-          <img className="photo-lightbox__image" src={viewing.preview_url} alt={viewing.caption || 'Foto'} />
           <div className="photo-lightbox__bar">
-            <p className="photo-lightbox__caption">{viewing.caption}</p>
+            <button
+              type="button"
+              aria-label="Schließen"
+              onClick={(event) => event.currentTarget.closest('dialog')?.close()}
+            >
+              <X aria-hidden />
+            </button>
+            <span aria-live="polite">
+              {index + 1} / {photos.length}
+            </span>
             {viewing.href && (
-              <a
-                className="photo-lightbox__icon"
-                href={viewing.href}
-                aria-label="Beitrag öffnen"
-                title="Beitrag öffnen"
-              >
+              <a href={viewing.href} aria-label="Beitrag öffnen">
                 <ExternalLink aria-hidden size={20} />
               </a>
             )}
             <a
-              className="photo-lightbox__icon"
               href={viewing.url}
               download={viewing.filename}
               aria-label="Original herunterladen"
@@ -269,43 +332,45 @@ export function PhotoGallery({
             >
               <Download aria-hidden size={20} />
             </a>
-            {canRemove?.(viewing) && onRemove && (
-              <button
-                type="button"
-                className="photo-lightbox__icon"
-                aria-label="Foto entfernen"
-                title="Foto entfernen"
-                disabled={busy}
-                aria-expanded={lightboxConfirm}
-                onClick={() => setLightboxConfirm(!lightboxConfirm)}
-              >
-                <Trash2 aria-hidden size={20} />
-              </button>
-            )}
-            <button
-              type="button"
-              className="photo-lightbox__icon"
-              aria-label="Schließen"
-              title="Schließen"
-              onClick={(event) => event.currentTarget.closest('dialog')?.close()}
-            >
-              <X aria-hidden size={20} />
-            </button>
-            {lightboxConfirm && canRemove?.(viewing) && onRemove && (
-              <div className="photo-lightbox__confirm">
-                <ConfirmRemove
-                  warning={removeWarning?.(viewing)}
-                  busy={busy}
-                  onCancel={() => setLightboxConfirm(false)}
-                  onConfirm={() => {
-                    setLightboxConfirm(false);
-                    setViewing(null);
-                    onRemove(viewing);
-                  }}
-                />
-              </div>
+            <PhotoActions
+              key={viewing.id}
+              photo={viewing}
+              {...actions}
+              onRemove={
+                actions.onRemove &&
+                ((photo) => {
+                  setViewingId(null);
+                  actions.onRemove?.(photo);
+                })
+              }
+            />
+          </div>
+          <div
+            className="photo-lightbox__stage"
+            onTouchStart={({ touches }) => {
+              start.current = touches.length === 1 ? { x: touches[0].clientX, y: touches[0].clientY } : null;
+            }}
+            onTouchEnd={({ changedTouches }) => {
+              if (!start.current) return;
+              const dx = changedTouches[0].clientX - start.current.x;
+              const dy = changedTouches[0].clientY - start.current.y;
+              start.current = null;
+              if (Math.abs(dx) > Math.max(50, Math.abs(dy))) move(dx < 0 ? 1 : -1);
+            }}
+          >
+            <Preview key={viewing.id} photo={viewing} detail />
+            {photos.length > 1 && (
+              <>
+                <button type="button" aria-label="Vorheriges Foto" onClick={() => move(-1)}>
+                  <ChevronLeft aria-hidden />
+                </button>
+                <button type="button" aria-label="Nächstes Foto" onClick={() => move(1)}>
+                  <ChevronRight aria-hidden />
+                </button>
+              </>
             )}
           </div>
+          {viewing.caption && <p className="photo-lightbox__caption">{viewing.caption}</p>}
         </dialog>
       )}
     </section>

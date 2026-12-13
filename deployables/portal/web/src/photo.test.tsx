@@ -323,6 +323,7 @@ describe('photo contributions', () => {
       expect(await screen.findByRole('heading', { name: /^Deine Fotos/ })).toBeInTheDocument();
       expect(screen.queryByText('Kein Text hinzugefügt.')).toBeNull();
       expect(screen.queryByRole('button', { name: /Bearbeiten/ })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Fotoaktionen' }));
       expect(screen.queryByRole('button', { name: 'Foto entfernen' })).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Bildtext ergänzen' }));
       fireEvent.change(screen.getByLabelText('Bildtext'), { target: { value: 'Unser letzter warmer Oktobertag' } });
@@ -334,7 +335,7 @@ describe('photo contributions', () => {
         expect(screen.getByLabelText('Bildtext')).toHaveValue('Unser letzter warmer Oktobertag');
         fireEvent.click(screen.getByRole('button', { name: 'Bildtext speichern' }));
       }
-      expect(await screen.findByText('Unser letzter warmer Oktobertag', { selector: 'p' })).toBeInTheDocument();
+      expect(await screen.findByRole('img', { name: 'Unser letzter warmer Oktobertag' })).toBeInTheDocument();
       expect(writes).toHaveLength(conflictFirst ? 2 : 1);
       expect(writes.at(-1)).toEqual({
         path: `/submissions/${initial.id}/attachments/photo-one`,
@@ -440,15 +441,19 @@ describe('photo contributions', () => {
     const editableFigure = screen.getByRole('img', { name: 'Zweites Foto' }).closest('figure')!;
     const removableFigure = screen.getByRole('img', { name: 'Drittes Foto' }).closest('figure')!;
     const acceptedFigure = screen.getByRole('img', { name: 'Angenommenes Foto' }).closest('figure')!;
+    expect(within(acceptedFigure).queryByRole('button', { name: 'Fotoaktionen' })).toBeNull();
     expect(within(acceptedFigure).queryByRole('button', { name: /Bildtext/ })).toBeNull();
     expect(within(acceptedFigure).queryByRole('button', { name: 'Foto entfernen' })).toBeNull();
 
+    expect(within(editableFigure).queryByRole('button', { name: 'Bildtext bearbeiten' })).toBeNull();
+    expect(within(editableFigure).queryByRole('button', { name: 'Foto entfernen' })).toBeNull();
+    fireEvent.click(within(editableFigure).getByRole('button', { name: 'Fotoaktionen' }));
     fireEvent.click(within(editableFigure).getByRole('button', { name: 'Bildtext bearbeiten' }));
     fireEvent.change(within(editableFigure).getByLabelText('Bildtext'), { target: { value: 'Korrigierter Bildtext' } });
     fireEvent.click(within(editableFigure).getByRole('button', { name: 'Bildtext speichern' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Der Beitrag wurde inzwischen geändert.');
     fireEvent.click(within(editableFigure).getByRole('button', { name: 'Bildtext speichern' }));
-    expect(await screen.findByText('Korrigierter Bildtext', { selector: 'p' })).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: 'Korrigierter Bildtext' })).toBeInTheDocument();
     expect(writes.slice(0, 2)).toEqual([
       {
         path: '/submissions/batch-two/attachments/photo-two',
@@ -462,6 +467,7 @@ describe('photo contributions', () => {
       },
     ]);
 
+    fireEvent.click(within(removableFigure).getByRole('button', { name: 'Fotoaktionen' }));
     fireEvent.click(within(removableFigure).getByRole('button', { name: 'Foto entfernen' }));
     expect(writes).toHaveLength(2);
     fireEvent.click(within(removableFigure).getByRole('button', { name: 'Entfernen' }));
@@ -476,22 +482,27 @@ describe('photo contributions', () => {
     // The enlarged view offers the same confirmed removal.
     fireEvent.click(screen.getByRole('button', { name: 'Korrigierter Bildtext vergrößern' }));
     const lightbox = screen.getByRole('dialog');
+    expect(within(lightbox).queryByRole('button', { name: 'Foto entfernen' })).toBeNull();
+    fireEvent.click(within(lightbox).getByRole('button', { name: 'Fotoaktionen' }));
+    expect(within(lightbox).getByRole('button', { name: 'Bildtext bearbeiten' })).toBeInTheDocument();
     fireEvent.click(within(lightbox).getByRole('button', { name: 'Foto entfernen' }));
     fireEvent.click(
       within(within(lightbox).getByRole('group', { name: 'Entfernen bestätigen' })).getByRole('button', {
         name: 'Abbrechen',
       }),
     );
-    expect(within(lightbox).queryByRole('group')).toBeNull();
+    expect(within(lightbox).queryByRole('group', { name: 'Entfernen bestätigen' })).toBeNull();
     fireEvent.click(within(lightbox).getByRole('button', { name: 'Schließen' }));
     expect(screen.queryByRole('dialog')).toBeNull();
 
     // The last photo of a batch cannot be deleted on its own; removing it withdraws the batch after confirmation.
+    fireEvent.click(within(singleFigure).getByRole('button', { name: 'Fotoaktionen' }));
     fireEvent.click(within(singleFigure).getByRole('button', { name: 'Foto entfernen' }));
     const confirmation = within(singleFigure).getByRole('group', { name: 'Entfernen bestätigen' });
     expect(confirmation).toHaveTextContent('zurückgezogen');
     fireEvent.click(within(confirmation).getByRole('button', { name: 'Abbrechen' }));
     expect(withdrawals).toHaveLength(0);
+    fireEvent.click(within(singleFigure).getByRole('button', { name: 'Fotoaktionen' }));
     fireEvent.click(within(singleFigure).getByRole('button', { name: 'Foto entfernen' }));
     fireEvent.click(within(singleFigure).getByRole('button', { name: 'Entfernen' }));
     await waitFor(() => expect(withdrawals).toEqual([{ version: 3, status: 'withdrawn' }]));
@@ -543,16 +554,37 @@ describe('photo contributions', () => {
         <Route path="/sammlungen/:id" element={<SammlungDetail />} />
       </Routes>,
     );
-    expect(await screen.findByRole('img', { name: 'Mias Moment' })).toBeInTheDocument();
+    const tile = await screen.findByRole('img', { name: 'Mias Moment' });
+    expect(tile).toHaveAttribute('src', '/api/v1/attachments/own-image/preview');
+    fireEvent.error(tile);
+    expect(tile).toHaveAttribute('src', '/api/v1/attachments/own-image');
+    expect(tile.closest('figure')).not.toHaveTextContent(student.name);
+    expect(tile.closest('figure')).not.toHaveTextContent('Mias Moment');
     expect(screen.getByRole('img', { name: 'Mias zweiter Moment' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Mias dritter Moment' })).toBeInTheDocument();
     expect(screen.queryByRole('img', { name: 'Noahs Moment' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Mias Moment vergrößern' }));
     const lightbox = screen.getByRole('dialog', { name: 'Mias Moment' });
+    expect(within(lightbox).getByText('Mias Moment')).toBeInTheDocument();
+    fireEvent.click(within(lightbox).getByRole('button', { name: 'Nächstes Foto' }));
+    expect(within(lightbox).getByRole('img', { name: 'Mias zweiter Moment' })).toHaveAttribute(
+      'src',
+      '/api/v1/attachments/own-image-two/preview',
+    );
+    expect(within(lightbox).getByRole('link', { name: 'Original herunterladen' })).toHaveAttribute(
+      'href',
+      '/api/v1/attachments/own-image-two',
+    );
+    fireEvent.click(within(lightbox).getByRole('button', { name: 'Vorheriges Foto' }));
+    expect(within(lightbox).getByRole('img', { name: 'Mias Moment' })).toBeInTheDocument();
     expect(within(lightbox).getByRole('link', { name: 'Original herunterladen' })).toHaveAttribute(
       'href',
       '/api/v1/attachments/own-image',
     );
+    const image = within(lightbox).getByRole('img');
+    fireEvent.touchStart(image, { touches: [{ clientX: 240, clientY: 100 }] });
+    fireEvent.touchEnd(image, { changedTouches: [{ clientX: 60, clientY: 110 }] });
+    expect(within(lightbox).getByRole('img', { name: 'Mias zweiter Moment' })).toBeInTheDocument();
     fireEvent.click(within(lightbox).getByRole('button', { name: 'Schließen' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Details & Verlauf' })).toBeNull();
@@ -570,6 +602,7 @@ describe('photo contributions', () => {
     expect(await screen.findByRole('img', { name: 'Mias Moment' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Mias dritter Moment' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Noahs Moment' })).toBeInTheDocument();
+    expect(screen.getByText('Noahs Moment')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Voriger Eintrag/ })).toHaveAttribute(
       'href',
       '/redaktion/beitraege/legacy-photo',
