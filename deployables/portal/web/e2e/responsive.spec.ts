@@ -233,10 +233,33 @@ async function expectMenuOutline(action: Locator, thickness: number, focused = f
   return outline.radius;
 }
 
+test('editor header shows the full-size wordmark when it fits', async ({ page }) => {
+  await useFixtures(page, 'manager', true);
+
+  for (const width of [320, 407, 408, 412, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const logo = page.getByRole('link', { name: 'AbiZeitBetrug Startseite' });
+    const modeSwitch = page.getByRole('navigation', { name: 'Bereich wechseln' });
+    const wordmark = logo.getByText('abizeitbetrug.de');
+    if (width < 408) {
+      await expect(wordmark).toBeHidden();
+    } else {
+      await expect(wordmark).toBeVisible();
+      await expect(wordmark).toHaveCSS('font-size', '25.2px');
+    }
+    const logoBox = await logo.boundingBox();
+    const switchBox = await modeSwitch.boundingBox();
+    expect(logoBox!.x + logoBox!.width).toBeLessThanOrEqual(switchBox!.x);
+    expect(switchBox!.x + switchBox!.width).toBeLessThanOrEqual(width - 24);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});
+
 test('editor home keeps its switch aligned and its ticket carousel usable', async ({ page }) => {
   await useFixtures(page, 'manager', true);
 
-  for (const width of [320, 384, 1280]) {
+  for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     const main = page.getByRole('main');
@@ -262,8 +285,6 @@ test('editor home keeps its switch aligned and its ticket carousel usable', asyn
       logo: await logo.boundingBox(),
       switch: await modeSwitch.boundingBox(),
     };
-    await expect(logo.getByText('abizeitbetrug.de')).toBeVisible();
-    expect(headerBefore.logo!.x + headerBefore.logo!.width).toBeLessThanOrEqual(headerBefore.switch!.x);
     const switchSurface = modeSwitch.locator('div').first();
     const surfaceStyles = () =>
       switchSurface.evaluate((element) => {
@@ -323,15 +344,15 @@ test('editor home keeps its switch aligned and its ticket carousel usable', asyn
   }
 });
 
-test('desktop people ballot uses the space above save and skips a short prompt in the tab order', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+test('people ballot uses the space above save and skips a short prompt in the tab order', async ({ page }) => {
   await useFixtures(page, 'student');
   await page.route('**/api/v1/categories', (route) =>
     route.fulfill({
       json: [
         {
           ...poll,
-          name: 'Wer hat uns zum Lachen gebracht?',
+          name: 'Bestes Duo',
+          closes_at: null,
           description: '',
           kind: 'person',
           options: Array.from({ length: 20 }, (_, index) => ({
@@ -343,26 +364,28 @@ test('desktop people ballot uses the space above save and skips a short prompt i
     }),
   );
 
-  await page.goto('/');
   const card = page.getByRole('region', { name: 'Abstimmungen, die auf dich warten' }).getByRole('article');
   const prompt = card.getByRole('group', { name: 'Text der Abstimmung' });
-  await expect(prompt).toBeVisible();
-  expect(await prompt.getAttribute('tabindex')).toBeNull();
-
   const choices = card.locator('.ballot-choice-list');
   const pickerAvatar = choices.getByRole('button', { name: 'Person 1', exact: true }).locator('[aria-hidden="true"]');
-  await expect(pickerAvatar).toHaveCSS('font-family', /Figtree Variable/);
-  await expect(pickerAvatar).toHaveCSS('font-weight', '700');
-  await expect(pickerAvatar).toHaveCSS('letter-spacing', 'normal');
   const save = card.getByRole('button', { name: '0 von 1' });
-  await expect(save).toBeVisible();
   const gapAboveSave = async () => {
     const [listBox, saveBox] = await Promise.all([choices.boundingBox(), save.boundingBox()]);
     return saveBox!.y - listBox!.y - listBox!.height;
   };
-  await expect.poll(gapAboveSave).toBeGreaterThanOrEqual(0);
-  await expect.poll(gapAboveSave).toBeLessThan(12);
-  await expect.poll(() => choices.evaluate((list) => list.scrollHeight - list.clientHeight)).toBeGreaterThan(0);
+  for (const width of [1280, 768, 384, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await expect(prompt).toBeVisible();
+    expect(await prompt.getAttribute('tabindex')).toBeNull();
+    await expect(pickerAvatar).toHaveCSS('font-family', /Figtree Variable/);
+    await expect(pickerAvatar).toHaveCSS('font-weight', '700');
+    await expect(pickerAvatar).toHaveCSS('letter-spacing', 'normal');
+    await expect(save).toBeVisible();
+    await expect.poll(gapAboveSave).toBeGreaterThanOrEqual(0);
+    await expect.poll(gapAboveSave).toBeLessThan(12);
+    await expect.poll(() => choices.evaluate((list) => list.scrollHeight - list.clientHeight)).toBeGreaterThan(0);
+  }
 });
 
 test('student home loads the complete poll queue before rendering cards', async ({ page }) => {

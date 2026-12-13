@@ -155,6 +155,11 @@
   min-height: 0;
 }
 
+.poll-stack__card .ballot-choice-list:not(.is-roomy) {
+  max-height: none;
+  flex-basis: 0;
+}
+
 .poll-stack__card > .ballot-form > button:not([type='button']) {
   margin-top: auto;
 }
@@ -238,13 +243,6 @@
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-@media (min-width: 64rem) {
-  .poll-stack--dashboard .ballot-choice-list:not(.is-roomy) {
-    max-height: none;
-    flex-basis: 0;
   }
 }
 

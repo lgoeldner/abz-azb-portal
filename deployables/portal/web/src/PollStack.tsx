@@ -294,7 +294,7 @@ export function PollStack({ items: available, initialId }: { items: Category[]; 
 
   return (
     <section
-      className={onDashboard ? 'poll-stack poll-stack--dashboard' : 'poll-stack'}
+      className="poll-stack"
       aria-label="Abstimmungen, die auf dich warten"
       aria-describedby={items.length > 1 ? hint : undefined}
       tabIndex={items.length > 1 ? 0 : undefined}
