@@ -288,10 +288,10 @@ function Mark({ className }: { className: string }) {
 }
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
-    <span className={`inline-flex items-center ${compact ? 'gap-1 min-[440px]:gap-2.5' : 'gap-2.5'}`}>
-      <Mark className={compact ? 'size-4 min-[360px]:size-5 min-[440px]:size-8' : 'size-8'} />
+    <span className="inline-flex items-center gap-2.5">
+      <Mark className="size-8" />
       <span
-        className={`${compact ? 'text-[clamp(0.625rem,3.5vw,1.575rem)] min-[440px]:text-[1.575rem]' : 'text-[1.575rem]'} whitespace-nowrap font-serif leading-7 tracking-tighter`}
+        className={`${compact ? 'hidden min-[408px]:inline' : ''} whitespace-nowrap font-serif text-[1.575rem] leading-7 tracking-tighter`}
       >
         abizeitbetrug.de
       </span>
