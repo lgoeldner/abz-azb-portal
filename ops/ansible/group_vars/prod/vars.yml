@@ -10,7 +10,7 @@ features:
   wordcloud: false
   duo: false
   project_management: true
-  google_login: false
+  google_login: true
 
 app:
   host: abizeitbetrug.de
