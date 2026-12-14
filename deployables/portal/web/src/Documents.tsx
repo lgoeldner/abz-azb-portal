@@ -21,6 +21,8 @@ const KINDS: Kind[] = ['meeting', 'note'];
 const kindName: Record<Kind, string> = { meeting: 'Protokoll', note: 'Notiz' };
 const kindIcon: Record<Kind, LucideIcon> = { meeting: CalendarDays, note: StickyNote };
 
+export const isNewProtocol = (doc: Document) => doc.kind === 'meeting' && doc.unseen;
+
 /** Plain text for the tile preview: markdown syntax removed, whitespace collapsed. */
 const excerpt = (markdown: string) =>
   markdown
@@ -45,7 +47,7 @@ function DocTile({ doc }: { doc: Document }) {
         {doc.unread && (
           <span className="ml-auto inline-flex items-center gap-1.5 text-[13px] font-bold text-accent-dark">
             <span aria-hidden="true" className="size-2 rounded-full bg-accent" />
-            Geändert
+            {isNewProtocol(doc) ? 'Neu' : 'Geändert'}
           </span>
         )}
       </span>

@@ -54,23 +54,39 @@ export function isViewerTurn(ticket: Ticket, userId: string, area?: Area) {
   return assignedTo(ticket, userId) ? canSelfApprove(userId, ticket, area) : isAreaReviewer(area, userId);
 }
 
-export type TicketAttention = { ticket: Ticket; reason: 'review' | 'changes' };
+const staleAfter = 7 * 24 * 60 * 60 * 1000;
 
-export function ticketAttention(tickets: Ticket[], areas: Area[], viewerId: string) {
+export function needsTicketUpdate(ticket: Ticket, viewerId: string, now = Date.now()) {
+  return isOpen(ticket) && assignedTo(ticket, viewerId) && Date.parse(ticket.updated_at) <= now - staleAfter;
+}
+
+export function TicketUpdateBadge() {
+  return <span className="rounded-full bg-wait-tint px-2.5 py-0.5 text-xs font-bold text-wait">Update fehlt</span>;
+}
+
+export type TicketAttention = { ticket: Ticket; reason: 'review' | 'changes' | 'update' };
+
+export function ticketAttention(tickets: Ticket[], areas: Area[], viewerId: string, now = Date.now()) {
   const byArea = new Map<string, TicketAttention[]>();
   const areaById = new Map(areas.map((area) => [area.id, area]));
   for (const ticket of tickets) {
-    if (!isReviewing(ticket) || ticket.approved) continue;
     const area = areaById.get(ticket.area_id);
     if (!area) continue;
-    const needsChanges =
-      ticket.assignees.length > 0 &&
-      ticket.reviews.some(
-        (review) => review.binding && review.verdict === 'changes' && !assignedTo(ticket, review.user.id),
-      );
-    const mine = assignedTo(ticket, viewerId);
-    if (needsChanges ? !mine : mine || !isViewerTurn(ticket, viewerId, area)) continue;
-    const item: TicketAttention = { ticket, reason: needsChanges ? 'changes' : 'review' };
+    let reason: TicketAttention['reason'];
+    if (needsTicketUpdate(ticket, viewerId, now)) {
+      reason = 'update';
+    } else {
+      if (!isReviewing(ticket) || ticket.approved) continue;
+      const needsChanges =
+        ticket.assignees.length > 0 &&
+        ticket.reviews.some(
+          (review) => review.binding && review.verdict === 'changes' && !assignedTo(ticket, review.user.id),
+        );
+      const mine = assignedTo(ticket, viewerId);
+      if (needsChanges ? !mine : mine || !isViewerTurn(ticket, viewerId, area)) continue;
+      reason = needsChanges ? 'changes' : 'review';
+    }
+    const item: TicketAttention = { ticket, reason };
     const items = byArea.get(area.id);
     if (items) items.push(item);
     else byArea.set(area.id, [item]);
@@ -278,6 +294,7 @@ export function TicketCard({
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
         <AreaTag name={ticket.area_name} position={position} />
         <StatusPill status={ticket.status} />
+        {needsTicketUpdate(ticket, viewerId) && <TicketUpdateBadge />}
         {turn && (
           <span className="rounded-full bg-redaktion px-2.5 py-0.5 text-[13px] font-bold text-white">Du bist dran</span>
         )}

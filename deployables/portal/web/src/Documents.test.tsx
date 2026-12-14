@@ -47,6 +47,7 @@ function doc(overrides: Partial<Document> & Pick<Document, 'id'>): Document {
     kind: 'note',
     body: '',
     unread: false,
+    unseen: false,
     version: 1,
     created_by: ref(manager),
     updated_by: ref(manager),

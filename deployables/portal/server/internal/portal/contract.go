@@ -351,6 +351,7 @@ type Document struct {
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 	Unread    bool      `json:"unread" description:"Someone else changed the document after the caller last opened it (or the caller never opened it)."`
+	Unseen    bool      `json:"unseen" description:"The document was written by someone else and the caller has never opened or edited it."`
 }
 type DocumentInput struct {
 	Title string `json:"title"`

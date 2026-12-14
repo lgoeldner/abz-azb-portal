@@ -93,15 +93,20 @@ func (f *docFixture) edit(actor string, d Document, over map[string]any, want in
 
 func (f *docFixture) unread(actor, id string) bool {
 	f.t.Helper()
+	return f.listed(actor, id).Unread
+}
+
+func (f *docFixture) listed(actor, id string) Document {
+	f.t.Helper()
 	var list []Document
 	f.decode(f.expect(actor, http.MethodGet, "/api/v1/documents", nil, 200), &list)
 	for _, d := range list {
 		if d.ID == id {
-			return d.Unread
+			return d
 		}
 	}
 	f.t.Fatalf("document %s missing from list", id)
-	return false
+	return Document{}
 }
 
 // row reads the persisted state, bypassing the API.
@@ -179,6 +184,26 @@ func TestDocumentUnreadFollowsOtherPeoplesChanges(t *testing.T) {
 	}
 	if !f.unread(m2, d.ID) {
 		t.Fatal("an edit committed after the read but stamped before it was not shown as unread")
+	}
+}
+
+func TestDocumentIsNewUntilFirstView(t *testing.T) {
+	f := newDocFixture(t)
+	author, reader, editor := f.user("manager", true), f.user("manager", true), f.user("manager", true)
+	d := f.create(author, nil)
+	if d.Unseen || f.listed(author, d.ID).Unseen || !f.listed(reader, d.ID).Unseen {
+		t.Fatal("only colleagues should see a Protokoll as new after creation")
+	}
+	d = f.edit(editor, d, map[string]any{"body": "Ergebnis"}, 200)
+	if d.Unseen || f.listed(editor, d.ID).Unseen || !f.listed(reader, d.ID).Unseen {
+		t.Fatal("editing should count as seeing the document only for the editor")
+	}
+	if f.get(reader, d.ID).Unseen || f.listed(reader, d.ID).Unseen {
+		t.Fatal("reading should clear the new marker")
+	}
+	f.edit(author, d, map[string]any{"body": "Ergänzt"}, 200)
+	if got := f.listed(reader, d.ID); got.Unseen || !got.Unread {
+		t.Fatal("a later edit should mark the document changed without making it new again")
 	}
 }
 

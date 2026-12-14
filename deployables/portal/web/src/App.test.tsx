@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import type { Document } from './api';
 import { kindLabel } from './ui';
 
 const user = {
@@ -338,9 +339,10 @@ describe('verwaltung', () => {
     people: () => unknown[] = () => everyone,
     categories: unknown[] = [category],
     projectManagement = false,
-    projects: { areas: unknown[]; tickets: unknown[] } = { areas: [], tickets: [] },
+    projects: { areas: unknown[]; tickets: unknown[]; documents?: Document[] } = { areas: [], tickets: [] },
   ) {
     const calls: Call[] = [];
+    let documents = projects.documents ?? [];
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -364,6 +366,13 @@ describe('verwaltung', () => {
         if (url === '/categories') return Response.json(categories);
         if (url === '/areas') return Response.json(projects.areas);
         if (url === '/tickets') return Response.json(projects.tickets);
+        if (url === '/documents') return Response.json(documents);
+        if (url.startsWith('/documents/')) {
+          documents = documents.map((doc) =>
+            url === `/documents/${doc.id}` ? { ...doc, unseen: false, unread: false } : doc,
+          );
+          return Response.json(documents.find((doc) => url === `/documents/${doc.id}`));
+        }
         if (url === '/admin/status')
           return Response.json({ backup_last_success: null, backup_stale: false, upload_bytes: 0 });
         return Response.json([]);
@@ -402,11 +411,20 @@ describe('verwaltung', () => {
           assignees: [reviewer],
           reviews: [{ user: colleague, verdict: 'changes', binding: true }],
         },
+        {
+          ...review,
+          id: 'stale',
+          title: 'Rückblick',
+          area_id: 'layout',
+          assignees: [reviewer],
+          status: 'in_progress',
+          updated_at: new Date(Date.now() - 8 * 86_400_000).toISOString(),
+        },
         { ...review, id: 'budget', title: 'Druckkosten', area_id: 'finanzen', assignees: [colleague] },
       ],
     });
 
-    const description = 'Aufgaben brauchen deine Aufmerksamkeit';
+    const description = 'Neues für dich in der Redaktion';
     const switcher = within(await screen.findByRole('navigation', { name: 'Bereich wechseln' }));
     await waitFor(() =>
       expect(switcher.getByRole('link', { name: 'Redaktion' })).toHaveAccessibleDescription(description),
@@ -420,9 +438,49 @@ describe('verwaltung', () => {
       within(queue.getByRole('region', { name: 'Layout' })).getByRole('link', { name: /Satzspiegel/ }),
     ).toHaveAttribute('href', '/tickets/review#review-heading');
     expect(
+      within(queue.getByRole('region', { name: 'Layout' })).getByRole('link', { name: /Rückblick.*7 Tagen/ }),
+    ).toHaveAttribute('href', '/tickets/stale');
+    expect(
       within(queue.getByRole('region', { name: 'Fotos' })).getByRole('link', { name: /Änderungen gewünscht/ }),
     ).toHaveAttribute('href', '/tickets/photos#review-heading');
     expect(queue.queryByRole('region', { name: 'Finanzen' })).toBeNull();
+  });
+
+  it('reminds about first-time Protokolle and clears both dots when the last one is opened', async () => {
+    const colleague = { id: admin.id, name: admin.name };
+    const minutes: Document = {
+      id: 'minutes',
+      title: 'Protokoll der Redaktionssitzung',
+      kind: 'meeting',
+      body: '',
+      created_by: colleague,
+      updated_by: colleague,
+      created_at: '2026-10-01T10:00:00Z',
+      updated_at: '2026-10-02T10:00:00Z',
+      version: 2,
+      unread: true,
+      unseen: true,
+    };
+    mount('/beitraege', editor, undefined, undefined, undefined, true, {
+      areas: [],
+      tickets: [],
+      documents: [
+        minutes,
+        { ...minutes, id: 'edited', title: 'Altes Protokoll', unseen: false },
+        { ...minutes, id: 'note', title: 'Neue Notiz', kind: 'note' },
+      ],
+    });
+
+    const grip = await screen.findByRole('button', { name: 'Redaktionsmenü' });
+    const mode = screen.getByRole('link', { name: 'Redaktion' });
+    await waitFor(() => expect(grip).toHaveAccessibleDescription('Neues für dich in der Redaktion'));
+    expect(mode).toHaveAccessibleDescription('Neues für dich in der Redaktion');
+    fireEvent.click(grip);
+    const protocols = within(await screen.findByRole('region', { name: 'Neue Protokolle' }));
+    expect(protocols.getAllByRole('link')).toHaveLength(1);
+    fireEvent.click(protocols.getByRole('link', { name: minutes.title }));
+    await waitFor(() => expect(grip).not.toHaveAttribute('aria-describedby'));
+    expect(mode).not.toHaveAttribute('aria-describedby');
   });
 
   it.each([

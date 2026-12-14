@@ -43,6 +43,7 @@ import {
   setCsrf,
   type Area,
   type Category,
+  type Document,
   type Me,
   type MyBallot,
   type Submission,
@@ -80,7 +81,7 @@ import {
 import { ActivityLog, People } from './admin';
 import { AreasAdmin } from './AreasAdmin';
 import { Board, NewTicket, TicketPage } from './tickets';
-import { DocumentPage, DocumentsPage, DocumentTiles, NewDocument } from './Documents';
+import { DocumentPage, DocumentsPage, DocumentTiles, isNewProtocol, NewDocument } from './Documents';
 import { EmailAdmin } from './EmailAdmin';
 import { ContributionDetail, Contributions, Editorial, NewContribution, NotFound } from './pages';
 import { SammlungDetail, Sammlungen } from './sammlungen';
@@ -367,10 +368,12 @@ function Layout() {
   const projectTools = isEditor && projectsEnabled(session);
   const tickets = useData<Ticket[]>('/tickets', projectTools);
   const areas = useData<Area[]>('/areas', projectTools);
+  const documents = useData<Document[]>('/documents', projectTools);
   const attention =
     projectTools && tickets.data && areas.data ? ticketAttention(tickets.data, areas.data, user.id) : [];
+  const protocols = projectTools ? (documents.data ?? []).filter(isNewProtocol) : [];
   const attentionId = useId();
-  const attentionDescription = attention.length ? attentionId : undefined;
+  const attentionDescription = attention.length || protocols.length ? attentionId : undefined;
   const { pathname } = useLocation();
   const pagePath = pathname.replace(/\/+$/, '') || '/';
   const homeMode = editorial(user) && (pagePath === '/' || pagePath === '/redaktion');
@@ -385,7 +388,7 @@ function Layout() {
       <div data-workspace={redaktion ? 'redaktion' : undefined} ref={setRoot}>
         {attentionDescription && (
           <span id={attentionDescription} className="sr-only">
-            Aufgaben brauchen deine Aufmerksamkeit
+            Neues für dich in der Redaktion
           </span>
         )}
         <a
@@ -399,7 +402,14 @@ function Layout() {
           className={`pointer-events-none fixed ${floatBottom} left-4 z-40 flex items-end gap-1.5 *:pointer-events-auto min-[651px]:bottom-6 min-[651px]:left-6`}
         >
           <Dock />
-          {isEditor && <NavDrawer container={root} attention={attention} attentionDescription={attentionDescription} />}
+          {isEditor && (
+            <NavDrawer
+              container={root}
+              attention={attention}
+              attentionDescription={attentionDescription}
+              protocols={protocols}
+            />
+          )}
         </div>
         <div className="flex min-h-screen flex-col bg-paper pb-24 min-[651px]:pb-36">
           {/* The one page width: 85ch of content, wider for pages with a data-wide grid; the ticket board is widest. */}
@@ -887,10 +897,12 @@ function NavDrawer({
   container,
   attention,
   attentionDescription,
+  protocols,
 }: {
   container: HTMLElement | null;
   attention: ReturnType<typeof ticketAttention>;
   attentionDescription?: string;
+  protocols: Document[];
 }) {
   const session = useSession();
   const projects = projectsEnabled(session);
@@ -919,7 +931,7 @@ function NavDrawer({
           </>
         }
       >
-        {attention.length > 0 && (
+        {(attention.length > 0 || protocols.length > 0) && (
           <section aria-label="Deine nächsten Schritte" className="mb-3 grid gap-2">
             <h2 className="px-1 text-sm font-bold">Deine nächsten Schritte</h2>
             {attention.map(({ area, items }) => (
@@ -932,19 +944,37 @@ function NavDrawer({
                   {items.map(({ ticket, reason }) => (
                     <li key={ticket.id}>
                       <Link
-                        to={`/tickets/${ticket.id}#review-heading`}
+                        to={`/tickets/${ticket.id}${reason === 'update' ? '' : '#review-heading'}`}
                         className="flex min-h-11 flex-col justify-center rounded-xl px-2 py-1.5 hover:bg-white"
                       >
                         <span className="break-words text-sm font-semibold">{ticket.title}</span>
-                        <span className="text-xs text-muted">
-                          {reason === 'review' ? 'Freigabe prüfen' : 'Änderungen gewünscht'}
-                        </span>
+                        <span className="text-xs text-muted">{ticketAttentionLabel[reason]}</span>
                       </Link>
                     </li>
                   ))}
                 </ul>
               </section>
             ))}
+            {protocols.length > 0 && (
+              <section aria-label="Neue Protokolle" className="rounded-2xl bg-soft p-2">
+                <h3 className="flex items-center gap-2 px-2 py-1 text-sm font-bold">
+                  <AttentionDot />
+                  Neue Protokolle
+                </h3>
+                <ul>
+                  {protocols.map((doc) => (
+                    <li key={doc.id}>
+                      <Link
+                        to={`/dokumente/${doc.id}`}
+                        className="flex min-h-11 items-center rounded-xl px-2 py-1.5 hover:bg-white"
+                      >
+                        <span className="min-w-0 break-words text-sm font-semibold">{doc.title}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </section>
         )}
         <div className="grid grid-cols-4 gap-x-2 gap-y-3">
@@ -995,6 +1025,12 @@ function NavDrawer({
     </span>
   );
 }
+
+const ticketAttentionLabel = {
+  review: 'Freigabe prüfen',
+  changes: 'Änderungen gewünscht',
+  update: 'Seit mindestens 7 Tagen ohne Update',
+};
 
 function NavigationGroup({ label, columns, children }: { label: string; columns: 2 | 4; children: ReactNode }) {
   return (

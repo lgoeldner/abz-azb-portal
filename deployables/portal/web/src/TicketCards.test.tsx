@@ -139,7 +139,7 @@ describe('editorial attention', () => {
       ticket({ id: 'ordinary-work', status: 'todo' }),
       ticket({ id: 'own-review', area_id: 'a2', status: 'review', size: 'S' }),
     ];
-    expect(ticketAttention(tickets, areas, viewer.id)).toEqual([
+    expect(ticketAttention(tickets, areas, viewer.id, Date.parse('2026-10-04T10:00:00Z'))).toEqual([
       { area: areas[1], items: [{ ticket: pending, reason: 'review' }] },
     ]);
   });
@@ -150,11 +150,26 @@ describe('editorial attention', () => {
     const advisory = ticket({ status: 'review', reviews: [vote(rita, 'changes', false)] });
     const resolved = ticket({ ...changes, approved: true });
 
-    expect(ticketAttention([open, advisory, resolved, changes], areas, viewer.id)).toEqual([
+    const now = Date.parse('2026-10-04T10:00:00Z');
+    expect(ticketAttention([open, advisory, resolved, changes], areas, viewer.id, now)).toEqual([
       { area: areas[0], items: [{ ticket: changes, reason: 'changes' }] },
     ]);
-    expect(ticketAttention([changes], areas, rita.id)).toEqual([]);
-    expect(ticketAttention([open, advisory, resolved], areas, viewer.id)).toEqual([]);
+    expect(ticketAttention([changes], areas, rita.id, now)).toEqual([]);
+    expect(ticketAttention([open, advisory, resolved], areas, viewer.id, now)).toEqual([]);
+  });
+
+  it('reminds only assignees about open work after seven days without an update', () => {
+    const now = Date.parse('2026-10-09T10:00:00Z');
+    const stale = ticket();
+    const almostStale = ticket({ id: 'almost', status: 'todo', updated_at: '2026-10-02T10:00:00.001Z' });
+    const recent = ticket({ id: 'recent', updated_at: '2026-10-09T10:00:00Z' });
+    const foreign = ticket({ id: 'foreign', assignees: [otto] });
+    const waiting = ticket({ id: 'waiting', status: 'review' });
+    const finished = ticket({ id: 'finished', status: 'done', approved: true });
+    expect(ticketAttention([stale, almostStale, recent, foreign, waiting, finished], areas, viewer.id, now)).toEqual([
+      { area: areas[0], items: [{ ticket: stale, reason: 'update' }] },
+    ]);
+    expect(ticketAttention([{ ...stale, updated_at: recent.updated_at }], areas, viewer.id, now)).toEqual([]);
   });
 });
 

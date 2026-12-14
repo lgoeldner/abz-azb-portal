@@ -1089,6 +1089,8 @@ export interface components {
             title: string;
             /** @description Someone else changed the document after the caller last opened it (or the caller never opened it). */
             unread: boolean;
+            /** @description The document was written by someone else and the caller has never opened or edited it. */
+            unseen: boolean;
             /** Format: date-time */
             updated_at: string;
             updated_by: components["schemas"]["UserRef"];

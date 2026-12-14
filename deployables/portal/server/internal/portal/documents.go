@@ -13,12 +13,14 @@ import (
 // docSelect reads documents with the caller ($1) as reader: a document is unread when someone else changed it
 // after the caller last opened it, or the caller never opened it.
 const docSelect = `SELECT d.id::text,d.title,d.kind,d.body,d.created_by::text,cb.name,d.updated_by::text,ub.name,d.version,d.created_at,d.updated_at,
- (d.updated_by<>$1::uuid AND NOT EXISTS(SELECT 1 FROM document_views v WHERE v.document_id=d.id AND v.user_id=$1::uuid AND v.viewed_at>=d.updated_at)) AS unread
- FROM documents d JOIN users cb ON cb.id=d.created_by JOIN users ub ON ub.id=d.updated_by`
+ (d.updated_by<>$1::uuid AND (v.viewed_at IS NULL OR v.viewed_at<d.updated_at)) AS unread,
+ (d.created_by<>$1::uuid AND v.viewed_at IS NULL) AS unseen
+ FROM documents d JOIN users cb ON cb.id=d.created_by JOIN users ub ON ub.id=d.updated_by
+ LEFT JOIN document_views v ON v.document_id=d.id AND v.user_id=$1::uuid`
 
 func scanDocument(row scanner) (Document, error) {
 	var d Document
-	e := row.Scan(&d.ID, &d.Title, &d.Kind, &d.Body, &d.CreatedBy.ID, &d.CreatedBy.Name, &d.UpdatedBy.ID, &d.UpdatedBy.Name, &d.Version, &d.CreatedAt, &d.UpdatedAt, &d.Unread)
+	e := row.Scan(&d.ID, &d.Title, &d.Kind, &d.Body, &d.CreatedBy.ID, &d.CreatedBy.Name, &d.UpdatedBy.ID, &d.UpdatedBy.Name, &d.Version, &d.CreatedAt, &d.UpdatedAt, &d.Unread, &d.Unseen)
 	return d, e
 }
 

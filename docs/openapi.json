@@ -923,6 +923,10 @@
             "description": "Someone else changed the document after the caller last opened it (or the caller never opened it).",
             "type": "boolean"
           },
+          "unseen": {
+            "description": "The document was written by someone else and the caller has never opened or edited it.",
+            "type": "boolean"
+          },
           "updated_at": {
             "format": "date-time",
             "type": "string"
@@ -944,7 +948,8 @@
           "version",
           "created_at",
           "updated_at",
-          "unread"
+          "unread",
+          "unseen"
         ],
         "type": "object"
       },

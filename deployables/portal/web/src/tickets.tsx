@@ -35,7 +35,13 @@ import {
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { api, ApiError, date, json } from './api';
-import { assignedTo, canSelfApprove as canSelfApproveBy, TicketPulse } from './TicketCards';
+import {
+  assignedTo,
+  canSelfApprove as canSelfApproveBy,
+  needsTicketUpdate,
+  TicketPulse,
+  TicketUpdateBadge,
+} from './TicketCards';
 import type { Area, Ticket, TicketDetail, TicketEvent, UserRef } from './api';
 import {
   ago,
@@ -835,6 +841,7 @@ function TicketCard({
   onGrab: (e: ReactPointerEvent) => void;
   onMove: (status: Status) => void;
 }) {
+  const { user } = useSession();
   return (
     <li>
       <article
@@ -892,6 +899,7 @@ function TicketCard({
               </span>
             )}
             {awaitingApproval(t) && <span className="text-xs font-bold text-wait">Wartet auf Abnahme</span>}
+            {needsTicketUpdate(t, user.id) && <TicketUpdateBadge />}
           </span>
           {movable ? <StatusMenu ticket={t} busy={busy} onMove={onMove} /> : <StatusPill status={t.status} />}
         </div>
