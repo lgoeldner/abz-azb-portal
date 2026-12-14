@@ -54,6 +54,33 @@ export function isViewerTurn(ticket: Ticket, userId: string, area?: Area) {
   return assignedTo(ticket, userId) ? canSelfApprove(userId, ticket, area) : isAreaReviewer(area, userId);
 }
 
+export type TicketAttention = { ticket: Ticket; reason: 'review' | 'changes' };
+
+export function ticketAttention(tickets: Ticket[], areas: Area[], viewerId: string) {
+  const byArea = new Map<string, TicketAttention[]>();
+  const areaById = new Map(areas.map((area) => [area.id, area]));
+  for (const ticket of tickets) {
+    if (!isReviewing(ticket) || ticket.approved) continue;
+    const area = areaById.get(ticket.area_id);
+    if (!area) continue;
+    const needsChanges =
+      ticket.assignees.length > 0 &&
+      ticket.reviews.some(
+        (review) => review.binding && review.verdict === 'changes' && !assignedTo(ticket, review.user.id),
+      );
+    const mine = assignedTo(ticket, viewerId);
+    if (needsChanges ? !mine : mine || !isViewerTurn(ticket, viewerId, area)) continue;
+    const item: TicketAttention = { ticket, reason: needsChanges ? 'changes' : 'review' };
+    const items = byArea.get(area.id);
+    if (items) items.push(item);
+    else byArea.set(area.id, [item]);
+  }
+  return areas.flatMap((area) => {
+    const items = byArea.get(area.id);
+    return items ? [{ area, items }] : [];
+  });
+}
+
 export type MyTasksData = {
   /** The viewer is a listed reviewer of at least one area. Otherwise the waiting list is hidden. */
   canReview: boolean;

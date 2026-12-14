@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Area, Me, Ticket, TicketEvent } from './api';
-import { cardAction, nextUp, summarizeTickets, TicketCarousel } from './TicketCards';
+import { cardAction, nextUp, summarizeTickets, ticketAttention, TicketCarousel } from './TicketCards';
 
 const base = { status: 'active' as const, category_ids: [], created_at: '2026-09-01T00:00:00Z' };
 const viewer: Me['user'] = { ...base, id: 'viewer', name: 'Mona Manager', role: 'manager' };
@@ -117,6 +117,44 @@ describe('card rules', () => {
     const foreign = ticket({ id: 'foreign', assignees: [otto] });
     const { slides } = summarizeTickets([own, work, vote, finished, foreign], areas, viewer.id);
     expect(slides.map((t) => t.id)).toEqual(['work', 'vote', 'own-review']);
+  });
+});
+
+describe('editorial attention', () => {
+  const vote = (user: typeof me, verdict: 'approve' | 'changes', binding = true) => ({
+    user,
+    verdict,
+    binding,
+    self_confirmed: false,
+    updated_at: '2026-10-03T00:00:00Z',
+  });
+
+  it('only surfaces current, unresolved reviews in the viewer’s areas', () => {
+    const pending = ticket({ id: 'pending', area_id: 'a2', status: 'done', assignees: [otto] });
+    const tickets = [
+      pending,
+      ticket({ id: 'approved', area_id: 'a2', status: 'review', assignees: [otto], approved: true }),
+      ticket({ id: 'voted', area_id: 'a2', status: 'review', assignees: [otto], reviews: [vote(me, 'approve')] }),
+      ticket({ id: 'advisory-only', area_id: 'a1', status: 'review', assignees: [otto] }),
+      ticket({ id: 'ordinary-work', status: 'todo' }),
+      ticket({ id: 'own-review', area_id: 'a2', status: 'review', size: 'S' }),
+    ];
+    expect(ticketAttention(tickets, areas, viewer.id)).toEqual([
+      { area: areas[1], items: [{ ticket: pending, reason: 'review' }] },
+    ]);
+  });
+
+  it('hands binding change requests back to assignees until the round changes', () => {
+    const changes = ticket({ status: 'review', reviews: [vote(rita, 'changes')] });
+    const open = ticket({ ...changes, status: 'in_progress', round: 2, reviews: [] });
+    const advisory = ticket({ status: 'review', reviews: [vote(rita, 'changes', false)] });
+    const resolved = ticket({ ...changes, approved: true });
+
+    expect(ticketAttention([open, advisory, resolved, changes], areas, viewer.id)).toEqual([
+      { area: areas[0], items: [{ ticket: changes, reason: 'changes' }] },
+    ]);
+    expect(ticketAttention([changes], areas, rita.id)).toEqual([]);
+    expect(ticketAttention([open, advisory, resolved], areas, viewer.id)).toEqual([]);
   });
 });
 

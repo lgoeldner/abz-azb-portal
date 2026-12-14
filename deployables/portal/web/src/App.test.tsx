@@ -338,6 +338,7 @@ describe('verwaltung', () => {
     people: () => unknown[] = () => everyone,
     categories: unknown[] = [category],
     projectManagement = false,
+    projects: { areas: unknown[]; tickets: unknown[] } = { areas: [], tickets: [] },
   ) {
     const calls: Call[] = [];
     vi.stubGlobal(
@@ -361,6 +362,8 @@ describe('verwaltung', () => {
         if (url === '/admin/users') return Response.json(people());
         if (url.endsWith('/deletion')) return Response.json({ submissions: 2, files: 4, ballots: 1 });
         if (url === '/categories') return Response.json(categories);
+        if (url === '/areas') return Response.json(projects.areas);
+        if (url === '/tickets') return Response.json(projects.tickets);
         if (url === '/admin/status')
           return Response.json({ backup_last_success: null, backup_stale: false, upload_bytes: 0 });
         return Response.json([]);
@@ -378,6 +381,49 @@ describe('verwaltung', () => {
   }
   const openMenu = async (name: string) =>
     fireEvent.click(await screen.findByRole('button', { name: `Aktionen für ${name}` }));
+
+  it('marks both Redaktion controls and groups their actionable links by Bereich', async () => {
+    const colleague = { id: admin.id, name: admin.name };
+    const reviewer = { id: editor.id, name: editor.name };
+    const review = { id: 'review', title: 'Satzspiegel', status: 'review', approved: false, reviews: [] };
+    mount('/beitraege', editor, undefined, undefined, undefined, true, {
+      areas: [
+        { id: 'layout', name: 'Layout', reviewers: [reviewer] },
+        { id: 'fotos', name: 'Fotos', reviewers: [colleague] },
+        { id: 'finanzen', name: 'Finanzen', reviewers: [] },
+      ],
+      tickets: [
+        { ...review, area_id: 'layout', assignees: [colleague] },
+        {
+          ...review,
+          id: 'photos',
+          title: 'Klassenfotos',
+          area_id: 'fotos',
+          assignees: [reviewer],
+          reviews: [{ user: colleague, verdict: 'changes', binding: true }],
+        },
+        { ...review, id: 'budget', title: 'Druckkosten', area_id: 'finanzen', assignees: [colleague] },
+      ],
+    });
+
+    const description = 'Aufgaben brauchen deine Aufmerksamkeit';
+    const switcher = within(await screen.findByRole('navigation', { name: 'Bereich wechseln' }));
+    await waitFor(() =>
+      expect(switcher.getByRole('link', { name: 'Redaktion' })).toHaveAccessibleDescription(description),
+    );
+    const grip = screen.getByRole('button', { name: 'Redaktionsmenü' });
+    expect(grip).toHaveAccessibleDescription(description);
+    fireEvent.click(grip);
+
+    const queue = within(await screen.findByRole('region', { name: 'Deine nächsten Schritte' }));
+    expect(
+      within(queue.getByRole('region', { name: 'Layout' })).getByRole('link', { name: /Satzspiegel/ }),
+    ).toHaveAttribute('href', '/tickets/review#review-heading');
+    expect(
+      within(queue.getByRole('region', { name: 'Fotos' })).getByRole('link', { name: /Änderungen gewünscht/ }),
+    ).toHaveAttribute('href', '/tickets/photos#review-heading');
+    expect(queue.queryByRole('region', { name: 'Finanzen' })).toBeNull();
+  });
 
   it.each([
     ['admin', true, admin],

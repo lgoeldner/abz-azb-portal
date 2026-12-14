@@ -1338,11 +1338,11 @@ function TicketView({ detail, areas }: { detail: TicketDetail; areas: Area[] }) 
   const [allEvents, setAllEvents] = useState(false);
   const action = useTicketAction();
   const shown = allEvents ? events : events.slice(-EVENT_LIMIT);
-  // "Abstimmen" on a ticket card links to the review panel.
+  // The card and Redaktion menu can deep-link to the review panel.
   const { hash } = useLocation();
   useEffect(() => {
     if (hash === '#review-heading') document.getElementById('review-heading')?.scrollIntoView?.({ block: 'center' });
-  }, [hash]);
+  }, [hash, ticket.id]);
 
   const post = (path: string, body?: unknown, message = '') => action.run(() => api(path, json('POST', body)), message);
   const move = (status: Status) =>

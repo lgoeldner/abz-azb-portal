@@ -24,7 +24,14 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from 'react';
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import {
   api,
@@ -34,10 +41,12 @@ import {
   editorial,
   json,
   setCsrf,
+  type Area,
   type Category,
   type Me,
   type MyBallot,
   type Submission,
+  type Ticket,
   type User,
   day,
 } from './api';
@@ -79,7 +88,7 @@ import { Settings as AccountSettings } from './Settings';
 import { ConsentStep, LegalLinks } from './Consent';
 import { DevDebug } from './DevDebug';
 import { hasVoted, PollStack } from './PollStack';
-import { TicketCarousel } from './TicketCards';
+import { ticketAttention, TicketCarousel } from './TicketCards';
 
 export function App() {
   const me = useData<Me>('/me');
@@ -352,7 +361,16 @@ const accountAction =
 const floatBottom = 'bottom-[max(1rem,env(safe-area-inset-bottom))]';
 
 function Layout() {
-  const { user } = useSession();
+  const session = useSession();
+  const { user } = session;
+  const isEditor = editorial(user);
+  const projectTools = isEditor && projectsEnabled(session);
+  const tickets = useData<Ticket[]>('/tickets', projectTools);
+  const areas = useData<Area[]>('/areas', projectTools);
+  const attention =
+    projectTools && tickets.data && areas.data ? ticketAttention(tickets.data, areas.data, user.id) : [];
+  const attentionId = useId();
+  const attentionDescription = attention.length ? attentionId : undefined;
   const { pathname } = useLocation();
   const pagePath = pathname.replace(/\/+$/, '') || '/';
   const homeMode = editorial(user) && (pagePath === '/' || pagePath === '/redaktion');
@@ -365,6 +383,11 @@ function Layout() {
   return (
     <>
       <div data-workspace={redaktion ? 'redaktion' : undefined} ref={setRoot}>
+        {attentionDescription && (
+          <span id={attentionDescription} className="sr-only">
+            Aufgaben brauchen deine Aufmerksamkeit
+          </span>
+        )}
         <a
           className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-full focus:bg-white focus:px-3 focus:py-2 focus:text-sm"
           href="#inhalt"
@@ -376,7 +399,7 @@ function Layout() {
           className={`pointer-events-none fixed ${floatBottom} left-4 z-40 flex items-end gap-1.5 *:pointer-events-auto min-[651px]:bottom-6 min-[651px]:left-6`}
         >
           <Dock />
-          {editorial(user) && <NavDrawer container={root} />}
+          {isEditor && <NavDrawer container={root} attention={attention} attentionDescription={attentionDescription} />}
         </div>
         <div className="flex min-h-screen flex-col bg-paper pb-24 min-[651px]:pb-36">
           {/* The one page width: 85ch of content, wider for pages with a data-wide grid; the ticket board is widest. */}
@@ -388,7 +411,12 @@ function Layout() {
               <Link to="/" aria-label="AbiZeitBetrug Startseite" className="inline-flex min-w-0 flex-none rounded-full">
                 <Brand compact={editorial(user)} />
               </Link>
-              {editorial(user) && <HomeModeSwitch active={redaktion ? 'redaktion' : 'jahrgang'} />}
+              {isEditor && (
+                <HomeModeSwitch
+                  active={redaktion ? 'redaktion' : 'jahrgang'}
+                  attentionDescription={attentionDescription}
+                />
+              )}
             </div>
             <Outlet />
             {import.meta.env.DEV && (
@@ -699,6 +727,7 @@ const accountPanelRadius = '[--account-panel-radius:2.75rem]';
 function Panel({
   variant,
   label,
+  descriptionId,
   trigger,
   title,
   actions,
@@ -709,6 +738,7 @@ function Panel({
 }: {
   variant: 'account' | 'navigation';
   label: string;
+  descriptionId?: string;
   trigger: ReactNode;
   title: ReactNode;
   actions?: ReactNode;
@@ -742,7 +772,7 @@ function Panel({
   if (isDesktop) {
     return (
       <Popover.Root open={open} onOpenChange={setOpen} modal={false}>
-        <Popover.Trigger aria-label={label} className={triggerClass}>
+        <Popover.Trigger aria-label={label} aria-describedby={descriptionId} className={triggerClass}>
           {trigger}
         </Popover.Trigger>
         <Popover.Portal container={container}>
@@ -787,7 +817,7 @@ function Panel({
 
   return (
     <Drawer.Root open={open} onOpenChange={setOpen} swipeDirection="down">
-      <Drawer.Trigger aria-label={label} className={triggerClass}>
+      <Drawer.Trigger aria-label={label} aria-describedby={descriptionId} className={triggerClass}>
         {trigger}
       </Drawer.Trigger>
       <Drawer.Portal container={container}>
@@ -848,9 +878,20 @@ const dockBottomSheet = `${accountPanelRadius} fixed inset-x-0 bottom-0 mx-auto 
 const navigationBottomSheet =
   'fixed inset-x-0 bottom-0 mx-auto max-h-[85dvh] max-w-[444px] rounded-t-[30px] pb-[env(safe-area-inset-bottom)] data-[ending-style]:[transform:translateY(100%)] data-[starting-style]:[transform:translateY(100%)] after:absolute after:inset-x-0 after:top-full after:h-[50dvh] after:bg-white';
 
+function AttentionDot({ className }: { className?: string }) {
+  return <span aria-hidden="true" className={`size-2 shrink-0 rounded-full bg-bad ${className ?? ''}`} />;
+}
+
 // Redaktionsmenü for editors on every page, in Redaktion blue, next to the account pill.
-// Static links only; individual Abstimmungen and Beiträge stay on their list pages.
-function NavDrawer({ container }: { container: HTMLElement | null }) {
+function NavDrawer({
+  container,
+  attention,
+  attentionDescription,
+}: {
+  container: HTMLElement | null;
+  attention: ReturnType<typeof ticketAttention>;
+  attentionDescription?: string;
+}) {
   const session = useSession();
   const projects = projectsEnabled(session);
   return (
@@ -858,13 +899,15 @@ function NavDrawer({ container }: { container: HTMLElement | null }) {
       <Panel
         variant="navigation"
         label="Redaktionsmenü"
+        descriptionId={attentionDescription}
         nav="Redaktionsmenü"
         container={container}
         trigger={
           <span
-            className={`${roundButton} bg-redaktion text-white hover:border-redaktion-dark hover:bg-redaktion-dark hover:shadow-[0_4px_0_var(--color-redaktion-dark)]`}
+            className={`${roundButton} relative bg-redaktion text-white hover:border-redaktion-dark hover:bg-redaktion-dark hover:shadow-[0_4px_0_var(--color-redaktion-dark)]`}
           >
             <Grip aria-hidden="true" className="size-6" />
+            {attentionDescription && <AttentionDot className="absolute top-1 right-1 ring-2 ring-white" />}
           </span>
         }
         title={
@@ -876,6 +919,34 @@ function NavDrawer({ container }: { container: HTMLElement | null }) {
           </>
         }
       >
+        {attention.length > 0 && (
+          <section aria-label="Deine nächsten Schritte" className="mb-3 grid gap-2">
+            <h2 className="px-1 text-sm font-bold">Deine nächsten Schritte</h2>
+            {attention.map(({ area, items }) => (
+              <section key={area.id} aria-label={area.name} className="rounded-2xl bg-soft p-2">
+                <h3 className="flex items-center gap-2 px-2 py-1 text-sm font-bold">
+                  <AttentionDot />
+                  {area.name}
+                </h3>
+                <ul>
+                  {items.map(({ ticket, reason }) => (
+                    <li key={ticket.id}>
+                      <Link
+                        to={`/tickets/${ticket.id}#review-heading`}
+                        className="flex min-h-11 flex-col justify-center rounded-xl px-2 py-1.5 hover:bg-white"
+                      >
+                        <span className="break-words text-sm font-semibold">{ticket.title}</span>
+                        <span className="text-xs text-muted">
+                          {reason === 'review' ? 'Freigabe prüfen' : 'Änderungen gewünscht'}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </section>
+        )}
         <div className="grid grid-cols-4 gap-x-2 gap-y-3">
           <NavigationTile to="/" icon={UserRound} home="jahrgang">
             Startseite
@@ -1016,7 +1087,13 @@ function RoleGuard({
 // ---------- home ----------
 
 /** Editors can move between the student and editorial side from every page; the active side follows the page's theme. */
-function HomeModeSwitch({ active }: { active: 'jahrgang' | 'redaktion' }) {
+function HomeModeSwitch({
+  active,
+  attentionDescription,
+}: {
+  active: 'jahrgang' | 'redaktion';
+  attentionDescription?: string;
+}) {
   return (
     <nav aria-label="Bereich wechseln" className="ml-auto flex min-w-0 flex-none justify-end">
       <div className="flex rounded-full border border-black/10 bg-white p-1">
@@ -1030,9 +1107,11 @@ function HomeModeSwitch({ active }: { active: 'jahrgang' | 'redaktion' }) {
         <Link
           to="/redaktion"
           aria-current={active === 'redaktion' ? 'page' : undefined}
-          className={`min-h-10 rounded-full px-2.5 py-2 text-center text-sm font-bold transition-colors sm:px-3 ${active === 'redaktion' ? 'bg-redaktion text-white' : 'text-ink hover:bg-soft'}`}
+          aria-describedby={attentionDescription}
+          className={`relative min-h-10 rounded-full px-2.5 py-2 text-center text-sm font-bold transition-colors sm:px-3 ${active === 'redaktion' ? 'bg-redaktion text-white' : 'text-ink hover:bg-soft'}`}
         >
           Redaktion
+          {attentionDescription && <AttentionDot className="absolute top-0 right-0 ring-2 ring-white" />}
         </Link>
       </div>
     </nav>
