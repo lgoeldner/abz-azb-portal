@@ -7,6 +7,8 @@ const voteStates = [
   { person: '2', label: 'Nicht verfügbar', state: 'unavailable', glyph: /\blucide-minus\b/ },
 ] as const;
 
+const chartDate = (daysAgo: number) => new Date(Date.UTC(2026, 11, 15 - daysAgo)).toISOString().slice(0, 10);
+
 async function expectVoteState(scope: Locator, { label, state, glyph }: (typeof voteStates)[number]) {
   const badge = scope.locator(`.analytics-vote-state--${state}`).first();
   await expect(badge.getByText(label, { exact: true })).toBeAttached();
@@ -52,7 +54,7 @@ for (const width of [390, 1440])
   test(`analytics fits at ${width}px with long lists`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await page.route('**/api/v1/**', (route) => {
-      const path = new URL(route.request().url()).pathname;
+      const { pathname: path, searchParams } = new URL(route.request().url());
       let data: unknown = [];
       if (path.endsWith('/me'))
         data = {
@@ -61,7 +63,8 @@ for (const width of [390, 1440])
           contact_email: 'test@example.org',
           csrf_token: 'x',
         };
-      else if (path.endsWith('/admin/analytics'))
+      else if (path.endsWith('/admin/analytics')) {
+        const days = Number(searchParams.get('days') ?? 30);
         data = {
           tracking_started_at: '2026-01-01T00:00:00Z',
           people: Array.from({ length: 80 }, (_, i) => ({
@@ -73,13 +76,12 @@ for (const width of [390, 1440])
             last_sign_in_at: i === 0 ? '2026-01-01T00:00:00Z' : null,
             sign_in_count: i === 0 ? 1 : 0,
           })),
-          daily: Array.from({ length: 90 }, (_, i) => ({
-            date: new Date(Date.UTC(2026, 8, 1 + i)).toISOString().slice(0, 10),
-            sign_ins: i % 8,
-            people: Math.min(i % 8, i % 5),
-          })),
+          daily: Array.from({ length: days }, (_, i) => {
+            const daysAgo = days - 1 - i;
+            return { date: chartDate(daysAgo), sign_ins: daysAgo % 8, people: Math.min(daysAgo % 8, daysAgo % 5) };
+          }),
         };
-      else if (path.endsWith('/participation'))
+      } else if (path.endsWith('/participation'))
         data = {
           polls: Array.from({ length: 20 }, (_, i) => ({
             id: `${i}`,
@@ -93,11 +95,41 @@ for (const width of [390, 1440])
     });
     await page.goto('/verwaltung/statistiken');
     await expect(page.getByRole('heading', { name: 'Statistiken' })).toBeVisible();
+    const range = page.getByRole('combobox', { name: 'Zeitraum', exact: true });
+    const chartScroll = page.locator('.analytics-chart-scroll');
+    const chart = chartScroll.getByRole('img', { name: 'Tägliche Anmeldungen und verschiedene Personen' });
+    const latestDay = chart.getByTitle(new RegExp(`^${chartDate(0)}:`));
+    const scrollExtent = () => chartScroll.evaluate((element) => element.scrollWidth - element.clientWidth);
+    const distanceFromNewest = () =>
+      chartScroll.evaluate((element) => element.scrollWidth - element.clientWidth - element.scrollLeft);
+    for (const days of [30, 7, 90, 30]) {
+      await range.selectOption(String(days));
+      await expect(chart.locator('[title]')).toHaveCount(days);
+      await chartScroll.scrollIntoViewIfNeeded();
+      const oldestDay = chart.getByTitle(new RegExp(`^${chartDate(days - 1)}:`));
+      await expect(latestDay).toBeInViewport();
+      if (width < 600 && days > 7) {
+        await expect.poll(scrollExtent).toBeGreaterThan(0);
+        await expect.poll(distanceFromNewest).toBeLessThan(2);
+        await expect(oldestDay).not.toBeInViewport();
+        await chartScroll.hover();
+        await page.mouse.wheel(-2_000, 0);
+        await expect.poll(() => chartScroll.evaluate((element) => element.scrollLeft)).toBeLessThan(2);
+        await expect(oldestDay).toBeInViewport();
+      } else {
+        await expect.poll(scrollExtent).toBeLessThan(2);
+        await expect(oldestDay).toBeInViewport();
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    }
+    await expect(page.getByText(/^Anmeldungen werden seit/)).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Beteiligung an Abstimmungen' })).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath('overview.png'), fullPage: true });
 
     await page.getByRole('button', { name: 'Anmeldungen', exact: true }).click();
     const person = page.getByRole('button', { name: 'Person filtern', exact: true });
+    await expect(person).toBeVisible();
+    await expect(page.getByText(/^Anmeldungen werden seit/)).toHaveCount(0);
     await person.focus();
     await page.keyboard.press('Enter');
     const personDialog = page.getByRole('dialog', { name: 'Person filtern', exact: true });

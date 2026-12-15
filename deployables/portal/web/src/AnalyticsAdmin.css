@@ -42,15 +42,9 @@
   color: var(--color-ink);
   min-width: 0;
 }
-.analytics-note,
 .analytics section > p {
   color: var(--color-ink-soft);
   font-size: 0.9rem;
-}
-.analytics-note {
-  padding: 1rem;
-  background: var(--color-soft);
-  border-radius: 1rem;
 }
 .analytics-cards {
   display: grid;
@@ -374,4 +368,43 @@
 }
 .analytics-vote-state--unavailable {
   color: #626b78;
+}
+
+.analytics-chart-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.analytics-chart-scroll:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+  border-radius: 0.25rem;
+}
+.analytics-chart-ticks {
+  display: none;
+}
+@media (max-width: 600px) {
+  .analytics-chart-inner {
+    min-width: max(100%, calc(var(--chart-days) * 18px));
+  }
+  .analytics-chart-labels {
+    display: none;
+  }
+  .analytics-chart-ticks {
+    display: block;
+    position: relative;
+    height: 1.4rem;
+    font-size: 0.75rem;
+    color: var(--color-ink-soft);
+  }
+  .analytics-chart-ticks span {
+    position: absolute;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  .analytics-chart-ticks span.first {
+    transform: none;
+  }
+  .analytics-chart-ticks span.last {
+    transform: translateX(-100%);
+  }
 }

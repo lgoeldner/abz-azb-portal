@@ -1,5 +1,5 @@
 import type { components } from './generated/api';
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Popover } from '@base-ui/react/popover';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { CircleCheck, CircleMinus, Clock } from 'lucide-react';
@@ -57,13 +57,9 @@ export function AnalyticsAdmin() {
       ) : (
         a.data && (
           <>
-            <p className="analytics-note">
-              Anmeldungen werden seit {fmt(a.data.tracking_started_at)} erfasst. Eine fehlende Aufzeichnung belegt keine
-              Inaktivität vor diesem Zeitpunkt. Vorbereitete Personen können sich noch nicht anmelden.
-            </p>
             {a.isPlaceholderData && <p role="status">Zeitraum wird geladen …</p>}
             {tab === 'Übersicht' ? (
-              <Overview data={a.data} />
+              <Overview data={a.data} days={days} />
             ) : tab === 'Anmeldungen' ? (
               <SignIns people={a.data.people} days={days} trackingStarted={a.data.tracking_started_at} />
             ) : (
@@ -75,7 +71,19 @@ export function AnalyticsAdmin() {
     </div>
   );
 }
-function Overview({ data }: { data: Data }) {
+function Overview({ data, days }: { data: Data; days: number }) {
+  const chartRef = useRef<HTMLDivElement>(null);
+  const firstDay = data.daily[0]?.date;
+  const lastDay = data.daily.at(-1)?.date;
+  useLayoutEffect(() => {
+    const chart = chartRef.current;
+    if (chart) chart.scrollLeft = chart.scrollWidth;
+  }, [days, firstDay, lastDay]);
+  const ticks = data.daily.map((day, index) => ({ day, index })).filter(({ index }) => index % 7 === 0);
+  if (data.daily.length > 1 && ticks.at(-1)!.index !== data.daily.length - 1) {
+    if (data.daily.length - 1 - ticks.at(-1)!.index < 4) ticks.pop();
+    ticks.push({ day: data.daily[data.daily.length - 1], index: data.daily.length - 1 });
+  }
   const active = data.people.filter((p) => p.status === 'active');
   const seen = active.filter((p) => p.first_sign_in_at);
   const max = Math.max(1, ...data.daily.map((d) => Math.max(d.sign_ins, d.people)));
@@ -97,17 +105,38 @@ function Overview({ data }: { data: Data }) {
       <section>
         <h2>Anmeldungen pro Tag</h2>
         <p>Anmeldungen und verschiedene Personen im ausgewählten Zeitraum.</p>
-        <div className="analytics-bars" role="img" aria-label="Tägliche Anmeldungen und verschiedene Personen">
-          {data.daily.map((d) => (
-            <div key={d.date} title={`${d.date}: ${d.sign_ins} Anmeldungen, ${d.people} Personen`}>
-              <span style={{ height: `${(d.sign_ins / max) * 100}%` }} />
-              <span style={{ height: `${(d.people / max) * 100}%` }} />
+        <div
+          ref={chartRef}
+          className="analytics-chart-scroll"
+          role="region"
+          aria-label="Anmeldungen pro Tag – horizontal scrollbar"
+          tabIndex={0}
+        >
+          <div className="analytics-chart-inner" style={{ '--chart-days': data.daily.length } as CSSProperties}>
+            <div className="analytics-bars" role="img" aria-label="Tägliche Anmeldungen und verschiedene Personen">
+              {data.daily.map((d) => (
+                <div key={d.date} title={`${d.date}: ${d.sign_ins} Anmeldungen, ${d.people} Personen`}>
+                  <span style={{ height: `${(d.sign_ins / max) * 100}%` }} />
+                  <span style={{ height: `${(d.people / max) * 100}%` }} />
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        <div className="analytics-chart-labels">
-          <span>{data.daily[0]?.date}</span>
-          <span>{data.daily.at(-1)?.date}</span>
+            <div className="analytics-chart-labels" aria-hidden="true">
+              <span>{firstDay}</span>
+              <span>{lastDay}</span>
+            </div>
+            <div className="analytics-chart-ticks" aria-hidden="true">
+              {ticks.map(({ day, index }) => (
+                <span
+                  key={day.date}
+                  style={{ left: `${data.daily.length > 1 ? (index / (data.daily.length - 1)) * 100 : 0}%` }}
+                  className={index === 0 ? 'first' : index === data.daily.length - 1 ? 'last' : ''}
+                >
+                  {day.date.slice(8, 10)}.{day.date.slice(5, 7)}.
+                </span>
+              ))}
+            </div>
+          </div>
         </div>
         <p>
           <span style={{ color: '#355fcb' }}>■</span> Anmeldungen &nbsp; <span style={{ color: '#8da8e8' }}>■</span>{' '}
