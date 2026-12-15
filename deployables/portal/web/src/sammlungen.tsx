@@ -1437,7 +1437,8 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
     `/categories/${id}/words`,
     redaktion && editorial(user) && !draft && poll.kind === 'words',
   );
-  const [auditOpen, setAuditOpen] = useState(false);
+  const location = useLocation();
+  const [auditOpen, setAuditOpen] = useState(() => location.hash === '#stimmprotokoll');
   const auditId = useId();
   const [sheet, setSheet] = useState<'deadline' | 'reopen' | 'text' | null>(null);
   const [confirming, setConfirming] = useState<'publish' | 'close' | 'delete' | null>(null);
@@ -1713,7 +1714,7 @@ function Ballot({ sammlung: poll, categories }: { sammlung: Category; categories
       {redaktion && !draft && user.role === 'admin' && (
         <div id={auditId}>
           {auditOpen && (
-            <section className={`${panel} mt-6 space-y-4`} aria-label="Namentliches Stimmprotokoll">
+            <section id="stimmprotokoll" className={`${panel} mt-6 space-y-4`} aria-label="Namentliches Stimmprotokoll">
               <p className="text-sm text-muted">Vertraulich. Enthält die Zuordnung von Stimmen und deren Änderungen.</p>
               {audit.isPending ? (
                 <Loading />

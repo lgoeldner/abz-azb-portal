@@ -2,6 +2,7 @@ import { Drawer } from '@base-ui/react/drawer';
 import { Popover } from '@base-ui/react/popover';
 import {
   ArrowRight,
+  ChartNoAxesCombined,
   Check,
   ClipboardList,
   Files,
@@ -80,6 +81,7 @@ import {
 } from './ui';
 import { ActivityLog, People } from './admin';
 import { AreasAdmin } from './AreasAdmin';
+import { AnalyticsAdmin } from './AnalyticsAdmin';
 import { Board, NewTicket, TicketPage } from './tickets';
 import { DocumentPage, DocumentsPage, DocumentTiles, isNewProtocol, NewDocument } from './Documents';
 import { EmailAdmin } from './EmailAdmin';
@@ -184,6 +186,14 @@ export function App() {
             }
           />
           <Route path="admin" element={<Navigate to="/verwaltung/personen" replace />} />
+          <Route
+            path="verwaltung/statistiken"
+            element={
+              <RoleGuard admin>
+                <AnalyticsAdmin />
+              </RoleGuard>
+            }
+          />
           <Route
             path="verwaltung/personen"
             element={
@@ -1004,6 +1014,9 @@ function NavDrawer({
           </NavigationGroup>
           {session.user.role === 'admin' && (
             <NavigationGroup label="Verwaltung" columns={4}>
+              <NavigationTile to="/verwaltung/statistiken" icon={ChartNoAxesCombined}>
+                Statistiken
+              </NavigationTile>
               <NavigationTile to="/verwaltung/personen" icon={Users}>
                 Personen
               </NavigationTile>
@@ -1618,6 +1631,9 @@ function EditorialHome() {
               {waiting.length > 3 && <p className="mt-1 text-[13px] text-muted">und {waiting.length - 3} weitere</p>}
               <Link to="/verwaltung/personen" className={`${btn.text} mt-5 self-start`}>
                 Zugänge verwalten <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+              </Link>
+              <Link to="/verwaltung/statistiken" className={`${btn.text} mt-3 self-start`}>
+                Statistiken <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
               </Link>
               <Link to="/verwaltung/email" className={`${btn.text} mt-3 self-start`}>
                 E-Mail-Versand verwalten <ArrowRight aria-hidden="true" className="size-4 shrink-0" />

@@ -514,6 +514,7 @@ describe('verwaltung', () => {
     expect(adminGroup !== null).toBe(me.role === 'admin');
     const adminLinks = adminGroup ? within(adminGroup).getAllByRole('link') : [];
     const adminPaths = [
+      '/verwaltung/statistiken',
       '/verwaltung/personen',
       '/verwaltung/protokoll',
       ...(projects ? ['/verwaltung/bereiche'] : []),
