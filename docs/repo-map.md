@@ -63,6 +63,7 @@ file `deployables/portal/server/migrations/024_no_guests.sql` :: drops users.coh
 file `deployables/portal/server/migrations/015_erased_write_guard.sql` :: rejects late submissions, corrections and votes for erased users (in-flight requests during erasure) [schema, erasure, invariant]
 file `deployables/portal/server/migrations/014_consent_erasure.sql` :: consents table, users.erased_at and erased-user update guard [schema, consent, erasure]
 file `deployables/portal/web/src/Consent.tsx` :: consent step after login and Impressum/Datenschutz links [consent, legal, ui]
+file `ops/ansible/roles/test_host/files/datenschutz.html` :: public test and preview notice for named participation and sign-in retention, separate from the operator-managed production legal directory [privacy, analytics, test]
 route GET /impressum, GET /datenschutz :: operator HTML from LEGAL_DIR, public; production refuses to start without both (http.go) [legal, impressum, datenschutz]
 route GET|POST /me/consent :: consent text/version and acceptance; all other API routes gated until accepted (consent.go) [consent]
 file `PRIVACY.md` :: open privacy/legal checklist: operator decisions, AVVs, texts to write, erasure/export gaps, verified facts [privacy, dsgvo, impressum, legal, consent]
