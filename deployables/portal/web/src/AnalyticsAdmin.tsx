@@ -1,5 +1,9 @@
 import type { components } from './generated/api';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { Popover } from '@base-ui/react/popover';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { CircleCheck, CircleMinus, Clock } from 'lucide-react';
+import { api } from './api';
 import { Link } from 'react-router-dom';
 import { Failure, Loading, PageHead, useData } from './ui';
 import './AnalyticsAdmin.css';
@@ -18,12 +22,12 @@ const labels: Record<string, string> = {
 };
 const fmt = (v: string | null) =>
   v ? new Date(v).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' }) : '–';
-const pct = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)} %` : '–');
 export function AnalyticsAdmin() {
   const [days, setDays] = useState(30);
   const [tab, setTab] = useState('Übersicht');
-  const a = useData<Data>(`/admin/analytics?days=${days}`);
-  const b = useData<Participation>('/admin/analytics/participation');
+  const path = `/admin/analytics?days=${days}`;
+  const a = useQuery({ queryKey: [path], queryFn: () => api<Data>(path), placeholderData: keepPreviousData });
+  const b = useData<Participation>('/admin/analytics/participation', tab === 'Abstimmungen');
   return (
     <div data-wide className="analytics">
       <PageHead title="Statistiken">Anmeldungen und Beteiligung im Jahrgang.</PageHead>
@@ -46,24 +50,24 @@ export function AnalyticsAdmin() {
           </label>
         )}
       </div>
-      {a.isPending || b.isPending ? (
+      {a.isPending || (tab === 'Abstimmungen' && b.isPending) ? (
         <Loading />
-      ) : a.error || b.error ? (
+      ) : a.error || (tab === 'Abstimmungen' && b.error) ? (
         <Failure error={(a.error || b.error)!} />
       ) : (
-        a.data &&
-        b.data && (
+        a.data && (
           <>
             <p className="analytics-note">
               Anmeldungen werden seit {fmt(a.data.tracking_started_at)} erfasst. Eine fehlende Aufzeichnung belegt keine
               Inaktivität vor diesem Zeitpunkt. Vorbereitete Personen können sich noch nicht anmelden.
             </p>
+            {a.isPlaceholderData && <p role="status">Zeitraum wird geladen …</p>}
             {tab === 'Übersicht' ? (
-              <Overview data={a.data} participation={b.data} />
+              <Overview data={a.data} />
             ) : tab === 'Anmeldungen' ? (
               <SignIns people={a.data.people} days={days} trackingStarted={a.data.tracking_started_at} />
             ) : (
-              <Polls people={a.data.people} data={b.data} />
+              b.data && <Polls people={a.data.people} data={b.data} />
             )}
           </>
         )
@@ -71,14 +75,9 @@ export function AnalyticsAdmin() {
     </div>
   );
 }
-function Overview({ data, participation }: { data: Data; participation: Participation }) {
+function Overview({ data }: { data: Data }) {
   const active = data.people.filter((p) => p.status === 'active');
   const seen = active.filter((p) => p.first_sign_in_at);
-  const votes = new Set(participation.votes.map((v) => `${v.user_id}:${v.poll_id}`));
-  const ranked = participation.polls
-    .map((p) => ({ ...p, count: active.filter((x) => votes.has(`${x.user_id}:${p.id}`)).length }))
-    .sort((a, b) => b.count - a.count);
-  const total = ranked.reduce((n, p) => n + p.count, 0);
   const max = Math.max(1, ...data.daily.map((d) => Math.max(d.sign_ins, d.people)));
   return (
     <>
@@ -138,30 +137,133 @@ function Overview({ data, participation }: { data: Data; participation: Particip
           </div>
         </details>
       </section>
-      <section>
-        <h2>Beteiligung an Abstimmungen</h2>
-        <p>
-          <strong>{pct(total, active.length * ranked.length)}</strong> der möglichen Teilnahmen aktiver Personen ·{' '}
-          {total} von {active.length * ranked.length}
-        </p>
-        {ranked.length ? (
-          <ol>
-            {ranked.map((p) => (
-              <li className="analytics-rank" key={p.id}>
-                <span>
-                  {p.name} · {labels[p.status]}
-                  {p.hidden ? ' · Ausgeblendet' : ''}
-                </span>
-                <strong>
-                  {p.count}/{active.length} · {pct(p.count, active.length)}
-                </strong>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p>Noch keine veröffentlichten Abstimmungen.</p>
-        )}
-      </section>
+    </>
+  );
+}
+type DateFilter = { from: string; until: string; presence: string };
+const emptyDate = (): DateFilter => ({ from: '', until: '', presence: '' });
+const berlinFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Berlin',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+function matchesDate(value: string | null, filter: DateFilter) {
+  if (!value) return filter.presence !== 'present' && !filter.from && !filter.until;
+  if (filter.presence === 'missing') return false;
+  if (!filter.from && !filter.until) return true;
+  const parts = berlinFormatter.formatToParts(new Date(value));
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+  const date = `${get('year')}-${get('month')}-${get('day')}`;
+  return (!filter.from || date >= filter.from) && (!filter.until || date <= filter.until);
+}
+function ColumnFilter({
+  title,
+  active,
+  reset,
+  children,
+  sort,
+  sortKey,
+  direction,
+  onSort,
+}: {
+  title: string;
+  active: boolean;
+  reset: () => void;
+  children: ReactNode;
+  sort?: string;
+  sortKey?: string;
+  direction?: string;
+  onSort?: (key: string, direction: 'asc' | 'desc') => void;
+}) {
+  return (
+    <Popover.Root>
+      <Popover.Trigger
+        className={`analytics-column-trigger${active ? ' is-active' : ''}`}
+        aria-label={`${title} filtern`}
+        aria-description={active ? 'Filter aktiv' : undefined}
+      >
+        {title}
+        <span aria-hidden="true"> {active ? '●' : '⌄'}</span>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner
+          positionMethod="fixed"
+          sideOffset={6}
+          collisionPadding={12}
+          className="analytics-filter-positioner"
+        >
+          <Popover.Popup data-workspace="redaktion" className="analytics-column-popup">
+            <div className="analytics-column-heading">
+              <Popover.Title>{title} filtern</Popover.Title>
+              <Popover.Close aria-label="Schließen">×</Popover.Close>
+            </div>
+            {children}
+            {sortKey && onSort && (
+              <div className="analytics-column-sort" aria-label="Sortierung">
+                <button
+                  type="button"
+                  aria-pressed={sort === sortKey && direction === 'asc'}
+                  onClick={() => onSort(sortKey, 'asc')}
+                >
+                  Aufsteigend
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={sort === sortKey && direction === 'desc'}
+                  onClick={() => onSort(sortKey, 'desc')}
+                >
+                  Absteigend
+                </button>
+              </div>
+            )}
+            <button type="button" className="analytics-column-clear" onClick={reset} disabled={!active}>
+              Filter zurücksetzen
+            </button>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+function DateFields({ value, onChange }: { value: DateFilter; onChange: (value: DateFilter) => void }) {
+  return (
+    <>
+      <label>
+        Von
+        <input
+          type="date"
+          disabled={value.presence === 'missing'}
+          value={value.from}
+          onChange={(e) => onChange({ ...value, from: e.target.value })}
+        />
+      </label>
+      <label>
+        Bis
+        <input
+          type="date"
+          disabled={value.presence === 'missing'}
+          value={value.until}
+          onChange={(e) => onChange({ ...value, until: e.target.value })}
+        />
+      </label>
+      <label>
+        Erfasste Anmeldung
+        <select
+          value={value.presence}
+          onChange={(e) =>
+            onChange(
+              e.target.value === 'missing'
+                ? { from: '', until: '', presence: 'missing' }
+                : { ...value, presence: e.target.value },
+            )
+          }
+        >
+          <option value="">Alle</option>
+          <option value="present">Mit Datum</option>
+          <option value="missing">Ohne erfasste Anmeldung</option>
+        </select>
+      </label>
     </>
   );
 }
@@ -169,24 +271,51 @@ function SignIns({ people, days, trackingStarted }: { people: Person[]; days: nu
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('');
   const [sort, setSort] = useState('name');
+  const [direction, setDirection] = useState<'asc' | 'desc'>('asc');
+  const [first, setFirst] = useState<DateFilter>(emptyDate);
+  const [latest, setLatest] = useState<DateFilter>(emptyDate);
+  const [minimum, setMinimum] = useState('');
+  const [maximum, setMaximum] = useState('');
+  const [historyFilter, setHistoryFilter] = useState('');
   const [expanded, setExpanded] = useState('');
+  const dateActive = (v: DateFilter) => Boolean(v.from || v.until || v.presence);
+  const anyFilter = Boolean(
+    search || filter || dateActive(first) || dateActive(latest) || minimum !== '' || maximum !== '' || historyFilter,
+  );
+  const clearAll = () => {
+    setSearch('');
+    setFilter('');
+    setFirst(emptyDate());
+    setLatest(emptyDate());
+    setMinimum('');
+    setMaximum('');
+    setHistoryFilter('');
+  };
+  const changeSort = (key: string, order: 'asc' | 'desc') => {
+    setSort(key);
+    setDirection(order);
+  };
+  const sortProps = { sort, direction, onSort: changeSort };
   const shown = people
     .filter(
       (p) =>
         p.name.toLocaleLowerCase('de').includes(search.toLocaleLowerCase('de')) &&
-        (!filter || (filter === 'without' ? p.status === 'active' && !p.first_sign_in_at : p.status === filter)),
+        (!filter || (filter === 'without' ? p.status === 'active' && !p.first_sign_in_at : p.status === filter)) &&
+        matchesDate(p.first_sign_in_at, first) &&
+        matchesDate(p.last_sign_in_at, latest) &&
+        (minimum === '' || p.sign_in_count >= Number(minimum)) &&
+        (maximum === '' || p.sign_in_count <= Number(maximum)) &&
+        (!historyFilter || (historyFilter === 'with' ? p.sign_in_count > 0 : p.sign_in_count === 0)),
     )
-    .sort((a, b) =>
-      sort === 'name'
-        ? a.name.localeCompare(b.name, 'de')
-        : sort === 'count'
-          ? b.sign_in_count - a.sign_in_count
-          : sort === 'status'
-            ? a.status.localeCompare(b.status)
-            : sort === 'first'
-              ? (a.first_sign_in_at || '').localeCompare(b.first_sign_in_at || '')
-              : (b.last_sign_in_at || '').localeCompare(a.last_sign_in_at || ''),
-    );
+    .sort((a, b) => {
+      let order: number;
+      if (sort === 'name') order = a.name.localeCompare(b.name, 'de');
+      else if (sort === 'status') order = a.status.localeCompare(b.status, 'de');
+      else if (sort === 'count') order = a.sign_in_count - b.sign_in_count;
+      else if (sort === 'first') order = (a.first_sign_in_at || '').localeCompare(b.first_sign_in_at || '');
+      else order = (a.last_sign_in_at || '').localeCompare(b.last_sign_in_at || '');
+      return (direction === 'asc' ? order : -order) || a.name.localeCompare(b.name, 'de');
+    });
   return (
     <section>
       <h2>Anmeldungen</h2>
@@ -207,7 +336,10 @@ function SignIns({ people, days, trackingStarted }: { people: Person[]; days: nu
         </label>
         <label>
           Sortieren nach
-          <select value={sort} onChange={(e) => setSort(e.target.value)}>
+          <select
+            value={sort}
+            onChange={(e) => changeSort(e.target.value, ['count', 'latest'].includes(e.target.value) ? 'desc' : 'asc')}
+          >
             <option value="name">Name</option>
             <option value="status">Status</option>
             <option value="first">Erste Anmeldung</option>
@@ -215,17 +347,115 @@ function SignIns({ people, days, trackingStarted }: { people: Person[]; days: nu
             <option value="count">Anzahl</option>
           </select>
         </label>
+        <button className="analytics-clear-all" onClick={clearAll} disabled={!anyFilter}>
+          Alle Filter zurücksetzen
+        </button>
       </div>
       <div className="analytics-scroll">
         <table>
           <thead>
             <tr>
-              <th>Person</th>
-              <th>Status</th>
-              <th>Erste erfasste Anmeldung</th>
-              <th>Letzte erfasste Anmeldung</th>
-              <th>Im Zeitraum</th>
-              <th>Verlauf</th>
+              <th aria-sort={sort === 'name' ? (direction === 'asc' ? 'ascending' : 'descending') : undefined}>
+                <ColumnFilter
+                  title="Person"
+                  active={!!search}
+                  reset={() => setSearch('')}
+                  sortKey="name"
+                  {...sortProps}
+                >
+                  <label>
+                    Person suchen
+                    <input value={search} onChange={(e) => setSearch(e.target.value)} />
+                  </label>
+                </ColumnFilter>
+              </th>
+              <th aria-sort={sort === 'status' ? (direction === 'asc' ? 'ascending' : 'descending') : undefined}>
+                <ColumnFilter
+                  title="Status"
+                  active={!!filter}
+                  reset={() => setFilter('')}
+                  sortKey="status"
+                  {...sortProps}
+                >
+                  <label>
+                    Status
+                    <select value={filter} onChange={(e) => setFilter(e.target.value)}>
+                      <option value="">Alle</option>
+                      <option value="active">Aktiv</option>
+                      <option value="without">Ohne erfasste Anmeldung</option>
+                      <option value="commissioned">Vorbereitet</option>
+                      <option value="disabled">Deaktiviert</option>
+                    </select>
+                  </label>
+                </ColumnFilter>
+              </th>
+              <th aria-sort={sort === 'first' ? (direction === 'asc' ? 'ascending' : 'descending') : undefined}>
+                <ColumnFilter
+                  title="Erste erfasste Anmeldung"
+                  active={dateActive(first)}
+                  reset={() => setFirst(emptyDate())}
+                  sortKey="first"
+                  {...sortProps}
+                >
+                  <DateFields value={first} onChange={setFirst} />
+                </ColumnFilter>
+              </th>
+              <th aria-sort={sort === 'latest' ? (direction === 'asc' ? 'ascending' : 'descending') : undefined}>
+                <ColumnFilter
+                  title="Letzte erfasste Anmeldung"
+                  active={dateActive(latest)}
+                  reset={() => setLatest(emptyDate())}
+                  sortKey="latest"
+                  {...sortProps}
+                >
+                  <DateFields value={latest} onChange={setLatest} />
+                </ColumnFilter>
+              </th>
+              <th aria-sort={sort === 'count' ? (direction === 'asc' ? 'ascending' : 'descending') : undefined}>
+                <ColumnFilter
+                  title="Im Zeitraum"
+                  active={minimum !== '' || maximum !== ''}
+                  reset={() => {
+                    setMinimum('');
+                    setMaximum('');
+                  }}
+                  sortKey="count"
+                  {...sortProps}
+                >
+                  <label>
+                    Mindestens
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={minimum}
+                      onChange={(e) => setMinimum(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Höchstens
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={maximum}
+                      onChange={(e) => setMaximum(e.target.value)}
+                    />
+                  </label>
+                </ColumnFilter>
+              </th>
+              <th>
+                <ColumnFilter title="Verlauf" active={!!historyFilter} reset={() => setHistoryFilter('')}>
+                  <label>
+                    Anmeldungen im Zeitraum
+                    <select value={historyFilter} onChange={(e) => setHistoryFilter(e.target.value)}>
+                      <option value="">Alle</option>
+                      <option value="with">Mit Anmeldungen</option>
+                      <option value="without">Ohne Anmeldungen</option>
+                    </select>
+                  </label>
+                </ColumnFilter>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -320,6 +550,15 @@ function PersonRows({
         </tr>
       )}
     </>
+  );
+}
+function VoteState({ state }: { state: 'voted' | 'outstanding' | 'unavailable' }) {
+  const Icon = state === 'voted' ? CircleCheck : state === 'outstanding' ? Clock : CircleMinus;
+  return (
+    <span className={`analytics-vote-state analytics-vote-state--${state}`}>
+      <Icon aria-hidden="true" size={16} />
+      {{ voted: 'Abgestimmt', outstanding: 'Ausstehend', unavailable: 'Nicht verfügbar' }[state]}
+    </span>
   );
 }
 function Polls({ people, data }: { people: Person[]; data: Participation }) {
@@ -443,7 +682,7 @@ function Polls({ people, data }: { people: Person[]; data: Participation }) {
                   <li key={x.id}>
                     <button onClick={() => setSelected(x.id)}>{x.name}</button>
                     <span>
-                      {{ voted: 'Abgestimmt', outstanding: 'Ausstehend', unavailable: 'Nicht verfügbar' }[state(p, x)]}
+                      <VoteState state={state(p, x)} />
                     </span>
                   </li>
                 ))}
@@ -482,7 +721,7 @@ function Polls({ people, data }: { people: Person[]; data: Participation }) {
                 </td>
                 {polls.map((x) => (
                   <td key={x.id}>
-                    {{ voted: 'Abgestimmt', outstanding: 'Ausstehend', unavailable: 'Nicht verfügbar' }[state(p, x)]}
+                    <VoteState state={state(p, x)} />
                   </td>
                 ))}
               </tr>
