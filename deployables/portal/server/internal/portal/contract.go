@@ -322,6 +322,16 @@ type CategoryExportQuery struct {
 	Status string `query:"status" default:"all"`
 }
 
+type AnalyticsQuery struct {
+	Days int `query:"days" enum:"7,30,90" default:"30" description:"Berlin calendar days including today."`
+}
+
+type AnalyticsSignInsQuery struct {
+	UserID string `query:"user_id" format:"uuid" required:"true"`
+	Days   int    `query:"days" enum:"7,30,90" default:"30" description:"Berlin calendar days including today."`
+	Page   int    `query:"page" minimum:"1" default:"1" description:"One-based page index, 20 timestamps per page."`
+}
+
 type EmailMessagesQuery struct {
 	Kind   string    `query:"kind" enum:"login,reminder"`
 	Status string    `query:"status"`

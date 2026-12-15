@@ -28,16 +28,17 @@ All texts are needed before go-live and must be reachable from the login page wi
 
 - **Datenschutzerklärung (Art. 13 DSGVO):**
   - Controller and contact.
-  - Data processed: account, email, submissions, photos, named votes, audit log.
+  - Data processed: account, email, successful sign-in times, submissions, photos, named votes, audit log.
   - Purposes and legal basis.
-  - Who sees what: admins see named ballot history; managers read all categories.
+  - Who sees what: admins see sign-in history, account activation status, named participation and ballot history. Managers read all categories and see aggregate participation.
   - Recipients: IONOS, Brevo (France), backup storage, heartbeat monitor.
   - Retention:
+    - successful sign-ins for 90 Berlin calendar days, first and latest recorded sign-in until account deletion;
     - email delivery metadata: 90 days;
     - backups: up to about 12 months (restic keeps 14 daily, 8 weekly, 12 monthly snapshots), so deleted data survives in backups that long;
     - portal end date (item 1).
   - Data subject rights and the right to complain to the supervisory authority.
-  - Only necessary storage is used: session cookie, plus localStorage UI preferences (`view`, `verwaltung`). No tracking. If analytics or external fonts are ever added, a consent banner becomes necessary (§ 25 TDDDG).
+  - The admin statistics use the portal database. They add no cookies, browser storage, tracking pixels or external analytics services.
 - **Impressum:** name, address for legal service, email. Whether § 5 DDG / § 18 MStV requires it for a closed non-commercial portal is disputed. Add it anyway because the login page is public.
 - **Consent text** for first login: print use of own contributions and photos, named votes visible to admins, upload rules.
 - **Upload rules / Nutzungsbedingungen:**
@@ -50,6 +51,14 @@ All texts are needed before go-live and must be reachable from the login page wi
   > Die Zitate sind aus dem Gedächtnis notiert, teils sinngemäß wiedergegeben und humoristisch gemeint. Sie geben nicht die Meinung der Zitierten oder der Redaktion wieder.
 
   Do not write "aus dem Zusammenhang gerissen"; it admits distortion. Get approval for anything outrageous, anonymise embarrassing quotes, and leave out sensitive topics (health, sexuality, religion, politics) and factual accusations.
+
+### Admin statistics disclosure
+
+Before deploying migration 032, review the purpose and legal basis with the operator and update the public `/datenschutz` notice. Session creation records the sign-in before the portal asks for consent to publish contributions. The existing publication consent does not describe this processing. Include sign-in records and summaries when handling data access requests. Suggested factual wording for the operator's German notice follows.
+
+> Damit die Administration sehen kann, wer schon Zugang zum Portal hatte und bei welchen Abstimmungen noch Stimmen fehlen, speichert das Portal bei jeder erfolgreichen Anmeldung deine Kontokennung und den Zeitpunkt. Nur die Administration kann diese Übersicht mit Namen aufrufen. Sie sieht auch, an welchen Abstimmungen du teilgenommen hast und wann du dort zuletzt abgestimmt hast. Im getrennten Stimmenverlauf kann sie deine Antworten und Änderungen einsehen.
+>
+> Die Übersicht zeigt einzelne Anmeldungen für die letzten 90 Kalendertage. Ältere Einträge werden täglich gelöscht. Den ersten und den letzten erfassten Anmeldezeitpunkt speichern wir, bis dein Konto gelöscht wird. Beim Start der Statistik übernehmen wir die Zeitpunkte noch gespeicherter Sitzungen. Deshalb kann der Verlauf für die Zeit davor unvollständig sein. Für die Statistik speichern wir keine zusätzlichen IP-Adressen oder Geräteinformationen. Für Sicherungskopien gelten die unten genannten Aufbewahrungsfristen.
 
 ## 4. Internal documents (no code)
 

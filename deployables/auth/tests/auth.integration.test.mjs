@@ -113,6 +113,9 @@ test("magic links are allowlisted, single-use, and never expose a portal profile
       "content-type": "application/json",
       "x-forwarded-for": "192.0.2.15",
     };
+    const signInCount = async (id) => (await pool.query(
+      "SELECT count(*)::integer AS total FROM analytics_sign_ins WHERE user_id = $1", [id],
+    )).rows[0].total;
 
     const requestLink = async (addressValue) => fetch(serviceURL + "/api/auth/sign-in/magic-link", {
       method: "POST",
@@ -156,6 +159,8 @@ test("magic links are allowlisted, single-use, and never expose a portal profile
     });
     assert.equal(denied.status, 401, "a link requested before the user was disabled is revoked");
     assert.equal(denied.headers.get("set-cookie"), null);
+    assert.equal(await signInCount(userId), 0, "link requests, scanner visits and rejected redemption add no sign-ins");
+    assert.equal(await signInCount(commissionedUserId), 0);
 
     await pool.query("UPDATE users SET status = 'active' WHERE id = $1", [userId]);
     const nextLink = await requestLink(email);
@@ -182,6 +187,10 @@ test("magic links are allowlisted, single-use, and never expose a portal profile
     assert.deepEqual(Object.keys(sessionInfo).sort(), ["expires_at", "mode", "session_id", "user_id"]);
     assert.equal(sessionInfo.user_id, userId);
     assert.equal(sessionInfo.mode, "better_auth");
+    assert.equal((await pool.query(
+      "SELECT e.signed_in_at = s.created_at AS matches FROM analytics_sign_ins e JOIN auth_sessions s ON s.user_id = e.user_id WHERE s.id = $1",
+      [sessionInfo.session_id],
+    )).rows[0]?.matches, true, "analytics uses the successful session creation time");
     await pool.query("UPDATE auth_runtime_state SET mode = 'mock' WHERE singleton = true");
     const wrongMode = await fetch(serviceURL + "/internal/session", {
       headers: { cookie, authorization: "Bearer " + env.AUTH_SERVICE_SECRET },
@@ -196,6 +205,7 @@ test("magic links are allowlisted, single-use, and never expose a portal profile
       redirect: "manual",
     });
     assert.equal(replay.status, 401, "the library token is single-use");
+    assert.equal(await signInCount(userId), 1, "session checks and redemption replay add no sign-ins");
 
     const signup = await fetch(serviceURL + "/api/auth/sign-up/email", {
       method: "POST",
@@ -288,6 +298,7 @@ test("magic links are allowlisted, single-use, and never expose a portal profile
       assert.equal(response.status, 401, "parallel replay is rejected");
       assert.equal(response.headers.get("set-cookie"), null, "rejected parallel replay receives no cookie");
     }
+    assert.equal(await signInCount(userId), 2, "only the successful redemption is recorded");
 
     // A disabled user signs in with a magic link, so the portal can show the appeal screen, but cannot enrol new
     // credentials. A commissioned user never gets a link.
@@ -308,6 +319,7 @@ test("magic links are allowlisted, single-use, and never expose a portal profile
     });
     assert.equal(disabledSession.status, 200);
     assert.equal((await disabledSession.json()).user_id, disabledUserId);
+    assert.equal(await signInCount(disabledUserId), 1);
     const disabledEnrolment = await fetch(serviceURL + "/api/auth/passkey/generate-register-options", {
       method: "POST",
       headers: { ...headers, cookie: disabledCookie },
@@ -321,7 +333,11 @@ test("magic links are allowlisted, single-use, and never expose a portal profile
     assert.notEqual(reenabledEnrolment.status, 403, "after reinstatement enrolment is allowed again");
     await pool.query("UPDATE users SET status = 'disabled' WHERE id = $1", [disabledUserId]);
 
+    await new Promise((resolve) => server.close(resolve));
+    server = undefined;
+
     const { testUtils } = await import("better-auth/plugins");
+    const { createMockHelpers } = await import("../mock-server.mjs");
     await pool.query("UPDATE auth_runtime_state SET mode = 'mock' WHERE singleton = true");
     const mockEnv = {
       ...env,
@@ -330,14 +346,47 @@ test("magic links are allowlisted, single-use, and never expose a portal profile
       MOCK_AUTH_SECRET: "dev-only-mock-secret-at-least-32-bytes",
       BETTER_AUTH_URL: "https://portal.example.org",
     };
+    const mockConfig = resolveMode(mockEnv);
     const mockRuntime = await createAuth({ mode: "mock", pool, env: mockEnv, extraPlugins: [testUtils()] });
-    const mockLogin = await mockRuntime.context.test.login({ userId });
-    assert.equal(mockLogin.cookies.find((cookie) => cookie.name.endsWith("session_token"))?.secure, true,
+    server = createAuthHTTPServer({
+      auth: mockRuntime.auth,
+      pool,
+      identityLockPool,
+      mode: "mock",
+      authOrigin: mockConfig.authOrigin,
+      serviceSecret: mockEnv.AUTH_SERVICE_SECRET,
+      hasSessionAccess: mockRuntime.hasSessionAccess,
+      mockHelpers: createMockHelpers(mockRuntime, mockConfig),
+    });
+    await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", resolve);
+    });
+    const mockURL = "http://127.0.0.1:" + server.address().port;
+    const loginAs = (id) => fetch(mockURL + "/auth/mock-login", {
+      method: "POST",
+      headers: { origin: mockConfig.authOrigin, "content-type": "application/json" },
+      body: JSON.stringify({ user_id: id }),
+      redirect: "manual",
+    });
+    const mockLogin = await loginAs(userId);
+    assert.equal(mockLogin.status, 303);
+    const mockCookies = mockLogin.headers.getSetCookie();
+    assert.ok(mockCookies.some((value) => /session_token=.*; Secure\b/iu.test(value)),
       "development HTTPS mock cookies retain the Secure attribute");
-    const mockSession = await mockRuntime.auth.api.getSession({ headers: mockLogin.headers });
-    assert.equal(mockSession?.user?.id, userId, "the mock login cookie verifies with MOCK_AUTH_SECRET");
-    await mockRuntime.context.test.login({ userId: disabledUserId });
-    await assert.rejects(mockRuntime.context.test.login({ userId: commissionedUserId }), "mock login follows the same rule as real login");
+    const mockSession = await fetch(mockURL + "/internal/session", {
+      headers: {
+        cookie: mockCookies.map((value) => value.split(";", 1)[0]).join("; "),
+        authorization: "Bearer " + mockEnv.AUTH_SERVICE_SECRET,
+      },
+    });
+    assert.equal(mockSession.status, 200);
+    assert.equal((await mockSession.json()).user_id, userId, "the mock login cookie verifies with MOCK_AUTH_SECRET");
+    assert.equal((await loginAs(disabledUserId)).status, 303);
+    assert.equal((await loginAs(commissionedUserId)).status, 401, "mock login follows the same rule as real login");
+    assert.equal(await signInCount(userId), 3);
+    assert.equal(await signInCount(disabledUserId), 2);
+    assert.equal(await signInCount(commissionedUserId), 0);
   } finally {
     resumeVerification();
     if (server) await new Promise((resolve) => server.close(resolve));

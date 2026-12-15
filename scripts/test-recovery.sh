@@ -288,6 +288,8 @@ check_count 'exact person poll flag and ballot' "SELECT (SELECT count(*) FROM ca
 check_count 'legacy Go sessions' 'SELECT count(*) FROM sessions' 0
 check_count 'consent proof' "SELECT count(*) FROM consents WHERE user_id='00000000-0000-4000-8000-000000000003' AND version='recovery-fixture' AND accepted_at='2026-11-01T10:00:00Z'" 1
 check_count 'Better Auth sessions' 'SELECT count(*) FROM auth_sessions' 0
+check_count 'sign-in detail preservation' "SELECT count(*) FROM analytics_sign_ins WHERE user_id='00000000-0000-4000-8000-000000000003'" 2
+check_count 'sign-in summary preservation' "SELECT count(*) FROM analytics_sign_in_summary WHERE user_id='00000000-0000-4000-8000-000000000003'" 1
 check_count 'Better Auth verification tokens' 'SELECT count(*) FROM auth_verifications' 0
 check_count 'passkeys' 'SELECT count(*) FROM auth_passkeys' 0
 check_count 'google bindings' "SELECT count(*) FROM auth_accounts WHERE provider_id='google'" 0

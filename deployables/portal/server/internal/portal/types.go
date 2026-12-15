@@ -14,6 +14,51 @@ type User struct {
 // Active reports the "admitted" state: only status active may use the portal API.
 func (u User) Active() bool { return u.Status == "active" }
 
+type Analytics struct {
+	TrackingStartedAt time.Time         `json:"tracking_started_at" description:"Start of ongoing sign-in tracking. Older sign-ins may be available from surviving Better Auth sessions."`
+	People            []AnalyticsPerson `json:"people"`
+	Daily             []AnalyticsDay    `json:"daily" description:"Oldest day first, including days with no sign-ins."`
+}
+
+type AnalyticsPerson struct {
+	UserID        string     `json:"user_id" format:"uuid"`
+	Name          string     `json:"name"`
+	Status        string     `json:"status" enum:"commissioned,active,disabled"`
+	CreatedAt     time.Time  `json:"created_at"`
+	FirstSignInAt *time.Time `json:"first_sign_in_at" description:"Earliest known successful sign-in, or null."`
+	LastSignInAt  *time.Time `json:"last_sign_in_at" description:"Latest known successful sign-in, or null."`
+	SignInCount   int        `json:"sign_in_count" minimum:"0" description:"Successful sign-ins in the selected window."`
+}
+
+type AnalyticsDay struct {
+	Date    string `json:"date" format:"date"`
+	SignIns int    `json:"sign_ins" minimum:"0"`
+	People  int    `json:"people" minimum:"0" description:"Distinct people signing in this day."`
+}
+
+type AnalyticsSignIns struct {
+	Timestamps []time.Time `json:"timestamps" description:"Successful sign-ins, latest first."`
+	HasMore    bool        `json:"has_more"`
+}
+
+type AnalyticsParticipation struct {
+	Polls []AnalyticsPoll `json:"polls" description:"Published polls, including hidden polls."`
+	Votes []AnalyticsVote `json:"votes" description:"One entry per person and poll with a current ballot."`
+}
+
+type AnalyticsPoll struct {
+	ID     string `json:"id" format:"uuid"`
+	Name   string `json:"name"`
+	Status string `json:"status" enum:"open,expired,closed"`
+	Hidden bool   `json:"hidden"`
+}
+
+type AnalyticsVote struct {
+	UserID      string    `json:"user_id" format:"uuid"`
+	PollID      string    `json:"poll_id" format:"uuid"`
+	LastVotedAt time.Time `json:"last_voted_at" description:"Latest timestamp across the person's current ballot entries for this poll."`
+}
+
 type Category struct {
 	ID            string               `json:"id"`
 	Name          string               `json:"name"`

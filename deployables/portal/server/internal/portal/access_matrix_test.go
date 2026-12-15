@@ -177,6 +177,9 @@ func TestRestrictedOperationsRejectLowerRoles(t *testing.T) {
 	adminOnly := []contractOperation{
 		{http.MethodDelete, "/api/v1/categories/{id}"},
 		{http.MethodGet, "/api/v1/categories/{id}/audit"},
+		{http.MethodGet, analyticsPath},
+		{http.MethodGet, analyticsPath + "/sign-ins"},
+		{http.MethodGet, analyticsPath + "/participation"},
 		{http.MethodGet, "/api/v1/admin/users"},
 		{http.MethodPatch, "/api/v1/admin/users/{id}"},
 		{http.MethodGet, "/api/v1/admin/users/{id}/deletion"},

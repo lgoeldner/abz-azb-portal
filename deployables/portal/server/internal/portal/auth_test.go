@@ -155,6 +155,9 @@ func TestExternalOIDCTrustAndEnrollment(t *testing.T) {
 				if count != 0 {
 					t.Fatal("invalid identity created session")
 				}
+				if err := pool.QueryRow(context.Background(), "SELECT count(*) FROM analytics_sign_ins").Scan(&count); err != nil || count != 0 {
+					t.Fatalf("invalid identity created a sign-in: %d %v", count, err)
+				}
 				return
 			}
 			if res.StatusCode != 302 || res.Header.Get("Location") != "/" {
@@ -204,6 +207,14 @@ func TestExternalOIDCTrustAndEnrollment(t *testing.T) {
 			app.ServeHTTP(rec, req)
 			if rec.Code != 400 {
 				t.Fatal("invalid state accepted")
+			}
+			wantSignIns := 1
+			if pending {
+				wantSignIns = 0
+			}
+			var signIns int
+			if err := pool.QueryRow(context.Background(), "SELECT count(*) FROM analytics_sign_ins").Scan(&signIns); err != nil || signIns != wantSignIns {
+				t.Fatalf("OIDC callback, page visit and replay recorded %d sign-ins, want %d: %v", signIns, wantSignIns, err)
 			}
 			for _, path := range []string{"/auth/mock/users", "/dev/oidc/keys", "/dev/oidc/.well-known/openid-configuration"} {
 				r, e := client.Get(server.URL + path)

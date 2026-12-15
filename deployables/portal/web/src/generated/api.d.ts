@@ -414,6 +414,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin sign-in summaries, per-person counts and daily totals */
+        get: operations["getAdminAnalytics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/analytics/sign-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin paginated timestamps of a person's successful sign-ins */
+        get: operations["getAdminAnalyticsSignIns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/analytics/participation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin participation by person and published poll, with the latest current vote time */
+        get: operations["getAdminAnalyticsParticipation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users": {
         parameters: {
             query?: never;
@@ -833,6 +884,74 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Analytics: {
+            /** @description Oldest day first, including days with no sign-ins. */
+            daily: components["schemas"]["AnalyticsDay"][];
+            people: components["schemas"]["AnalyticsPerson"][];
+            /**
+             * Format: date-time
+             * @description Start of ongoing sign-in tracking. Older sign-ins may be available from surviving Better Auth sessions.
+             */
+            tracking_started_at: string;
+        };
+        AnalyticsDay: {
+            /** Format: date */
+            date: string;
+            /** @description Distinct people signing in this day. */
+            people: number;
+            sign_ins: number;
+        };
+        AnalyticsParticipation: {
+            /** @description Published polls, including hidden polls. */
+            polls: components["schemas"]["AnalyticsPoll"][];
+            /** @description One entry per person and poll with a current ballot. */
+            votes: components["schemas"]["AnalyticsVote"][];
+        };
+        AnalyticsPerson: {
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description Earliest known successful sign-in, or null.
+             */
+            first_sign_in_at: null | string;
+            /**
+             * Format: date-time
+             * @description Latest known successful sign-in, or null.
+             */
+            last_sign_in_at: null | string;
+            name: string;
+            /** @description Successful sign-ins in the selected window. */
+            sign_in_count: number;
+            /** @enum {string} */
+            status: "commissioned" | "active" | "disabled";
+            /** Format: uuid */
+            user_id: string;
+        };
+        AnalyticsPoll: {
+            hidden: boolean;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            status: "open" | "expired" | "closed";
+        };
+        AnalyticsSignIns: {
+            has_more: boolean;
+            /** @description Successful sign-ins, latest first. */
+            timestamps: string[];
+        };
+        AnalyticsVote: {
+            /**
+             * Format: date-time
+             * @description Latest timestamp across the person's current ballot entries for this poll.
+             */
+            last_voted_at: string;
+            /** Format: uuid */
+            poll_id: string;
+            /** Format: uuid */
+            user_id: string;
+        };
         Area: {
             /** Format: uuid */
             id: string;
@@ -2508,6 +2627,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RosterEntry"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAdminAnalytics: {
+        parameters: {
+            query?: {
+                days?: 7 | 30 | 90;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Analytics"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAdminAnalyticsSignIns: {
+        parameters: {
+            query: {
+                days?: 7 | 30 | 90;
+                page?: number;
+                user_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsSignIns"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAdminAnalyticsParticipation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsParticipation"];
                 };
             };
             /** @description Error */

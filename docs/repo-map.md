@@ -81,7 +81,7 @@ test `scripts/test-preview-slug.sh` :: invariants of preview-slug.sh: DNS-safe, 
 cmd `scripts/preview-paths.sh` :: shared workflow and sync guard, compares immutable PR base/head SHAs and rejects `ops/ansible/` changes or incomplete comparisons [preview, ansible, pr]
 test `scripts/test-preview-paths.sh` :: allows app-only diffs, denies mixed changes and renames into or out of Ansible, and fails closed on unavailable or incomplete comparisons [preview, ansible]
 cmd `scripts/check-repo-map.sh` :: fails if a path in this map no longer exists [map, stale]
-cmd `scripts/test-recovery.sh` :: backup/restore against throwaway containers, including migration of a legacy hidden poll, word-cloud phrase mode, original entries, moderation, ballots, history, documents with view marks and passkey removal, S3 object version restore (S3Mock), restore of an S3-mode snapshot without upload copy; duo poll with a pair ballot and exact-count individual poll with its ballot [recovery, backup, s3, versioning, words, passkey, documents]
+cmd `scripts/test-recovery.sh` :: backup/restore against throwaway containers, including preserved sign-in events and summaries after session revocation, migration of a legacy hidden poll, word-cloud phrase mode, original entries, moderation, ballots, history, documents with view marks and passkey removal, S3 object version restore (S3Mock), restore of an S3-mode snapshot without upload copy; duo poll with a pair ballot and exact-count individual poll with its ballot [recovery, backup, s3, versioning, words, passkey, documents]
 cmd `scripts/test-compose-startup.sh` :: disposable cold/existing runtime starts before PostgreSQL, then Compose restart and API/Vite readiness checks [docker, startup, restart, regression]
 
 ## Backend (deployables/portal/server)
@@ -102,6 +102,7 @@ test `deployables/portal/server/internal/portal/feature_flags_test.go` :: word-c
 test `deployables/portal/server/internal/portal/duo_polls_test.go` :: duo definition rules, exactly-two votes, unordered pair results per distinct voter, erasure drops pairs [poll, duo, invariant]
 file `deployables/portal/server/migrations/030_exact_person_polls.sql` :: individual person polls can require exactly max_choices; migrated polls retain their existing selection rules [migration, poll, exact choices]
 file `deployables/portal/server/migrations/031_provision_gender.sql` :: portal_provision_user takes p_gender (also CSV column gender), NULL keeps the stored value [migration, users, gender, provisioning, import]
+file `deployables/portal/server/migrations/032_admin_analytics.sql` :: session creation triggers, Better Auth backfill, sign-in timestamps and summaries, tracking start and deletion cleanup [migration, analytics, login, privacy]
 test `deployables/portal/server/internal/portal/exact_person_polls_test.go` :: exact-count definition, publication and ballot rules with legacy upper-limit compatibility [poll, exact choices, invariant]
 file `deployables/portal/server/migrations/025_word_phrases.sql` :: word-cloud phrase mode with existing polls defaulting to single-word input [migration, words, phrases]
 file `deployables/portal/server/internal/portal/http.go` :: App, router, apiRoutes (the route table with OpenAPI summaries and body types), errors, canEdit/canRead/canMutate, CSRF/session middleware, serveIndex adds server start time and image commit to index.html, plus data-env outside production [routes, permissions, middleware, env]
@@ -119,6 +120,7 @@ file `deployables/portal/server/internal/portal/submissions.go` :: author-owned 
 file `deployables/portal/server/internal/portal/files.go` :: photo-collection and Steckbrief-slot uploads, previews (private browser-cacheable), downloads (no-store), ZIP export (via the blob store) [attachment, upload, export, zip]
 file `deployables/portal/server/internal/portal/blobs.go` :: BlobStore interface with disk and S3 (AWS SDK v2, path-style) implementations, S3_* config validation [s3, storage, blob, upload]
 test `deployables/portal/server/internal/portal/blobs_test.go` :: store contract on disk and S3Mock (TEST_S3_ENDPOINT), partial/production S3 config rules, opt-in real-S3 smoke test (S3_SMOKE_*), helpers that run upload invariants on both stores [s3, storage, invariant, test]
+file `deployables/portal/server/internal/portal/analytics.go` :: admin account summaries, daily distinct people and sign-ins, paginated history, participation by person and published poll, startup and daily cleanup [admin, analytics, login, ballot]
 file `deployables/portal/server/internal/portal/admin.go` :: user list (without deleted)/status edit (invite only commissioned→active), audit log, system status; database triggers enforce identity revocation/last usable admin [admin, users, audit, backup status]
 file `deployables/portal/server/internal/portal/auth.go` :: legacy OIDC login/callback/sessions plus dependency login/logout forwarding and cutover mode checks; legacy cookies __Host- prefixed in production [auth, oidc, session, cookie]
 file `deployables/portal/server/internal/portal/config.go` :: env config and production validation (S3 all-or-nothing, allowed in production), ENV_LABEL allowlist, secureCookies/cookieName (__Host- in production) [config, env, cookie]
@@ -128,6 +130,7 @@ file `deployables/portal/server/internal/portal/seed_preview.go` :: SEED_PREVIEW
 
 ## Backend tests (need TEST_DATABASE_URL to a disposable DB)
 
+test `deployables/portal/server/internal/portal/analytics_test.go` :: backfill, calendar windows, retention, erasure, consent, current voter counts and feature flags [admin, analytics, login, ballot, privacy]
 test `deployables/portal/server/internal/portal/access_matrix_test.go` :: every contract route enforces session, admission, CSRF, roles [permissions, matrix]
 test `deployables/portal/server/internal/portal/categories_test.go` :: Sammlung invariants, all-status default exports and migration 004 [sammlung, migration]
 test `deployables/portal/server/internal/portal/poll_publication_test.go` :: shared draft access, grant-controlled publication, atomic rollback, live metadata edits and legacy migration preservation; legacy polls keep duo=false [poll, permissions, migration]
@@ -168,6 +171,7 @@ route GET|POST /submissions, GET|PATCH /submissions/{id}, POST /submissions/{id}
 route GET /submissions/{id}/revisions, GET|POST /submissions/{id}/corrections, POST .../corrections/{correctionID}/resolve (submissions.go) [revision, correction]
 route POST /submissions/{id}/attachments, PATCH|DELETE .../attachments/{attachmentID}, GET /attachments/{id}[/preview] (files.go) [upload]
 route GET /roster :: commissioned, active and disabled cohort names (polls.go) [roster, candidates]
+route GET /admin/analytics, GET /admin/analytics/sign-ins, GET /admin/analytics/participation :: active admins only, Berlin calendar windows and current ballot participation without choices (analytics.go) [admin, analytics, login, vote]
 route GET /admin/users, PATCH /admin/users/{id} (status transitions), DELETE /admin/users/{id} and GET /admin/users/{id}/deletion (user_delete.go), GET /admin/audit, GET /admin/status (admin.go) [admin, lifecycle]
 route GET /auth/login, GET /auth/callback, POST /auth/logout :: outside /api/v1 (auth.go) [auth]
 
@@ -259,7 +263,7 @@ file `deployables/auth/server.mjs` :: production entrypoint with lazy schema ini
 file `deployables/auth/mock-server.mjs` :: development-only UUID picker using dependency test helpers; exports createMockHelpers, runs main only when executed directly; excluded from production image [auth, mock]
 file `deployables/auth/policy.mjs` :: runtime mode, secrets, canonical origin and service bearer validation, googleCredentials (both or neither), cookiePrefixFor(mode, secure) [auth, config, cookie, google]
 file `deployables/auth/email-handoff.mjs` :: bounded in-memory credential delivery handoff with current-identity recheck and no raw URL persistence [auth, email]
-test `deployables/auth/tests/auth.integration.test.mjs` :: disposable PostgreSQL real dependency session/verification, concurrent redemption, identity-change serialization, A/B reassignment and public/private boundary invariants [auth, security, migration]
+test `deployables/auth/tests/auth.integration.test.mjs` :: disposable PostgreSQL real dependency session/verification, sign-in counts for real and mock sessions, concurrent redemption, identity-change serialization, A/B reassignment and public/private boundary invariants [auth, security, migration]
 test `deployables/auth/tests/policy.test.mjs` :: production mock refusal, strict URLs, token-free handoff error handling, mode-bound and HTTPS __Host- cookie prefixes [auth, config, cookie]
 file `deployables/portal/server/internal/portal/better_auth.go` :: private dependency session verification, maintained CSRF integration (plain-HTTP mode only when PUBLIC_URL is http, so the proxy's https Origin passes), trusted proxy normalization and persisted mode cutovers (revoke sessions and verifications; passkeys stay), CSRF cookie __Host-portal_csrf in production [auth, session, csrf, proxy, passkey, cookie]
 test `deployables/portal/server/internal/portal/better_auth_test.go` :: real Go boundary against fake identity service, eligibility, CSRF, forged headers, mode revocation and proxy trust, production CSRF cookie host-only and round-trips [auth, invariant, cookie]

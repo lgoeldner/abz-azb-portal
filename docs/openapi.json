@@ -1,6 +1,213 @@
 {
   "components": {
     "schemas": {
+      "Analytics": {
+        "additionalProperties": false,
+        "properties": {
+          "daily": {
+            "description": "Oldest day first, including days with no sign-ins.",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsDay"
+            },
+            "type": "array"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsPerson"
+            },
+            "type": "array"
+          },
+          "tracking_started_at": {
+            "description": "Start of ongoing sign-in tracking. Older sign-ins may be available from surviving Better Auth sessions.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tracking_started_at",
+          "people",
+          "daily"
+        ],
+        "type": "object"
+      },
+      "AnalyticsDay": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "people": {
+            "description": "Distinct people signing in this day.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sign_ins": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "sign_ins",
+          "people"
+        ],
+        "type": "object"
+      },
+      "AnalyticsParticipation": {
+        "additionalProperties": false,
+        "properties": {
+          "polls": {
+            "description": "Published polls, including hidden polls.",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsPoll"
+            },
+            "type": "array"
+          },
+          "votes": {
+            "description": "One entry per person and poll with a current ballot.",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsVote"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "polls",
+          "votes"
+        ],
+        "type": "object"
+      },
+      "AnalyticsPerson": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "first_sign_in_at": {
+            "description": "Earliest known successful sign-in, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "last_sign_in_at": {
+            "description": "Latest known successful sign-in, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "sign_in_count": {
+            "description": "Successful sign-ins in the selected window.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "commissioned",
+              "active",
+              "disabled"
+            ],
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "status",
+          "created_at",
+          "first_sign_in_at",
+          "last_sign_in_at",
+          "sign_in_count"
+        ],
+        "type": "object"
+      },
+      "AnalyticsPoll": {
+        "additionalProperties": false,
+        "properties": {
+          "hidden": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "expired",
+              "closed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "hidden"
+        ],
+        "type": "object"
+      },
+      "AnalyticsSignIns": {
+        "additionalProperties": false,
+        "properties": {
+          "has_more": {
+            "type": "boolean"
+          },
+          "timestamps": {
+            "description": "Successful sign-ins, latest first.",
+            "items": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "timestamps",
+          "has_more"
+        ],
+        "type": "object"
+      },
+      "AnalyticsVote": {
+        "additionalProperties": false,
+        "properties": {
+          "last_voted_at": {
+            "description": "Latest timestamp across the person's current ballot entries for this poll.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "poll_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "poll_id",
+          "last_voted_at"
+        ],
+        "type": "object"
+      },
       "Area": {
         "additionalProperties": false,
         "properties": {
@@ -3867,6 +4074,141 @@
           }
         },
         "summary": "Verified cohort names"
+      }
+    },
+    "/api/v1/admin/analytics": {
+      "get": {
+        "operationId": "getAdminAnalytics",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "default": 30,
+              "description": "Berlin calendar days including today.",
+              "enum": [
+                7,
+                30,
+                90
+              ],
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Analytics"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Admin sign-in summaries, per-person counts and daily totals"
+      }
+    },
+    "/api/v1/admin/analytics/sign-ins": {
+      "get": {
+        "operationId": "getAdminAnalyticsSignIns",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "default": 30,
+              "description": "Berlin calendar days including today.",
+              "enum": [
+                7,
+                30,
+                90
+              ],
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "description": "One-based page index, 20 timestamps per page.",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsSignIns"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Admin paginated timestamps of a person's successful sign-ins"
+      }
+    },
+    "/api/v1/admin/analytics/participation": {
+      "get": {
+        "operationId": "getAdminAnalyticsParticipation",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsParticipation"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Admin participation by person and published poll, with the latest current vote time"
       }
     },
     "/api/v1/admin/users": {

@@ -4,6 +4,8 @@ Edge proxy and test server are provisioned with Ansible: see [ansible/README.md]
 
 ## Production on IONOS
 
+Before deploying migration 032, update the operator-managed `legal/datenschutz.html` using the [admin statistics disclosure](../PRIVACY.md#admin-statistics-disclosure). Recording starts when the migration runs. Check that the signed-out `/datenschutz` page explains named participation, sign-in times, admin access and retention. After a restore, confirm that sign-in history survived while the old sessions were revoked. Keep named data out of deployment logs.
+
 Prod runs on an IONOS Cube XS in Frankfurt, created by OpenTofu in [tofu/](tofu/README.md). The same module owns the DNS zone `abizeitbetrug.de` (IONOS Cloud DNS) and three private buckets: `abizeitbetrug-prod` (uploads, versioned), `abizeitbetrug-test` (test server uploads) and `abizeitbetrug-backup` (restic DB dumps). Each bucket has its own user and key. Apex and `www` point at the Cube; `test` and `*.test` point at the OCI edge, which serves test only.
 
 On the Cube the deployment lives in `/opt/abizeitbetrug`, run by user `deploy`. Ansible sets `S3_*` (prod bucket) and `RESTIC_REPOSITORY` (backup bucket) in `.env` from the tofu outputs; edits there are overwritten.

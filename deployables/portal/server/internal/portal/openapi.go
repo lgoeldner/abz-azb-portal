@@ -21,7 +21,7 @@ type opDoc struct {
 	Res     any    // JSON response body
 	Status  int    // success status, default 200
 	File    string // non-JSON response content type; the body is described as a string
-	Query   any    // struct whose `query` tags name optional query parameters
+	Query   any    // struct whose `query` tags name query parameters; optional unless explicitly required
 }
 
 type apiRoute struct {
@@ -90,8 +90,18 @@ func OpenAPI() ([]byte, error) {
 				names = append(names, n)
 			}
 			sort.Strings(names)
+			required := map[string]bool{}
+			queryType := reflect.TypeOf(d.Query)
+			for i := 0; i < queryType.NumField(); i++ {
+				tag := queryType.Field(i).Tag
+				required[tag.Get("query")] = tag.Get("required") == "true"
+			}
 			for _, n := range names {
-				params = append(params, map[string]any{"name": n, "in": "query", "schema": props[n]})
+				param := map[string]any{"name": n, "in": "query", "schema": props[n]}
+				if required[n] {
+					param["required"] = true
+				}
+				params = append(params, param)
 			}
 		}
 		if method != http.MethodGet {
