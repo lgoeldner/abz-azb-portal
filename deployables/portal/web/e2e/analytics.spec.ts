@@ -30,26 +30,6 @@ async function expectVoteState(scope: Locator, { label, state, glyph }: (typeof 
   } else expect(Math.max(red, green, blue) - Math.min(red, green, blue)).toBeLessThan(35);
 }
 
-async function expectUnclipped(dialog: Locator) {
-  await expect(dialog).toBeVisible();
-  await expect
-    .poll(() =>
-      dialog.evaluate((element) => {
-        const { left, right, top, bottom } = element.getBoundingClientRect();
-        return (
-          left >= 0 &&
-          top >= 0 &&
-          right <= window.innerWidth &&
-          bottom <= window.innerHeight &&
-          [left + 14, right - 14].every((x) =>
-            [top + 14, bottom - 14].every((y) => element.contains(document.elementFromPoint(x, y))),
-          )
-        );
-      }),
-    )
-    .toBe(true);
-}
-
 for (const width of [390, 1440])
   test(`analytics fits at ${width}px with long lists`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
@@ -127,46 +107,17 @@ for (const width of [390, 1440])
     await page.screenshot({ path: testInfo.outputPath('overview.png'), fullPage: true });
 
     await page.getByRole('button', { name: 'Anmeldungen', exact: true }).click();
-    const person = page.getByRole('button', { name: 'Person filtern', exact: true });
-    await expect(person).toBeVisible();
-    await expect(page.getByText(/^Anmeldungen werden seit/)).toHaveCount(0);
-    await person.focus();
-    await page.keyboard.press('Enter');
-    const personDialog = page.getByRole('dialog', { name: 'Person filtern', exact: true });
-    await expectUnclipped(personDialog);
-    await page.keyboard.press('Escape');
-    await expect(personDialog).toBeHidden();
-    await expect(person).toBeFocused();
-
-    const scroller = page.locator('.analytics-scroll').filter({ has: person });
-    await scroller.evaluate((element) => {
-      element.scrollTop = 320;
-    });
-    const latest = page.getByRole('button', { name: 'Letzte erfasste Anmeldung filtern', exact: true });
-    await latest.click();
-    const dateDialog = page.getByRole('dialog', { name: 'Letzte erfasste Anmeldung filtern', exact: true });
-    await expectUnclipped(dateDialog);
-    await expect(dateDialog.getByLabel('Von', { exact: true })).toBeVisible();
-    await expect(dateDialog.getByLabel('Bis', { exact: true })).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(dateDialog).toBeHidden();
-    await expect(latest).toBeFocused();
-
-    const history = page.getByRole('button', { name: 'Verlauf filtern', exact: true });
-    await history.click();
-    if (width < 600) expect(await scroller.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
-    const historyDialog = page.getByRole('dialog', { name: 'Verlauf filtern', exact: true });
-    await expectUnclipped(historyDialog);
-    await historyDialog
-      .getByRole('combobox', { name: 'Anmeldungen im Zeitraum' })
-      .selectOption({ label: 'Mit Anmeldungen' });
-    await expect(page.getByRole('rowheader')).toHaveCount(1);
-    await expect(page.getByRole('rowheader', { name: /Person 0 mit/ })).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(historyDialog).toBeHidden();
-    await expect(history).toBeFocused();
-    await page.getByRole('button', { name: 'Alle Filter zurücksetzen', exact: true }).click();
     await expect(page.getByRole('rowheader')).toHaveCount(80);
+    await expect(page.getByText(/^Anmeldungen werden seit/)).toHaveCount(0);
+    await page.getByRole('button', { name: /^Nie angemeldet/ }).click();
+    await expect(page.getByRole('rowheader')).toHaveCount(78);
+    await page.getByRole('searchbox', { name: 'Person suchen' }).fill('Person 7 mit');
+    await expect(page.getByRole('rowheader')).toHaveCount(1);
+    await page.getByRole('searchbox', { name: 'Person suchen' }).fill('');
+    await page.getByRole('button', { name: /^Alle/ }).click();
+    await page.getByRole('button', { name: 'Im Zeitraum', exact: true }).click();
+    await expect(page.getByRole('rowheader').first()).toHaveText(/Person 0 mit/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     await page.getByRole('button', { name: 'Abstimmungen', exact: true }).click();
     if (width < 600) {

@@ -97,13 +97,7 @@ async function setupFilters() {
   await screen.findByRole('rowheader', { name: 'Bela' });
   return {
     user,
-    open: async (name: string) => {
-      const current = screen.queryByRole('dialog', { name });
-      if (current) return within(current);
-      await user.click(screen.getByRole('button', { name }));
-      return within(await screen.findByRole('dialog', { name }));
-    },
-    close: () => user.keyboard('{Escape}'),
+    chip: (name: RegExp) => user.click(screen.getByRole('button', { name })),
     rows: () =>
       within(screen.getByRole('table'))
         .queryAllByRole('rowheader')
@@ -156,114 +150,34 @@ describe('Statistiken', () => {
     expect(await screen.findByText('Keine passenden Personen.')).toBeInTheDocument();
   });
 
-  it('shares Person and Status filters with the toolbar and combines them until reset', async () => {
-    const { user, open, close, rows } = await setupFilters();
-    const toolbarName = screen.getByRole('textbox', { name: 'Person suchen' });
-    const toolbarStatus = screen.getByRole('combobox', { name: 'Status' });
-
-    await user.type(toolbarName, 'or');
-    let panel = await open('Person filtern');
-    const name = panel.getByRole('textbox', { name: 'Person suchen' });
-    expect(name).toHaveValue('or');
-    await user.clear(name);
-    await user.type(name, 'DOR');
-    expect(toolbarName).toHaveValue('DOR');
-    expect(rows()).toEqual(['Dora']);
-    await close();
-
-    panel = await open('Status filtern');
-    const status = panel.getByRole('combobox', { name: 'Status' });
-    await user.selectOptions(status, panel.getByRole('option', { name: 'Deaktiviert' }));
-    expect(toolbarStatus).toHaveValue('disabled');
+  it('combines the name search with one-click groups', async () => {
+    const { user, chip, rows } = await setupFilters();
+    await chip(/^Nie angemeldet 1$/);
+    expect(rows()).toEqual(['Ada']);
+    await chip(/^Deaktiviert/);
+    expect(rows()).toEqual(['Bela']);
+    await user.type(screen.getByRole('searchbox', { name: 'Person suchen' }), 'DOR');
     expect(rows()).toEqual([]);
     expect(screen.getByText('Keine passenden Personen.')).toBeInTheDocument();
-    await user.click(panel.getByRole('button', { name: 'Filter zurücksetzen' }));
+    await chip(/^Alle 1$/);
     expect(rows()).toEqual(['Dora']);
-    expect(toolbarName).toHaveValue('DOR');
-    await close();
-
-    await user.selectOptions(toolbarStatus, within(toolbarStatus).getByRole('option', { name: 'Aktiv' }));
-    panel = await open('Status filtern');
-    expect(panel.getByRole('combobox', { name: 'Status' })).toHaveValue('active');
-    await close();
-    await user.click(screen.getByRole('button', { name: 'Alle Filter zurücksetzen' }));
-    expect(toolbarName).toHaveValue('');
-    expect(toolbarStatus).toHaveValue('');
-    expect(rows()).toEqual(['Ada', 'Bela', 'Caro', 'Dora', 'Lena']);
   });
 
-  it('uses inclusive Berlin dates for first and latest sign-ins and can show only missing dates', async () => {
-    const { user, open, close, rows } = await setupFilters();
-    let panel = await open('Erste erfasste Anmeldung filtern');
-    fireEvent.change(panel.getByLabelText('Von', { exact: true }), { target: { value: '2026-01-01' } });
-    fireEvent.change(panel.getByLabelText('Bis', { exact: true }), { target: { value: '2026-01-01' } });
-    expect(rows()).toEqual(['Bela', 'Lena']);
-    await close();
-
-    panel = await open('Letzte erfasste Anmeldung filtern');
-    fireEvent.change(panel.getByLabelText('Von', { exact: true }), { target: { value: '2026-03-29' } });
-    fireEvent.change(panel.getByLabelText('Bis', { exact: true }), { target: { value: '2026-03-29' } });
-    expect(rows()).toEqual(['Bela']);
-    await close();
-
-    panel = await open('Erste erfasste Anmeldung filtern');
-    await user.click(panel.getByRole('button', { name: 'Filter zurücksetzen' }));
-    expect(rows()).toEqual(['Bela']);
-    await close();
-
-    panel = await open('Letzte erfasste Anmeldung filtern');
-    await user.click(panel.getByRole('button', { name: 'Filter zurücksetzen' }));
-    panel = await open('Letzte erfasste Anmeldung filtern');
-    await user.selectOptions(
-      panel.getByRole('combobox', { name: 'Erfasste Anmeldung' }),
-      panel.getByRole('option', { name: 'Ohne erfasste Anmeldung' }),
-    );
-    expect(rows()).toEqual(['Ada', 'Caro']);
-    await close();
-  });
-
-  it('counts only the selected-period sign-ins and filters zero using count bounds or history status', async () => {
-    const { user, open, close, rows } = await setupFilters();
-    let panel = await open('Im Zeitraum filtern');
-    fireEvent.change(panel.getByRole('spinbutton', { name: 'Mindestens' }), { target: { value: '1' } });
-    fireEvent.change(panel.getByRole('spinbutton', { name: 'Höchstens' }), { target: { value: '1' } });
-    expect(rows()).toEqual(['Bela']);
-    fireEvent.change(panel.getByRole('spinbutton', { name: 'Mindestens' }), { target: { value: '0' } });
-    fireEvent.change(panel.getByRole('spinbutton', { name: 'Höchstens' }), { target: { value: '0' } });
-    expect(rows()).toEqual(['Ada', 'Caro', 'Lena']);
-    await close();
-
-    panel = await open('Verlauf filtern');
-    const history = panel.getByRole('combobox', { name: 'Anmeldungen im Zeitraum' });
-    await user.selectOptions(history, panel.getByRole('option', { name: 'Mit Anmeldungen' }));
-    expect(rows()).toEqual([]);
-    await close();
-    panel = await open('Im Zeitraum filtern');
-    await user.click(panel.getByRole('button', { name: 'Filter zurücksetzen' }));
-    expect(rows()).toEqual(['Bela', 'Dora']);
-    await close();
-    panel = await open('Verlauf filtern');
-    await user.selectOptions(
-      panel.getByRole('combobox', { name: 'Anmeldungen im Zeitraum' }),
-      panel.getByRole('option', { name: 'Ohne Anmeldungen' }),
-    );
-    expect(rows()).toEqual(['Ada', 'Caro', 'Lena']);
-    await close();
+  it('follows the selected period for people without a sign-in in it', async () => {
+    const { user, chip, rows } = await setupFilters();
+    await chip(/^Nicht im Zeitraum/);
+    expect(rows()).toEqual(['Ada', 'Lena']);
     await user.selectOptions(screen.getByLabelText('Zeitraum', { exact: true }), '7');
-    await screen.findByRole('rowheader', { name: 'Bela' });
-    expect(rows()).toEqual(['Ada', 'Bela', 'Caro', 'Lena']);
-    expect(vi.mocked(fetch).mock.calls.some(([input]) => String(input).includes('/sign-ins?'))).toBe(false);
+    await screen.findByRole('button', { name: /^Nicht im Zeitraum 2$/ });
+    expect(rows()).toEqual(['Ada', 'Lena']);
   });
 
-  it('sorts the count column in both directions and reports the active direction', async () => {
-    const { user, open, rows } = await setupFilters();
-    let panel = await open('Im Zeitraum filtern');
-    await user.click(panel.getByRole('button', { name: 'Absteigend' }));
+  it('sorts by a column header in both directions and reports the direction', async () => {
+    const { chip, rows } = await setupFilters();
+    await chip(/^Im Zeitraum$/);
     expect(rows().slice(0, 2)).toEqual(['Dora', 'Bela']);
     expect(screen.getByRole('columnheader', { name: /Im Zeitraum/ })).toHaveAttribute('aria-sort', 'descending');
-
-    panel = await open('Im Zeitraum filtern');
-    await user.click(panel.getByRole('button', { name: 'Aufsteigend' }));
+    await chip(/^Im Zeitraum$/);
     expect(rows().slice(-2)).toEqual(['Bela', 'Dora']);
     expect(screen.getByRole('columnheader', { name: /Im Zeitraum/ })).toHaveAttribute('aria-sort', 'ascending');
   });
