@@ -14,7 +14,7 @@ it('changes only reminder delivery', async () => {
       <Preference />
     </QueryClientProvider>,
   );
-  const reminders = await screen.findByRole('switch', { name: 'Erinnerungen an offene Abgaben' });
+  const reminders = await screen.findByRole('switch', { name: 'Erinnerungen und Ticket-Mails' });
   expect(reminders).toBeChecked();
   fireEvent.click(reminders);
   await waitFor(() =>

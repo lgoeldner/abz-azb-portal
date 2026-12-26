@@ -97,6 +97,12 @@ BEGIN
       WHERE status IN ('queued', 'leased')
     $sql$;
   END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='ticket_assignees' AND column_name='mail_stage') THEN
+    EXECUTE $sql$
+      UPDATE public.ticket_assignees
+      SET mail_stage=GREATEST(mail_stage, CASE WHEN assigned_at<=now()-interval '14 days' THEN 3 WHEN assigned_at<=now()-interval '7 days' THEN 2 ELSE 1 END)
+    $sql$;
+  END IF;
 END
 $restore_reset$;
 COMMIT;

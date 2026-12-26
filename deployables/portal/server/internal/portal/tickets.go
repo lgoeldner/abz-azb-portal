@@ -224,7 +224,7 @@ func isTicketAssignee(t Ticket, userID string) bool {
 }
 
 // setAssignees replaces the assignee set; ids new to the ticket must be admitted managers/admins.
-func setAssignees(ctx context.Context, db DB, ticketID string, before, after []string) error {
+func setAssignees(ctx context.Context, db DB, ticketID, actorID string, before, after []string) error {
 	for _, id := range after {
 		if !slices.Contains(before, id) {
 			if e := requireEditorUser(ctx, db, id, noAssigneeMessage); e != nil {
@@ -235,10 +235,11 @@ func setAssignees(ctx context.Context, db DB, ticketID string, before, after []s
 	if _, e := db.Exec(ctx, "INSERT INTO ticket_former_assignees(ticket_id,user_id) SELECT ticket_id,user_id FROM ticket_assignees WHERE ticket_id=$1 AND NOT user_id=ANY($2::uuid[]) ON CONFLICT DO NOTHING", ticketID, after); e != nil {
 		return e
 	}
-	if _, e := db.Exec(ctx, "DELETE FROM ticket_assignees WHERE ticket_id=$1", ticketID); e != nil {
+	if _, e := db.Exec(ctx, "DELETE FROM ticket_assignees WHERE ticket_id=$1 AND NOT user_id=ANY($2::uuid[])", ticketID, after); e != nil {
 		return e
 	}
-	_, e := db.Exec(ctx, "INSERT INTO ticket_assignees(ticket_id,user_id) SELECT $1,unnest($2::uuid[])", ticketID, after)
+	// Kept rows keep their assignment date and mail stage. Nobody gets mail for assigning themselves.
+	_, e := db.Exec(ctx, "INSERT INTO ticket_assignees(ticket_id,user_id,mail_stage) SELECT $1,x,CASE WHEN x=$3::uuid THEN 1 ELSE 0 END FROM unnest($2::uuid[]) x ON CONFLICT DO NOTHING", ticketID, after, actorID)
 	return e
 }
 
@@ -722,7 +723,7 @@ func (a *App) createTicket(w http.ResponseWriter, r *http.Request) error {
 		return e
 	}
 	if len(f.AssigneeIDs) > 0 {
-		if e = setAssignees(r.Context(), tx, id, nil, f.AssigneeIDs); e != nil {
+		if e = setAssignees(r.Context(), tx, id, u.ID, nil, f.AssigneeIDs); e != nil {
 			return e
 		}
 		if e = addTicketEvent(r.Context(), tx, id, u.ID, "assign", "", "niemand -> "+userNames(r.Context(), tx, f.AssigneeIDs)); e != nil {
@@ -865,7 +866,7 @@ func (a *App) editTicket(w http.ResponseWriter, r *http.Request) error {
 		return e
 	}
 	if assigneesChanged {
-		if e = setAssignees(r.Context(), tx, t.ID, before.Assignees, f.AssigneeIDs); e != nil {
+		if e = setAssignees(r.Context(), tx, t.ID, u.ID, before.Assignees, f.AssigneeIDs); e != nil {
 			return e
 		}
 	}
@@ -992,7 +993,7 @@ func (a *App) claimTicket(w http.ResponseWriter, r *http.Request) error {
 	if startsNewRound(before, after) {
 		round++
 	}
-	if _, e = tx.Exec(r.Context(), "INSERT INTO ticket_assignees(ticket_id,user_id) VALUES($1,$2)", t.ID, u.ID); e != nil {
+	if _, e = tx.Exec(r.Context(), "INSERT INTO ticket_assignees(ticket_id,user_id,mail_stage) VALUES($1,$2,1)", t.ID, u.ID); e != nil {
 		return e
 	}
 	if _, e = tx.Exec(r.Context(), "UPDATE tickets SET status='in_progress',round=$2,version=version+1,updated_at=now(),status_changed_at=CASE WHEN status<>'in_progress' THEN now() ELSE status_changed_at END WHERE id=$1", t.ID, round); e != nil {

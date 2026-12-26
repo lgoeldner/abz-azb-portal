@@ -37,7 +37,7 @@ test('admin manages quota and student controls own reminders', async ({ page }, 
   expect((await page.request.get('/api/v1/admin/email/status')).status()).toBe(403);
   await page.getByRole('button', { name: 'Konto öffnen' }).click();
   await page.getByRole('dialog').getByRole('link', { name: 'Einstellungen' }).click();
-  const reminders = page.getByRole('switch', { name: 'Erinnerungen an offene Abgaben' });
+  const reminders = page.getByRole('switch', { name: 'Erinnerungen und Ticket-Mails' });
   const toggle = async (checked: boolean) => {
     await expect(reminders).toBeEnabled();
     await reminders.press('Space');

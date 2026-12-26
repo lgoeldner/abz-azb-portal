@@ -103,7 +103,8 @@ for statement in \
   "status='cancelled'" \
   'UPDATE public.mail_reservations' \
   "state='uncertain'" \
-  'UPDATE public.mail_reminder_jobs'; do
+  'UPDATE public.mail_reminder_jobs' \
+  'UPDATE public.ticket_assignees'; do
   if ! grep -Fq "$statement" "$RESET_SQL_LOG"; then
     echo "Restore reset SQL omitted: $statement" >&2
     exit 1

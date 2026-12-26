@@ -14,7 +14,7 @@ export function Preference() {
         <label className={`${row} cursor-pointer pr-4`}>
           <span className="flex items-center gap-2.5">
             <Icon aria-hidden="true" className="size-4 shrink-0" />
-            Erinnerungen an offene Abgaben
+            Erinnerungen und Ticket-Mails
           </span>
           <input
             className="peer sr-only"

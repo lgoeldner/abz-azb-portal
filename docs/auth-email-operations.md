@@ -69,6 +69,8 @@ Admins can lower budgets, protect login capacity, pause reminders, refresh provi
 
 ## Deadline reminders
 
+Ticket mails run inside the portal process when PROJECT_MANAGEMENT is on; they do not need REMINDERS_ENABLED or the reminders worker. "Pause reminders" stops them. A restore marks pending ticket mails as handled.
+
 Reminders start disabled. Only open bounded collections explicitly opted in and eligible active users with a configured address are considered. Users can opt out under **E-Mail-Erinnerungen** in their account sidebar; this leaves login mail available. Collection policy can be configured through the CLI:
 
 ```sh

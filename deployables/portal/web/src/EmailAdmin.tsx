@@ -22,7 +22,7 @@ const labels: Record<string, string> = {
   cancelled: 'Abgebrochen',
   unknown: 'Unbekannt',
   login: 'Anmeldung',
-  reminder: 'Erinnerung',
+  reminder: 'Erinnerung / Ticket',
 };
 
 const recipient = (message: Message) => message.recipient_email || message.recipient_masked;
@@ -303,7 +303,7 @@ export function EmailAdmin() {
               >
                 <option value="">Alle Arten</option>
                 <option value="login">Anmeldung</option>
-                <option value="reminder">Erinnerung</option>
+                <option value="reminder">Erinnerung / Ticket</option>
               </select>
             </label>
             <label>

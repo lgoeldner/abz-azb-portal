@@ -273,6 +273,9 @@ func (a *App) routes() {
 		}
 		p := filepath.Join(a.Config.StaticDir, filepath.Clean("/"+path))
 		if st, e := os.Stat(p); e == nil && !st.IsDir() {
+			if strings.HasPrefix(path, "/fonts/") {
+				w.Header().Set("Access-Control-Allow-Origin", "*") // mail clients load the site fonts cross-origin
+			}
 			http.ServeFile(w, r, p)
 			return
 		}

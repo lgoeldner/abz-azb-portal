@@ -634,6 +634,8 @@ type mailSendRequest struct {
 	Text      string
 	HTML      string
 	DedupKey  *string
+	// Claim marks the source work as sent within the reservation transaction.
+	Claim func(context.Context, pgx.Tx) error
 }
 
 type mailSendFailure struct {
@@ -652,19 +654,35 @@ func mailFailureCode(err error) string {
 	return "provider_unavailable"
 }
 
-// mailHTML wraps content in the portal look (white card, calendar logo, ink pill button) using inline styles and tables for mail clients.
+// Site fonts (web/public/fonts). Apple Mail loads them; Gmail and Outlook show the fallbacks.
+const (
+	mailSerif = "font-family:'Instrument Serif',Georgia,serif;"
+	mailBody  = "font-family:Merriweather,Georgia,serif;"
+	mailSans  = "font-family:Figtree,'Avenir Next','Segoe UI',Arial,sans-serif;"
+)
+
+// mailFontBase is replaced in send() by the portal's font directory.
+const mailFontBase = "{{fonts}}"
+
+const mailFontCSS = `<style>` +
+	`@font-face{font-family:'Instrument Serif';font-weight:400;src:url('` + mailFontBase + `instrument-serif.woff2') format('woff2');}` +
+	`@font-face{font-family:Merriweather;font-weight:300 900;src:url('` + mailFontBase + `merriweather.woff2') format('woff2');}` +
+	`@font-face{font-family:Figtree;font-weight:300 900;src:url('` + mailFontBase + `figtree.woff2') format('woff2');}` +
+	`</style><!--[if mso]><style>h1,p,a,td{font-family:Georgia,serif!important;}</style><![endif]-->`
+
+// mailHTML wraps content in the portal look (wordmark, serif headline, ink pill button) using inline styles and tables for mail clients.
+// intro and contentHTML are markup; the caller escapes them.
 // ponytail: light theme only, mail clients handle dark mode inconsistently.
-func mailHTML(title, intro, buttonLabel, buttonURL, footer string) string {
-	const font = "font-family:'Avenir Next','Segoe UI',Helvetica,Arial,sans-serif;"
-	return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>` + html.EscapeString(title) + `</title></head>` +
+func mailHTML(title, intro, contentHTML, buttonLabel, buttonURL, footer string) string {
+	return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>` + html.EscapeString(title) + `</title>` + mailFontCSS + `</head>` +
 		`<body style="margin:0;padding:0;background:#f4f2ed;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f2ed;"><tr><td align="center" style="padding:24px 12px;">` +
-		`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border:2px solid #e4e0d6;border-radius:24px;"><tr><td style="padding:28px;` + font + `color:#141413;font-size:16px;line-height:1.5;">` +
-		`<table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:20px;"><tr><td width="40" height="40" style="width:40px;height:40px;"><img src="` + mailLogoSrc + `" width="40" height="40" alt="" style="display:block;border:0;"></td><td style="padding-left:10px;font-size:18px;font-weight:800;color:#141413;` + font + `">AbiZeitBetrug</td></tr></table>` +
-		`<h1 style="margin:0 0 12px;font-size:28px;line-height:1.15;font-weight:800;letter-spacing:-0.5px;color:#141413;">` + html.EscapeString(title) + `</h1>` +
-		`<p style="margin:0 0 24px;color:#5c5750;">` + intro + `</p>` +
-		`<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:999px;background:#141413;"><a href="` + html.EscapeString(buttonURL) + `" style="display:inline-block;padding:13px 28px;border-radius:999px;border:2px solid #141413;background:#141413;color:#ffffff;font-weight:700;text-decoration:none;` + font + `">` + html.EscapeString(buttonLabel) + `</a></td></tr></table>` +
+		`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:16px;"><tr><td style="padding:28px;` + mailBody + `color:#141413;font-size:16px;line-height:1.5;">` +
+		`<table role="presentation" cellpadding="0" cellspacing="0" style="margin-bottom:24px;"><tr><td width="32" height="32" style="width:32px;height:32px;"><img src="` + mailLogoSrc + `" width="32" height="32" alt="" style="display:block;border:0;"></td><td style="padding-left:10px;font-size:25px;line-height:1.1;letter-spacing:-1.25px;color:#141413;` + mailSerif + `">abizeitbetrug.de</td></tr></table>` +
+		`<h1 style="margin:0 0 12px;font-size:38px;line-height:1.05;font-weight:400;letter-spacing:-0.45px;color:#141413;` + mailSerif + `">` + html.EscapeString(title) + `</h1>` +
+		`<p style="margin:0 0 24px;color:#5c5750;">` + intro + `</p>` + contentHTML +
+		`<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:999px;background:#141413;"><a href="` + html.EscapeString(buttonURL) + `" style="display:inline-block;padding:12px 24px;border-radius:999px;background:#141413;color:#ffffff;font-size:15px;font-weight:700;text-decoration:none;` + mailBody + `">` + html.EscapeString(buttonLabel) + `</a></td></tr></table>` +
 		`<p style="margin:24px 0 0;color:#5c5750;font-size:13px;">` + footer + `</p>` +
-		`</td></tr></table><p style="margin:16px 0 0;color:#5c5750;font-size:12px;` + font + `">Privater Bereich für den Jahrgang LMGU 2027</p></td></tr></table></body></html>`
+		`</td></tr></table><p style="margin:16px 0 0;color:#5c5750;font-size:12px;` + mailBody + `">Privater Bereich für den Jahrgang LMGU 2027</p></td></tr></table></body></html>`
 }
 
 // mailLogoSrc is replaced in send() by the portal logo URL, tinted per deployment (yellow test, purple dev, orange preview, red production).
@@ -701,7 +719,7 @@ func (m *MailService) sendInvite(ctx context.Context, userID string) error {
 		UserID: userID, Kind: "login", Recipient: email, Name: name,
 		Subject: "Einladung zum AbiZeitBetrug-Portal",
 		Text:    "Hallo " + name + ", du hast jetzt Zugang zum AbiZeitBetrug-Portal. Öffne das Portal, gib deine E-Mail-Adresse ein und du bekommst einen Anmeldelink:\n\n" + portalURL,
-		HTML:    mailHTML("Du bist eingeladen", intro, "Zum Portal", portalURL, "Du erhältst diese Mail, weil dich die Redaktion im Portal freigeschaltet hat."),
+		HTML:    mailHTML("Du bist eingeladen", intro, "", "Zum Portal", portalURL, "Du erhältst diese Mail, weil dich die Redaktion im Portal freigeschaltet hat."),
 	})
 	return err
 }
@@ -711,7 +729,7 @@ func (m *MailService) sendLogin(ctx context.Context, userID, name, email, loginU
 		UserID: userID, Kind: "login", Recipient: email, Name: name,
 		Subject: "Dein Anmeldelink für AbiZeitBetrug (" + berlinClock() + ")", // unique subject: same-subject mails thread in Gmail and the repeated card is folded into "Zitierten Text anzeigen"
 		Text:    "Hier ist dein persönlicher Anmeldelink. Er ist nur kurze Zeit gültig:\n\n" + loginURL + "\n\nFalls du diese Anmeldung nicht angefordert hast, kannst du diese Nachricht ignorieren.",
-		HTML:    mailHTML("Dein Anmeldelink", "Hier ist dein persönlicher Anmeldelink. Er ist nur kurze Zeit gültig.", "Jetzt anmelden", loginURL, "Falls du diese Anmeldung nicht angefordert hast, kannst du diese Nachricht ignorieren."),
+		HTML:    mailHTML("Dein Anmeldelink", "Hier ist dein persönlicher Anmeldelink. Er ist nur kurze Zeit gültig.", "", "Jetzt anmelden", loginURL, "Falls du diese Anmeldung nicht angefordert hast, kannst du diese Nachricht ignorieren."),
 	})
 	return err
 }
@@ -724,6 +742,7 @@ func (m *MailService) send(ctx context.Context, req mailSendRequest) (string, er
 		return "", &mailSendFailure{code: "invalid_request"}
 	}
 	req.HTML = strings.Replace(req.HTML, mailLogoSrc, html.EscapeString(m.logoURL()), 1)
+	req.HTML = strings.ReplaceAll(req.HTML, mailFontBase, html.EscapeString(strings.TrimRight(m.config.PublicURL, "/")+"/fonts/"))
 	if err := m.ensurePolicy(ctx); err != nil {
 		return "", err
 	}
@@ -847,6 +866,11 @@ VALUES($1,$2,$3,$4::date,$5,'reserved')`, reservationID, id, attemptID, day, req
 	}
 	if req.JobID != "" {
 		if _, err = tx.Exec(ctx, `UPDATE mail_reminder_jobs SET last_message_id=$2,updated_at=now() WHERE id=$1 AND status='leased'`, req.JobID, id); err != nil {
+			return "", "", "", err
+		}
+	}
+	if req.Claim != nil {
+		if err = req.Claim(ctx, tx); err != nil {
 			return "", "", "", err
 		}
 	}
