@@ -634,6 +634,11 @@
             },
             "type": "array"
           },
+          "my_suggestion_decisions": {
+            "description": "Only on Steckbrief collections with suggestions awaiting this viewer's personal decision, including after closing.",
+            "minimum": 1,
+            "type": "integer"
+          },
           "my_words": {
             "description": "Only the viewer’s current original normalized words or phrases, empty for other kinds or before voting. Originals are unchanged by editorial moderation.",
             "items": {
@@ -643,6 +648,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "needs_moderation": {
+            "description": "Only set for editors on contribution collections listed in the moderation centre.",
+            "type": "boolean"
           },
           "ongoing": {
             "description": "True when there is no scheduled deadline.",
@@ -1592,6 +1601,23 @@
         ],
         "type": "object"
       },
+      "ModerationInput": {
+        "additionalProperties": false,
+        "properties": {
+          "needs_moderation": {
+            "type": "boolean"
+          },
+          "version": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "needs_moderation"
+        ],
+        "type": "object"
+      },
       "MyBallot": {
         "additionalProperties": false,
         "properties": {
@@ -2009,6 +2035,240 @@
           "category_id",
           "idempotency_key",
           "file"
+        ],
+        "type": "object"
+      },
+      "Suggestion": {
+        "additionalProperties": false,
+        "properties": {
+          "author_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "author_name": {
+            "type": "string"
+          },
+          "body": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "question": {
+            "enum": [
+              "spitzname",
+              "drei_worte",
+              "erkennungszeichen",
+              "talent",
+              "spruch",
+              "pausenort",
+              "gruppenarbeit",
+              "superlativ",
+              "erinnerung",
+              "dank",
+              "in_zehn_jahren",
+              "vermissen",
+              "wunsch"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "accepted",
+              "rejected",
+              "referred",
+              "approved",
+              "declined"
+            ],
+            "type": "string"
+          },
+          "target_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "target_name": {
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "question",
+          "id",
+          "target_id",
+          "target_name",
+          "author_id",
+          "author_name",
+          "body",
+          "status",
+          "version",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "SuggestionAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "question": {
+            "enum": [
+              "spitzname",
+              "drei_worte",
+              "erkennungszeichen",
+              "talent",
+              "spruch",
+              "pausenort",
+              "gruppenarbeit",
+              "superlativ",
+              "erinnerung",
+              "dank",
+              "in_zehn_jahren",
+              "vermissen",
+              "wunsch"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "body"
+        ],
+        "type": "object"
+      },
+      "SuggestionDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "description": "Editors decide pending entries or reopen direct decisions. Only the subject may approve or decline a referral, which is final.",
+            "enum": [
+              "pending",
+              "accepted",
+              "rejected",
+              "referred",
+              "approved",
+              "declined"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "status"
+        ],
+        "type": "object"
+      },
+      "SuggestionDirectory": {
+        "additionalProperties": false,
+        "properties": {
+          "decisions": {
+            "description": "Only suggestions referred to this viewer for a personal decision.",
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            },
+            "type": "array"
+          },
+          "mine": {
+            "description": "Only suggestions written by the current viewer.",
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            },
+            "type": "array"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestionPerson"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "people",
+          "mine",
+          "decisions"
+        ],
+        "type": "object"
+      },
+      "SuggestionInput": {
+        "additionalProperties": false,
+        "properties": {
+          "answers": {
+            "description": "One nonempty answer per question. All answers are submitted atomically and reviewed separately.",
+            "items": {
+              "$ref": "#/components/schemas/SuggestionAnswer"
+            },
+            "maxItems": 13,
+            "minItems": 1,
+            "type": "array"
+          },
+          "idempotency_key": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "target_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "idempotency_key",
+          "target_id",
+          "answers"
+        ],
+        "type": "object"
+      },
+      "SuggestionPerson": {
+        "additionalProperties": false,
+        "properties": {
+          "contributors": {
+            "description": "Names of contributors, once per person, without answers or moderation results.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "lk": {
+            "description": "Optional shared Leistungskurs from the personal Steckbrief.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "pending": {
+            "description": "Pending suggestions for independent review. Editors only, excluding their own profile and suggestions they wrote.",
+            "minimum": 0,
+            "type": [
+              "null",
+              "integer"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "lk",
+          "contributors"
         ],
         "type": "object"
       },
@@ -2468,9 +2728,15 @@
             "description": "The person's own contributions, including their revisions, attachments and corrections.",
             "minimum": 0,
             "type": "integer"
+          },
+          "suggestions": {
+            "description": "Steckbrief suggestions written by or about this person.",
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
+          "suggestions",
           "submissions",
           "files",
           "ballots"
@@ -2956,6 +3222,271 @@
           }
         },
         "summary": "Delete a single-answer collection and its votes/history (admin only; 400 repeatable, 404 missing, 409 stale version)"
+      }
+    },
+    "/api/v1/categories/{id}/moderation": {
+      "put": {
+        "operationId": "putCategoriesIdModeration",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModerationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Category"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "List or unlist a contribution collection in the moderation centre without changing publication or decisions (admin or assigned editor)"
+      }
+    },
+    "/api/v1/categories/{id}/suggestions": {
+      "get": {
+        "operationId": "getCategoriesIdSuggestions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestionDirectory"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Steckbrief directory with contributor names, own suggestions and personal approval requests"
+      },
+      "post": {
+        "operationId": "postCategoriesIdSuggestions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Suggestion"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Submit one named questionnaire for another person atomically, each answer independently reviewable"
+      }
+    },
+    "/api/v1/categories/{id}/suggestions/review": {
+      "get": {
+        "operationId": "getCategoriesIdSuggestionsReview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Suggestion"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Read suggestions for one other person's Steckbrief (editors only)"
+      }
+    },
+    "/api/v1/categories/{id}/suggestions/{suggestionID}": {
+      "patch": {
+        "operationId": "patchCategoriesIdSuggestionsSuggestionID",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "suggestionID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestionDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Suggestion"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Versioned editorial moderation or final personal decision on a referred suggestion"
       }
     },
     "/api/v1/submissions": {

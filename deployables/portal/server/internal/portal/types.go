@@ -60,32 +60,64 @@ type AnalyticsVote struct {
 }
 
 type Category struct {
-	ID            string               `json:"id"`
-	Name          string               `json:"name"`
-	Description   string               `json:"description"`
-	Kind          string               `json:"kind" enum:"idea,quote,memory,photo,steckbrief,person,proposal,words"`
-	Template      string               `json:"template" required:"false" enum:",standard" description:"Steckbrief collections only: which hardcoded Steckbrief form this collection uses, fixed after creation. Empty for every other kind."`
-	Repeatable    bool                 `json:"repeatable" description:"Allow multiple contributions or independent ballot entries per person, independently of kind. False ballots retain one changeable current selection."`
-	Ongoing       bool                 `json:"ongoing" description:"True when there is no scheduled deadline."`
-	ClosesAt      *time.Time           `json:"closes_at" description:"Automatic deadline, or null. Open polls become expired at this instant."`
-	Status        string               `json:"status" enum:"draft,open,expired,closed" description:"Effective status. Draft polls are only visible in Redaktion. The deadline makes open polls expired and open contribution collections effectively closed."`
-	Hidden        bool                 `json:"hidden" description:"Published poll is hidden from the Jahrgang and voting is suspended independently of status."`
-	AllowSelfVote bool                 `json:"allow_self_vote"`
-	AllPeople     bool                 `json:"all_people" description:"Person polls only: every commissioned, active or disabled user, refreshed when opening and fixed thereafter. Existing polls retain explicit candidates."`
-	MaxChoices    int                  `json:"max_choices" minimum:"1" maximum:"500" description:"Maximum selections for person/proposal polls or entries per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1."`
-	AllowPhrases  bool                 `json:"allow_phrases" description:"Word portraits only: accept each ballot entry as a word or a phrase of up to 64 Unicode codepoints. Defaults to false."`
-	Duo           bool                 `json:"duo" description:"Person polls only: each vote is an unordered pair of exactly two different people (max_choices is 2) and results count pairs. Defaults to false."`
-	ExactChoices  bool                 `json:"exact_choices" description:"Non-pair person polls only: each ballot must contain exactly max_choices distinct eligible candidates. Otherwise max_choices is an upper limit."`
-	Options       []PollOption         `json:"options" description:"Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ entries."`
-	MyWords       []string             `json:"my_words" required:"false" description:"Only the viewer’s current original normalized words or phrases, empty for other kinds or before voting. Originals are unchanged by editorial moderation."`
-	MyOptionID    *string              `json:"my_option_id" description:"First current selection in canonical ID order (legacy compatibility), or null."`
-	MyOptionIDs   []string             `json:"my_option_ids" description:"Viewer’s complete current selection; empty for contribution categories or before voting."`
-	Version       int                  `json:"version"`
-	CreatedAt     time.Time            `json:"created_at"`
-	OpenedAt      *time.Time           `json:"opened_at" description:"First publication, null before publication."`
-	BallotCount   *int                 `json:"ballot_count" description:"Number of distinct current voters. Editors only; null for students and contribution categories."`
-	Participation *VotingParticipation `json:"participation" description:"Current voting participation among active users, regardless of role. Both counts use the same population and database snapshot. Editors only; null for students and contribution categories. Preserved ballots from people no longer eligible are excluded here but remain in ballot_count."`
+	NeedsModeration       bool                 `json:"needs_moderation,omitempty" description:"Only set for editors on contribution collections listed in the moderation centre."`
+	MySuggestionDecisions int                  `json:"my_suggestion_decisions,omitempty" minimum:"1" description:"Only on Steckbrief collections with suggestions awaiting this viewer's personal decision, including after closing."`
+	ID                    string               `json:"id"`
+	Name                  string               `json:"name"`
+	Description           string               `json:"description"`
+	Kind                  string               `json:"kind" enum:"idea,quote,memory,photo,steckbrief,person,proposal,words"`
+	Template              string               `json:"template" required:"false" enum:",standard" description:"Steckbrief collections only: which hardcoded Steckbrief form this collection uses, fixed after creation. Empty for every other kind."`
+	Repeatable            bool                 `json:"repeatable" description:"Allow multiple contributions or independent ballot entries per person, independently of kind. False ballots retain one changeable current selection."`
+	Ongoing               bool                 `json:"ongoing" description:"True when there is no scheduled deadline."`
+	ClosesAt              *time.Time           `json:"closes_at" description:"Automatic deadline, or null. Open polls become expired at this instant."`
+	Status                string               `json:"status" enum:"draft,open,expired,closed" description:"Effective status. Draft polls are only visible in Redaktion. The deadline makes open polls expired and open contribution collections effectively closed."`
+	Hidden                bool                 `json:"hidden" description:"Published poll is hidden from the Jahrgang and voting is suspended independently of status."`
+	AllowSelfVote         bool                 `json:"allow_self_vote"`
+	AllPeople             bool                 `json:"all_people" description:"Person polls only: every commissioned, active or disabled user, refreshed when opening and fixed thereafter. Existing polls retain explicit candidates."`
+	MaxChoices            int                  `json:"max_choices" minimum:"1" maximum:"500" description:"Maximum selections for person/proposal polls or entries per voter for word portraits (1–500). Word portraits default to 3, other polls to 1; contribution kinds require 1."`
+	AllowPhrases          bool                 `json:"allow_phrases" description:"Word portraits only: accept each ballot entry as a word or a phrase of up to 64 Unicode codepoints. Defaults to false."`
+	Duo                   bool                 `json:"duo" description:"Person polls only: each vote is an unordered pair of exactly two different people (max_choices is 2) and results count pairs. Defaults to false."`
+	ExactChoices          bool                 `json:"exact_choices" description:"Non-pair person polls only: each ballot must contain exactly max_choices distinct eligible candidates. Otherwise max_choices is an upper limit."`
+	Options               []PollOption         `json:"options" description:"Empty for contribution kinds, word portraits, and all_people person poll input; otherwise explicit voting options. Word portrait responses never expose other voters’ entries."`
+	MyWords               []string             `json:"my_words" required:"false" description:"Only the viewer’s current original normalized words or phrases, empty for other kinds or before voting. Originals are unchanged by editorial moderation."`
+	MyOptionID            *string              `json:"my_option_id" description:"First current selection in canonical ID order (legacy compatibility), or null."`
+	MyOptionIDs           []string             `json:"my_option_ids" description:"Viewer’s complete current selection; empty for contribution categories or before voting."`
+	Version               int                  `json:"version"`
+	CreatedAt             time.Time            `json:"created_at"`
+	OpenedAt              *time.Time           `json:"opened_at" description:"First publication, null before publication."`
+	BallotCount           *int                 `json:"ballot_count" description:"Number of distinct current voters. Editors only; null for students and contribution categories."`
+	Participation         *VotingParticipation `json:"participation" description:"Current voting participation among active users, regardless of role. Both counts use the same population and database snapshot. Editors only; null for students and contribution categories. Preserved ballots from people no longer eligible are excluded here but remain in ballot_count."`
 }
+
+// The directory is safe for the whole year group. Only the two viewer-specific
+// lists carry text. Editorial reading is a separate, per-person request.
+type SuggestionDirectory struct {
+	People    []SuggestionPerson `json:"people"`
+	Mine      []Suggestion       `json:"mine" description:"Only suggestions written by the current viewer."`
+	Decisions []Suggestion       `json:"decisions" description:"Only suggestions referred to this viewer for a personal decision."`
+}
+
+type SuggestionPerson struct {
+	ID           string   `json:"id" format:"uuid"`
+	Name         string   `json:"name"`
+	LK           string   `json:"lk" description:"Optional shared Leistungskurs from the personal Steckbrief."`
+	Contributors []string `json:"contributors" description:"Names of contributors, once per person, without answers or moderation results."`
+	Pending      *int     `json:"pending,omitempty" minimum:"0" description:"Pending suggestions for independent review. Editors only, excluding their own profile and suggestions they wrote."`
+}
+
+type Suggestion struct {
+	Question   string    `json:"question" enum:"spitzname,drei_worte,erkennungszeichen,talent,spruch,pausenort,gruppenarbeit,superlativ,erinnerung,dank,in_zehn_jahren,vermissen,wunsch"`
+	ID         string    `json:"id" format:"uuid"`
+	TargetID   string    `json:"target_id" format:"uuid"`
+	TargetName string    `json:"target_name"`
+	AuthorID   string    `json:"author_id" format:"uuid"`
+	AuthorName string    `json:"author_name"`
+	Body       string    `json:"body" minLength:"1" maxLength:"1000"`
+	Status     string    `json:"status" enum:"pending,accepted,rejected,referred,approved,declined"`
+	Version    int       `json:"version" minimum:"1"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
 type VotingParticipation struct {
 	Voted    int `json:"voted" minimum:"0" description:"Currently eligible people with a current ballot in this collection."`
 	Eligible int `json:"eligible" minimum:"0" description:"All currently active users."`

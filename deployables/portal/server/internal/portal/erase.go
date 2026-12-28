@@ -124,6 +124,7 @@ func eraseUser(ctx context.Context, tx pgx.Tx, id string, web bool, deletedBy st
 		}
 		counts := map[string]int{}
 		for _, s := range []struct{ key, sql string }{
+			{"suggestions", "DELETE FROM steckbrief_suggestions WHERE author_id=$1 OR target_id=$1"},
 			{"ballots", wholeBallots},
 			{"ballot_history", wholeHistory},
 			{"person_options", "DELETE FROM poll_options WHERE user_id=$1"},
@@ -135,7 +136,7 @@ func eraseUser(ctx context.Context, tx pgx.Tx, id string, web bool, deletedBy st
 			}
 			counts[s.key] = int(tag.RowsAffected())
 		}
-		if counts["ballots"]+counts["ballot_history"]+counts["person_options"]+counts["recovery_record"] == 0 {
+		if counts["ballots"]+counts["ballot_history"]+counts["person_options"]+counts["recovery_record"]+counts["suggestions"] == 0 {
 			return nil, nil, errors.New("user is already erased")
 		}
 		counts["files"] = 0
@@ -192,6 +193,7 @@ func eraseUser(ctx context.Context, tx pgx.Tx, id string, web bool, deletedBy st
 		key, sql string
 		extra    []any
 	}{
+		{"suggestions", "DELETE FROM steckbrief_suggestions WHERE author_id=$1 OR target_id=$1", nil},
 		{"corrections", "DELETE FROM corrections WHERE author_id=$1 OR submission_id IN (" + own + ")", nil},
 		{"", "DELETE FROM revisions WHERE submission_id IN (" + own + ")", nil},
 		{"attachments", "DELETE FROM attachments WHERE submission_id IN (" + own + ")", nil},

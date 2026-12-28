@@ -413,8 +413,8 @@ func validSubmissionStatus(s string) bool {
 	return s == "pending" || s == "accepted" || s == "rejected" || s == "withdrawn"
 }
 func allowedTransition(u User, s Submission, next string) bool {
-	if s.AuthorID == u.ID && s.Status == "pending" && next == "withdrawn" {
-		return true
+	if s.AuthorID == u.ID {
+		return s.Status == "pending" && next == "withdrawn"
 	}
 	if !canEdit(u, s.CategoryID) {
 		return false

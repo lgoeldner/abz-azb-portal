@@ -29,6 +29,31 @@ type CategoryInput struct {
 	ExactChoices  bool             `json:"exact_choices" required:"false" description:"Non-pair person polls only: require exactly max_choices distinct eligible candidates per ballot. Omission defaults to false on creation."`
 }
 
+type ModerationInput struct {
+	Version         int   `json:"version" minimum:"1"`
+	NeedsModeration *bool `json:"needs_moderation" nullable:"false"`
+}
+
+type SuggestionInput struct {
+	IdempotencyKey string             `json:"idempotency_key" format:"uuid"`
+	TargetID       string             `json:"target_id" format:"uuid"`
+	Answers        []SuggestionAnswer `json:"answers" minItems:"1" maxItems:"13" description:"One nonempty answer per question. All answers are submitted atomically and reviewed separately."`
+}
+
+type SuggestionAnswer struct {
+	Question string `json:"question" enum:"spitzname,drei_worte,erkennungszeichen,talent,spruch,pausenort,gruppenarbeit,superlativ,erinnerung,dank,in_zehn_jahren,vermissen,wunsch"`
+	Body     string `json:"body" minLength:"1" maxLength:"1000"`
+}
+
+type SuggestionReviewQuery struct {
+	TargetID string `query:"target_id" format:"uuid" required:"true"`
+}
+
+type SuggestionDecision struct {
+	Version int    `json:"version" minimum:"1"`
+	Status  string `json:"status" enum:"pending,accepted,rejected,referred,approved,declined" description:"Editors decide pending entries or reopen direct decisions. Only the subject may approve or decline a referral, which is final."`
+}
+
 type SubmissionInput struct {
 	IdempotencyKey string `json:"idempotency_key"`
 	CategoryID     string `json:"category_id"`
@@ -150,6 +175,7 @@ type Me struct {
 
 // UserDeletionPreview counts what the web delete of a user removes; it carries no names.
 type UserDeletionPreview struct {
+	Suggestions int `json:"suggestions" minimum:"0" description:"Steckbrief suggestions written by or about this person."`
 	Submissions int `json:"submissions" minimum:"0" description:"The person's own contributions, including their revisions, attachments and corrections."`
 	Files       int `json:"files" minimum:"0" description:"Stored upload files removed with those contributions: one original and one preview per attachment."`
 	Ballots     int `json:"ballots" minimum:"0" description:"The person's own current ballot rows. Other people's votes for them stay."`

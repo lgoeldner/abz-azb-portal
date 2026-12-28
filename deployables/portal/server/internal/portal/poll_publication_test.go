@@ -121,7 +121,7 @@ func TestPollLifecycleMigrationPreservesLegacyRecords(t *testing.T) {
 		t.Helper()
 		var result string
 		if err := pool.QueryRow(ctx, `SELECT jsonb_build_object(
-			'poll',to_jsonb(c)-'status'-'hidden'-'version'-'duo'-'exact_choices',
+			'poll',to_jsonb(c)-'status'-'hidden'-'version'-'duo'-'exact_choices'-'needs_moderation',
 			'options',(SELECT jsonb_agg(to_jsonb(o)) FROM poll_options o WHERE poll_id=c.id),
 			'ballots',(SELECT jsonb_agg(to_jsonb(b)) FROM ballots b WHERE poll_id=c.id),
 			'history',(SELECT jsonb_agg(to_jsonb(h)) FROM ballot_audit h WHERE poll_id=c.id),
@@ -145,6 +145,9 @@ func TestPollLifecycleMigrationPreservesLegacyRecords(t *testing.T) {
 	app := appForPool(t, pool, issuer)
 	legacyPoll, _ := listedCategory(t, app, pool, ManagerID, legacy)
 	neverPublished, _ := listedCategory(t, app, pool, ManagerID, draft)
+	if legacyPoll.NeedsModeration || neverPublished.NeedsModeration {
+		t.Fatal("legacy polls must not enter collection moderation")
+	}
 	if legacyPoll.Status != "closed" || !legacyPoll.Hidden || legacyPoll.Version != 5 || neverPublished.Status != "draft" || neverPublished.Hidden || neverPublished.Version != 4 || neverPublished.OpenedAt != nil {
 		t.Fatal("migration did not distinguish hidden published polls from true drafts")
 	}

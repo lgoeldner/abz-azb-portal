@@ -87,6 +87,12 @@ dc exec -i "$pg" psql -X -v ON_ERROR_STOP=1 -U portal -d portal \
   -v original_key="$original_key" -v preview_key="$preview_key" <<'SQL'
 -- Consent proof must survive recovery, or every restored user would be asked again without a record.
 INSERT INTO consents(user_id,version,accepted_at) VALUES ('00000000-0000-4000-8000-000000000003','recovery-fixture','2026-11-01T10:00:00Z');
+-- A referral must retain the exact person, text and version awaiting their decision.
+UPDATE categories SET needs_moderation=true WHERE id='10000000-0000-4000-8000-000000000005';
+INSERT INTO steckbrief_suggestions(id,category_id,author_id,target_id,question,body,status,version,idempotency_key,request_hash)
+VALUES ('71000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000005',
+        '00000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-000000000004',
+        'erinnerung','Recovery fixture','referred',2,'71000000-0000-4000-8000-000000000002','recovery');
 -- Independent repeatability and a filled one-off photo slot must survive recovery.
 INSERT INTO categories(id,name,description,kind,repeatable,ongoing,closes_at)
 VALUES ('70000000-0000-4000-8000-000000000001','Ein Foto pro Person','Recovery fixture','photo',false,false,now()+interval '30 days');
@@ -287,6 +293,8 @@ check_count 'duo poll flag and pair ballot' "SELECT (SELECT count(*) FROM catego
 check_count 'exact person poll flag and ballot' "SELECT (SELECT count(*) FROM categories WHERE id='62000000-0000-4000-8000-000000000001' AND exact_choices AND NOT duo AND kind='person' AND max_choices=2)*10+(SELECT count(*) FROM ballots WHERE poll_id='62000000-0000-4000-8000-000000000001' AND ballot_id='62000000-0000-4000-8000-000000000201')" 12
 check_count 'legacy Go sessions' 'SELECT count(*) FROM sessions' 0
 check_count 'consent proof' "SELECT count(*) FROM consents WHERE user_id='00000000-0000-4000-8000-000000000003' AND version='recovery-fixture' AND accepted_at='2026-11-01T10:00:00Z'" 1
+check_count 'marked moderation collection' "SELECT count(*) FROM categories WHERE id='10000000-0000-4000-8000-000000000005' AND needs_moderation" 1
+check_count 'referred Steckbrief suggestion' "SELECT count(*) FROM steckbrief_suggestions WHERE category_id='10000000-0000-4000-8000-000000000005' AND author_id='00000000-0000-4000-8000-000000000003' AND target_id='00000000-0000-4000-8000-000000000004' AND question='erinnerung' AND body='Recovery fixture' AND status='referred' AND version=2 AND idempotency_key='71000000-0000-4000-8000-000000000002'" 1
 check_count 'Better Auth sessions' 'SELECT count(*) FROM auth_sessions' 0
 check_count 'sign-in detail preservation' "SELECT count(*) FROM analytics_sign_ins WHERE user_id='00000000-0000-4000-8000-000000000003'" 2
 check_count 'sign-in summary preservation' "SELECT count(*) FROM analytics_sign_in_summary WHERE user_id='00000000-0000-4000-8000-000000000003'" 1

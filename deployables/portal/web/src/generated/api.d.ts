@@ -87,6 +87,75 @@ export interface paths {
         patch: operations["patchCategoriesId"];
         trace?: never;
     };
+    "/api/v1/categories/{id}/moderation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** List or unlist a contribution collection in the moderation centre without changing publication or decisions (admin or assigned editor) */
+        put: operations["putCategoriesIdModeration"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/categories/{id}/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Steckbrief directory with contributor names, own suggestions and personal approval requests */
+        get: operations["getCategoriesIdSuggestions"];
+        put?: never;
+        /** Submit one named questionnaire for another person atomically, each answer independently reviewable */
+        post: operations["postCategoriesIdSuggestions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/categories/{id}/suggestions/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read suggestions for one other person's Steckbrief (editors only) */
+        get: operations["getCategoriesIdSuggestionsReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/categories/{id}/suggestions/{suggestionID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Versioned editorial moderation or final personal decision on a referred suggestion */
+        patch: operations["patchCategoriesIdSuggestionsSuggestionID"];
+        trace?: never;
+    };
     "/api/v1/submissions": {
         parameters: {
             query?: never;
@@ -1057,9 +1126,13 @@ export interface components {
             my_option_id: null | string;
             /** @description Viewer’s complete current selection; empty for contribution categories or before voting. */
             my_option_ids: string[];
+            /** @description Only on Steckbrief collections with suggestions awaiting this viewer's personal decision, including after closing. */
+            my_suggestion_decisions?: number;
             /** @description Only the viewer’s current original normalized words or phrases, empty for other kinds or before voting. Originals are unchanged by editorial moderation. */
             my_words?: string[];
             name: string;
+            /** @description Only set for editors on contribution collections listed in the moderation centre. */
+            needs_moderation?: boolean;
             /** @description True when there is no scheduled deadline. */
             ongoing: boolean;
             /**
@@ -1316,6 +1389,10 @@ export interface components {
             project_management?: boolean;
             user: components["schemas"]["User"];
         };
+        ModerationInput: {
+            needs_moderation: boolean;
+            version: number;
+        };
         MyBallot: {
             /** @description Hidden poll entries are displayed without a collection link. */
             category_hidden: boolean;
@@ -1432,6 +1509,63 @@ export interface components {
             tag?: string;
             /** @description Defaults to filename when omitted */
             title?: string;
+        };
+        Suggestion: {
+            /** Format: uuid */
+            author_id: string;
+            author_name: string;
+            body: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            question: "spitzname" | "drei_worte" | "erkennungszeichen" | "talent" | "spruch" | "pausenort" | "gruppenarbeit" | "superlativ" | "erinnerung" | "dank" | "in_zehn_jahren" | "vermissen" | "wunsch";
+            /** @enum {string} */
+            status: "pending" | "accepted" | "rejected" | "referred" | "approved" | "declined";
+            /** Format: uuid */
+            target_id: string;
+            target_name: string;
+            version: number;
+        };
+        SuggestionAnswer: {
+            body: string;
+            /** @enum {string} */
+            question: "spitzname" | "drei_worte" | "erkennungszeichen" | "talent" | "spruch" | "pausenort" | "gruppenarbeit" | "superlativ" | "erinnerung" | "dank" | "in_zehn_jahren" | "vermissen" | "wunsch";
+        };
+        SuggestionDecision: {
+            /**
+             * @description Editors decide pending entries or reopen direct decisions. Only the subject may approve or decline a referral, which is final.
+             * @enum {string}
+             */
+            status: "pending" | "accepted" | "rejected" | "referred" | "approved" | "declined";
+            version: number;
+        };
+        SuggestionDirectory: {
+            /** @description Only suggestions referred to this viewer for a personal decision. */
+            decisions: components["schemas"]["Suggestion"][];
+            /** @description Only suggestions written by the current viewer. */
+            mine: components["schemas"]["Suggestion"][];
+            people: components["schemas"]["SuggestionPerson"][];
+        };
+        SuggestionInput: {
+            /** @description One nonempty answer per question. All answers are submitted atomically and reviewed separately. */
+            answers: components["schemas"]["SuggestionAnswer"][];
+            /** Format: uuid */
+            idempotency_key: string;
+            /** Format: uuid */
+            target_id: string;
+        };
+        SuggestionPerson: {
+            /** @description Names of contributors, once per person, without answers or moderation results. */
+            contributors: string[];
+            /** Format: uuid */
+            id: string;
+            /** @description Optional shared Leistungskurs from the personal Steckbrief. */
+            lk: string;
+            name: string;
+            /** @description Pending suggestions for independent review. Editors only, excluding their own profile and suggestions they wrote. */
+            pending?: null | number;
         };
         SystemStatus: {
             /** Format: date-time */
@@ -1550,6 +1684,8 @@ export interface components {
             files: number;
             /** @description The person's own contributions, including their revisions, attachments and corrections. */
             submissions: number;
+            /** @description Steckbrief suggestions written by or about this person. */
+            suggestions: number;
         };
         UserEdit: {
             category_ids: string[];
@@ -1847,6 +1983,182 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Category"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putCategoriesIdModeration: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-CSRF-Token": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModerationInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Category"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCategoriesIdSuggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionDirectory"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postCategoriesIdSuggestions: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-CSRF-Token": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestionInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Suggestion"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCategoriesIdSuggestionsReview: {
+        parameters: {
+            query: {
+                target_id: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Suggestion"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    patchCategoriesIdSuggestionsSuggestionID: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-CSRF-Token": string;
+            };
+            path: {
+                id: string;
+                suggestionID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestionDecision"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Suggestion"];
                 };
             };
             /** @description Error */

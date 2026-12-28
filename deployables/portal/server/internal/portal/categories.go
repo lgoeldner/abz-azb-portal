@@ -13,7 +13,15 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const categoryCols = "id::text,name,description,kind,template,repeatable,ongoing,closes_at,status,allow_self_vote,all_people,max_choices,allow_phrases,duo,exact_choices,version,created_at,opened_at,hidden"
+// $2 is the viewer. Keep the home page's approval signal in the same snapshot
+// as the collection, without fetching or exposing any of the suggested text.
+const categoryCols = `id::text,name,description,kind,template,repeatable,ongoing,closes_at,status,allow_self_vote,all_people,max_choices,allow_phrases,duo,exact_choices,version,created_at,opened_at,hidden,
+ CASE WHEN kind='steckbrief' THEN (
+  SELECT count(*) FROM steckbrief_suggestions s
+  WHERE s.category_id=categories.id AND s.target_id=$2 AND s.status='referred'
+ ) ELSE 0 END,
+ CASE WHEN EXISTS (SELECT 1 FROM users viewer WHERE viewer.id=$2 AND viewer.status='active'
+ AND viewer.role IN ('manager','admin')) THEN needs_moderation ELSE false END`
 
 func validKind(k string) bool {
 	return k == "idea" || k == "quote" || k == "memory" || k == "photo" || k == "steckbrief" || k == "person" || k == "proposal" || k == "words"
@@ -41,7 +49,7 @@ func pollStatusAt(status string, closesAt *time.Time, now time.Time) string {
 
 func scanCategory(row pgx.Row) (Category, error) {
 	c := Category{Options: []PollOption{}, MyWords: []string{}, MyOptionIDs: []string{}}
-	e := row.Scan(&c.ID, &c.Name, &c.Description, &c.Kind, &c.Template, &c.Repeatable, &c.Ongoing, &c.ClosesAt, &c.Status, &c.AllowSelfVote, &c.AllPeople, &c.MaxChoices, &c.AllowPhrases, &c.Duo, &c.ExactChoices, &c.Version, &c.CreatedAt, &c.OpenedAt, &c.Hidden)
+	e := row.Scan(&c.ID, &c.Name, &c.Description, &c.Kind, &c.Template, &c.Repeatable, &c.Ongoing, &c.ClosesAt, &c.Status, &c.AllowSelfVote, &c.AllPeople, &c.MaxChoices, &c.AllowPhrases, &c.Duo, &c.ExactChoices, &c.Version, &c.CreatedAt, &c.OpenedAt, &c.Hidden, &c.MySuggestionDecisions, &c.NeedsModeration)
 	if e == nil {
 		now := time.Now()
 		if ballotKind(c.Kind) {
@@ -162,7 +170,7 @@ func loadCategory(ctx context.Context, db DB, id string, u User, lock bool) (Cat
 	if lock {
 		q += " FOR UPDATE"
 	}
-	c, e := scanCategory(db.QueryRow(ctx, q, id))
+	c, e := scanCategory(db.QueryRow(ctx, q, id, u.ID))
 	if e != nil {
 		return c, e
 	}
@@ -207,7 +215,7 @@ func checkContributionCategory(ctx context.Context, db DB, id, authorID, exclude
 
 func (a *App) listCategories(w http.ResponseWriter, r *http.Request) error {
 	u := current(r)
-	rows, e := a.DB.Query(r.Context(), "SELECT "+categoryCols+" FROM categories WHERE $1 OR (status<>'draft' AND NOT hidden) ORDER BY name,id", editor(u))
+	rows, e := a.DB.Query(r.Context(), "SELECT "+categoryCols+" FROM categories WHERE $1 OR (status<>'draft' AND NOT hidden) ORDER BY name,id", editor(u), u.ID)
 	if e != nil {
 		return e
 	}
@@ -645,6 +653,55 @@ func finishCategory(w http.ResponseWriter, r *http.Request, tx pgx.Tx, u User, i
 	}
 	jsonOut(w, code, c)
 	return nil
+}
+
+// setModeration offers contribution collections as editorial work. The marker is
+// independent of intake status: unmarking never hides a pending personal decision.
+func (a *App) setModeration(w http.ResponseWriter, r *http.Request) error {
+	ctx, actor := r.Context(), current(r)
+	if !editor(actor) {
+		return forbidden()
+	}
+	var in ModerationInput
+	if err := decode(w, r, &in); err != nil {
+		return err
+	}
+	if in.Version < 1 || in.NeedsModeration == nil {
+		return bad("Version und Moderationsmarkierung erforderlich.")
+	}
+	tx, err := a.DB.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	c, err := loadCategory(ctx, tx, r.PathValue("id"), actor, true)
+	if err != nil {
+		return err
+	}
+	if a.featureOff(c.Kind, c.Duo) {
+		return missing()
+	}
+	if !contributionKind(c.Kind) {
+		return bad("Nur Beitragssammlungen können zur Moderation markiert werden.")
+	}
+	actor, err = lockPollEditor(ctx, tx, actor.ID, c.ID)
+	if err != nil {
+		return err
+	}
+	if c.Version != in.Version {
+		return conflict()
+	}
+	// An unchanged PUT is idempotent; stale requests still conflict above.
+	if c.NeedsModeration == *in.NeedsModeration {
+		return finishCategory(w, r, tx, actor, c.ID, http.StatusOK)
+	}
+	if _, err = tx.Exec(ctx, "UPDATE categories SET needs_moderation=$2,version=version+1 WHERE id=$1", c.ID, *in.NeedsModeration); err != nil {
+		return err
+	}
+	if err = audit(ctx, tx, actor, "category.moderation", c.ID); err != nil {
+		return err
+	}
+	return finishCategory(w, r, tx, actor, c.ID, http.StatusOK)
 }
 
 func validatePollDeadline(closesAt, previous *time.Time) error {

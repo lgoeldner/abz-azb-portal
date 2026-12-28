@@ -83,8 +83,9 @@ func (a *App) deletionPreview(w http.ResponseWriter, r *http.Request) error {
 	e := a.DB.QueryRow(r.Context(), `SELECT
  (SELECT count(*) FROM submissions WHERE author_id=u.id)::int,
  (SELECT 2*count(*) FROM attachments a JOIN submissions s ON s.id=a.submission_id WHERE s.author_id=u.id)::int,
- (SELECT count(*) FROM ballots WHERE user_id=u.id)::int
- FROM users u WHERE u.id=$1 AND u.status<>'deleted'`, id).Scan(&out.Submissions, &out.Files, &out.Ballots)
+ (SELECT count(*) FROM ballots WHERE user_id=u.id)::int,
+ (SELECT count(*) FROM steckbrief_suggestions WHERE author_id=u.id OR target_id=u.id)::int
+ FROM users u WHERE u.id=$1 AND u.status<>'deleted'`, id).Scan(&out.Submissions, &out.Files, &out.Ballots, &out.Suggestions)
 	if e != nil {
 		return e
 	}
