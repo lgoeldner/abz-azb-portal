@@ -37,6 +37,7 @@ import {
 import { DevDebug } from './DevDebug';
 import { LocalThumb, PhotoGallery, captionHint, captionPlaceholder } from './PhotoGallery';
 import { Steckbrief } from './Steckbrief';
+import { SteckbriefSides } from './SteckbriefSuggestions';
 import { BlockedMessage, Sammeln, addBlock } from './Sammeln';
 
 const submittable = (c: Category) => isSubmissionCollection(c.kind);
@@ -228,11 +229,13 @@ export function NewContribution() {
       ) : !category ? (
         <Navigate to="/" replace />
       ) : isSteckbrief ? (
-        blocked ? (
-          <BlockedMessage reason={blocked} category={category} own={own} />
-        ) : (
-          <Steckbrief key={category.id} category={category} />
-        )
+        <SteckbriefSides key={category.id} category={category}>
+          {blocked ? (
+            <BlockedMessage reason={blocked} category={category} own={own} />
+          ) : (
+            <Steckbrief category={category} />
+          )}
+        </SteckbriefSides>
       ) : (
         <Sammeln key={category.id} category={category} own={own} />
       )}
@@ -267,6 +270,7 @@ export function ContributionDetail() {
   if (item.error) return <Failure error={item.error} retry={() => item.refetch()} />;
   // The collection kind decides how the body is rendered; never show Steckbrief JSON as text meanwhile.
   if (categories.isPending) return <Loading />;
+  if (categories.error) return <Failure error={categories.error} retry={() => categories.refetch()} />;
   const s = item.data;
   const own = s.author_id === user.id;
   const editable = own && s.status === 'pending' && !isRedaktion;
@@ -290,7 +294,7 @@ export function ContributionDetail() {
   const categoryName = category?.name;
   const categoryKind = category?.kind;
   const isPhoto = categoryKind === 'photo';
-  const isSteckbrief = categoryKind === 'steckbrief';
+  const isSteckbrief = category?.kind === 'steckbrief';
   const isQuote = categoryKind === 'quote';
   const conflict = action.error instanceof ApiError && action.error.status === 409;
   const collectionField = (
@@ -460,56 +464,16 @@ export function ContributionDetail() {
       )}
     </section>
   );
-  return (
+  const content = (
     <>
-      <Link
-        className="mb-4 inline-flex text-sm font-semibold text-muted hover:text-ink"
-        to={isRedaktion ? `/redaktion/sammlungen/${s.category_id}` : own ? '/beitraege' : '/redaktion/beitraege'}
+      <div
+        data-wide={isSteckbrief && !isRedaktion ? undefined : true}
+        className={
+          isSteckbrief && !isRedaktion
+            ? 'space-y-6'
+            : 'grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(240px,1fr)] lg:items-start'
+        }
       >
-        ← {isRedaktion ? 'Zur Abstimmung' : own ? 'Meine Beiträge' : 'Redaktion'}
-      </Link>
-      {/* A quote's title is its attribution, already shown under the citation. */}
-      <PageHead
-        title={isQuote ? (categoryName ?? 'Zitat') : s.title}
-        action={isRedaktion ? <Badge status={s.status} /> : undefined}
-      >
-        <span className="flex flex-wrap gap-x-2">
-          {categoryName && <span>{categoryName}</span>}
-          {s.tag && <span>Stichwort: {s.tag}</span>}
-          {!isRedaktion && <span>{studentStatusLabel(s.status)}</span>}
-          <span>Von {s.author_name}</span>
-          <span>Aktualisiert am {date(s.updated_at)}</span>
-          <span>Version {s.version}</span>
-        </span>
-      </PageHead>
-      <DevDebug
-        label="Beitrag"
-        data={{
-          id: s.id,
-          category: s.category_id,
-          status: s.status,
-          version: s.version,
-          attachments: s.attachments?.length ?? 0,
-          editable,
-          own,
-        }}
-      />
-      {action.feedback}
-      {conflict && editing && (
-        <div className={`${notice} space-y-3`}>
-          <button
-            className={btn.secondary}
-            onClick={async () => {
-              const latest = await item.refetch();
-              if (latest.data) setBaseVersion(latest.data.version);
-            }}
-          >
-            Aktuelle Version laden (Eingaben behalten)
-          </button>
-          <p>Vergleiche den aktuellen Beitrag unter dem Formular mit deinem Entwurf, bevor du erneut speicherst.</p>
-        </div>
-      )}
-      <div data-wide className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(240px,1fr)] lg:items-start">
         <div className="min-w-0 space-y-6">
           {isSteckbrief && <Steckbrief key={s.id} category={category!} submission={s} readOnly={!editable} />}
           {editing && editable && !isPhoto ? (
@@ -781,7 +745,11 @@ export function ContributionDetail() {
                       <Badge status={r.status} />
                       <h4 className="font-semibold">{r.title}</h4>
                       {r.tag && <p className="text-muted">Stichwort: {r.tag}</p>}
-                      <p className="whitespace-pre-wrap break-words">{r.body}</p>
+                      {isSteckbrief ? (
+                        <Steckbrief category={category!} submission={{ ...s, ...r }} readOnly />
+                      ) : (
+                        <p className="whitespace-pre-wrap break-words">{r.body}</p>
+                      )}
                       {r.context && <p className="whitespace-pre-wrap break-words text-muted">{r.context}</p>}
                       {!!r.attachments.length && (
                         <ul className="border-t border-line pt-2 text-muted">
@@ -801,6 +769,74 @@ export function ContributionDetail() {
           )}
         </aside>
       </div>
+    </>
+  );
+  return (
+    <>
+      <Link
+        className="mb-4 inline-flex text-sm font-semibold text-muted hover:text-ink"
+        to={isRedaktion ? `/redaktion/sammlungen/${s.category_id}` : own ? '/beitraege' : '/redaktion/beitraege'}
+      >
+        ← {isRedaktion ? 'Zur Abstimmung' : own ? 'Meine Beiträge' : 'Redaktion'}
+      </Link>
+      {/* A quote's title is its attribution, already shown under the citation. */}
+      <PageHead
+        title={isQuote ? (categoryName ?? 'Zitat') : isSteckbrief ? category.name : s.title}
+        action={isRedaktion ? <Badge status={s.status} /> : undefined}
+      >
+        <span className="flex flex-wrap gap-x-2">
+          {categoryName && !isSteckbrief && <span>{categoryName}</span>}
+          {s.tag && <span>Stichwort: {s.tag}</span>}
+          {!isRedaktion && <span>{studentStatusLabel(s.status)}</span>}
+          <span>Von {s.author_name}</span>
+          <span>Aktualisiert am {date(s.updated_at)}</span>
+          {!isSteckbrief && <span>Version {s.version}</span>}
+        </span>
+      </PageHead>
+      <DevDebug
+        label="Beitrag"
+        data={{
+          id: s.id,
+          category: s.category_id,
+          status: s.status,
+          version: s.version,
+          attachments: s.attachments?.length ?? 0,
+          editable,
+          own,
+        }}
+      />
+      {action.feedback}
+      {conflict && editing && (
+        <div className={`${notice} space-y-3`}>
+          <button
+            className={btn.secondary}
+            onClick={async () => {
+              const latest = await item.refetch();
+              if (latest.data) setBaseVersion(latest.data.version);
+            }}
+          >
+            Aktuelle Version laden (Eingaben behalten)
+          </button>
+          <p>Vergleiche den aktuellen Beitrag unter dem Formular mit deinem Entwurf, bevor du erneut speicherst.</p>
+        </div>
+      )}
+      {isSteckbrief && own && !isRedaktion ? (
+        <SteckbriefSides category={category} key={s.id}>
+          {content}
+        </SteckbriefSides>
+      ) : (
+        <>
+          {isSteckbrief && isRedaktion && (
+            <Link
+              className={btn.secondary + ' mb-5'}
+              to={`/redaktion/sammlungen/${s.category_id}?person=${s.author_id}`}
+            >
+              Zum Fremdteil <Arrow />
+            </Link>
+          )}
+          {content}
+        </>
+      )}
     </>
   );
 }

@@ -719,8 +719,9 @@ test('the Redaktion menu aligns its home tiles and section links across four col
     await page.goto('/redaktion');
     await page.getByRole('button', { name: 'Redaktionsmenü' }).click();
     const menu = page.getByRole('navigation', { name: 'Redaktionsmenü' });
-    const links = menu.getByRole('link');
-    await expect(links).toHaveCount(10);
+    await expect(menu.getByRole('link', { name: 'Moderation' })).toBeVisible();
+    const links = menu.locator('a.navigation-tile');
+    await expect(links).toHaveCount(11);
     await expect(links.and(menu.locator('[aria-current="page"]'))).toHaveCount(1);
     const currentTile = menu.getByRole('link', { name: 'Redaktion Überblick', exact: true });
     await expect(currentTile).toHaveAttribute('aria-current', 'page');
@@ -741,6 +742,8 @@ test('the Redaktion menu aligns its home tiles and section links across four col
       'border-radius',
       homeRadius,
     );
+    // Recent documents and tasks can fill the scrollable area above the tile grid.
+    await links.first().evaluate((tile) => tile.parentElement!.scrollIntoView({ block: 'center' }));
     const boxes = await Promise.all(
       (await links.all()).map(async (link) => {
         await expect(link).toBeInViewport({ ratio: 1 });

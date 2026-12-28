@@ -246,7 +246,7 @@ function DeleteConfirm({
       error={action.feedback ?? (preview.error && <Failure error={preview.error} retry={() => preview.refetch()} />)}
     >
       {p
-        ? `${count(p.submissions, 'Beitrag', 'Beiträge')}, ${count(p.files, 'Datei', 'Dateien')} und ${count(p.ballots, 'eigene Stimme', 'eigene Stimmen')} werden gelöscht. Stimmen anderer für diese Person bleiben erhalten und erscheinen als „Gelöschte Person“.`
+        ? `${count(p.submissions, 'Beitrag', 'Beiträge')}, ${count(p.files, 'Datei', 'Dateien')} und ${count(p.ballots, 'eigene Stimme', 'eigene Stimmen')} werden gelöscht.${p.suggestions ? ` Entfernt werden auch alle Vorschläge von oder über diese Person (${p.suggestions}).` : ''} Stimmen anderer für diese Person bleiben erhalten und erscheinen als „Gelöschte Person“.`
         : 'Zähle, was gelöscht wird …'}
     </Confirm>
   );
@@ -529,6 +529,13 @@ function actionName(action: string) {
     'submission.created': 'Beitrag eingereicht',
     'submission.updated': 'Beitrag geändert',
     'submission.status': 'Beitragsstatus geändert',
+    'suggestion.created': 'Steckbrief-Vorschlag eingereicht',
+    'suggestion.accepted': 'Steckbrief-Vorschlag angenommen',
+    'suggestion.rejected': 'Steckbrief-Vorschlag abgelehnt',
+    'suggestion.pending': 'Steckbrief-Vorschlag erneut zur Prüfung geöffnet',
+    'suggestion.referred': 'Steckbrief-Vorschlag zur Freigabe gezeigt',
+    'suggestion.approved': 'Steckbrief-Vorschlag persönlich freigegeben',
+    'suggestion.declined': 'Steckbrief-Vorschlag persönlich abgelehnt',
     'attachment.created': 'Datei hinzugefügt',
     'attachment.deleted': 'Datei entfernt',
     'poll.created': 'Abstimmung erstellt',
@@ -536,6 +543,7 @@ function actionName(action: string) {
     'poll.status': 'Abstimmungsstatus geändert',
     'user.updated': 'Zugang geändert',
     'user.deleted': 'Person gelöscht',
+    'category.moderation': 'Moderationsmarkierung geändert',
     'category.created': 'Abstimmung erstellt',
     'category.updated': 'Abstimmung geändert',
     'correction.created': 'Korrektur angefragt',

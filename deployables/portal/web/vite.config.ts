@@ -29,7 +29,11 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 5173,
     allowedHosts: [process.env.PUBLIC_HOST ?? 'localhost'],
-    proxy: { '/api': 'http://localhost:8080', '/auth': 'http://localhost:8080' },
+    // Keep the browser's Host so Go's same-origin CSRF check sees localhost:5173.
+    proxy: {
+      '/api': { target: 'http://localhost:8080', changeOrigin: false },
+      '/auth': { target: 'http://localhost:8080', changeOrigin: false },
+    },
   },
   test: {
     environment: 'jsdom',

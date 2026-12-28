@@ -1,18 +1,9 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Baby, ChevronLeft, ChevronRight, Paperclip, UserRound, type LucideIcon } from 'lucide-react';
+import { Baby, UserRound, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
-import { api, json, type Category, type Submission } from './api';
-import { Arrow, btn, useAction } from './ui';
+import { api, ApiError, json, type Category, type Submission, type Suggestion } from './api';
+import { btn, useAction } from './ui';
 import './Steckbrief.css';
 
 // A Steckbrief is one ordinary submission: body = JSON object of answers, photos = attachments whose
@@ -34,45 +25,57 @@ type Paper = {
 };
 const PaperContext = createContext<Paper>(null!);
 
-/** One handwritten line. */
+/** A short answer in the profile. */
 export function Line({
   k,
   label,
   placeholder,
   max = 80,
   wide = false,
+  hint,
 }: {
   k: string;
   label: string;
   placeholder?: string;
   max?: number;
   wide?: boolean;
+  hint?: string;
 }) {
   const paper = useContext(PaperContext);
+  const hintId = useId();
   const className = 'sb-line' + (wide ? ' sb-wide' : '');
   if (paper.readOnly)
     return (
       <div className={className}>
         <span className="sb-label">{label}</span>
-        <span className="sb-value">{paper.answers[k]}</span>
+        <span className="sb-value">{paper.answers[k] || '—'}</span>
       </div>
     );
   return (
-    <label className={className}>
-      <span className="sb-label">{label}</span>
+    <div className={className}>
+      <label className="sb-label" htmlFor={hintId + '-input'}>
+        {label}
+      </label>
       <input
+        id={hintId + '-input'}
         className="sb-input"
         value={paper.answers[k] ?? ''}
         maxLength={max}
         placeholder={placeholder}
+        aria-describedby={hint ? hintId : undefined}
         disabled={paper.busy}
         onChange={(e) => paper.set(k, e.target.value)}
       />
-    </label>
+      {hint && (
+        <span className="sb-hint" id={hintId}>
+          {hint}
+        </span>
+      )}
+    </div>
   );
 }
 
-/** A few ruled lines for longer answers. */
+/** A longer answer in the profile. */
 export function Lines({
   k,
   label,
@@ -87,22 +90,18 @@ export function Lines({
   max?: number;
 }) {
   const paper = useContext(PaperContext);
-  const style = { '--rows': rows } as CSSProperties;
   if (paper.readOnly)
     return (
       <div className="sb-line sb-wide">
         <span className="sb-label">{label}</span>
-        <span className="sb-ruled" style={style}>
-          {paper.answers[k]}
-        </span>
+        <span className="sb-value sb-multiline">{paper.answers[k] || '—'}</span>
       </div>
     );
   return (
     <label className="sb-line sb-wide">
       <span className="sb-label">{label}</span>
       <textarea
-        className="sb-ruled"
-        style={style}
+        className="sb-textarea"
         rows={rows}
         value={paper.answers[k] ?? ''}
         maxLength={max}
@@ -114,13 +113,7 @@ export function Lines({
   );
 }
 
-const circle = (
-  <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M52 4C28 2 5 9 4 21c-1 11 20 16 46 15 27-1 47-7 46-18C95 8 74 3 44 5" vectorEffect="non-scaling-stroke" />
-  </svg>
-);
-
-/** "Circle one": choosing the circled answer again clears it. */
+/** Select one answer; selecting it again clears the choice. */
 export function Pick({ k, label, options }: { k: string; label: string; options: string[] }) {
   const paper = useContext(PaperContext);
   const name = useId();
@@ -129,15 +122,7 @@ export function Pick({ k, label, options }: { k: string; label: string; options:
     return (
       <div className="sb-pick sb-wide">
         <span className="sb-label">{label}</span>
-        <span className="sb-options">
-          {options.map((option) => (
-            <span className="sb-option" data-on={chosen === option || undefined} key={option}>
-              {option}
-              {chosen === option && <span className="sr-only"> (gewählt)</span>}
-              {circle}
-            </span>
-          ))}
-        </span>
+        <span className="sb-value">{chosen || '—'}</span>
       </div>
     );
   return (
@@ -155,7 +140,6 @@ export function Pick({ k, label, options }: { k: string; label: string; options:
               onClick={() => chosen === option && paper.set(k, '')}
             />
             {option}
-            {circle}
           </label>
         ))}
       </span>
@@ -163,12 +147,10 @@ export function Pick({ k, label, options }: { k: string; label: string; options:
   );
 }
 
-/** A photo stuck to the sheet. slot must be one of the template's slots on the server. */
+/** A named photo print. Slots must match the template's slots on the server. */
 export function Photo({
   slot,
   label,
-  tilt = -2,
-  fix = 'tape',
   icon: Icon = UserRound,
 }: {
   slot: string;
@@ -184,27 +166,17 @@ export function Photo({
     <img src={url} alt={label} />
   ) : (
     <span className="sb-photo-empty">
-      <Icon aria-hidden="true" strokeWidth={1.25} className="size-14" />
-      {paper.readOnly ? 'Kein Foto' : 'Foto wählen'}
+      <Icon aria-hidden="true" strokeWidth={1.5} />
+      <span>{paper.readOnly ? 'Kein Foto' : 'Foto wählen'}</span>
     </span>
   );
   return (
-    <figure className="sb-photo" style={{ '--tilt': tilt + 'deg' } as CSSProperties}>
-      {fix === 'tape' ? (
-        <span className="sb-tape" aria-hidden="true" />
-      ) : (
-        <Paperclip className="sb-clip" aria-hidden="true" strokeWidth={1.5} />
-      )}
+    <figure className="sb-photo">
       {paper.readOnly ? (
         <span className="sb-photo-frame">{picture}</span>
       ) : (
         <label className="sb-photo-frame" htmlFor={id}>
           {picture}
-        </label>
-      )}
-      <figcaption>{label}</figcaption>
-      {!paper.readOnly && (
-        <span className="sb-photo-actions">
           <input
             id={id}
             className="sr-only"
@@ -218,100 +190,155 @@ export function Photo({
               if (file) paper.pick(slot, file);
             }}
           />
-          {url && (
-            <button type="button" className={btn.text} disabled={paper.busy} onClick={() => paper.pick(slot, null)}>
-              Entfernen
-            </button>
-          )}
-        </span>
+        </label>
+      )}
+      <figcaption>{label}</figcaption>
+      {!paper.readOnly && url && (
+        <div className="sb-photo-actions">
+          <label htmlFor={id} className="sb-photo-change" aria-hidden="true">
+            Tauschen
+          </label>
+          <button type="button" className={btn.text} disabled={paper.busy} onClick={() => paper.pick(slot, null)}>
+            Entfernen
+          </button>
+        </div>
       )}
     </figure>
   );
 }
 
 const Stamp = () => (
-  <svg className="sb-stamp" viewBox="0 0 120 120" aria-hidden="true">
-    <circle cx="60" cy="60" r="55" />
-    <circle cx="60" cy="60" r="47" strokeDasharray="2 5" />
-    <path d="M30 76h60M30 44h60" />
-    <text x="60" y="69" textAnchor="middle">
+  <svg className="sb-stamp" viewBox="0 0 80 80" aria-hidden="true">
+    <circle cx="40" cy="40" r="36" />
+    <circle cx="40" cy="40" r="31" />
+    <path d="M22 30h36M22 51h36" />
+    <text x="40" y="45" textAnchor="middle">
       ABI 27
     </text>
-    <path d="m52 30 8-10 8 10M52 90l8 10 8-10" />
-  </svg>
-);
-const Squiggle = () => (
-  <svg className="sb-squiggle" viewBox="0 0 240 14" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M3 9c18-9 28 7 46 0s28-8 46-1 28 6 46 0 30-8 48-1 28 5 48-2" />
-  </svg>
-);
-const Star = ({ className = '' }: { className?: string }) => (
-  <svg className={'sb-doodle ' + className} viewBox="0 0 48 48" aria-hidden="true">
-    <path d="M24 5c2 8 4 12 6 14 3 1 8 1 14 2-6 3-10 6-11 8 0 3 1 8 3 14-5-4-9-7-12-7-3 0-7 3-12 7 2-6 3-11 3-14-1-2-5-5-11-8 6-1 11-1 14-2 2-2 4-6 6-14Z" />
-  </svg>
-);
-const Swoosh = ({ className = '' }: { className?: string }) => (
-  <svg className={'sb-doodle ' + className} viewBox="0 0 90 48" aria-hidden="true">
-    <path d="M4 10c14 22 40 30 74 22M66 22l13 10-15 8" />
   </svg>
 );
 
-type Template = { sheets: { title: string; content: ReactNode }[] };
+function ProfileSection({ title, index, children }: { title: string; index: number; children: ReactNode }) {
+  return (
+    <section className="sb-section">
+      <header className="sb-section-head">
+        <span className="sb-number" aria-hidden="true">
+          {index + 1}
+        </span>
+        <h2>{title}</h2>
+        {index === 0 && <Stamp />}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+export const peerLabels = {
+  spitzname: 'Spitzname',
+  drei_worte: 'Drei Worte',
+  erkennungszeichen: 'Erkennungszeichen',
+  talent: 'Besonderes Talent',
+  spruch: 'Typischer Spruch',
+  pausenort: 'Lieblingsort in der Pause',
+  gruppenarbeit: 'Rolle in der Gruppenarbeit',
+  superlativ: 'Wofür bist du ungeschlagen?',
+  erinnerung: 'Unsere schönste Erinnerung',
+  dank: 'Danke für …',
+  in_zehn_jahren: 'In zehn Jahren bist du …',
+  vermissen: 'Das wirst du vermissen',
+  wunsch: 'Mein Wunsch für dich',
+} as const satisfies Record<Suggestion['question'], string>;
+
+/** Questions for a profile written about another person. The caller owns the answers and saving. */
+export function PeerQuestions({ answers, set, busy }: { answers: Answers; set: Paper['set']; busy: boolean }) {
+  return (
+    <div className="sb">
+      <PaperContext.Provider value={{ answers, set, busy, readOnly: false, photos: {}, pick: () => undefined }}>
+        <div className="sb-sections">
+          <ProfileSection title="So kenne ich dich" index={0}>
+            <div className="sb-grid">
+              <Line k="spitzname" label={peerLabels.spitzname} />
+              <Line k="drei_worte" label={peerLabels.drei_worte} />
+              <Line k="erkennungszeichen" label={peerLabels.erkennungszeichen} />
+              <Line k="talent" label={peerLabels.talent} />
+            </div>
+          </ProfileSection>
+          <ProfileSection title="Unser Schulalltag" index={1}>
+            <div className="sb-grid">
+              <Line k="spruch" label={peerLabels.spruch} wide />
+              <Line k="pausenort" label={peerLabels.pausenort} wide />
+              <Pick
+                k="gruppenarbeit"
+                label={peerLabels.gruppenarbeit}
+                options={['organisiert', 'sammelt Ideen', 'schreibt mit', 'präsentiert']}
+              />
+              <Line k="superlativ" label={peerLabels.superlativ} wide />
+            </div>
+          </ProfileSection>
+          <ProfileSection title="Erinnerungen und Wünsche" index={2}>
+            <div className="sb-grid">
+              <Lines k="erinnerung" label={peerLabels.erinnerung} rows={3} max={1000} />
+              <Lines k="dank" label={peerLabels.dank} max={500} />
+              <Lines k="in_zehn_jahren" label={peerLabels.in_zehn_jahren} max={500} />
+              <Lines k="vermissen" label={peerLabels.vermissen} max={500} />
+              <Lines k="wunsch" label={peerLabels.wunsch} rows={3} max={1000} />
+            </div>
+          </ProfileSection>
+        </div>
+      </PaperContext.Provider>
+    </div>
+  );
+}
+
+type Template = { sections: { title: string; content: ReactNode }[] };
 
 // Photo slots here must match steckbriefSlots["standard"] in categories.go.
 const standard: Template = {
-  sheets: [
+  sections: [
     {
       title: 'Das bin ich',
       content: (
-        <>
-          <div className="sb-masthead">
-            <p className="sb-title">
-              Steckbrief
-              <Squiggle />
-            </p>
-            <Stamp />
-          </div>
+        <div className="sb-intro">
           <div className="sb-photos">
-            <Photo slot="foto" label="Heute" tilt={-2.5} />
-            <Swoosh className="sb-swoosh" />
-            <Photo slot="kinderfoto" label="Damals" tilt={2} fix="clip" icon={Baby} />
+            <Photo slot="foto" label="Heute" />
+            <Photo slot="kinderfoto" label="Damals" icon={Baby} />
           </div>
           <div className="sb-grid">
             <Line k="name" label="Name" placeholder="Wie du in der Zeitung stehen willst" wide />
             <Line k="spitzname" label="Spitzname" placeholder="So nennt mich jeder" />
             <Line k="geburtstag" label="Geburtstag" placeholder="TT.MM." max={20} />
+            <Line
+              k="leistungskurs"
+              label="Leistungskurs"
+              placeholder="Optional"
+              max={60}
+              hint="Dein LK ist für den Jahrgang sichtbar und hilft beim Sortieren der Steckbriefe."
+              wide
+            />
             <Line k="fehltage" label="Fehltage (geschätzt)" placeholder="Ehrlich bleiben" max={40} />
             <Line k="verspaetungen" label="Davon verschlafen" placeholder="Ungefähr …" max={40} />
           </div>
-        </>
+        </div>
       ),
     },
     {
       title: 'Lieblingsdinge',
       content: (
-        <>
-          <Star className="sb-star" />
-          <div className="sb-grid">
-            <Line k="lieblingsfach" label="Lieblingsfach" placeholder="Pause zählt nicht" />
-            <Line k="hassfach" label="Hassfach" placeholder="Nie wieder" />
-            <Line k="lieblingsessen" label="Lieblingsessen" placeholder="Am liebsten jeden Tag" />
-            <Line k="pausensnack" label="Pausensnack" placeholder="Bäcker oder Brotdose?" />
-            <Line k="lieblingsort" label="Lieblingsort in der Schule" placeholder="Wo man mich findet" wide />
-            <Line k="song" label="Soundtrack meiner Schulzeit" placeholder="Song und Interpret" wide />
-            <Pick
-              k="typ_morgen"
-              label="Morgens bin ich"
-              options={['hellwach', 'körperlich anwesend', 'noch im Bett']}
-            />
-            <Pick k="typ_reihe" label="Mein Platz" options={['erste Reihe', 'goldene Mitte', 'letzte Reihe']} />
-            <Pick
-              k="typ_hausaufgaben"
-              label="Hausaufgaben"
-              options={['gemacht', 'im Bus gemacht', 'welche Hausaufgaben?']}
-            />
-          </div>
-        </>
+        <div className="sb-grid">
+          <Line k="lieblingsfach" label="Lieblingsfach" placeholder="Pause zählt nicht" />
+          <Line k="hassfach" label="Hassfach" placeholder="Nie wieder" />
+          <Line k="lieblingsessen" label="Lieblingsessen" placeholder="Am liebsten jeden Tag" />
+          <Line k="pausensnack" label="Pausensnack" placeholder="Bäcker oder Brotdose?" />
+          <Line k="lieblingsort" label="Lieblingsort in der Schule" placeholder="Wo man mich findet" wide />
+          <Line k="song" label="Soundtrack meiner Schulzeit" placeholder="Song und Interpret" wide />
+          <Pick k="typ_morgen" label="Morgens bin ich" options={['hellwach', 'körperlich anwesend', 'noch im Bett']} />
+          <Pick k="typ_reihe" label="Mein Platz" options={['erste Reihe', 'goldene Mitte', 'letzte Reihe']} />
+          <Pick
+            k="typ_hausaufgaben"
+            label="Hausaufgaben"
+            options={['gemacht', 'im Bus gemacht', 'welche Hausaufgaben?']}
+          />
+        </div>
       ),
     },
     {
@@ -324,7 +351,7 @@ const standard: Template = {
           <Lines k="vermissen" label="Das werde ich vermissen" />
           <Lines k="nicht_vermissen" label="Das garantiert nicht" />
           <Lines k="letzte_worte" label="Letzte Worte an den Jahrgang" rows={3} max={400} />
-          <Line k="unterschrift" label="Unterschrift" placeholder="Hier unterschreiben" max={60} />
+          <Line k="unterschrift" label="Unterschrift" placeholder="Hier unterschreiben" max={60} wide />
         </div>
       ),
     },
@@ -354,6 +381,15 @@ const serialize = (answers: Answers) =>
     ),
   );
 
+// Retain local edits while adopting fields that were only changed on the server.
+function mergeAnswers(base: Answers, local: Answers, latest: Answers): Answers {
+  const merged = { ...latest };
+  for (const key of new Set([...Object.keys(base), ...Object.keys(local)])) {
+    if ((local[key] ?? '') !== (base[key] ?? '')) merged[key] = local[key] ?? '';
+  }
+  return merged;
+}
+
 export function Steckbrief({
   category,
   submission,
@@ -364,38 +400,34 @@ export function Steckbrief({
   readOnly?: boolean;
 }) {
   const template = templates[category.template || 'standard'] ?? standard;
-  const count = template.sheets.length;
   const navigate = useNavigate();
   const action = useAction();
   const idempotencyKey = useRef(crypto.randomUUID());
-  const tabs = useId();
-  // The record this form last wrote; the prop catches up after the refetch.
-  const [saved, setSaved] = useState<Submission>();
-  const current = saved && (!submission || saved.version >= submission.version) ? saved : submission;
+  // The displayed answers and their version advance together. Dirty forms keep their base.
+  const [base, setBase] = useState(submission);
+  const current = readOnly ? submission : base;
   const [answers, setAnswers] = useState(() => parse(submission?.body));
   const [picked, setPicked] = useState<Record<string, { file: File; url: string } | null>>({});
+  const previews = useRef(new Set<string>());
   const [dirty, setDirty] = useState(false);
-  const [top, setTop] = useState({ index: 0, left: -1, forward: true });
-  const [empty, setEmpty] = useState(0);
-  const form = useRef<HTMLFormElement>(null);
-  const last = top.index === count - 1;
-  const go = (index: number) =>
-    index !== top.index &&
-    index >= 0 &&
-    index < count &&
-    setTop({ index, left: top.index, forward: index > top.index });
+  const feedback = useRef<HTMLDivElement>(null);
 
-  // ponytail: counts empty fields from the DOM so templates need no field registry; photos are optional and not counted.
+  if (!dirty && submission && (!base || submission.id !== base.id || submission.version > base.version)) {
+    setBase(submission);
+    setAnswers(parse(submission.body));
+  }
+
   useEffect(() => {
-    const el = form.current;
-    if (!el) return;
-    const text = [...el.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input.sb-input, textarea.sb-ruled')];
-    const picks = [...el.querySelectorAll('fieldset.sb-pick')];
-    setEmpty(
-      text.filter((field) => !field.value.trim()).length +
-        picks.filter((pick) => !pick.querySelector(':checked')).length,
-    );
-  }, [answers]);
+    if (action.error) feedback.current?.focus();
+  }, [action.error]);
+
+  useEffect(() => {
+    const urls = previews.current;
+    return () => {
+      for (const url of urls) URL.revokeObjectURL(url);
+      urls.clear();
+    };
+  }, []);
 
   useEffect(() => {
     if (!dirty) return;
@@ -408,8 +440,13 @@ export function Steckbrief({
   for (const attachment of current?.attachments ?? []) photos[attachment.caption] = attachment.preview_url;
   for (const [slot, choice] of Object.entries(picked)) photos[slot] = choice?.url;
 
+  const releasePreview = (url?: string) => {
+    if (!url) return;
+    URL.revokeObjectURL(url);
+    previews.current.delete(url);
+  };
   const paper: Paper = {
-    answers,
+    answers: readOnly ? parse(submission?.body) : answers,
     photos,
     readOnly,
     busy: action.busy,
@@ -421,8 +458,10 @@ export function Steckbrief({
       if (file && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
         return void toast.error('Bitte ein JPEG, PNG oder WebP wählen.');
       if (file && file.size > 20 * 1024 * 1024) return void toast.error('Das Foto darf höchstens 20 MiB groß sein.');
-      if (picked[slot]) URL.revokeObjectURL(picked[slot].url);
-      setPicked((previous) => ({ ...previous, [slot]: file && { file, url: URL.createObjectURL(file) } }));
+      releasePreview(picked[slot]?.url);
+      const choice = file ? { file, url: URL.createObjectURL(file) } : null;
+      if (choice) previews.current.add(choice.url);
+      setPicked((previous) => ({ ...previous, [slot]: choice }));
       setDirty(true);
     },
   };
@@ -442,7 +481,7 @@ export function Steckbrief({
             '/submissions',
             json('POST', { idempotency_key: idempotencyKey.current, category_id: category.id, ...text }),
           );
-      setSaved(record);
+      setBase(record);
       // Every write bumps the version, so photo changes chain on the latest record one by one.
       for (const [slot, choice] of Object.entries(picked)) {
         if (choice) {
@@ -462,121 +501,75 @@ export function Steckbrief({
               json('DELETE', { version: record.version }),
             );
         }
-        setSaved(record);
+        setBase(record);
+        releasePreview(choice?.url);
         setPicked((previous) => Object.fromEntries(Object.entries(previous).filter(([key]) => key !== slot)));
       }
       setDirty(false);
       if (!submission) navigate('/beitraege/' + record.id, { replace: true });
     }, 'Steckbrief gespeichert.');
 
+  const saveButton = (
+    <button className={btn.primary} disabled={action.busy || (!!current && !dirty)}>
+      {action.busy
+        ? 'Wird gespeichert …'
+        : !current
+          ? 'Steckbrief abgeben'
+          : dirty
+            ? 'Änderungen speichern'
+            : 'Gespeichert'}
+    </button>
+  );
+
   return (
     <PaperContext.Provider value={paper}>
       <form
-        ref={form}
         className={'sb' + (readOnly ? ' sb-read' : '')}
         onSubmit={(e) => {
           e.preventDefault();
-          void save();
+          if (!readOnly && !action.busy) void save();
         }}
       >
         {!readOnly && (
-          <div className="sb-tabs" role="tablist" aria-label="Blätter des Steckbriefs">
-            {template.sheets.map((sheet, index) => (
-              <button
-                type="button"
-                role="tab"
-                id={tabs + 'tab' + index}
-                aria-controls={tabs + 'sheet' + index}
-                aria-selected={index === top.index}
-                className="sb-tab"
-                key={sheet.title}
-                onClick={() => go(index)}
-              >
-                <span className="sb-tab-number">{index + 1}</span>
-                <span className="sb-tab-title">{sheet.title}</span>
-              </button>
-            ))}
+          <div className="sb-toolbar">
+            <p>Alle Angaben und Fotos sind freiwillig.</p>
+            {saveButton}
           </div>
         )}
-        <div className="sb-stack">
-          {template.sheets.map((sheet, index) => {
-            const depth = (index - top.index + count) % count;
-            const stacked = !readOnly;
-            return (
-              <section
-                key={sheet.title}
-                id={tabs + 'sheet' + index}
-                role={stacked ? 'tabpanel' : undefined}
-                aria-labelledby={stacked ? tabs + 'tab' + index : undefined}
-                aria-label={stacked ? undefined : sheet.title}
-                className="sb-sheet"
-                data-depth={stacked ? Math.min(depth, 3) : undefined}
-                data-move={
-                  !stacked
-                    ? undefined
-                    : top.forward && index === top.left
-                      ? 'back'
-                      : !top.forward && index === top.index && top.left >= 0
-                        ? 'front'
-                        : undefined
-                }
-                inert={stacked && depth !== 0}
-              >
-                <header className="sb-sheet-head">
-                  <h2>{sheet.title}</h2>
-                  <span>
-                    Blatt {index + 1}/{count}
-                  </span>
-                </header>
-                {sheet.content}
-              </section>
-            );
-          })}
-        </div>
-        {!readOnly && (
-          <>
+        {!readOnly && action.error && (
+          <div className="sb-feedback" ref={feedback} tabIndex={-1}>
             {action.feedback}
-            <div className="sb-bar">
-              <span className="flex gap-2">
-                <button
-                  type="button"
-                  className="sb-flip"
-                  aria-label="Vorheriges Blatt"
-                  disabled={top.index === 0}
-                  onClick={() => go(top.index - 1)}
-                >
-                  <ChevronLeft aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  className="sb-flip"
-                  aria-label="Nächstes Blatt"
-                  disabled={last}
-                  onClick={() => go(top.index + 1)}
-                >
-                  <ChevronRight aria-hidden="true" />
-                </button>
-              </span>
-              {last && (
-                <button className={btn.primary} disabled={action.busy || (!!current && !dirty)}>
-                  {action.busy
-                    ? 'Wird gespeichert …'
-                    : !current
-                      ? 'Steckbrief abgeben'
-                      : dirty
-                        ? 'Änderungen speichern'
-                        : 'Gespeichert'}{' '}
-                  <Arrow />
-                </button>
-              )}
-            </div>
-            {last && empty > 0 && (
-              <p role="alert" className="mt-3 text-sm font-medium">
-                {empty === 1 ? 'Ein Feld ist' : empty + ' Felder sind'} noch leer. Du kannst trotzdem speichern.
+            {current && action.error instanceof ApiError && action.error.status === 409 && (
+              <button
+                type="button"
+                className={btn.text}
+                disabled={action.busy}
+                onClick={() =>
+                  void action.run(async () => {
+                    const latest = await api<Submission>('/submissions/' + current.id);
+                    setAnswers((local) => mergeAnswers(parse(current.body), local, parse(latest.body)));
+                    setBase(latest);
+                  })
+                }
+              >
+                Aktuelle Version laden (Eingaben behalten)
+              </button>
+            )}
+            {current && action.error instanceof ApiError && action.error.status === 409 && (
+              <p>
+                Unveränderte Felder werden aktualisiert. Deine Änderungen bleiben bei abweichenden Angaben erhalten.
               </p>
             )}
-          </>
+          </div>
         )}
+        <div className="sb-sections">
+          {template.sections.map((section, index) => (
+            <ProfileSection title={section.title} index={index} key={section.title}>
+              {section.content}
+            </ProfileSection>
+          ))}
+        </div>
+        {!readOnly && <div className="sb-toolbar sb-toolbar-end">{saveButton}</div>}
       </form>
     </PaperContext.Provider>
   );

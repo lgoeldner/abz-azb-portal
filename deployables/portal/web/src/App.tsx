@@ -33,6 +33,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from 'react';
+import { Moderation, moderationPath } from './Moderation';
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import {
   api,
@@ -182,6 +183,14 @@ export function App() {
             element={
               <RoleGuard>
                 <ContributionDetail />
+              </RoleGuard>
+            }
+          />
+          <Route
+            path={moderationPath}
+            element={
+              <RoleGuard>
+                <Moderation />
               </RoleGuard>
             }
           />
@@ -806,7 +815,7 @@ function Panel({
             className="z-50"
           >
             <Popover.Popup
-              className={`${accountPanelRadius} relative flex max-h-[min(36rem,calc(100dvh-8rem),var(--available-height,100dvh))] ${isAccount ? 'w-[360px] rounded-(--account-panel-radius)' : 'w-[444px] rounded-[30px]'} max-w-[calc(100vw-2rem)] flex-col overflow-hidden bg-white text-ink shadow-lg outline-none ring-1 ring-black/5 [--color-pill:#e4e6e9] transition-[transform,opacity] duration-150 ease-out data-[starting-style]:translate-y-1 data-[ending-style]:translate-y-1 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 motion-reduce:transition-none`}
+              className={`${accountPanelRadius} relative flex max-h-[min(var(--panel-height),calc(100dvh-8rem),var(--available-height,100dvh))] ${isAccount ? 'w-[360px] rounded-(--account-panel-radius) [--panel-height:36rem]' : 'w-[444px] rounded-[30px] [--panel-height:46rem]'} max-w-[calc(100vw-2rem)] flex-col overflow-hidden bg-white text-ink shadow-lg outline-none ring-1 ring-black/5 [--color-pill:#e4e6e9] transition-[transform,opacity] duration-150 ease-out data-[starting-style]:translate-y-1 data-[ending-style]:translate-y-1 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 motion-reduce:transition-none`}
             >
               <div className={headerClass} onClick={closeOnLink}>
                 <Popover.Title className={titleClass}>{title}</Popover.Title>
@@ -1034,6 +1043,12 @@ function NavDrawer({
             </NavigationGroup>
           )}
         </div>
+        <Link
+          to={moderationPath}
+          className="mt-3 flex min-h-12 items-center justify-between rounded-2xl bg-[#edf2f9] px-4 font-sans text-sm font-bold text-[#203758] hover:bg-[#dbe7f8]"
+        >
+          Moderation <ArrowRight className="size-4" aria-hidden="true" />
+        </Link>
       </Panel>
     </span>
   );
@@ -1233,6 +1248,7 @@ function StudentHome() {
     .filter((c) => !c.repeatable && !own.some((s) => s.category_id === c.id))
     .sort(newestOpened);
   const todo = [...todoBallots, ...oneOffContributions];
+  const profiles = (categories.data ?? []).filter((c) => c.kind === 'steckbrief' && !c.hidden && c.status !== 'draft');
   return (
     <>
       <h1 className="sr-only">Jahrgang</h1>
@@ -1242,6 +1258,26 @@ function StudentHome() {
         !waitingForQueue && <PollStack items={todo} />
       )}
 
+      {profiles.map((c) => (
+        <section key={c.id} aria-label={c.name} className="mt-8 rounded-ui bg-soft p-5 font-sans sm:p-6">
+          <h2 className={heading}>{c.name}</h2>
+          {!!c.my_suggestion_decisions && (
+            <Link className={btn.text + ' mt-2 min-h-11'} to={`/sammlungen/${c.id}`}>
+              {plural(c.my_suggestion_decisions, 'Vorschlag wartet', 'Vorschläge warten')} auf deine Freigabe <Arrow />
+            </Link>
+          )}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {(c.status === 'open' || own.some((s) => s.category_id === c.id)) && (
+              <Link className={btn.secondary} to={`/sammlungen/${c.id}`}>
+                Mein Steckbrief
+              </Link>
+            )}
+            <Link className={btn.primary} to={`/sammlungen/${c.id}?teil=jahrgang`}>
+              {c.status === 'open' ? 'Für andere schreiben' : 'Meine Vorschläge'} <Arrow />
+            </Link>
+          </div>
+        </section>
+      ))}
       <section aria-labelledby="home-wiederholbar" className="mt-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="home-wiederholbar" className={heading}>
@@ -1506,9 +1542,14 @@ function EditorialHome() {
       <h1 className="sr-only">Redaktion</h1>
       {projects && <TicketCarousel user={session} />}
       <section aria-labelledby="home-arbeitsbereich" className="mb-10">
-        <h2 id="home-arbeitsbereich" className={`${heading} mb-3`}>
-          Arbeitsbereich
-        </h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="home-arbeitsbereich" className={heading}>
+            Arbeitsbereich
+          </h2>
+          <Link className={btn.text + ' min-h-11'} to={moderationPath}>
+            Moderation <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </div>
         <div data-wide className={`grid items-start gap-4 ${projects ? 'lg:grid-cols-2' : ''}`}>
           {collections}
           {projects && <DocumentTiles limit={6} />}

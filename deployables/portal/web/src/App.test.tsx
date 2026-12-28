@@ -522,6 +522,8 @@ describe('verwaltung', () => {
     ];
     expect(adminLinks.map((link) => link.getAttribute('href'))).toEqual(me.role === 'admin' ? adminPaths : []);
     if (adminGroup) expect(within(adminGroup).getByRole('link', { name: 'Aktivitätsprotokoll' })).toBeVisible();
+    const moderation = menu.getByRole('link', { name: 'Moderation' });
+    expect(moderation).toHaveAttribute('href', '/redaktion/moderation');
     expect(menu.getAllByRole('link')).toEqual([
       studentHome,
       editorialHome,
@@ -529,6 +531,7 @@ describe('verwaltung', () => {
       polls,
       contributions,
       ...adminLinks,
+      moderation,
     ]);
     fireEvent.click(polls);
     await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Redaktionsmenü' })).toBeNull());

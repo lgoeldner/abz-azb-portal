@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeftRight, ChevronDown, Minus, Plus } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   api,
   ApiError,
@@ -57,6 +57,8 @@ import { DevDebug } from './DevDebug';
 import { ActionRows, type Action } from './ActionRows';
 import { ConfirmDialog, Sheet, sheetButton } from './overlays';
 import { NotFound } from './pages';
+import { ModerationSwitch } from './Moderation';
+import { SteckbriefReview } from './SteckbriefSuggestions';
 
 const isKind = (value: string | null): value is Kind => allKinds.includes(value as Kind);
 
@@ -1130,6 +1132,10 @@ function CollectionReader({ sammlung }: { sammlung: Category }) {
   const { user } = useSession();
   const [editing, setEditing] = useState(false);
   const [search, setSearch] = useState('');
+  const [params] = useSearchParams();
+  const profile = sammlung.kind === 'steckbrief';
+  const noun = profile ? 'Sammlung' : 'Abstimmung';
+  const readingProfile = profile && !!params.get('person');
   const action = useAction();
   const setStatus = (status: Category['status']) =>
     action.run(
@@ -1145,70 +1151,91 @@ function CollectionReader({ sammlung }: { sammlung: Category }) {
   const photoCollection = sammlung.kind === 'photo';
   const photos = photosFromSubmissions(items, (submission) => `/redaktion/beitraege/${submission.id}`);
   const withoutPhotos = items.filter((submission) => !submission.attachments.length);
+  const actions = (
+    <div className="flex flex-wrap gap-3">
+      {canEdit(user, sammlung.id) && (
+        <>
+          {sammlung.status === 'draft' && (
+            <button className={btn.primary} disabled={action.busy} onClick={() => setStatus('open')}>
+              {noun} öffnen
+            </button>
+          )}
+          {sammlung.status === 'open' && (
+            <button className={btn.secondary} disabled={action.busy} onClick={() => setStatus('closed')}>
+              {noun} schließen
+            </button>
+          )}
+          {sammlung.status !== 'draft' && (
+            <button className={btn.secondary} disabled={action.busy} onClick={() => setStatus('draft')}>
+              {noun} verbergen
+            </button>
+          )}
+        </>
+      )}
+      {canEdit(user, sammlung.id) && (
+        <button className={btn.secondary} onClick={() => setEditing(!editing)}>
+          {editing ? 'Formular schließen' : noun + ' bearbeiten'}
+        </button>
+      )}
+      <a className={btn.secondary} href={`/api/v1/categories/${sammlung.id}/export?status=all`}>
+        {sammlung.kind === 'steckbrief' ? 'Eigenteile als ZIP' : 'Alle Beiträge als ZIP'} <Arrow />
+      </a>
+    </div>
+  );
   return (
     <>
-      <BackLink />
-      <PageHead
-        title={sammlung.name}
-        action={
-          <div className="flex flex-wrap gap-3">
-            {canEdit(user, sammlung.id) && (
-              <>
-                {sammlung.status === 'draft' && (
-                  <button className={btn.primary} disabled={action.busy} onClick={() => setStatus('open')}>
-                    Abstimmung öffnen
-                  </button>
-                )}
-                {sammlung.status === 'open' && (
-                  <button className={btn.secondary} disabled={action.busy} onClick={() => setStatus('closed')}>
-                    Abstimmung schließen
-                  </button>
-                )}
-                {sammlung.status !== 'draft' && (
-                  <button className={btn.secondary} disabled={action.busy} onClick={() => setStatus('draft')}>
-                    Abstimmung verbergen
-                  </button>
-                )}
-              </>
-            )}
-            {canEdit(user, sammlung.id) && (
-              <button className={btn.secondary} onClick={() => setEditing(!editing)}>
-                {editing ? 'Formular schließen' : 'Abstimmung bearbeiten'}
-              </button>
-            )}
-            <a className={btn.secondary} href={`/api/v1/categories/${sammlung.id}/export?status=all`}>
-              Alle Beiträge als ZIP <Arrow />
-            </a>
-          </div>
-        }
-      >
-        <ClassLine sammlung={sammlung} />
-      </PageHead>
-      <DevDebug label="Abstimmung" data={debugData(sammlung)} />
+      {!readingProfile && (
+        <>
+          <BackLink />
+          <PageHead
+            title={sammlung.name}
+            action={
+              profile ? (
+                <details className="min-w-0">
+                  <summary className="min-h-11 cursor-pointer py-2 font-sans text-sm font-bold text-accent-dark">
+                    {canEdit(user, sammlung.id) ? 'Sammlung verwalten' : 'Export'}
+                  </summary>
+                  {actions}
+                </details>
+              ) : (
+                actions
+              )
+            }
+          >
+            <ClassLine sammlung={sammlung} />
+          </PageHead>
+          <ModerationSwitch category={sammlung} />
+          <DevDebug label="Abstimmung" data={debugData(sammlung)} />
+        </>
+      )}
       {action.feedback}
-      {editing && canEdit(user, sammlung.id) && (
+      {!readingProfile && editing && canEdit(user, sammlung.id) && (
         <SammlungForm key={sammlung.id} sammlung={sammlung} onSaved={() => setEditing(false)} />
       )}
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className={heading}>{photoCollection ? 'Gesammelte Fotos' : 'Gesammelte Beiträge'}</h2>
+      {sammlung.kind !== 'steckbrief' && (
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className={heading}>{photoCollection ? 'Gesammelte Fotos' : 'Gesammelte Beiträge'}</h2>
+          </div>
+          <label className={`${label} w-full sm:w-72`}>
+            Suchen
+            <input
+              type="search"
+              maxLength={200}
+              className={field}
+              placeholder={photoCollection ? 'Bildtext, Name …' : 'Titel, Text, Name …'}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
         </div>
-        <label className={`${label} w-full sm:w-72`}>
-          Suchen
-          <input
-            type="search"
-            maxLength={200}
-            className={field}
-            placeholder={photoCollection ? 'Bildtext, Name …' : 'Titel, Text, Name …'}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </label>
-      </div>
+      )}
       {submissions.isPending ? (
         <Loading />
       ) : submissions.error ? (
         <Failure error={submissions.error} retry={() => submissions.refetch()} />
+      ) : sammlung.kind === 'steckbrief' ? (
+        <SteckbriefReview category={sammlung} submissions={submissions.data} />
       ) : (
         <>
           <p className="mb-3 text-sm tabular-nums text-muted">
@@ -1263,8 +1290,23 @@ function StudentCollection({ sammlung }: { sammlung: Category }) {
   const action = useAction();
   const submissions = useData<Submission[]>('/submissions');
   const categories = useData<Category[]>('/categories');
+  const [params] = useSearchParams();
   const mine = (submissions.data ?? []).filter((s) => s.category_id === sammlung.id);
   const own = mine.filter((s) => s.author_id === user.id);
+  // One canonical editing surface, also when the student's own profile already exists.
+  if (sammlung.kind === 'steckbrief') {
+    if (submissions.isPending) return <Loading />;
+    if (submissions.error) return <Failure error={submissions.error} retry={() => submissions.refetch()} />;
+    const query = new URLSearchParams();
+    if (!own.length) query.set('kategorie', sammlung.id);
+    if (params.get('teil') === 'jahrgang') query.set('teil', 'jahrgang');
+    return (
+      <Navigate
+        replace
+        to={{ pathname: own.length ? `/beitraege/${own[0].id}` : '/beitraege/neu', search: query.toString() }}
+      />
+    );
+  }
   const photoCollection = sammlung.kind === 'photo';
   // Withdrawn batches are gone from the student's view; their photos stay on record for history only.
   const photos = photosFromSubmissions(own.filter((s) => s.status !== 'withdrawn'));
@@ -1302,12 +1344,7 @@ function StudentCollection({ sammlung }: { sammlung: Category }) {
               !own.length ||
               (photoCollection && own.some((entry) => entry.status === 'pending'))) && (
               <Link className={btn.primary} to={`/beitraege/neu?kategorie=${sammlung.id}`}>
-                {photoCollection
-                  ? 'Fotos hochladen'
-                  : sammlung.kind === 'steckbrief'
-                    ? 'Steckbrief ausfüllen'
-                    : 'Beitrag einreichen'}{' '}
-                <Arrow />
+                {photoCollection ? 'Fotos hochladen' : 'Beitrag einreichen'} <Arrow />
               </Link>
             )}
           {sammlung.status === 'closed' && (
