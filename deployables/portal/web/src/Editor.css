@@ -55,6 +55,28 @@
   min-height: 0;
   padding: 0;
 }
+.md-editor[data-readonly] .milkdown .ProseMirror ul {
+  padding-inline-start: 1.5em;
+  list-style-type: disc;
+}
+.md-editor[data-readonly] .milkdown .ProseMirror ol {
+  padding-inline-start: 2em;
+  list-style-type: decimal;
+}
+/* A block paragraph would add a blank line between items on plain-text paste. */
+.md-editor[data-readonly] li:has(> p:only-child) {
+  padding-block: 4px;
+}
+.md-editor[data-readonly] .milkdown .ProseMirror li > p:only-child {
+  display: inline;
+  padding: 0;
+}
+.md-editor[data-readonly] li[data-checked='false'] {
+  list-style-type: '☐  ';
+}
+.md-editor[data-readonly] li[data-checked='true'] {
+  list-style-type: '☑  ';
+}
 .md-editor .milkdown .ProseMirror :focus-visible {
   outline: none;
 }

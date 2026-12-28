@@ -8,6 +8,26 @@ Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
 Range.prototype.getBoundingClientRect ??= () => new DOMRect();
 
 describe('markdown editor', () => {
+  it('keeps read-only list selections free of SVG bullets and duplicate numbers', async () => {
+    const value = '## Beschreibung\n\n- Steckbriefe\n- Fotos\n\n1. Sortieren\n2. Drucken\n\n- [ ] Offen\n- [x] Fertig';
+    render(<MarkdownEditor readonly value={value} />);
+    await screen.findByText('Fertig');
+
+    const range = document.createRange();
+    range.selectNodeContents(screen.getByRole('group'));
+    const fragment = range.cloneContents();
+    expect(fragment.querySelector('svg')).toBeNull();
+    expect(Array.from(fragment.querySelectorAll('ul > li'), (li) => li.textContent)).toEqual([
+      'Steckbriefe',
+      'Fotos',
+      'Offen',
+      'Fertig',
+    ]);
+    expect(Array.from(fragment.querySelectorAll('ol > li'), (li) => li.textContent)).toEqual(['Sortieren', 'Drucken']);
+    expect(fragment.querySelector('li[data-checked="false"]')?.textContent).toBe('Offen');
+    expect(fragment.querySelector('li[data-checked="true"]')?.textContent).toBe('Fertig');
+  });
+
   it('never hands out the literal "<br />" empty-line marker, also for empty list items', async () => {
     const onChange = vi.fn();
     render(<MarkdownEditor value={'Eins\n\n* <br />\n\n<br />\n\nZwei'} onChange={onChange} />);

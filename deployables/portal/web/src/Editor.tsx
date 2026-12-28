@@ -198,9 +198,11 @@ export default function MarkdownEditor({
     parent.appendChild(root);
     // CrepeBuilder with explicit feature modules keeps KaTeX, CodeMirror and the AI feature out of the bundle.
     const crepe = new CrepeBuilder({ root, defaultValue: initial });
-    crepe.addFeature(listItem).addFeature(table);
+    // Native lists keep selections spanning the field and its heading free of Crepe’s SVG labels.
+    crepe.addFeature(table);
     if (!readonly) {
       crepe
+        .addFeature(listItem)
         .addFeature(cursor)
         .addFeature(placeholderFeature, { text: placeholder, mode: 'block' })
         .addFeature(linkTooltip, { inputPlaceholder: 'Link einfügen …' })
